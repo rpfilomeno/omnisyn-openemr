@@ -210,7 +210,16 @@ openemr-cmd phpunit-isolated        # in container (alias: pit)
 composer phpunit-isolated           # on host (requires PHP + Composer + vendor/)
 ```
 
-### Coverage includes test code
+### Running a single test
+
+Both PHPUnit configs accept standard `--filter`. Arguments after the
+`openemr-cmd` alias are not guaranteed to pass through, so use `worktree exec`
+or `e` with a quoted command when in doubt:
+
+```bash
+composer phpunit-isolated -- --filter ValidationUtilsIsolatedTest   # host, isolated suite
+openemr-cmd e 'cd /var/www/localhost/htdocs/openemr && vendor/bin/phpunit --filter FieldRenderingSnapshotTest'   # in container, default (DB-backed) suite
+```
 
 Coverage deliberately counts test code as well as application code: seeing
 which test lines ran reveals tests that are skipped, never reach their
@@ -881,3 +890,64 @@ exempt there instead: never add a GPL tag to code the project does not own.
 - `tests/Tests/README.md` - Testing guide
 - `docs/pr-shepherding/` - Reviewing a batch of open PRs on a chosen subject (area, author, milestone)
 - `docs/maintainer-playbook/` - Recurring maintainer-side tasks on a predictable cadence (PHP/Alpine drops+adds, etc.)
+
+<!-- multi-agent-workflow:begin (installed by the multi-agent-workflow skill; edit freely, re-install replaces this block) -->
+## Multi-agent workflow (the default for any non-trivial change)
+
+The main agent is the **orchestrator**. It plans the work, briefs sub-agents, checks their output and reports. It never writes product code itself. Four sub-agent roles, each a fresh, isolated agent (the Agent tool or the Workflow tool):
+
+| Role | Reads | Writes | Must not see |
+|---|---|---|---|
+| **Planner/designer** | requirements, repo, `CLAUDE.md` | only `docs/work/<task>/plan.md`: scope, design, acceptance criteria, file ownership per role, risks | any code of the engineer |
+| **Software engineer** | the plan, repo | product source only (`src/**`, `library/**`, `interface/**`, `templates/**`, `sql/**`, `public/**`, `portal/**`, `apis/**`, `oauth2/**`), plus its own unit tests for new code | the critic's rubric and scoring internals; held-out acceptance tests |
+| **Tester** | the plan's acceptance criteria, the repo | tests only (`tests/**`, `**/*Test.php`), never product source | the engineer's report or claims |
+| **Brutal critic** | the plan, the diff, the tester's raw output | nothing (read-only; it may run commands) | the engineer's self-assessment, the planner's rationale |
+
+The roles are defined in `.claude/agents/` (`planner`, `engineer`, `tester`, `critic`, each with a restricted tool list; the critic has no Edit or Write). Use them as the sub-agent types. Plans live in `docs/work/<task>/plan.md`. Tests the engineer must not see go in `acceptance/` (tester-owned; tell the engineer not to read it). Brief templates and the critic rubric: `.claude/workflow/PLAYBOOK.md`. Lane config: `.claude/workflow.json`.
+
+Rules for the orchestrator:
+
+1. **Brief each sub-agent like a stranger.** Every brief states the objective, the exact inputs (file paths), the allowed paths to edit, the forbidden paths, the commands to run, the output format (use a schema when the Workflow tool is used) and the done condition. Hand over artifacts (plan file, diff, raw command output), not your own narrative or conclusions, and never tell a reviewer what you think of the work.
+2. **Isolation is the anti-cheating mechanism.** Do not forward one role's output to another unless this table allows it. The tester writes acceptance tests from the plan, without reading the engineer's summary. The critic judges the diff and raw results. Feed the engineer the critic's findings (issue plus required fix), but not the score formula or how to raise it.
+3. **Order of work:** step 0 (branch, below) -> plan -> (engineer and tester in parallel from the same plan, blind to each other) -> orchestrator runs all gates -> critic -> fix round -> re-test -> re-score. Fan out in parallel only over disjoint directories; do shared contracts and interfaces first, then the modules that depend on them, then the UI.
+4. **Loop and stop:** at most 3 rounds. Stop as soon as the critic scores above 9.0 (out of 10) with every gate green. If the last round is still below it, stop anyway and report the remaining blockers honestly. Do not add rounds on your own. Then run the finish steps (rule 11).
+5. **Verify yourself, never trust a report.** After every engineer or fixer round the orchestrator runs every gate (`openemr-cmd psr12-report`, `openemr-cmd phpstan`, `openemr-cmd rector-dry-run`, `openemr-cmd php-parserror`, `openemr-cmd codespell`, `npm run lint:js`, `openemr-cmd phpunit-isolated`, then `openemr-cmd unit-test`, `openemr-cmd services-test`, `openemr-cmd api-test` (stack must be up)) with its own isolated resources, and checks the lane with `npm run check:lane -- --role <engineer|tester|planner|critic> --base <sha the round started from>`. The base is the previous round's commit. When two roles edit in the same round, take a `git stash create` snapshot before each role starts (fall back to `HEAD` when the tree is clean and it prints nothing) and use it as that role's base, so one role's edits are never charged to the other. It fails when the engineer modified, deleted or renamed an existing test, fixture or evaluator config (`phpunit*.xml`, `phpstan.neon.dist`, `.phpstan/**`, `phpcs.xml.dist`, `rector*.php`, `eslint.config.mjs`, `jest.config.js`, `.pre-commit-config.yaml`, `.github/**`, `.sqruff`, `.license-headers.yaml`, `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `scripts/check-*`), when the tester touched product source, when the planner wrote outside `docs/work/`, when the critic changed anything, when anyone touched a protected path, or when a diff adds a skip/only/todo/xfail marker or a lint or type suppression, or drops net assertions. Any breach rejects the round, however green the run looks. The check is a tripwire, not a sandbox: that is why the orchestrator runs it, not the agent.
+6. **Critic standards:** it runs the gates itself, cites `file:line` evidence for every finding, scores each dimension 0-10 against the rubric in the brief, applies caps (gates failing, fabricated or hard-coded values, fake tests, an engineer touching tests, clinical-data or ACL invariant violations) and returns an ordered list of blockers each with the exact required fix. No praise, no averaging kindness. It is told that a high score it cannot justify is a failure.
+7. **Tests are the evaluator.** An engineer who needs a test changed reports it to the orchestrator, who sends it to the tester. The engineer never edits a failing test to make it pass.
+8. **Shared resources:** each agent gets its own isolated resources (its own scratch directory under tmp/ (the shared dev docker stack and its database are used only by the orchestrator for DB-backed suites; sub-agents run the isolated suite, or a worktree stack the orchestrator assigned via `openemr-cmd worktree`)) and its own scratch directory. No sub-agent commits, pushes, switches branches or edits protected paths (`sites/**`, `public/assets/**`, `swagger/**`). Only the orchestrator commits and pushes, as rule 11 says.
+9. **Scale to the task.** This costs several times the tokens of one agent. For a typo, a doc edit or a one-file fix, skip the pipeline and do it directly. For anything touching ACL/authentication, encryption, clinical data writes, schema/upgrade SQL, FHIR/C-CDA output, the patient portal or the invariants, always run the full pipeline.
+10. **Report honestly:** the final message gives the critic's score per round, what the gates showed, what is still open and what was not verified. Failing or skipped steps are stated, not softened.
+11. **Branch, commit, PR (orchestrator only):**
+    - **Step 0:** refuse to start on `master` or with a dirty tree. Run `git switch master && git pull --ff-only`, then `git switch -c <type>/<task-slug>` (`feat/`, `fix/`, `docs/`, `chore/`). If the harness already gave you a worktree on its own branch, use that. Sub-agents are told the branch name and must not switch it.
+    - **Commit per passed round:** commit `plan`, then `round 1`, `round 2` and so on, only when that round's gates and the lane check are all green. A red round is fixed, never committed. Before each commit, scan the staged diff for secrets and never stage `.env` files or `.claude/settings.local.json`. Commit messages end with the Co-Authored-By trailer given in the session.
+    - **Finish:** push the branch and run `gh pr create --base master`. The PR is ready for review only when the critic scored above 9.0 with every gate green; otherwise open it as `--draft` and list the blockers. The body has the score per round, the gate results, open items, what was not verified, and the Claude Code attribution line.
+    - **Never:** merge, push to `master`, force-push, request reviewers or delete branches. After the user says the PR is merged: sync `master` and delete the branch, locally and on the remote.
+    - **Skipped pipeline** (rule 9, typo or doc edit): still use a branch and PR, never commit to `master`; commit and open the PR only when the user asks.
+
+### Gates
+
+| Gate | Command | Notes |
+|---|---|---|
+| lint | `openemr-cmd psr12-report` | PHP style (composer phpcs) |
+| static analysis | `openemr-cmd phpstan` | PHPStan level 10, no new baseline entries |
+| rector | `openemr-cmd rector-dry-run` | must report no changes |
+| syntax | `openemr-cmd php-parserror` | php -l |
+| spelling | `openemr-cmd codespell` |  |
+| js lint | `npm run lint:js` | only if JS changed |
+| isolated tests | `openemr-cmd phpunit-isolated` | no DB needed |
+| db tests | `openemr-cmd unit-test`, `openemr-cmd services-test`, `openemr-cmd api-test` | need the dev docker stack up; e2e (`openemr-cmd e2e-test`) only for UI changes |
+
+### Invariants (violating these is a bug; the critic checks them)
+
+- Every new PHP file starts with `declare(strict_types=1)`; native types everywhere; no `mixed` without narrowing.
+- PHPStan level 10: never add baseline entries; fix the type error at its source, no `@phpstan-ignore` or inline `@var` casts.
+- Core (`src/`, `library/`, `templates/`, `interface/` outside `interface/modules/`) must not name module-namespace classes; use events.
+- Dependencies via constructor injection; request input via the Symfony `Request`, no `$_GET`/`$_POST`/`$_REQUEST`/`filter_input()` in new code; globals via `OEGlobalsBag`.
+- No direct output from PHP; render via Twig or return a `Response`. Use `QueryUtils` for queries; SQL in `<<<'SQL'` nowdocs.
+- Schema changes only via `sql_upgrade.php` (no Doctrine Migrations, no `AFTER`); `v_database` in `version.php` must exceed master's.
+- A catch that could catch `\Error`/`\Exception` must rethrow; never expose `$e->getMessage()` to users; clinical data skipped on write must be reported to the user.
+- Audit events for writes inside a transaction are queued until after the outermost commit.
+- Compliance-governed output (C-CDA, FHIR, QRDA, Direct) must not change without reading `docs/architecture/compliance.md`.
+- Commits follow Conventional Commits; breaking signature changes use `!` and a PR 'Breaking changes' section.
+- Read the relevant `docs/architecture/` document before touching forms, schema, queries, file I/O, ACL, encryption, i18n, REST/FHIR or the portal.
+<!-- multi-agent-workflow:end -->

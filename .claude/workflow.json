@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "project": "OpenEMR",
+  "defaultBranch": "master",
+  "maxRounds": 3,
+  "passScore": 9.0,
+  "gates": {
+    "lint": "openemr-cmd psr12-report",
+    "format": "openemr-cmd psr12-fix",
+    "typecheck": "openemr-cmd phpstan",
+    "build": "npm run build",
+    "test": "openemr-cmd phpunit-isolated",
+    "e2e": "openemr-cmd e2e-test"
+  },
+  "isolation": "its own scratch directory under tmp/ (the shared dev docker stack and its database are used only by the orchestrator for DB-backed suites; sub-agents run the isolated suite, or a worktree stack the orchestrator assigned via `openemr-cmd worktree`)",
+  "lane": {
+    "planDir": "docs/work/**",
+    "testPaths": [
+      "tests/**",
+      "**/*Test.php",
+      "acceptance/**"
+    ],
+    "evaluatorPaths": [
+      "phpunit*.xml",
+      "phpstan.neon.dist",
+      ".phpstan/**",
+      "phpcs.xml.dist",
+      "rector*.php",
+      "eslint.config.mjs",
+      "jest.config.js",
+      ".pre-commit-config.yaml",
+      ".github/**",
+      ".sqruff",
+      ".license-headers.yaml",
+      "AGENTS.md",
+      "CLAUDE.md",
+      ".claude/**",
+      "scripts/check-*"
+    ],
+    "protectedPaths": [
+      "sites/**",
+      "public/assets/**",
+      "swagger/**"
+    ]
+  }
+}

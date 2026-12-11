@@ -18,7 +18,8 @@
     "test:js": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:js-coverage": "npm run test:js -- --coverage",
     "stylelint": "npx stylelint '**/*.{css,scss}'",
-    "stylelint-fix": "npm run stylelint -- --fix"
+    "stylelint-fix": "npm run stylelint -- --fix",
+    "check:lane": "node scripts/check-lane.mjs"
   },
   "keywords": [
     "openemr"
