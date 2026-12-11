@@ -210,7 +210,16 @@ openemr-cmd phpunit-isolated        # in container (alias: pit)
 composer phpunit-isolated           # on host (requires PHP + Composer + vendor/)
 ```
 
-### Coverage includes test code
+### Running a single test
+
+Both PHPUnit configs accept standard `--filter`. Arguments after the
+`openemr-cmd` alias are not guaranteed to pass through, so use `worktree exec`
+or `e` with a quoted command when in doubt:
+
+```bash
+composer phpunit-isolated -- --filter ValidationUtilsIsolatedTest   # host, isolated suite
+openemr-cmd e 'cd /var/www/localhost/htdocs/openemr && vendor/bin/phpunit --filter FieldRenderingSnapshotTest'   # in container, default (DB-backed) suite
+```
 
 Coverage deliberately counts test code as well as application code: seeing
 which test lines ran reveals tests that are skipped, never reach their
