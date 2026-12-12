@@ -170,6 +170,91 @@ final class ResultPresenterTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('dialog', $view['html']);
     }
 
+    #[Test]
+    public function anAdvisoryWithNoItemsStillRendersTheConfirmCheckboxAndAContinueButton(): void
+    {
+        $view = PresenterRig::claim($this, 'ADVISORY', ['advisories' => []]);
+        $html = $view['html'];
+
+        $this->assertTrue($view['needs_confirm']);
+        $this->assertFalse($view['blocks']);
+        $this->assertStringContainsString('type="checkbox"', $html);
+        $this->assertStringContainsString('omnisyn-confirm', $html);
+        $this->assertStringContainsString('omnisyn-continue', $html);
+        $this->assertStringContainsString('Continue', $html);
+        $this->assertStringContainsString('OmniSyn reported an advisory for this claim.', $html);
+        $this->assertStringNotContainsString('omnisyn-advisory-banner', $html, 'no items, so no banner');
+        $this->assertStringNotContainsStringIgnoringCase('dialog', $html);
+    }
+
+    #[Test]
+    public function anAdvisoryWithItemsRendersTheItemsTheControlAndNoNeutralMessage(): void
+    {
+        $view = PresenterRig::claim($this, 'ADVISORY', [
+            'advisories' => [[
+                'code' => 'ERR-33',
+                'message' => 'Item advisory message',
+                'checklist' => [],
+                'recommendation' => null,
+                'resolution' => 'ADVISORY',
+            ]],
+        ]);
+        $html = $view['html'];
+
+        $this->assertTrue($view['needs_confirm']);
+        $this->assertFalse($view['blocks']);
+        $this->assertStringContainsString('Item advisory message', $html);
+        $this->assertStringContainsString('type="checkbox"', $html);
+        $this->assertStringContainsString('omnisyn-continue', $html);
+        $this->assertStringNotContainsString('OmniSyn reported an advisory for this claim.', $html);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function noConfirmStatusProvider(): iterable
+    {
+        yield 'CLEARED' => ['CLEARED', []];
+        yield 'REFERRED' => ['REFERRED', []];
+        yield 'REFERRED with advisories' => ['REFERRED', ['advisories' => []]];
+        yield 'UNPRICED' => ['UNPRICED', ['unpriced' => ['scheme' => 'S', 'reason' => 'r', 'missing_codes' => ['9Z'], 'fill_with' => 'gross_sgd']]];
+        yield 'STATUTORY_OVERRIDE' => ['STATUTORY_OVERRIDE', []];
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    #[Test]
+    #[DataProvider('noConfirmStatusProvider')]
+    public function onlyAnAdvisoryStatusRendersAConfirmControlAndSetsNeedsConfirm(string $status, array $extra): void
+    {
+        $view = PresenterRig::claim($this, $status, $extra);
+
+        $this->assertFalse($view['needs_confirm'], $status);
+        $this->assertFalse($view['blocks'], $status);
+        $this->assertStringNotContainsString('type="checkbox"', $view['html'], $status);
+        $this->assertStringNotContainsString('omnisyn-continue', $view['html'], $status);
+        $this->assertStringNotContainsString('omnisyn-confirm', $view['html'], $status);
+        $this->assertStringNotContainsString('OmniSyn reported an advisory for this claim.', $view['html'], $status);
+    }
+
+    #[Test]
+    public function blockedWithNoBlockingItemsStillRendersTheDialogWithGoBackAndNoConfirmControl(): void
+    {
+        $view = PresenterRig::claim($this, 'BLOCKED', ['blocking' => []]);
+        $html = $view['html'];
+
+        $this->assertTrue($view['blocks']);
+        $this->assertFalse($view['needs_confirm']);
+        $this->assertStringContainsStringIgnoringCase('dialog', $html);
+        $this->assertStringContainsString('omnisyn-go-back', $html);
+        $this->assertStringContainsString('Go back', $html);
+        $this->assertStringNotContainsString('omnisyn-continue', $html);
+        $this->assertStringNotContainsString('type="checkbox"', $html);
+    }
+
     /**
      * @return iterable<string, array{string, bool}>
      *

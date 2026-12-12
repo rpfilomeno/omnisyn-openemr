@@ -22,8 +22,8 @@ final readonly class FeeSheetMapper
     public const NOTE_PASSTHROUGH_DROPPED = 'A value typed in the OmniSyn panel was not valid and was not sent.';
 
     private const MAX_TOSP = 20;
-    private const CODE_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/';
-    private const DIAGNOSIS_PATTERN = '/^[A-Z]\d{2}(\.\d{1,4})?$/';
+    private const CODE_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/D';
+    private const DIAGNOSIS_PATTERN = '/^[A-Z]\d{2}(\.\d{1,4})?$/D';
     private const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
     private const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
     private const MAX_GROSS = 100000000;
@@ -141,7 +141,7 @@ final readonly class FeeSheetMapper
 
     private function validDate(string $date): bool
     {
-        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) !== 1) {
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $m) !== 1) {
             return false;
         }
         return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);

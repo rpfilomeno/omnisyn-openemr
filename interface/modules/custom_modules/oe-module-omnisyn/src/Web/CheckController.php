@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
+use OpenEMR\Modules\OmniSyn\Client\SkipReason;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
@@ -81,10 +82,8 @@ final readonly class CheckController
         $claimType = $this->optionalString($request, 'omnisyn_claim_type');
         $careSetting = $this->optionalString($request, 'omnisyn_care_setting');
         $bill = $request->request->all('bill');
-        // A pre-save check reads the posted lines; the check button on a saved sheet reads the saved ones.
-        $snapshot = $request->request->getString('source') === 'post'
-            ? $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross)
-            : $this->snapshots->fromSaved($pid, $encounter, $claimType, $careSetting, $gross);
+        // Every check, Save or the toolbar button, reads the lines posted from the open form.
+        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross);
         if ($snapshot === null) {
             return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
         }
@@ -104,7 +103,12 @@ final readonly class CheckController
             if (!$resync->isReady()) {
                 return $this->json($this->notReady($resync, $acting, $encounterRef, $notes));
             }
+            // Same body, so the client derives the same Idempotency-Key for the retry.
             $outcome = $this->client->validate($acting, $mapped->body);
+            if ($outcome instanceof Skipped && $outcome->unknownPatient) {
+                // Still unknown after a fresh PUT: OmniSyn and this module disagree on the contract.
+                $outcome = new Skipped(SkipReason::SchemaMismatch, $outcome->httpStatus, true);
+            }
         }
         if ($outcome instanceof Skipped) {
             $this->outbox->record($acting, $encounterRef, $outcome);
@@ -153,10 +157,10 @@ final readonly class CheckController
         if ($text === '') {
             return null;
         }
-        if (preg_match('/^\d+$/', $text) === 1) {
+        if (preg_match('/^\d+$/D', $text) === 1) {
             return (int) $text;
         }
-        if (preg_match('/^\d+\.\d+$/', $text) === 1) {
+        if (preg_match('/^\d+\.\d+$/D', $text) === 1) {
             return (float) $text;
         }
         $notes[] = FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED;

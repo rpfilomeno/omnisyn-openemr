@@ -30,6 +30,7 @@ use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\Fixtures;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\Harness;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\OpenApi;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\Wire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -194,6 +195,54 @@ final class FeeSheetMapperTest extends TestCase
 
         $none = $this->map([['TOSP', '1B']])->body;
         $this->assertArrayNotHasKey('primary_diagnosis', $none);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function validDiagnosisProvider(): iterable
+    {
+        yield 'with decimal' => ['K80.2'];
+        yield 'three characters' => ['E11'];
+        yield 'four decimals' => ['S72.0012'];
+    }
+
+    #[Test]
+    #[DataProvider('validDiagnosisProvider')]
+    public function aDiagnosisCodeInTheContractShapeIsSent(string $code): void
+    {
+        $this->assertSame($code, $this->map([['TOSP', '1B'], ['ICD10', $code]])->body['primary_diagnosis']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function invalidDiagnosisProvider(): iterable
+    {
+        yield 'free text' => ['patient has gallstones'];
+        yield 'a name' => ['Tan Wei Ming'];
+        yield 'lowercase letter' => ['k80.2'];
+        yield 'one digit only' => ['K8'];
+        yield 'four digits before the point' => ['K802'];
+        yield 'empty decimal' => ['K80.'];
+        yield 'five decimals' => ['K80.12345'];
+        yield 'trailing text' => ['K80.2 extra'];
+        yield 'leading text' => ['x K80.2'];
+        yield 'trailing newline' => ["K80.2\n"];
+    }
+
+    #[Test]
+    #[DataProvider('invalidDiagnosisProvider')]
+    public function aDiagnosisValueBreakingThePatternIsNeverSent(string $code): void
+    {
+        $result = $this->map([['TOSP', '1B'], ['ICD10', $code]]);
+
+        $this->assertArrayNotHasKey('primary_diagnosis', $result->body);
+        $this->assertStringNotContainsString($code, json_encode($result->body, JSON_THROW_ON_ERROR));
     }
 
     #[Test]

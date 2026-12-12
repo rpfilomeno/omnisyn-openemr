@@ -78,12 +78,15 @@
 
     function runCheck() {
         return post('check.php', buildData('check')).then(function (result) {
-            if (!result.ok || typeof result.body.html !== 'string') {
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
                 return failOpen();
             }
             statusEl.innerHTML = result.body.html;
-            return result.body;
-        }, failOpen);
+            return {
+                blocks: result.body.blocks === true,
+                needs_confirm: result.body.needs_confirm === true
+            };
+        }).catch(failOpen);
     }
 
     function proceed(button) {
@@ -155,6 +158,8 @@
                 return;
             }
             proceed(button);
+        }).catch(function () {
+            busy = false;
         });
     }
 
@@ -178,7 +183,7 @@
         data.append('action', action);
         data.append('claim_ref', claimRef);
         post('tasks.php', data).then(function (result) {
-            if (!result.ok || typeof result.body.html !== 'string') {
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
                 return;
             }
             if (into) {
@@ -186,7 +191,7 @@
             } else {
                 statusEl.innerHTML = result.body.html;
             }
-        }, function () {});
+        }).catch(function () {});
     }
 
     function onStatusChange(event) {
@@ -208,7 +213,7 @@
         data.append('csrf_token_form', csrfToken());
         data.append('action', 'init');
         post('check.php', data).then(function (result) {
-            if (!result.ok || result.body.state !== 'init' || typeof result.body.html !== 'string') {
+            if (!result.ok || !result.body || result.body.state !== 'init' || typeof result.body.html !== 'string') {
                 return;
             }
             var container = anchor.closest('.form-group') || anchor.parentNode;
@@ -221,7 +226,7 @@
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
             ready = true;
-        }, function () {});
+        }).catch(function () {});
     }
 
     // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.

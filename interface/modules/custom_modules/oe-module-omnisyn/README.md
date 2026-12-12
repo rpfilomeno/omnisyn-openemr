@@ -31,7 +31,7 @@ Open the module's configure button (the settings page, admin / manage_modules on
 | Base URL | https only (http only for localhost), no credentials in the URL. |
 | Integration id | Sent as `x-omnisyn-integration` and as the token `iss`. |
 | Integration key | Write only. Stored encrypted (CryptoGen). A blank submit keeps the stored key. Never shown again. |
-| Timeout, circuit failures, cooldown, backoff cap | Defaults: 3000 ms, 5 failures, 60 s, 900 s. |
+| Timeout, circuit failures, cooldown, backoff cap | Defaults: 3000 ms, 5 failures, 60 s, 900 s. The timeout accepts 100 to 5000 ms. |
 | Role mapping | One row per ACL group: CLINIC_CLERK, CLINIC_DOCTOR or none. A user in both gets CLINIC_CLERK. A user with no mapped group, including a superuser, is refused locally: no request and no event. |
 | TOSP code types | Billing code types that hold TOSP codes. Empty means `tosp_codes` is not sent. More than 20 codes means none are sent and a note is shown. |
 | Residency field and value map | A patient field plus `VALUE=SC` style lines. Required: without both, no call is made and the fee sheet shows a local "residency not recorded" or "setup incomplete" state. |

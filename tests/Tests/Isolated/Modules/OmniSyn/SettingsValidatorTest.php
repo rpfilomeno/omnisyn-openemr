@@ -128,7 +128,7 @@ final class SettingsValidatorTest extends TestCase
     public static function numberProvider(): iterable
     {
         foreach ([
-            'timeout_ms' => [100, 60000],
+            'timeout_ms' => [100, 5000],
             'circuit_failure_threshold' => [1, 100],
             'circuit_cooldown_seconds' => [1, 86400],
             'backoff_cap_seconds' => [60, 86400],
@@ -142,6 +142,36 @@ final class SettingsValidatorTest extends TestCase
             yield $name . ' empty' => [$name, '', false];
             yield $name . ' negative' => [$name, '-5', false];
         }
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function timeoutProvider(): iterable
+    {
+        yield '99 is too short' => ['99', false];
+        yield '100 is the minimum' => ['100', true];
+        yield '3000 is the default' => ['3000', true];
+        yield '5000 is the maximum' => ['5000', true];
+        yield '5001 is too long' => ['5001', false];
+        yield '60000 is the old maximum and now too long' => ['60000', false];
+    }
+
+    #[Test]
+    #[DataProvider('timeoutProvider')]
+    public function theTimeoutIsBetween100And5000Milliseconds(string $value, bool $accepted): void
+    {
+        $input = $this->parse(self::fields(['timeout_ms' => $value]));
+
+        if ($accepted) {
+            $this->assertSame([], $input->errors);
+            $this->assertSame($value, $input->values['timeout_ms']);
+            return;
+        }
+        $this->assertSame([SettingsValidator::ERR_NUMBER], $input->errors);
+        $this->assertArrayNotHasKey('timeout_ms', $input->values);
     }
 
     #[Test]

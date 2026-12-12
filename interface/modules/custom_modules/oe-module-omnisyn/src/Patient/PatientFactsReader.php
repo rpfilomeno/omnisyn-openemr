@@ -21,7 +21,7 @@ final class PatientFactsReader implements PatientFactsReaderInterface
     public function read(int $pid, ?string $residencyFieldId): ?PatientFacts
     {
         $residencyColumn = null;
-        if ($residencyFieldId !== null && preg_match('/^[A-Za-z0-9_]+$/', $residencyFieldId) === 1) {
+        if ($residencyFieldId !== null && preg_match('/^[A-Za-z0-9_]+$/D', $residencyFieldId) === 1) {
             // Only a real patient_data column may be selected, so the name is never free text in SQL.
             $columns = QueryUtils::listTableFields('patient_data');
             if (in_array($residencyFieldId, $columns, true)) {

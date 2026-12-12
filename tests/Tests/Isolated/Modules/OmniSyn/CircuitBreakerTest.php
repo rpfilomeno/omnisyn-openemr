@@ -156,6 +156,34 @@ final class CircuitBreakerTest extends TestCase
     }
 
     #[Test]
+    public function aFailureWhileHalfOpenStoresAnOpenCircuitOpenedNowWithTheFailuresKept(): void
+    {
+        $clock = new \OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\FakeClock(1_000);
+        $store = new \OpenEMR\Modules\OmniSyn\Client\InMemoryCircuitStateStore();
+        $breaker = new \OpenEMR\Modules\OmniSyn\Client\CircuitBreaker($store, $clock, self::THRESHOLD, self::COOLDOWN);
+        $store->put(new \OpenEMR\Modules\OmniSyn\Client\CircuitSnapshot(\OpenEMR\Modules\OmniSyn\Client\CircuitState::Open, 3, 1_000, null));
+        $clock->advance(self::COOLDOWN);
+
+        $this->assertTrue($breaker->allowRequest(), 'the probe is allowed after the cooldown');
+        $this->assertSame(\OpenEMR\Modules\OmniSyn\Client\CircuitState::HalfOpen, $store->get()->state);
+
+        $clock->advance(5);
+        $breaker->recordFailure();
+
+        $snapshot = $store->get();
+        $this->assertSame(\OpenEMR\Modules\OmniSyn\Client\CircuitState::Open, $snapshot->state);
+        $this->assertSame(1_000 + self::COOLDOWN + 5, $snapshot->openedAt, 'the cooldown restarts at the failed probe');
+        $this->assertNull($snapshot->probeStartedAt);
+        $this->assertSame(3, $snapshot->consecutiveFailures);
+        $this->assertTrue($breaker->isOpen());
+
+        $clock->advance(self::COOLDOWN - 1);
+        $this->assertFalse($breaker->allowRequest(), 'still cooling down');
+        $clock->advance(1);
+        $this->assertTrue($breaker->allowRequest(), 'a new probe once the restarted cooldown ends');
+    }
+
+    #[Test]
     public function aSuccessResetsTheConsecutiveFailureCount(): void
     {
         $h = $this->harness();

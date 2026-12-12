@@ -124,6 +124,53 @@ final class IdempotencyTest extends TestCase
     }
 
     #[Test]
+    public function aWholeNumberTypedAsAFloatIsSentWithItsZeroFractionAndKeepsTheSameKeyOnRetry(): void
+    {
+        $h = new Harness($this);
+        $h->http->enqueue(FakeHttpClient::json(503, ['error' => 'down']), FakeHttpClient::json(200, Fixtures::claim()));
+        $body = [...Fixtures::validateBody(), 'gross_sgd' => 12.0];
+
+        $h->validate($body);
+        $h->validate($body);
+
+        $requests = $h->http->requests();
+        $this->assertCount(2, $requests);
+        foreach ($requests as $request) {
+            $this->assertStringContainsString('"gross_sgd":12.0', $request->body);
+            $this->assertStringNotContainsString('"gross_sgd":12,', $request->body);
+            $this->assertStringNotContainsString('"gross_sgd":12}', $request->body);
+        }
+        $keys = $this->keysSent($h);
+        $this->assertSame($keys[0], $keys[1]);
+    }
+
+    #[Test]
+    public function theCanonicalJsonKeepsAZeroFractionAndSortsKeys(): void
+    {
+        $factory = new \OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory();
+
+        $this->assertSame('{"a":2,"gross_sgd":12.0}', $factory->canonicalJson(['gross_sgd' => 12.0, 'a' => 2]));
+        $this->assertNotSame(
+            $factory->forValidate('ENC-aaaaaaaaaaaaaaaaaaaaaaaa', ['gross_sgd' => 12.0]),
+            $factory->forValidate('ENC-aaaaaaaaaaaaaaaaaaaaaaaa', ['gross_sgd' => 12.5]),
+        );
+    }
+
+    #[Test]
+    public function twelvePointZeroAndTwelvePointFiveGiveDifferentKeys(): void
+    {
+        $h = new Harness($this);
+        $h->http->setDefault(FakeHttpClient::json(200, Fixtures::claim()));
+        $h->validate([...Fixtures::validateBody(), 'gross_sgd' => 12.0]);
+        $h->validate([...Fixtures::validateBody(), 'gross_sgd' => 12.5]);
+
+        $keys = $this->keysSent($h);
+        $this->assertCount(2, $keys);
+        $this->assertNotSame($keys[0], $keys[1]);
+        $this->assertStringContainsString('"gross_sgd":12.5', $h->http->requests()[1]->body);
+    }
+
+    #[Test]
     public function aRetryAfterASkipReusesTheSameKey(): void
     {
         $h = new Harness($this);

@@ -211,6 +211,52 @@ describe('omnisyn-fee-sheet.js fail-open', () => {
         expect(form.requestSubmit).toHaveBeenCalledTimes(1);
     });
 
+    test.each([
+        ['a null JSON body', () => Promise.resolve({ ok: true, json: () => Promise.resolve(null) })],
+        ['a body whose html getter throws', () => Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve({ state: 'checked', get html() { throw new Error('boom'); } })
+        })],
+        ['unparseable JSON', () => Promise.resolve({ ok: true, json: () => Promise.reject(new SyntaxError('bad json')) })]
+    ])('a success handler that fails (%s) fails open and the next Save click is not swallowed', async (name, check) => {
+        await ready({ check });
+
+        const saveButton = button('bn_save');
+        const first = click(saveButton);
+        expect(first.defaultPrevented).toBe(true);
+        await flush();
+
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenLastCalledWith(saveButton);
+
+        // Busy was reset: the second click runs a fresh check instead of being ignored.
+        const second = click(saveButton);
+        expect(second.defaultPrevented).toBe(true);
+        await flush();
+
+        expect(actions().filter((a) => a === 'check')).toHaveLength(2);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(2);
+    });
+
+    test('a Save after a blocked check is not swallowed either: busy is reset on the blocking path', async () => {
+        let blocked = true;
+        await ready({
+            check: () => (blocked ? respond(checked({ blocks: true, html: '<div class="omnisyn-blocking-dialog"></div>' })) : respond(checked()))
+        });
+
+        click(button('bn_save'));
+        await flush();
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+
+        blocked = false;
+        click(button('bn_save'));
+        await flush();
+
+        expect(actions().filter((a) => a === 'check')).toHaveLength(2);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
     test('the not-checked text from the toolbar is inserted as text, never as markup', async () => {
         const hostile = '<img src=x onerror="window.__omnisynXss=1">';
         const toolbar = TOOLBAR_HTML.replace('data-msg-not-checked="' + NOT_CHECKED + '"', 'data-msg-not-checked="&lt;img src=x onerror=&quot;window.__omnisynXss=1&quot;&gt;"');
@@ -319,6 +365,34 @@ describe('omnisyn-fee-sheet.js blocking and confirmation', () => {
         confirm.checked = true;
         confirm.dispatchEvent(new Event('change', { bubbles: true }));
         click(next);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenCalledWith(saveButton);
+    });
+
+    test('an advisory panel with no items still lets the clerk tick confirm and Continue resubmits', async () => {
+        // The shape the server renders when OmniSyn reports ADVISORY with an empty advisories list.
+        const html = '<div class="omnisyn-confirm-block">'
+            + '<div class="omnisyn-advisory">OmniSyn reported an advisory for this claim.</div>'
+            + '<label class="omnisyn-confirm-label"><input type="checkbox" class="omnisyn-confirm"> I have reviewed this advisory</label>'
+            + '<button type="button" class="omnisyn-continue" disabled>Continue</button></div>';
+        await ready({ check: () => respond(checked({ needs_confirm: true, html })) });
+
+        const saveButton = button('bn_save_close');
+        const event = click(saveButton);
+        expect(event.defaultPrevented).toBe(true);
+        await flush();
+
+        const confirm = status().querySelector('.omnisyn-confirm');
+        const next = status().querySelector('.omnisyn-continue');
+        expect(status().textContent).toContain('OmniSyn reported an advisory for this claim.');
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(next.disabled).toBe(true);
+
+        confirm.checked = true;
+        confirm.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(next.disabled).toBe(false);
+        click(next);
+
         expect(form.requestSubmit).toHaveBeenCalledTimes(1);
         expect(form.requestSubmit).toHaveBeenCalledWith(saveButton);
     });

@@ -48,7 +48,7 @@ final readonly class SettingsValidator
 
         $numbers = [];
         foreach ([
-            SettingsRepository::KEY_TIMEOUT_MS => [100, 60000],
+            SettingsRepository::KEY_TIMEOUT_MS => [100, 5000],
             SettingsRepository::KEY_FAILURES => [1, 100],
             SettingsRepository::KEY_COOLDOWN => [1, 86400],
             SettingsRepository::KEY_BACKOFF_CAP => [60, 86400],
@@ -62,12 +62,12 @@ final readonly class SettingsValidator
         }
 
         $codeTypes = trim($request->request->getString('tosp_code_types'));
-        if ($codeTypes !== '' && preg_match('/^[A-Za-z0-9_, ]+$/', $codeTypes) !== 1) {
+        if ($codeTypes !== '' && preg_match('/^[A-Za-z0-9_, ]+$/D', $codeTypes) !== 1) {
             $errors[] = self::ERR_CODE_TYPES;
         }
 
         $field = trim($request->request->getString('residency_field_id'));
-        if ($field !== '' && preg_match('/^[A-Za-z0-9_]+$/', $field) !== 1) {
+        if ($field !== '' && preg_match('/^[A-Za-z0-9_]+$/D', $field) !== 1) {
             $errors[] = self::ERR_FIELD;
         }
 
@@ -169,7 +169,7 @@ final readonly class SettingsValidator
         }
         $pid = trim($parts[0]);
         $token = trim($parts[1]);
-        if (preg_match('/^\d+$/', $pid) !== 1 || preg_match('/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/', $token) !== 1) {
+        if (preg_match('/^\d+$/D', $pid) !== 1 || preg_match('/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D', $token) !== 1) {
             return null;
         }
         return [$pid, $token];

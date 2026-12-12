@@ -223,6 +223,70 @@ final class OutboxBehaviourTest extends TestCase
     }
 
     #[Test]
+    public function theRunnerAsksTheClientForExactlyOneRowWhenTheFirstIsHeldAndLeavesTheRestUntouched(): void
+    {
+        $client = new class implements \OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface {
+            public int $eventCalls = 0;
+
+            public \OpenEMR\Modules\OmniSyn\Client\Dto\EventResult|Skipped $answer;
+
+            public function __construct()
+            {
+                $this->answer = new Skipped(SkipReason::CircuitOpen);
+            }
+
+            public function ping(ActingUser $user): \OpenEMR\Modules\OmniSyn\Client\Dto\PingResult|Skipped
+            {
+                throw new \LogicException('unexpected');
+            }
+
+            public function putPatient(ActingUser $user, string $patientToken, array $body): \OpenEMR\Modules\OmniSyn\Client\Dto\PatientPutResult|Skipped
+            {
+                throw new \LogicException('unexpected');
+            }
+
+            public function validate(ActingUser $user, array $body): \OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome
+            {
+                throw new \LogicException('unexpected');
+            }
+
+            public function getClaim(ActingUser $user, string $claimRef): \OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult|Skipped
+            {
+                throw new \LogicException('unexpected');
+            }
+
+            public function getTasks(ActingUser $user, string $claimRef): \OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult|Skipped
+            {
+                throw new \LogicException('unexpected');
+            }
+
+            public function postSkippedEvent(ActingUser $user, array $body, string $idempotencyKey): \OpenEMR\Modules\OmniSyn\Client\Dto\EventResult|Skipped
+            {
+                $this->eventCalls++;
+                return $this->answer;
+            }
+        };
+        $repo = new InMemoryOutboxRepository();
+        $outbox = new SkippedEventOutbox($repo, $client, new IdempotencyKeyFactory(), $this->h->clock, 900);
+        $now = $this->h->clock->now();
+        foreach (['ENC-aaaaaaaaaaaaaaaaaaaaaaaa', 'ENC-bbbbbbbbbbbbbbbbbbbbbbbb', 'ENC-cccccccccccccccccccccccc'] as $ref) {
+            $repo->enqueue(
+                new \OpenEMR\Modules\OmniSyn\Outbox\OutboxEvent($ref, SkipReason::Timeout, '2026-11-27T09:30:00.000Z', 'oe-skip:' . $ref, '42', ActingRole::ClinicClerk, Wire::FACILITY_TOKEN),
+                $now,
+            );
+        }
+
+        $runner = new OutboxRunner(true, $repo, $outbox, $this->h->clock, 20);
+
+        $this->assertSame(0, $runner->run());
+        $this->assertSame(1, $client->eventCalls, 'the batch stops at the first held row');
+        foreach ($repo->rows as $row) {
+            $this->assertFalse($row['recorded']);
+            $this->assertSame(0, $row['attempts'], 'a held row is not counted as a failed attempt');
+        }
+    }
+
+    #[Test]
     public function theRunnerDoesNothingWhenTheKillSwitchIsOff(): void
     {
         $this->h->http->setDefault(self::serverError());

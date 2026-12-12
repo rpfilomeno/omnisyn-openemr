@@ -16,7 +16,7 @@ namespace OpenEMR\Modules\OmniSyn\Mapping;
 
 final readonly class PatientTokenFactory
 {
-    private const OVERRIDE_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/';
+    private const OVERRIDE_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
 
     /**
      * @param array<int, string> $overrides pid => token

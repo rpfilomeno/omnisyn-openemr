@@ -37,8 +37,8 @@ use Psr\Http\Message\StreamFactoryInterface;
 final readonly class OmniSynClient implements OmniSynClientInterface
 {
     private const PREFIX = '/integration/v1/';
-    private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/';
-    private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
+    private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
+    private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 
     public function __construct(
         private ClientInterface $http,

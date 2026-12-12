@@ -65,12 +65,18 @@
                     {% endif %}
                 </div>
             {% endfor %}
-            {% if needsConfirm %}
-                <label class="omnisyn-confirm-label">
-                    <input type="checkbox" class="omnisyn-confirm"> {{ 'I have reviewed this advisory'|xlt }}
-                </label>
-                <button type="button" class="btn btn-primary omnisyn-continue" disabled>{{ 'Continue'|xlt }}</button>
+        </div>
+    {% endif %}
+
+    {% if needsConfirm %}
+        <div class="omnisyn-confirm-block alert alert-warning">
+            {% if result.advisories is empty %}
+                <div class="omnisyn-advisory">{{ 'OmniSyn reported an advisory for this claim.'|xlt }}</div>
             {% endif %}
+            <label class="omnisyn-confirm-label">
+                <input type="checkbox" class="omnisyn-confirm"> {{ 'I have reviewed this advisory'|xlt }}
+            </label>
+            <button type="button" class="btn btn-primary omnisyn-continue" disabled>{{ 'Continue'|xlt }}</button>
         </div>
     {% endif %}
 
