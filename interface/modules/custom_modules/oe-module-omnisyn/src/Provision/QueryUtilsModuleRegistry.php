@@ -50,12 +50,14 @@ final readonly class QueryUtilsModuleRegistry implements ModuleRegistry
     }
 
     /**
-     * Adds whichever of the two rows is missing, in one transaction. Writes nothing when both exist.
+     * Adds whichever of the two rows is missing, in one transaction. Writes nothing when both exist. The registry is
+     * only called at the top level of a provisioning run, never inside another transaction, so a plain transaction is
+     * enough (and it exists in released images that predate the nesting-safe variant).
      */
     public function register(): void
     {
         $name = InfoTxt::read($this->moduleRoot . '/info.txt')->name ?? $this->directory;
-        QueryUtils::inOuterTransaction(function () use ($name): void {
+        QueryUtils::inTransaction(function () use ($name): void {
             if (!$this->modulesRowExists()) {
                 $this->insertModulesRow($name);
             }

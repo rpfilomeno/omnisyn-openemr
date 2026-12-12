@@ -60,13 +60,24 @@ Demo seed (`OMNISYN_SEED_DEMO=1`): adds the codes `1B 2B 2C 3A 3B 4A 5A 5B MSP` 
 
 ## Deploying with Docker
 
-`docker/compose.provision.example.yml` is a compose override with a one-shot sidecar, `omnisyn-provision`. It uses the same image and volumes as the `openemr` service, waits until `openemr` is healthy (so OpenEMR's own auto-configure has finished), runs `bin/provision.php` as the `apache` user, and exits. A failing sidecar does not stop `openemr`, and `restart: on-failure:3` limits a persistent failure to three retries.
+**Primary way: one self-contained file.** `docker/docker-compose.yml` brings up a complete demo stack with no second file: MariaDB, the stock OpenEMR image (the one `docker/production/docker-compose.yml` pins) with this module directory bind-mounted read-only into it, and the one-shot `omnisyn-provision` service. It is a proof-of-concept stack with the production example's default passwords (change `MYSQL_ROOT_PASS`, `MYSQL_PASS` and `OE_PASS` before real use; synthetic data only). Ports default to 8080 and 8443 (`HTTP_PORT`, `HTTPS_PORT`). The pinned image was checked against the core APIs this module calls and has all of them; it lacks only `QueryUtils::inOuterTransaction`, which the module does not use.
+
+```bash
+export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # set these in your shell: <set in your shell>
+cd interface/modules/custom_modules/oe-module-omnisyn/docker
+docker compose -p omnisyn up --detach
+docker compose -p omnisyn wait omnisyn-provision   # only when a script must know it finished
+```
+
+**Add to an existing stack.** If you already run OpenEMR with compose, use the override `docker/compose.provision.example.yml` instead. It adds only the one-shot sidecar, `omnisyn-provision`. It uses the same image and volumes as your `openemr` service, waits until `openemr` is healthy (so OpenEMR's own auto-configure has finished), runs `bin/provision.php` as the `apache` user, and exits. A failing sidecar does not stop `openemr`, and `restart: on-failure:3` limits a persistent failure to three retries.
 
 ```bash
 export OPENEMR_IMAGE=<the image your openemr service uses>
 export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # set these in your shell: <set in your shell>
 docker compose -f docker-compose.yml -f interface/modules/custom_modules/oe-module-omnisyn/docker/compose.provision.example.yml up --detach
 ```
+
+(That override command is for the existing-stack case; the single file needs no `-f`.)
 
 Do not add `--wait` to this command: compose reports an error ("container omnisyn-provision exited (0)") once the one-shot sidecar has finished, even though provisioning succeeded. `openemr` has its own healthcheck, so `docker compose up --detach --wait mysql openemr` still works for the main services. When a script must know the sidecar finished, run `docker compose wait omnisyn-provision` (it returns the sidecar's exit code) or read `docker compose logs omnisyn-provision` and its exit code.
 
