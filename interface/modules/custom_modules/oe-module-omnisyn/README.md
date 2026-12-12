@@ -72,6 +72,8 @@ Before each delivery the acting user's role is resolved again. A user who is no 
 
 ## Manual browser run (fee sheet)
 
+Last driven on 2026-12-12 with Chrome (Selenium) against the demo API and synthetic data: the toolbar check showed CLEARED ("OmniSyn: OK"), ADVISORY (banner, confirm box, corrections) and BLOCKED (dialog with ERR-14; Save kept the page and added no billing rows). With an unreachable server Save completed, the "not checked" badge showed and two CHECK_SKIPPED events were queued, then delivered after the API returned. Not driven: the Continue button after an advisory, the badge after a reload, and REFERRED/UNPRICED in the UI.
+
 1. Enable the module and configure it against a demo OmniSyn instance with a synthetic patient whose residency is set.
 2. Open the fee sheet: the button and status area are present; open any other page: they are not.
 3. Press Save with a BLOCKED answer: the page stays, the dialog shows, and `SELECT COUNT(*) FROM billing WHERE encounter = ?` is unchanged.
