@@ -1,0 +1,126 @@
+# OmniSyn demo stack: MariaDB + OpenEMR + a one-shot setup service, all in this one file.
+#
+# THIS IS A DEMO / PROOF-OF-CONCEPT STACK. It uses the default passwords of OpenEMR's production example
+# (database root "root", OpenEMR login admin / pass). Change them (MYSQL_ROOT_PASS, MYSQL_PASS, OE_PASS) before
+# the stack holds anything but synthetic data, and never connect it to real patient data.
+#
+# How to run (from the directory that holds this file, or pass -f with its path):
+#   export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY    # values: set them in your shell
+#   docker compose -p omnisyn up --detach
+#   docker compose -p omnisyn wait omnisyn-provision                           # only if a script must know it finished
+# Instead of exporting, keep the values in an env file OUTSIDE the repository and add: --env-file /path/to/file
+# Do NOT use "up --detach --wait": compose reports an error when the one-shot service finishes (exit 0). To wait for
+# the main services only, use: docker compose -p omnisyn up --detach --wait mysql openemr
+# Optional variables: OMNISYN_ROLE_MAP, OMNISYN_TOSP_CODE_TYPE, OMNISYN_RESIDENCY_FIELD, OMNISYN_RESIDENCY_MAP,
+# OMNISYN_PATIENT_TOKEN_OVERRIDES, OMNISYN_KILL_SWITCH, OMNISYN_SEED_DEMO (see the module README). HTTP_PORT and
+# HTTPS_PORT change the published ports (defaults 8080 and 8443).
+#
+# What the services do:
+#   mysql              MariaDB for OpenEMR.
+#   openemr            The stock OpenEMR image; it installs itself on the first start. The module directory
+#                      (the parent of this docker/ directory) is bind-mounted read-only into it, so the image
+#                      contains the module without being rebuilt.
+#   omnisyn-provision  Runs once per "up", after openemr is healthy, as the apache user: registers, installs and
+#                      enables the module, stores the OMNISYN_* settings (the key encrypted), adds the residency
+#                      field and, with OMNISYN_SEED_DEMO=1, synthetic demo data. Safe to repeat. If it fails,
+#                      OpenEMR keeps running. It bypasses the image entrypoint, so it was verified only with the
+#                      default uid 1000.
+#
+# OMNISYN_* values are passed by bare name only: compose copies them from your shell or env file. Never write a
+# value into this file. A value passed this way is visible through "docker inspect" and /proc in the service.
+#
+# The image below is the one docker/production/docker-compose.yml pins. It lacks QueryUtils::inOuterTransaction, which
+# this module does not use, and ships every other core API the module calls (checked against the image).
+x-openemr-image: &openemr-image openemr/openemr:latest@sha256:31384b818bb4afec3abd6a2cbcf8531104e7f11f190f9ffcb3832f1f43246001
+
+services:
+  mysql:
+    restart: always
+    image: mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+    command: ['mariadbd', '--character-set-server=utf8mb4']
+    volumes:
+      - databasevolume:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASS:-root}
+      # Auto-run mariadb-upgrade when the container starts against a data directory left by an older MariaDB version.
+      MARIADB_AUTO_UPGRADE: '1'
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/bin/healthcheck.sh
+        - --su-mysql
+        - --connect
+        - --innodb_initialized
+      start_period: 1m
+      start_interval: 10s
+      interval: 1m
+      timeout: 5s
+      retries: 3
+
+  openemr:
+    restart: always
+    image: *openemr-image
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - logvolume01:/var/log
+      - sitevolume:/var/www/localhost/htdocs/openemr/sites
+      # The module directory, read-only. This file lives in its docker/ subdirectory, so the module root is "..".
+      - ../:/var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn:ro
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_ROOT_PASS: ${MYSQL_ROOT_PASS:-root}
+      MYSQL_USER: openemr
+      MYSQL_PASS: ${MYSQL_PASS:-openemr}
+      OE_USER: admin
+      OE_PASS: ${OE_PASS:-pass}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - /usr/bin/curl
+        - --fail
+        - --insecure
+        - --location
+        - --show-error
+        - --silent
+        - https://localhost/meta/health/readyz
+      start_period: 3m
+      start_interval: 10s
+      interval: 1m
+      timeout: 5s
+      retries: 3
+
+  omnisyn-provision:
+    image: *openemr-image
+    volumes_from:
+      - openemr
+    depends_on:
+      openemr:
+        condition: service_healthy
+    restart: on-failure:3
+    entrypoint: []
+    command:
+      - su-exec
+      - apache
+      - php
+      - /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn/bin/provision.php
+    environment:
+      - OMNISYN_BASE_URL
+      - OMNISYN_INTEGRATION_ID
+      - OMNISYN_INTEGRATION_KEY
+      - OMNISYN_ROLE_MAP
+      - OMNISYN_TOSP_CODE_TYPE
+      - OMNISYN_RESIDENCY_FIELD
+      - OMNISYN_RESIDENCY_MAP
+      - OMNISYN_PATIENT_TOKEN_OVERRIDES
+      - OMNISYN_KILL_SWITCH
+      - OMNISYN_SEED_DEMO
+
+volumes:
+  logvolume01: {}
+  sitevolume: {}
+  databasevolume: {}

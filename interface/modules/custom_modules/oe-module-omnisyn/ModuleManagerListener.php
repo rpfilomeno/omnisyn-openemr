@@ -12,14 +12,19 @@
 
 declare(strict_types=1);
 
-use OpenEMR\Common\Database\QueryUtils;
+use OpenEMR\BC\ServiceContainer;
+use OpenEMR\Common\Crypto\CryptoGenException;
 use OpenEMR\Core\AbstractModuleActionListener;
+use OpenEMR\Modules\OmniSyn\BackgroundServiceSwitch;
+use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
+use OpenEMR\Modules\OmniSyn\ServiceFactory;
 
 class ModuleManagerListener extends AbstractModuleActionListener
 {
-    private const SERVICE_NAME = 'OmniSynOutbox';
-
-    public function __construct()
+    /**
+     * @param Provisioner|null $provisioner replaced in tests; the default is built from the live site on enable
+     */
+    public function __construct(private readonly ?Provisioner $provisioner = null)
     {
         parent::__construct();
     }
@@ -49,13 +54,27 @@ class ModuleManagerListener extends AbstractModuleActionListener
 
     private function setService(int $active, string $currentActionStatus): string
     {
-        QueryUtils::sqlStatementThrowException(
-            <<<'SQL'
-            UPDATE background_services SET active = ?
-            WHERE name = ?
-            SQL,
-            [$active, self::SERVICE_NAME]
-        );
+        (new BackgroundServiceSwitch())->set($active === 1);
+        if ($active === 1) {
+            $this->provisionSettings();
+        }
         return $currentActionStatus;
+    }
+
+    /**
+     * Applies the settings and layout steps when the provisioning variables are visible to the web process, which is
+     * rare. It never changes the status of the enable action and never throws.
+     */
+    private function provisionSettings(): void
+    {
+        try {
+            ($this->provisioner ?? (new ServiceFactory())->provisioner())->runSettings();
+        } catch (CryptoGenException | \RuntimeException | \Random\RandomException $e) {
+            // Sanctioned catch-log-continue: specific types only, the enable action itself already succeeded, and the
+            // exception object is left out of the record because a trace can carry a secret as an argument.
+            ServiceContainer::getLogger()->warning('OmniSyn settings provisioning could not run on enable', [
+                'failure_class' => $e::class,
+            ]);
+        }
     }
 }

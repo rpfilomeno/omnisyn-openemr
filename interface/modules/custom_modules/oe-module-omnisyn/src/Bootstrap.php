@@ -17,11 +17,14 @@ namespace OpenEMR\Modules\OmniSyn;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\Core\ScriptFilterEvent;
 use OpenEMR\Events\Core\StyleFilterEvent;
+use OpenEMR\Menu\MenuEvent;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 final readonly class Bootstrap
 {
     public const MODULE_DIRECTORY = 'oe-module-omnisyn';
+    private const MODULES_MENU_ID = 'modimg';
+    private const MENU_ENTRY_ID = 'omnisyn_settings';
     private const FEE_SHEET_SUFFIX = '/forms/fee_sheet/new.php';
 
     public function __construct(
@@ -38,6 +41,8 @@ final readonly class Bootstrap
      */
     public function subscribeToEvents(): void
     {
+        // The menu link is registered even while the check is off: an admin needs it to turn the check on.
+        $this->dispatcher->addListener(MenuEvent::MENU_UPDATE, $this->addMenuItem(...));
         if (!$this->enabled) {
             return;
         }
@@ -63,6 +68,33 @@ final readonly class Bootstrap
         $styles = $event->getStyles();
         $styles[] = $this->publicPath() . 'css/omnisyn.css' . $this->cacheBuster();
         $event->setStyles($styles);
+    }
+
+    /**
+     * Adds the settings link under the Modules menu. The same admin / manage_modules check guards the page itself.
+     */
+    public function addMenuItem(MenuEvent $event): MenuEvent
+    {
+        $menu = $event->getMenu();
+        foreach ($menu as $item) {
+            if (!$item instanceof \stdClass || ($item->menu_id ?? null) !== self::MODULES_MENU_ID) {
+                continue;
+            }
+            $entry = new \stdClass();
+            $entry->requirement = 0;
+            $entry->target = 'mod';
+            $entry->menu_id = self::MENU_ENTRY_ID;
+            $entry->label = xlt('OmniSyn Settings');
+            $entry->url = '/interface/modules/custom_modules/' . self::MODULE_DIRECTORY . '/public/settings.php';
+            $entry->children = [];
+            $entry->acl_req = ['admin', 'manage_modules'];
+            $entry->global_req = [];
+            $children = $item->children ?? [];
+            $item->children = is_array($children) ? [...$children, $entry] : [$entry];
+            break;
+        }
+        $event->setMenu($menu);
+        return $event;
     }
 
     private function isFeeSheet(mixed $scriptName): bool
