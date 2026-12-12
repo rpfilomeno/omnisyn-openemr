@@ -94,14 +94,96 @@ final class ModuleStaticChecksTest extends TestCase
         foreach ($this->phpFiles() as $file) {
             foreach (self::tokens($file) as [$id, $text]) {
                 if ($id === T_VARIABLE) {
-                    $this->assertNotContains($text, ['$_GET', '$_POST', '$_REQUEST', '$_COOKIE', '$_ENV', '$GLOBALS'], $file . ' reads ' . $text);
+                    // $_GET is allowed only in bin/provision.php (the CLI site selector), see the allow-list test.
+                    $this->assertNotContains($text, ['$_POST', '$_REQUEST', '$_COOKIE', '$_ENV', '$GLOBALS'], $file . ' reads ' . $text);
+                    if ($file !== self::moduleDir() . '/bin/provision.php') {
+                        $this->assertNotSame('$_GET', $text, $file . ' reads $_GET outside bin/provision.php');
+                    }
                 }
                 if ($id === T_STRING) {
                     $this->assertNotSame('filter_input', $text, $file);
-                    $this->assertNotSame('getenv', $text, $file . ' reads the environment at runtime');
+                    if ($file !== self::moduleDir() . '/src/Provision/ProcessEnvReader.php') {
+                        $this->assertNotSame('getenv', $text, $file . ' reads the environment outside ProcessEnvReader');
+                    }
+                    $this->assertNotSame('putenv', $text, $file . ' writes the environment');
                 }
             }
         }
+    }
+
+    /**
+     * Plan 15 / R1: the provisioning feature needs getenv, the OMNISYN_ literals and one $_GET write exactly once.
+     * The allow-list is asserted as an exact set, so a new reader in any other file fails here.
+     */
+    #[Test]
+    public function theEnvironmentSeamsAreExactlyTheThreeAllowListedFiles(): void
+    {
+        $getenv = [];
+        $get = [];
+        $prefix = [];
+        foreach ($this->phpFiles() as $file) {
+            $relative = substr($file, strlen(self::moduleDir()) + 1);
+            foreach (self::tokens($file) as [$id, $text]) {
+                if ($id === T_STRING && $text === 'getenv') {
+                    $getenv[$relative] = true;
+                }
+                if ($id === T_VARIABLE && $text === '$_GET') {
+                    $get[$relative] = true;
+                }
+            }
+            if (str_contains((string) file_get_contents($file), 'OMNISYN_')) {
+                $prefix[$relative] = true;
+            }
+        }
+        $this->assertSame(['src/Provision/ProcessEnvReader.php'], array_keys($getenv), 'getenv only in ProcessEnvReader');
+        $this->assertSame(['bin/provision.php'], array_keys($get), '$_GET only in bin/provision.php');
+        $this->assertSame(['src/Provision/EnvVar.php'], array_keys($prefix), 'OMNISYN_ only in EnvVar');
+    }
+
+    #[Test]
+    public function bootstrapAndTheRuntimeSettingsFactoryNeverReferenceTheEnvReader(): void
+    {
+        $bootstrap = (string) file_get_contents(self::moduleDir() . '/src/Bootstrap.php');
+        foreach (['EnvReader', 'EnvVar', 'ProcessEnvReader'] as $name) {
+            $this->assertStringNotContainsString($name, $bootstrap, 'Bootstrap must not touch the environment');
+        }
+        $factory = (string) file_get_contents(self::moduleDir() . '/src/ServiceFactory.php');
+        $lines = explode("\n", $factory);
+        $start = null;
+        foreach ($lines as $i => $line) {
+            if (preg_match('/function\s+settings\s*\(/', $line) === 1) {
+                $start = $i;
+                break;
+            }
+        }
+        $this->assertNotNull($start, 'ServiceFactory::settings() not found');
+        $body = [];
+        $depth = 0;
+        $opened = false;
+        for ($i = $start; $i < count($lines); $i++) {
+            $body[] = $lines[$i];
+            $depth += substr_count($lines[$i], '{') - substr_count($lines[$i], '}');
+            $opened = $opened || str_contains($lines[$i], '{');
+            if ($opened && $depth <= 0) {
+                break;
+            }
+        }
+        $text = implode("\n", $body);
+        foreach (['EnvReader', 'EnvVar', 'ProcessEnvReader', 'provisioner'] as $name) {
+            $this->assertStringNotContainsString($name, $text, 'ServiceFactory::settings() must not touch the environment');
+        }
+    }
+
+    /**
+     * Plan 21: the core menu definition is not edited; the link comes from a MenuEvent listener.
+     */
+    #[Test]
+    public function theCoreStandardMenuIsByteIdenticalToMaster(): void
+    {
+        $path = dirname(__DIR__, 5) . '/interface/main/tabs/menu/menus/standard.json';
+        $content = (string) file_get_contents($path);
+        $blobHash = sha1('blob ' . strlen($content) . "\0" . $content);
+        $this->assertSame('b6d12ab55dd5e62d71c7fc705fbdcaba2b92fd76', $blobHash);
     }
 
     #[Test]
@@ -133,7 +215,9 @@ final class ModuleStaticChecksTest extends TestCase
             foreach (self::files($extension) as $file) {
                 $content = (string) file_get_contents($file);
                 $this->assertStringNotContainsString('decided_by', $content, $file);
-                $this->assertStringNotContainsString('OMNISYN_', $content, $file . ': env var names belong in README and the integration test only');
+                if ($file !== self::moduleDir() . '/src/Provision/EnvVar.php') {
+                    $this->assertStringNotContainsString('OMNISYN_', $content, $file . ': env var names belong in EnvVar, the README and the integration test only');
+                }
                 $checked++;
             }
         }
@@ -169,6 +253,50 @@ final class ModuleStaticChecksTest extends TestCase
             }
         }
         $this->assertGreaterThan(5, $scanned);
+    }
+
+    /**
+     * Plan 2.1 C and criterion 31: the example sidecar passes the OMNISYN_ variables by bare name only.
+     */
+    #[Test]
+    public function theExampleComposeSidecarPassesTheEnvironmentByBareNameOnly(): void
+    {
+        $path = self::moduleDir() . '/docker/compose.provision.example.yml';
+        $this->assertFileExists($path);
+        $this->assertStringNotContainsString('=', implode('', array_filter(
+            explode("\n", (string) file_get_contents($path)),
+            static fn (string $line): bool => preg_match('/^\s*-\s*OMNISYN_/', $line) === 1
+        )), 'a variable is passed with a value');
+        $parsed = \Symfony\Component\Yaml\Yaml::parseFile($path);
+        $this->assertIsArray($parsed);
+        $services = $parsed['services'] ?? null;
+        $this->assertIsArray($services);
+        $sidecar = $services['omnisyn-provision'] ?? null;
+        $this->assertIsArray($sidecar);
+        $environment = $sidecar['environment'] ?? null;
+        $this->assertIsArray($environment);
+        $names = [];
+        foreach ($environment as $key => $value) {
+            if (is_int($key)) {
+                $this->assertIsString($value);
+                $names[] = $value;
+                continue;
+            }
+            $this->assertNull($value, $key . ' carries a value');
+            $names[] = $key;
+        }
+        $this->assertNotSame([], $names);
+        foreach ($names as $name) {
+            $this->assertMatchesRegularExpression('/^OMNISYN_[A-Z_]+$/D', $name, 'only bare OMNISYN_ names, no value');
+        }
+        $this->assertSame(['openemr'], $sidecar['volumes_from'] ?? null);
+        $this->assertMatchesRegularExpression('/^on-failure(:\d+)?$/D', is_string($sidecar['restart'] ?? null) ? $sidecar['restart'] : '', 'restart on failure, optionally capped');
+        $this->assertSame([], $sidecar['entrypoint'] ?? null);
+        $dependsOn = $sidecar['depends_on'] ?? null;
+        $this->assertIsArray($dependsOn);
+        $openemr = $dependsOn['openemr'] ?? null;
+        $this->assertIsArray($openemr);
+        $this->assertSame('service_healthy', $openemr['condition'] ?? null);
     }
 
     #[Test]
