@@ -172,8 +172,8 @@ describe('omnisyn-fee-sheet.js fail-open', () => {
 
     test.each([
         ['network failure', () => Promise.reject(new Error('offline'))],
-        ['HTTP error', () => respond({ state: 'disabled' }, false)],
-        ['wrong state', () => respond({ state: 'setup', html: '<p>x</p>' })],
+        ['HTTP error', () => respond({ state: 'bogus' }, false)],
+        ['wrong state', () => respond({ state: 'bogus', html: '<p>x</p>' })],
         ['missing html', () => respond({ state: 'init' })]
     ])('Save proceeds with the not-checked badge when init failed (%s)', async (name, init) => {
         await ready({ init });
@@ -1010,5 +1010,157 @@ describe('omnisyn-fee-sheet.js check timeout', () => {
         const timer = window.setTimeout.mock.calls.find((call) => call[1] === 19000);
         timer[0]();
         expect(checkCall[1].signal.aborted).toBe(true);
+    });
+});
+
+// An answer with an explicit HTTP status; `ok` follows the 2xx range as fetch does.
+function respondStatus(body, statusCode) {
+    return Promise.resolve({ ok: statusCode >= 200 && statusCode < 300, status: statusCode, json: () => Promise.resolve(body) });
+}
+
+function respondBadJson(statusCode) {
+    return Promise.resolve({
+        ok: statusCode >= 200 && statusCode < 300,
+        status: statusCode,
+        json: () => Promise.reject(new SyntaxError('Unexpected token'))
+    });
+}
+
+describe('omnisyn-fee-sheet.js init: inactive states stay silent', () => {
+    const INACTIVE_STATES = ['setup', 'disabled', 'forbidden', 'unavailable'];
+    const SILENT_STATUSES = [200, 403, 404];
+
+    const silentCases = [];
+    INACTIVE_STATES.forEach((state) => {
+        SILENT_STATUSES.forEach((statusCode) => silentCases.push([state, statusCode]));
+    });
+
+    test.each(silentCases)('state %s with HTTP %i: no badge, no toolbar, Save untouched', async (state, statusCode) => {
+        await ready({ init: () => respondStatus({ state }, statusCode) });
+
+        expect(document.getElementById('omnisyn-toolbar')).toBeNull();
+        const event = click(button('bn_save'));
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(status()).toBeNull();
+        expect(document.querySelector('.omnisyn-badge')).toBeNull();
+        expect(document.body.textContent).not.toContain(NOT_CHECKED);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(actions()).toEqual(['init']);
+        expect(window.sessionStorage.length).toBe(0);
+        await flush();
+        expect(submitEvents).toBe(1);
+    });
+
+    test.each(['bn_save', 'bn_save_close', 'bn_save_stay'])('an inactive answer leaves %s untouched and makes no check call', async (name) => {
+        await ready({ init: () => respondStatus({ state: 'setup' }, 200) });
+
+        const event = click(button(name));
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(actions()).toEqual(['init']);
+        expect(status()).toBeNull();
+        await flush();
+        expect(submitEvents).toBe(1);
+    });
+
+    test('inactive stays in force for a second Save', async () => {
+        await ready({ init: () => respondStatus({ state: 'forbidden' }, 403) });
+
+        click(button('bn_save'));
+        const second = click(button('bn_save_close'));
+
+        expect(second.defaultPrevented).toBe(false);
+        expect(status()).toBeNull();
+        expect(actions()).toEqual(['init']);
+    });
+
+    test('a Save pressed before init answers shows the badge; once init says inactive later Saves are silent', async () => {
+        let answer;
+        global.fetch = jest.fn(() => new Promise((resolve) => {
+            answer = resolve;
+        }));
+        loadScript();
+
+        const early = click(button('bn_save'));
+        expect(early.defaultPrevented).toBe(false);
+        expect(status().textContent).toContain(NOT_CHECKED);
+
+        answer({ ok: true, status: 200, json: () => Promise.resolve({ state: 'forbidden' }) });
+        await flush();
+
+        const late = click(button('bn_save'));
+        expect(late.defaultPrevented).toBe(false);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(actions()).toEqual(['init']);
+    });
+});
+
+describe('omnisyn-fee-sheet.js init: real failures leave Save showing not checked', () => {
+    const failureCases = [];
+    ['setup', 'disabled', 'forbidden', 'unavailable'].forEach((state) => {
+        [500, 502, 503].forEach((statusCode) => failureCases.push([state, statusCode]));
+    });
+    // A 4xx other than 403 and 404 is not a recognised refusal either.
+    failureCases.push(['forbidden', 400], ['setup', 401], ['disabled', 429]);
+    // The toolbar answer is only trusted on success.
+    failureCases.push(['init', 403], ['init', 404], ['init', 500]);
+
+    test.each(failureCases)('state %s with HTTP %i is a real failure: Save proceeds with the not-checked badge', async (state, statusCode) => {
+        await ready({ init: () => respondStatus({ state, html: TOOLBAR_HTML }, statusCode) });
+
+        expect(document.getElementById('omnisyn-toolbar')).toBeNull();
+        const event = click(button('bn_save'));
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(status()).not.toBeNull();
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(actions()).toEqual(['init']);
+        await flush();
+        expect(submitEvents).toBe(1);
+    });
+
+    const otherAnswers = [
+        ['a network error', () => Promise.reject(new TypeError('Failed to fetch'))],
+        ['an aborted request', () => Promise.reject(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' }))],
+        ['a malformed body on 200', () => respondBadJson(200)],
+        ['a malformed body on 500', () => respondBadJson(500)],
+        ['a malformed body on 403', () => respondBadJson(403)],
+        ['an empty-object body', () => respondStatus({}, 200)],
+        ['a null body', () => respondStatus(null, 200)],
+        ['a string body', () => respondStatus('forbidden', 200)],
+        ['a numeric state', () => respondStatus({ state: 403 }, 200)],
+        ['an unknown state', () => respondStatus({ state: 'mystery' }, 200)],
+        ['the residency state', () => respondStatus({ state: 'residency' }, 200)],
+        ['a checked state on init', () => respondStatus({ state: 'checked', html: '<p>x</p>' }, 200)],
+        ['an init state without html', () => respondStatus({ state: 'init' }, 200)],
+        ['an init state with non-string html', () => respondStatus({ state: 'init', html: 5 }, 200)]
+    ];
+
+    test.each(otherAnswers)('%s leaves Save showing not checked', async (name, init) => {
+        await ready({ init });
+
+        expect(document.getElementById('omnisyn-toolbar')).toBeNull();
+        const event = click(button('bn_save'));
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(status()).not.toBeNull();
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(actions()).toEqual(['init']);
+        await flush();
+        expect(submitEvents).toBe(1);
+    });
+
+    test('a successful init still intercepts Save and runs a check (contrast with the inactive states)', async () => {
+        await ready({ init: () => respondStatus({ state: 'init', html: TOOLBAR_HTML }, 200) });
+
+        expect(document.getElementById('omnisyn-toolbar')).not.toBeNull();
+        const event = click(button('bn_save'));
+
+        expect(event.defaultPrevented).toBe(true);
+        await flush();
+        expect(actions()).toEqual(['init', 'check']);
     });
 });

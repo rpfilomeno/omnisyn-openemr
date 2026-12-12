@@ -33,7 +33,8 @@ final readonly class Bootstrap
     /**
      * With the kill switch off no listener is registered: no script, no style, no button.
      * The enabled flag is read once by the composition root, so this class needs no database.
-     * Who may use the check is enforced by the server endpoints, not by the script hook.
+     * The script is registered for every user while the module is on. Who may use the check is
+     * enforced by the server endpoints, and the script stays silent for a user the endpoint refuses.
      */
     public function subscribeToEvents(): void
     {

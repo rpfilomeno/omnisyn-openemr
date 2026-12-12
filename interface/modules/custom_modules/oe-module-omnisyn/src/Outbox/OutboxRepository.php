@@ -17,10 +17,17 @@ namespace OpenEMR\Modules\OmniSyn\Outbox;
 use OpenEMR\Common\Database\QueryUtils;
 use OpenEMR\Modules\OmniSyn\Auth\ActingRole;
 use OpenEMR\Modules\OmniSyn\Client\SkipReason;
+use OpenEMR\Modules\OmniSyn\SystemClock;
+use Psr\Clock\ClockInterface;
 
-final class OutboxRepository implements OutboxRepositoryInterface
+final readonly class OutboxRepository implements OutboxRepositoryInterface
 {
     private const FORMAT = 'Y-m-d H:i:s';
+    private const STALE_AFTER = '-24 hours';
+
+    public function __construct(private ClockInterface $clock = new SystemClock())
+    {
+    }
 
     public function enqueue(OutboxEvent $event, \DateTimeImmutable $now): ?int
     {
@@ -156,9 +163,10 @@ final class OutboxRepository implements OutboxRepositoryInterface
         $stale = QueryUtils::fetchSingleValue(
             <<<'SQL'
             SELECT COUNT(*) AS stale FROM omnisyn_outbox
-            WHERE recorded_at IS NULL AND created_at < (NOW() - INTERVAL 24 HOUR)
+            WHERE recorded_at IS NULL AND created_at < ?
             SQL,
-            'stale'
+            'stale',
+            [$this->clock->now()->modify(self::STALE_AFTER)->format(self::FORMAT)]
         );
         return new OutboxStats(
             is_numeric($count) ? (int) $count : 0,

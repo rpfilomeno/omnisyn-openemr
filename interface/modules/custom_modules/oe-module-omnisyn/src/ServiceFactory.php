@@ -135,7 +135,7 @@ final class ServiceFactory
         return new SettingsController(
             $this->accessGate(),
             $this->settingsRepository(),
-            new OutboxRepository(),
+            new OutboxRepository($this->clock),
             $this->twig(),
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
             OEGlobalsBag::getInstance()->getString('v_js_includes'),
@@ -157,7 +157,7 @@ final class ServiceFactory
     {
         return new OutboxRunner(
             $this->settings()->enabled,
-            new OutboxRepository(),
+            new OutboxRepository($this->clock),
             $this->skippedOutbox(),
             $this->clock,
             Defaults::OUTBOX_BATCH,
@@ -213,7 +213,7 @@ final class ServiceFactory
     private function skippedOutbox(): SkippedEventOutbox
     {
         return new SkippedEventOutbox(
-            new OutboxRepository(),
+            new OutboxRepository($this->clock),
             $this->client(),
             new IdempotencyKeyFactory(),
             $this->clock,

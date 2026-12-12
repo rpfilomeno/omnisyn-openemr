@@ -27,6 +27,9 @@
     var pendingButton = null;
     var busy = false;
     var ready = false;
+    // True when the server said the module is not active for this user or page: stay silent.
+    var inactive = false;
+    var INACTIVE_STATES = ['setup', 'forbidden', 'disabled', 'unavailable'];
     var checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
     var encounterKey = '';
     var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
@@ -68,8 +71,10 @@
             signal: controller.signal
         }).then(function (response) {
             window.clearTimeout(timer);
-            return response.json().then(function (body) {
-                return { ok: response.ok, body: body };
+            return response.json().catch(function () {
+                return null;
+            }).then(function (body) {
+                return { ok: response.ok, status: response.status, body: body };
             });
         });
     }
@@ -214,6 +219,9 @@
             return;
         }
         form = feeSheet;
+        if (inactive) {
+            return;
+        }
         if (!ready) {
             // Fail open: init has not finished or failed. Save proceeds untouched, with a visible badge.
             showNotChecked();
@@ -291,7 +299,14 @@
         data.append('csrf_token_form', csrfToken());
         data.append('action', 'init');
         post('check.php', data).then(function (result) {
-            if (!result.ok || !result.body || result.body.state !== 'init' || typeof result.body.html !== 'string') {
+            var state = result.body && typeof result.body.state === 'string' ? result.body.state : '';
+            if (INACTIVE_STATES.indexOf(state) !== -1 && (result.ok || result.status === 403 || result.status === 404)) {
+                // Not configured, disabled, refused or no role: no badge and no interception.
+                inactive = true;
+                return;
+            }
+            if (!result.ok || state !== 'init' || typeof result.body.html !== 'string') {
+                // 5xx or a malformed answer is a real failure: a Save then shows the "not checked" badge.
                 return;
             }
             var container = anchor.closest('.form-group') || anchor.parentNode;
