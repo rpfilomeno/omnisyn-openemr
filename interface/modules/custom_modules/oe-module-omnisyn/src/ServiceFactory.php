@@ -21,6 +21,7 @@ use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Modules\OmniSyn\Auth\AclGroupTitleProvider;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
+use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookup;
 use OpenEMR\Modules\OmniSyn\Auth\RandomJtiGenerator;
 use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Auth\TokenMinter;
@@ -53,6 +54,7 @@ use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
 use OpenEMR\Modules\OmniSyn\Settings\QueryUtilsSettingsStore;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
 use OpenEMR\Modules\OmniSyn\Web\AccessGateInterface;
+use OpenEMR\Modules\OmniSyn\Web\CheckBudget;
 use OpenEMR\Modules\OmniSyn\Web\CheckController;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAclBackend;
@@ -109,7 +111,7 @@ final class ServiceFactory
             $this->patientSync(),
             $this->client(),
             $this->skippedOutbox(),
-            $this->outboxRunner(),
+            new CheckBudget($this->clock, $settings->timeoutMs),
             $this->presenter(),
         );
     }
@@ -216,6 +218,7 @@ final class ServiceFactory
             new IdempotencyKeyFactory(),
             $this->clock,
             $this->settings()->backoffCapSeconds,
+            new ActorRoleLookup(new RoleResolver(new AclGroupTitleProvider()), $this->settings()->roleMap),
         );
     }
 

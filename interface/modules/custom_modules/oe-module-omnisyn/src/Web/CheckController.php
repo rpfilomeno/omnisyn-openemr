@@ -16,7 +16,6 @@ namespace OpenEMR\Modules\OmniSyn\Web;
 
 use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
-use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\SkipReason;
@@ -24,12 +23,10 @@ use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
-use OpenEMR\Modules\OmniSyn\Outbox\OutboxRunner;
 use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncOutcome;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Patient\SetupIssue;
-use OpenEMR\Modules\OmniSyn\Settings\Defaults;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -46,7 +43,7 @@ final readonly class CheckController
         private PatientSyncService $patients,
         private OmniSynClientInterface $client,
         private SkippedEventOutbox $outbox,
-        private OutboxRunner $runner,
+        private CheckBudget $budget,
         private ResultPresenter $presenter,
     ) {
     }
@@ -61,7 +58,7 @@ final readonly class CheckController
             return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
         }
         if ($request->request->getString('action', 'check') === 'init') {
-            return new JsonResponse(['state' => 'init', 'html' => $this->presenter->toolbar()]);
+            return new JsonResponse($this->initPayload());
         }
 
         $user = $this->gate->currentUser();
@@ -89,19 +86,29 @@ final readonly class CheckController
         }
         $encounterRef = $this->encounterRefs->forEncounter($pid, $encounter);
 
+        $deadline = $this->budget->start();
         $sync = $this->patients->ensure($acting, $pid);
         if (!$sync->isReady()) {
-            return $this->json($this->notReady($sync, $acting, $encounterRef, $notes));
+            return $this->json($this->notReady($sync, $acting, $encounterRef, $notes, $deadline));
+        }
+        if (!$deadline->allowsCall()) {
+            return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
         }
 
         $mapped = $this->mapper->map($snapshot);
         $notes = array_merge($notes, $mapped->notes);
         $outcome = $this->client->validate($acting, $mapped->body);
         if ($outcome instanceof Skipped && $outcome->unknownPatient) {
-            // One re-sync and one retry, as the contract allows.
+            // One re-sync and one retry, as the contract allows, while the time budget lasts.
+            if (!$deadline->allowsCall()) {
+                return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
+            }
             $resync = $this->patients->ensure($acting, $pid, true);
             if (!$resync->isReady()) {
-                return $this->json($this->notReady($resync, $acting, $encounterRef, $notes));
+                return $this->json($this->notReady($resync, $acting, $encounterRef, $notes, $deadline));
+            }
+            if (!$deadline->allowsCall()) {
+                return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
             }
             // Same body, so the client derives the same Idempotency-Key for the retry.
             $outcome = $this->client->validate($acting, $mapped->body);
@@ -111,21 +118,46 @@ final readonly class CheckController
             }
         }
         if ($outcome instanceof Skipped) {
-            $this->outbox->record($acting, $encounterRef, $outcome);
-        } elseif ($outcome instanceof Checked) {
-            // A working connection flushes a few waiting events without waiting for cron.
-            $this->runner->run(Defaults::OPPORTUNISTIC_DRAIN);
+            $this->outbox->record($acting, $encounterRef, $outcome, $deadline->allowsCall());
         }
         return $this->json($this->presenter->present($outcome, $notes));
     }
 
     /**
+     * @return array{state: string, html: string, check_timeout_ms: int, encounter_key: string}
+     */
+    private function initPayload(): array
+    {
+        $pid = $this->gate->activePid();
+        $encounter = $this->gate->activeEncounter();
+        return [
+            'state' => 'init',
+            'html' => $this->presenter->toolbar(),
+            'check_timeout_ms' => $this->budget->abortMs(),
+            'encounter_key' => $pid > 0 && $encounter > 0 ? $this->encounterRefs->forEncounter($pid, $encounter) : '',
+        ];
+    }
+
+    /**
+     * The time budget is spent: no further call is started. The check is reported as not done,
+     * and the event is queued for the background retry instead of being sent now.
+     *
      * @param list<string> $notes
      */
-    private function notReady(PatientSyncOutcome $sync, ActingUser $acting, string $encounterRef, array $notes): PresentedResult
+    private function outOfTime(ActingUser $acting, string $encounterRef, array $notes, CheckDeadline $deadline): PresentedResult
+    {
+        $skipped = new Skipped(SkipReason::Timeout);
+        $this->outbox->record($acting, $encounterRef, $skipped, $deadline->allowsCall());
+        return $this->presenter->present($skipped, $notes);
+    }
+
+    /**
+     * @param list<string> $notes
+     */
+    private function notReady(PatientSyncOutcome $sync, ActingUser $acting, string $encounterRef, array $notes, CheckDeadline $deadline): PresentedResult
     {
         if ($sync->skipped !== null) {
-            $this->outbox->record($acting, $encounterRef, $sync->skipped);
+            $this->outbox->record($acting, $encounterRef, $sync->skipped, $deadline->allowsCall());
             return $this->presenter->present($sync->skipped, $notes);
         }
         $state = match ($sync->issue) {

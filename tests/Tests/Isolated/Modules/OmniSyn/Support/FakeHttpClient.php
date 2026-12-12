@@ -33,6 +33,9 @@ final class FakeHttpClient implements ClientInterface
     /** @var list<string> */
     private array $responseBodies = [];
 
+    /** @var (\Closure(int, RecordedRequest): void)|null called after each request is recorded, with its 1-based number */
+    public ?\Closure $afterRequest = null;
+
     public function enqueue(ResponseInterface|Throwable ...$items): self
     {
         foreach ($items as $item) {
@@ -73,6 +76,9 @@ final class FakeHttpClient implements ClientInterface
             $headers,
             (string) $stream,
         );
+        if ($this->afterRequest !== null) {
+            ($this->afterRequest)(count($this->requests), $this->requests[count($this->requests) - 1]);
+        }
 
         $next = array_shift($this->queue) ?? $this->default;
         if ($next === null) {

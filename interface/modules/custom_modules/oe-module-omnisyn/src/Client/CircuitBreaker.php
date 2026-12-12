@@ -52,6 +52,32 @@ final readonly class CircuitBreaker
         $this->store->put(CircuitSnapshot::closed());
     }
 
+    /**
+     * The server answered, even if with a refusal (401, 403, a 4xx contract error). That ends a
+     * half-open probe by closing the circuit; the caller still reports the refusal itself.
+     * A closed circuit is left untouched.
+     */
+    public function recordReachable(): void
+    {
+        if ($this->store->get()->state === CircuitState::Closed) {
+            return;
+        }
+        $this->store->put(CircuitSnapshot::closed());
+    }
+
+    /**
+     * A failure that must not open the circuit by itself, but must end a half-open probe:
+     * a non-closed circuit re-opens and restarts the cooldown, a closed one is left untouched.
+     */
+    public function recordProbeFailure(): void
+    {
+        $current = $this->store->get();
+        if ($current->state === CircuitState::Closed) {
+            return;
+        }
+        $this->store->put(new CircuitSnapshot(CircuitState::Open, $current->consecutiveFailures, $this->now(), null));
+    }
+
     public function recordFailure(): void
     {
         // Read-modify-write on purpose: the CircuitStateStore contract has no atomic increment,

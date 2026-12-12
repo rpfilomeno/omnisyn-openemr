@@ -24,7 +24,10 @@ final class Defaults
     public const BACKOFF_BASE_SECONDS = 60;
     public const OUTBOX_INTERVAL_MINUTES = 5;
     public const OUTBOX_BATCH = 20;
-    public const OPPORTUNISTIC_DRAIN = 3;
+    /** Outgoing calls one user-facing check may spend: patient PUT, validate and one retry. */
+    public const CHECK_BUDGET_CALLS = 3;
+    /** Extra time the browser waits beyond the server budget before it gives up. */
+    public const CHECK_ABORT_MARGIN_MS = 10000;
     public const TOKEN_LIFETIME_SECONDS = 60;
     public const TOKEN_BACKDATE_SECONDS = 5;
     public const SITE_ID = 'default';

@@ -5,7 +5,8 @@
 /**
  * Tests for the OmniSyn fee sheet hook (omnisyn-fee-sheet.js): save interception, fail-open,
  * blocking, advisory confirmation, resubmit through requestSubmit(submitter), verbatim amounts and
- * text-only insertion of escaped API content.
+ * text-only insertion of escaped API content, the check timeout from init, the not-checked marker kept in
+ * sessionStorage, and the Continue button that only exists while a Save is waiting.
  *
  * Run with: npm run test:js
  *
@@ -141,6 +142,7 @@ beforeEach(() => {
     });
     form.requestSubmit = jest.fn();
     form.submit = jest.fn();
+    window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -148,6 +150,7 @@ afterEach(() => {
     jest.restoreAllMocks();
     delete global.fetch;
     document.body.innerHTML = '';
+    window.sessionStorage.clear();
 });
 
 describe('omnisyn-fee-sheet.js fail-open', () => {
@@ -552,5 +555,460 @@ describe('omnisyn-fee-sheet.js refresh buttons', () => {
         click(status().querySelector('.omnisyn-refresh-claim'));
         await flush();
         expect(status().querySelector('.omnisyn-refresh-claim')).not.toBeNull();
+    });
+});
+
+const ENC_KEY = 'ENC-0123456789abcdef01234567';
+const MARKER_KEY = 'omnisyn.notchecked.' + ENC_KEY;
+
+function initWithKey(extra = {}) {
+    return () => respond(Object.assign({ state: 'init', html: TOOLBAR_HTML, encounter_key: ENC_KEY, check_timeout_ms: 19000 }, extra));
+}
+
+function skippedBody(reasonHtml, overrides = {}) {
+    const html = '<div class="omnisyn-panel omnisyn-badge"><span class="badge badge-warning">' + NOT_CHECKED + '</span>'
+        + reasonHtml + '</div>';
+    return Object.assign({ state: 'skipped', blocks: false, needs_confirm: false, html }, overrides);
+}
+
+function storedMarker(key = MARKER_KEY) {
+    const raw = window.sessionStorage.getItem(key);
+    return raw === null ? null : JSON.parse(raw);
+}
+
+describe('omnisyn-fee-sheet.js not-checked marker in sessionStorage', () => {
+    test('a skipped check stores the skipped state and its reason code, and the save still goes ahead', async () => {
+        await ready({
+            init: initWithKey(),
+            check: () => respond(skippedBody('<span class="omnisyn-skip-reason">TIMEOUT</span>'))
+        });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: 'TIMEOUT' });
+        expect(window.sessionStorage.length).toBe(1);
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['lower case', 'timeout'],
+        ['too long', 'X'.repeat(33)],
+        ['markup', '<b>X</b>'],
+        ['inner blank', 'HAS SPACE'],
+        ['empty', '']
+    ])('a skip reason that is not a plain code is stored as an empty reason (%s)', async (name, reason) => {
+        const reasonHtml = '<span class="omnisyn-skip-reason">' + reason.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</span>';
+        await ready({ init: initWithKey(), check: () => respond(skippedBody(reasonHtml)) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: '' });
+    });
+
+    test('a reason of exactly 32 allowed characters is kept', async () => {
+        const reason = 'A_1'.repeat(10) + 'ZZ';
+        expect(reason).toHaveLength(32);
+        await ready({ init: initWithKey(), check: () => respond(skippedBody('<span class="omnisyn-skip-reason">' + reason + '</span>')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason });
+    });
+
+    test('a skipped fragment without a reason element stores an empty reason', async () => {
+        await ready({ init: initWithKey(), check: () => respond(skippedBody('')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: '' });
+    });
+
+    test('a failed check request (fail open) stores the skipped state with no reason', async () => {
+        await ready({ init: initWithKey(), check: () => Promise.reject(new Error('timeout')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: '' });
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('a Save pressed while the toolbar is not usable stores the skipped state with no reason', async () => {
+        // The init answer carries a key but no toolbar markup, so init stops before the page is ready.
+        await ready({ init: initWithKey({ html: '<p>no toolbar here</p>' }) });
+        expect(document.getElementById('omnisyn-toolbar')).toBeNull();
+
+        const event = click(button('bn_save'));
+        await flush();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: '' });
+        expect(actions()).toEqual(['init']);
+    });
+
+    test.each([
+        ['no key in the init answer', {}, undefined],
+        ['an empty key', { encounter_key: '' }, ''],
+        ['a key with a blank', { encounter_key: 'bad key' }, 'bad key'],
+        ['a key with markup', { encounter_key: '<b>' }, '<b>'],
+        ['a key longer than 64 characters', { encounter_key: 'K'.repeat(65) }, 'K'.repeat(65)],
+        ['a key that is not a string', { encounter_key: 12345 }, 12345]
+    ])('nothing is stored without a usable encounter key (%s)', async (name, extra) => {
+        const init = () => respond(Object.assign({ state: 'init', html: TOOLBAR_HTML, check_timeout_ms: 19000 }, extra));
+        await ready({ init, check: () => Promise.reject(new Error('down')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    test('the next page load shows the stored not-checked state with its reason, as text', async () => {
+        window.sessionStorage.setItem(MARKER_KEY, JSON.stringify({ state: 'skipped', reason: 'HTTP_5XX' }));
+
+        await ready({ init: initWithKey() });
+
+        const badge = status().querySelector('.omnisyn-badge');
+        expect(badge).not.toBeNull();
+        expect(status().querySelector('.badge-warning').textContent).toBe(NOT_CHECKED);
+        expect(status().querySelector('.omnisyn-skip-reason').textContent).toBe(' HTTP_5XX');
+        expect(actions()).toEqual(['init']);
+    });
+
+    test('a stored marker with an empty reason shows the badge without a reason', async () => {
+        window.sessionStorage.setItem(MARKER_KEY, JSON.stringify({ state: 'skipped', reason: '' }));
+
+        await ready({ init: initWithKey() });
+
+        expect(status().querySelector('.badge-warning').textContent).toBe(NOT_CHECKED);
+        expect(status().querySelector('.omnisyn-skip-reason')).toBeNull();
+    });
+
+    test('a tampered marker never becomes markup: an unusable reason is dropped', async () => {
+        window.sessionStorage.setItem(MARKER_KEY, JSON.stringify({ state: 'skipped', reason: '<img src=x onerror="window.__omnisynXss=3">' }));
+
+        await ready({ init: initWithKey() });
+
+        expect(status().querySelector('img')).toBeNull();
+        expect(status().querySelector('.omnisyn-skip-reason')).toBeNull();
+        expect(status().querySelector('.badge-warning').textContent).toBe(NOT_CHECKED);
+        expect(window.__omnisynXss).toBeUndefined();
+    });
+
+    test.each([
+        ['another state', JSON.stringify({ state: 'checked', reason: 'TIMEOUT' })],
+        ['not JSON', '{not json'],
+        ['JSON null', 'null'],
+        ['a bare string', '"skipped"']
+    ])('a marker that is not a skipped state shows nothing and does not break init (%s)', async (name, raw) => {
+        window.sessionStorage.setItem(MARKER_KEY, raw);
+
+        await ready({ init: initWithKey() });
+
+        expect(status().children.length).toBe(0);
+        click(button('bn_save'));
+        await flush();
+        expect(actions()).toEqual(['init', 'check']);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('the marker of another encounter is not shown', async () => {
+        window.sessionStorage.setItem('omnisyn.notchecked.ENC-other', JSON.stringify({ state: 'skipped', reason: 'TIMEOUT' }));
+
+        await ready({ init: initWithKey() });
+
+        expect(status().children.length).toBe(0);
+    });
+
+    test('a checked result clears the stored marker of this encounter only', async () => {
+        window.sessionStorage.setItem(MARKER_KEY, JSON.stringify({ state: 'skipped', reason: 'TIMEOUT' }));
+        window.sessionStorage.setItem('omnisyn.notchecked.ENC-other', JSON.stringify({ state: 'skipped', reason: 'TIMEOUT' }));
+        await ready({ init: initWithKey() });
+        expect(status().querySelector('.badge-warning')).not.toBeNull();
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(window.sessionStorage.getItem(MARKER_KEY)).toBeNull();
+        expect(window.sessionStorage.getItem('omnisyn.notchecked.ENC-other')).not.toBeNull();
+        expect(status().querySelector('.badge-warning')).toBeNull();
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('a checked result from the toolbar button clears the marker as well', async () => {
+        window.sessionStorage.setItem(MARKER_KEY, JSON.stringify({ state: 'skipped', reason: 'TIMEOUT' }));
+        await ready({ init: initWithKey() });
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(window.sessionStorage.getItem(MARKER_KEY)).toBeNull();
+    });
+
+    test('a skipped result after a checked one stores the marker again', async () => {
+        let answer = checked();
+        await ready({ init: initWithKey(), check: () => respond(answer) });
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+        expect(storedMarker()).toBeNull();
+
+        answer = skippedBody('<span class="omnisyn-skip-reason">NETWORK_ERROR</span>');
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(storedMarker()).toEqual({ state: 'skipped', reason: 'NETWORK_ERROR' });
+    });
+
+    test('storage that throws on read does not stop init or the check', async () => {
+        jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+
+        await ready({ init: initWithKey() });
+
+        expect(document.getElementById('omnisyn-toolbar')).not.toBeNull();
+        click(button('bn_save'));
+        await flush();
+        expect(actions()).toEqual(['init', 'check']);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('storage that throws on write does not stop a skipped check from showing its badge and saving', async () => {
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+        await ready({ init: initWithKey(), check: () => respond(skippedBody('<span class="omnisyn-skip-reason">TIMEOUT</span>')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(status().textContent).toContain('TIMEOUT');
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('storage that throws on write does not stop the fail-open badge and saving', async () => {
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+        await ready({ init: initWithKey(), check: () => Promise.reject(new Error('down')) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+
+    test('storage that throws on write does not stop the not-checked badge when the toolbar never came up', async () => {
+        jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+        await ready({ init: initWithKey({ html: '<p>no toolbar here</p>' }) });
+
+        const event = click(button('bn_save'));
+        await flush();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(status().textContent).toContain(NOT_CHECKED);
+        expect(submitEvents).toBe(1);
+    });
+
+    test('storage that throws on remove does not stop a checked result from saving', async () => {
+        jest.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked'); });
+        await ready({ init: initWithKey() });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(status().textContent).toContain('OK');
+    });
+
+    test('the stored marker holds only a state word and a reason code', async () => {
+        await ready({
+            init: initWithKey(),
+            check: () => respond(skippedBody('<span class="omnisyn-skip-reason">TIMEOUT</span>'))
+        });
+        document.querySelector('.omnisyn-gross').value = '1234.50';
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(Object.keys(storedMarker()).sort()).toEqual(['reason', 'state']);
+        expect(window.sessionStorage.getItem(MARKER_KEY)).not.toMatch(/1234|TOSP|1B|csrf/);
+    });
+});
+
+describe('omnisyn-fee-sheet.js Continue button', () => {
+    const ADVISORY_HTML = '<div class="omnisyn-confirm-block">'
+        + '<label><input type="checkbox" class="omnisyn-confirm"> reviewed</label>'
+        + '<button type="button" class="omnisyn-continue" disabled>Continue</button></div>';
+    const advisory = () => respond(checked({ needs_confirm: true, html: ADVISORY_HTML }));
+
+    function tick(on) {
+        const confirm = status().querySelector('.omnisyn-confirm');
+        confirm.checked = on;
+        confirm.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    test('a check from the toolbar leaves Continue hidden and disabled, and clicking it submits nothing', async () => {
+        await ready({ check: advisory });
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        const next = status().querySelector('.omnisyn-continue');
+        expect(next).not.toBeNull();
+        expect(next.hidden).toBe(true);
+        expect(next.disabled).toBe(true);
+        tick(true);
+        expect(next.hidden).toBe(true);
+        click(next);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(form.submit).not.toHaveBeenCalled();
+    });
+
+    test('with a Save waiting Continue is shown, stays disabled until the box is ticked, then resubmits that Save', async () => {
+        await ready({ check: advisory });
+        const saveButton = button('bn_save_stay');
+
+        click(saveButton);
+        await flush();
+
+        const next = status().querySelector('.omnisyn-continue');
+        expect(next.hidden).toBe(false);
+        expect(next.disabled).toBe(true);
+        tick(true);
+        expect(next.disabled).toBe(false);
+        expect(next.hidden).toBe(false);
+        click(next);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenCalledWith(saveButton);
+    });
+
+    test('a ticked box without a pending Save does not make Continue usable', async () => {
+        await ready({ check: advisory });
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+        tick(true);
+        click(status().querySelector('.omnisyn-continue'));
+
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('a toolbar check after a Save that needed confirmation forgets that Save', async () => {
+        await ready({ check: advisory });
+
+        click(button('bn_save'));
+        await flush();
+        expect(status().querySelector('.omnisyn-continue').hidden).toBe(false);
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        const next = status().querySelector('.omnisyn-continue');
+        expect(next.hidden).toBe(true);
+        tick(true);
+        click(next);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('Go back hides the pending Save: a later toolbar check shows Continue hidden', async () => {
+        await ready({
+            check: () => respond(checked({
+                needs_confirm: true,
+                html: ADVISORY_HTML + '<button type="button" class="omnisyn-go-back">Back</button>'
+            }))
+        });
+
+        click(button('bn_save'));
+        await flush();
+        click(status().querySelector('.omnisyn-go-back'));
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(status().querySelector('.omnisyn-continue').hidden).toBe(true);
+    });
+
+    test('a result without a Continue button is handled without error', async () => {
+        await ready();
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(status().querySelector('.omnisyn-continue')).toBeNull();
+        expect(status().textContent).toContain('OK');
+    });
+});
+
+describe('omnisyn-fee-sheet.js check timeout', () => {
+    function timeouts() {
+        return window.setTimeout.mock.calls.map((call) => call[1]).filter((delay) => typeof delay === 'number' && delay >= 1000);
+    }
+
+    test('the check request is aborted after check_timeout_ms from init; plain requests keep 15 s', async () => {
+        jest.spyOn(window, 'setTimeout');
+        await ready({ init: initWithKey({ check_timeout_ms: 19000 }) });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(timeouts()).toEqual([15000, 19000]);
+    });
+
+    test('the toolbar button uses the same check timeout', async () => {
+        jest.spyOn(window, 'setTimeout');
+        await ready({ init: initWithKey({ check_timeout_ms: 25000 }) });
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(timeouts()).toEqual([15000, 25000]);
+    });
+
+    test.each([
+        ['absent', {}],
+        ['zero', { check_timeout_ms: 0 }],
+        ['negative', { check_timeout_ms: -5 }],
+        ['a string', { check_timeout_ms: '19000' }],
+        ['null', { check_timeout_ms: null }]
+    ])('without a usable check_timeout_ms the check falls back to 30 s (%s)', async (name, extra) => {
+        jest.spyOn(window, 'setTimeout');
+        const init = () => respond(Object.assign({ state: 'init', html: TOOLBAR_HTML, encounter_key: ENC_KEY }, extra));
+        await ready({ init });
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(timeouts()).toEqual([15000, 30000]);
+    });
+
+    test('a refresh after a check still uses the plain 15 s timeout', async () => {
+        jest.spyOn(window, 'setTimeout');
+        const panel = '<button type="button" class="omnisyn-refresh-claim" data-claim-ref="CLM-DEMO-0001">Refresh</button>';
+        await ready({ init: initWithKey({ check_timeout_ms: 19000 }), check: () => respond(checked({ html: panel })) });
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        click(status().querySelector('.omnisyn-refresh-claim'));
+        await flush();
+
+        expect(timeouts()).toEqual([15000, 19000, 15000]);
+    });
+
+    test('when that timer fires the check request is aborted, and not before', async () => {
+        jest.spyOn(window, 'setTimeout');
+        await ready({ init: initWithKey({ check_timeout_ms: 19000 }), check: () => new Promise(() => {}) });
+
+        click(button('bn_save'));
+        await flush();
+
+        const checkCall = global.fetch.mock.calls.find(([, opts]) => opts.body.get('action') === 'check');
+        expect(checkCall[1].signal.aborted).toBe(false);
+        const timer = window.setTimeout.mock.calls.find((call) => call[1] === 19000);
+        timer[0]();
+        expect(checkCall[1].signal.aborted).toBe(true);
     });
 });

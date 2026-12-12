@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
 
 final readonly class SettingsValidator
 {
-    public const ERR_URL = 'The base URL must be https (http only for localhost) and must not contain credentials.';
+    public const ERR_URL = 'The base URL must be https (http only for localhost) and must not contain credentials, a query or a fragment.';
     public const ERR_NUMBER = 'A numeric setting is out of range.';
     public const ERR_FIELD = 'The residency field name may only contain letters, digits and underscores.';
     public const ERR_RESIDENCY_MAP = 'Each residency mapping line must be VALUE=SC, PR, EP or MDW.';
@@ -107,6 +107,9 @@ final readonly class SettingsValidator
     private function validUrl(string $url): bool
     {
         $parts = parse_url($url);
+        if (str_contains($url, '?') || str_contains($url, '#')) {
+            return false;
+        }
         if (!is_array($parts) || isset($parts['user']) || isset($parts['pass'])) {
             return false;
         }

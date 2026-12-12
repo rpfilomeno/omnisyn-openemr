@@ -47,21 +47,33 @@ Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, t
 
 ## Background retries
 
-CHECK_SKIPPED events wait in `omnisyn_outbox` and are retried with exponential backoff (capped) using the stored Idempotency-Key and a fresh token. A row is never abandoned. The retries run from the background service, which needs either cron (`library/ajax/execute_background_services.php`) or a logged-in user's browser. A site with neither will not flush the queue. A few due rows are also flushed after any successful check.
+CHECK_SKIPPED events wait in `omnisyn_outbox` and are retried with exponential backoff (capped) using the stored Idempotency-Key and a fresh token. A row is never abandoned. The retries run only from the background service (the `OmniSynOutbox` row), which needs either cron (`library/ajax/execute_background_services.php`) or a logged-in user's browser. A site with neither will not flush the queue. A fee sheet check never drains the queue itself, so it cannot slow a Save down.
+
+Before each delivery the acting user's role is resolved again. A user who is no longer mapped to a role (or is inactive) has their events kept, not sent and not dropped; they are rescheduled with the usual backoff and show in the "Waiting more than 24 hours" count on the settings page.
 
 ## Limits
 
 - The fee sheet hook is DOM-level (no event exists on that page). It relies on these field names: `bill[n][code_type|code|mod|units|price|justify|del]`, the form id `fee_sheet_form`, the hidden `csrf_token_form` and the buttons `bn_save`, `bn_save_close`, `bn_save_stay`. A core markup change can break it.
 - Fee sheet lines the module does not understand (products, IPPF fields) are ignored by design.
-- A pre-save check adds the call latency (up to the timeout) to every Save.
+- A pre-save check adds its latency to every Save. The whole server side check has a time budget of three transport timeouts (the patient PUT, the validate call and one retry; 9 s with the default 3000 ms). No new outgoing call is started once a further call could end after the budget. When the budget is spent the check is shown as "not checked" with reason `TIMEOUT` and its event is queued for the background service. The browser waits for that budget plus 10 s (the server sends the value on init), so a BLOCKED answer is never lost to an early client abort.
+- Only a click on Save, Save and Close, Save Current, or the Enter key (which the browser turns into a click on the default button) is checked. These fee sheet saves bypass the check, because core submits them by script (`interface/forms/fee_sheet/review/js/fee_sheet_core.js`) with its own `$.post` / `$.ajax` calls that the module does not patch:
+  - `codeselect_and_save` (choosing a code from a search result list) posts the whole form with `bn_save=Save&running_as_ajax=1`.
+  - `justify_start` (opening the diagnosis justification editor) posts the form with `running_as_ajax=1&dx_update=1`, and `new.php` saves it before the dialog opens.
+  Intercepting them would mean aborting and replaying core's own AJAX request and callback chain from a global jQuery prefilter, which cannot be verified without a browser run, so they are listed here instead. The next click on Save is checked as usual.
+- Lines already billed (`bill[n][billed]` set) are not checked. The fee sheet posts a billed line as display text and hidden `code_type`, `code` and `mod` only, with no units or justification, so the module could not send it faithfully. A partly billed sheet is therefore checked on its unbilled lines only. See `docs/MAPPING.md`.
+- A skipped event is retried with the acting user's current role; the event endpoint's own failures do not count toward opening the circuit that guards the check (an open circuit still holds events back).
+- The "OmniSyn: not checked" badge is kept for the rest of the browser session in `sessionStorage` (a status word and a reason code, no patient data, no tokens) and is shown again when the fee sheet reloads. A later successful check clears it.
 
 ## Manual browser run (fee sheet)
 
 1. Enable the module and configure it against a demo OmniSyn instance with a synthetic patient whose residency is set.
 2. Open the fee sheet: the button and status area are present; open any other page: they are not.
 3. Press Save with a BLOCKED answer: the page stays, the dialog shows, and `SELECT COUNT(*) FROM billing WHERE encounter = ?` is unchanged.
-4. With CLEARED, REFERRED, UNPRICED or an unreachable server, Save completes as it does without the module.
+4. With CLEARED, REFERRED, UNPRICED or an unreachable server, Save completes as it does without the module, and after the reload the "OmniSyn: not checked" badge is still shown.
 5. If the toolbar did not load (init failed or was still running), Save completes and the "OmniSyn: not checked" badge is shown.
+6. Make the server slow (a base URL that never answers): the Save completes within the budget plus the browser margin, with the "not checked" badge and reason TIMEOUT, and a waiting event in the outbox.
+7. With an ADVISORY answer from the toolbar button (not Save), the Continue button is hidden. With an ADVISORY answer from Save, Continue appears and is enabled by the confirm box.
+8. Paths that save without the check (so a clerk can see the difference): pick a code from a search result list (`codeselect_and_save`) and open the justification editor on a line (`justify_start`). Both save the form with no OmniSyn call.
 
 ## Integration test
 

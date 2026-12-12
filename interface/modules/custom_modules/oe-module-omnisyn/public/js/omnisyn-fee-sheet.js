@@ -13,7 +13,12 @@
     'use strict';
 
     var SAVE_BUTTONS = ['bn_save', 'bn_save_close', 'bn_save_stay'];
+    // Plain requests (init, refresh) make at most one outgoing call on the server.
     var REQUEST_TIMEOUT_MS = 15000;
+    // Used only until init tells the real value, which the server derives from its own check budget.
+    var DEFAULT_CHECK_TIMEOUT_MS = 30000;
+    var MARKER_PREFIX = 'omnisyn.notchecked.';
+    var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
     var currentScript = document.currentScript;
     var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
     var form = null;
@@ -22,6 +27,8 @@
     var pendingButton = null;
     var busy = false;
     var ready = false;
+    var checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
+    var encounterKey = '';
     var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
 
     function csrfToken() {
@@ -51,9 +58,9 @@
         return data;
     }
 
-    function post(endpoint, data) {
+    function post(endpoint, data, timeoutMs) {
         var controller = new AbortController();
-        var timer = window.setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS);
+        var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs || REQUEST_TIMEOUT_MS);
         return fetch(base + endpoint, {
             method: 'POST',
             body: data,
@@ -67,21 +74,98 @@
         });
     }
 
-    function failOpen() {
-        // The server could not be reached: billing continues and the badge says so.
+    // The page may reload right after a skipped check, so the "not checked" state is kept for the
+    // next load. It holds a status word and a reason code only: no patient data, no tokens.
+    function storeMarker(reason) {
+        if (!encounterKey) {
+            return;
+        }
+        try {
+            window.sessionStorage.setItem(MARKER_PREFIX + encounterKey, JSON.stringify({
+                state: 'skipped',
+                reason: REASON_PATTERN.test(reason || '') ? reason : ''
+            }));
+        } catch {
+            // Storage may be blocked or full: the badge then simply does not survive a reload.
+        }
+    }
+
+    function clearMarker() {
+        if (!encounterKey) {
+            return;
+        }
+        try {
+            window.sessionStorage.removeItem(MARKER_PREFIX + encounterKey);
+        } catch {
+            // Nothing to clear when storage is unavailable.
+        }
+    }
+
+    function readMarker() {
+        if (!encounterKey) {
+            return null;
+        }
+        try {
+            var raw = window.sessionStorage.getItem(MARKER_PREFIX + encounterKey);
+            var marker = raw ? JSON.parse(raw) : null;
+            if (!marker || marker.state !== 'skipped') {
+                return null;
+            }
+            return { reason: REASON_PATTERN.test(marker.reason || '') ? marker.reason : '' };
+        } catch {
+            return null;
+        }
+    }
+
+    function notCheckedText() {
+        return toolbarEl && toolbarEl.getAttribute('data-msg-not-checked')
+            ? toolbarEl.getAttribute('data-msg-not-checked')
+            : NOT_CHECKED_TEXT;
+    }
+
+    function renderNotChecked(host, reason) {
         var badge = document.createElement('div');
         badge.className = 'omnisyn-panel omnisyn-badge';
-        badge.textContent = toolbarEl ? toolbarEl.getAttribute('data-msg-not-checked') : '';
-        statusEl.replaceChildren(badge);
+        var label = document.createElement('span');
+        label.className = 'badge badge-warning';
+        label.textContent = notCheckedText();
+        badge.appendChild(label);
+        if (reason) {
+            var code = document.createElement('span');
+            code.className = 'omnisyn-skip-reason';
+            code.textContent = ' ' + reason;
+            badge.appendChild(code);
+        }
+        host.replaceChildren(badge);
+    }
+
+    function failOpen() {
+        // The server could not be reached: billing continues and the badge says so.
+        renderNotChecked(statusEl, '');
+        storeMarker('');
         return { blocks: false, needs_confirm: false };
     }
 
+    function syncContinue() {
+        // Continue only has a meaning while a Save is waiting for the clerk's confirmation.
+        var button = statusEl ? statusEl.querySelector('.omnisyn-continue') : null;
+        if (button) {
+            button.hidden = pendingButton === null;
+        }
+    }
+
     function runCheck() {
-        return post('check.php', buildData('check')).then(function (result) {
+        return post('check.php', buildData('check'), checkTimeoutMs).then(function (result) {
             if (!result.ok || !result.body || typeof result.body.html !== 'string') {
                 return failOpen();
             }
             statusEl.innerHTML = result.body.html;
+            if (result.body.state === 'skipped') {
+                var reasonEl = statusEl.querySelector('.omnisyn-skip-reason');
+                storeMarker(reasonEl ? reasonEl.textContent.trim() : '');
+            } else if (result.body.state === 'checked') {
+                clearMarker();
+            }
             return {
                 blocks: result.body.blocks === true,
                 needs_confirm: result.body.needs_confirm === true
@@ -118,15 +202,8 @@
             }
             statusEl = host;
         }
-        var badge = document.createElement('div');
-        badge.className = 'omnisyn-panel omnisyn-badge';
-        var label = document.createElement('span');
-        label.className = 'badge badge-warning';
-        label.textContent = toolbarEl && toolbarEl.getAttribute('data-msg-not-checked')
-            ? toolbarEl.getAttribute('data-msg-not-checked')
-            : NOT_CHECKED_TEXT;
-        badge.appendChild(label);
-        host.replaceChildren(badge);
+        renderNotChecked(host, '');
+        storeMarker('');
     }
 
     function onSaveClick(event) {
@@ -155,6 +232,7 @@
             }
             if (result.needs_confirm) {
                 pendingButton = button;
+                syncContinue();
                 return;
             }
             proceed(button);
@@ -218,13 +296,26 @@
             }
             var container = anchor.closest('.form-group') || anchor.parentNode;
             container.insertAdjacentHTML('beforebegin', result.body.html);
+            if (typeof result.body.check_timeout_ms === 'number' && result.body.check_timeout_ms > 0) {
+                checkTimeoutMs = result.body.check_timeout_ms;
+            }
+            encounterKey = typeof result.body.encounter_key === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(result.body.encounter_key)
+                ? result.body.encounter_key
+                : '';
             toolbarEl = document.getElementById('omnisyn-toolbar');
             statusEl = document.getElementById('omnisyn-status');
             toolbarEl.querySelector('.omnisyn-check-button').addEventListener('click', function () {
-                runCheck();
+                // A check from the toolbar has no Save waiting on it.
+                pendingButton = null;
+                runCheck().then(syncContinue);
             });
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
+            var marker = readMarker();
+            if (marker) {
+                // A check was skipped just before this page loaded: keep saying so.
+                renderNotChecked(statusEl, marker.reason);
+            }
             ready = true;
         }).catch(function () {});
     }

@@ -40,29 +40,4 @@ final class EncounterGateway implements EncounterGatewayInterface
             is_numeric($facility) ? (int) $facility : 0,
         );
     }
-
-    public function savedLines(int $pid, int $encounter): array
-    {
-        $rows = QueryUtils::fetchRecords(
-            <<<'SQL'
-            SELECT code_type, code, modifier, units, justify
-            FROM billing
-            WHERE pid = ? AND encounter = ? AND activity = 1 AND code_type != 'COPAY'
-            ORDER BY id ASC
-            SQL,
-            [$pid, $encounter]
-        );
-        $lines = [];
-        foreach ($rows as $row) {
-            $units = $row['units'] ?? 1;
-            $lines[] = new FeeSheetLine(
-                is_string($row['code_type'] ?? null) ? trim($row['code_type']) : '',
-                is_string($row['code'] ?? null) ? trim($row['code']) : '',
-                is_string($row['modifier'] ?? null) ? trim($row['modifier']) : '',
-                is_numeric($units) && (int) $units > 0 ? (int) $units : 1,
-                is_string($row['justify'] ?? null) ? trim($row['justify']) : '',
-            );
-        }
-        return $lines;
-    }
 }

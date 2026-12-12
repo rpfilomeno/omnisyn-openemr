@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OmniSyn\Outbox;
 
 use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
+use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookupInterface;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
@@ -30,14 +31,16 @@ final readonly class SkippedEventOutbox
         private IdempotencyKeyFactory $keys,
         private ClockInterface $clock,
         private int $backoffCapSeconds,
+        private ?ActorRoleLookupInterface $actors = null,
     ) {
     }
 
     /**
-     * Queues one event for a skipped check, then tries one immediate delivery.
+     * Queues one event for a skipped check, then tries one immediate delivery unless $deliverNow is
+     * false (the caller is out of time; the background service delivers it later).
      * The same skip of the same encounter at the same moment collapses to one row.
      */
-    public function record(ActingUser $user, string $encounterRef, Skipped $skipped): void
+    public function record(ActingUser $user, string $encounterRef, Skipped $skipped, bool $deliverNow = true): void
     {
         $now = $this->clock->now();
         $occurredAt = $now->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v\Z');
@@ -51,18 +54,29 @@ final readonly class SkippedEventOutbox
             $user->facilityToken,
         );
         $id = $this->repository->enqueue($event, $now);
-        if ($id === null) {
+        if ($id === null || !$deliverNow) {
             return;
         }
         $this->deliver(new OutboxRow($id, $event, 0, null));
     }
 
     /**
-     * One attempt with a fresh token and the stored Idempotency-Key.
+     * One attempt with a fresh token and the stored Idempotency-Key. When a role lookup is wired,
+     * the acting user's role is resolved again: a user who lost the mapping sends nothing, and
+     * the row stays queued (it shows in the stale count on the settings page).
      */
     public function deliver(OutboxRow $row): DeliveryResult
     {
-        $user = new ActingUser($row->event->actorUserId, $row->event->actorRole, $row->event->facilityToken);
+        $role = $row->event->actorRole;
+        if ($this->actors !== null) {
+            $current = $this->actors->currentRole($row->event->actorUserId);
+            if ($current === null) {
+                $this->repository->markFailed($row->id, $this->nextAttempt($row->attempts), null);
+                return DeliveryResult::Withheld;
+            }
+            $role = $current;
+        }
+        $user = new ActingUser($row->event->actorUserId, $role, $row->event->facilityToken);
         $result = $this->client->postSkippedEvent($user, $row->event->body(), $row->event->idempotencyKey);
         if (!$result instanceof Skipped) {
             $this->repository->markRecorded($row->id, $this->clock->now());

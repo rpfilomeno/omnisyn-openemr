@@ -20,4 +20,6 @@ enum DeliveryResult
     case Failed;
     /** The circuit is open and no request was sent. */
     case Held;
+    /** The acting user is no longer mapped to a role: nothing was sent and the row is kept. */
+    case Withheld;
 }

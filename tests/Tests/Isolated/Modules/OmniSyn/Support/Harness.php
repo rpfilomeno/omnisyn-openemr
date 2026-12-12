@@ -96,16 +96,20 @@ final class Harness
     /**
      * @param array<string, mixed> $body
      */
-    public function postEvent(array $body, string $idempotencyKey, ?ActingUser $user = null): mixed
+    public function postEvent(array $body, string $idempotencyKey, ?ActingUser $user = null): object
     {
         $user ??= $this->user();
         $this->wire->with($user);
-        return $this->wire->invoke(
+        $out = $this->wire->invoke(
             $this->clientInstance(),
             'postSkippedEvent',
             [],
             $this->bodyNames($body) + ['idempotencyKey' => $idempotencyKey, 'key' => $idempotencyKey],
         );
+        if (!is_object($out)) {
+            throw new \LogicException('postSkippedEvent did not return an outcome object');
+        }
+        return $out;
     }
 
     public function ping(?ActingUser $user = null): mixed

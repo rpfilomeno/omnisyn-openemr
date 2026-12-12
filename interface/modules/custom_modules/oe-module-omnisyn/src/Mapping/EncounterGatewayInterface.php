@@ -17,9 +17,4 @@ namespace OpenEMR\Modules\OmniSyn\Mapping;
 interface EncounterGatewayInterface
 {
     public function header(int $pid, int $encounter): ?EncounterHeader;
-
-    /**
-     * @return list<FeeSheetLine>
-     */
-    public function savedLines(int $pid, int $encounter): array;
 }

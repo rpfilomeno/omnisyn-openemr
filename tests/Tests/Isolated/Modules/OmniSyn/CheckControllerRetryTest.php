@@ -1,7 +1,7 @@
 <?php
 
 /**
- * CheckController: the unknown-patient re-sync and single retry, and the opportunistic outbox drain.
+ * CheckController: the unknown-patient re-sync and single retry, and the rule that a check request never drains other waiting events.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -139,7 +139,7 @@ final class CheckControllerRetryTest extends TestCase
     }
 
     #[Test]
-    public function aSuccessfulCheckDrainsWaitingEventsWithoutWaitingForCron(): void
+    public function aSuccessfulCheckDoesNotDrainWaitingEventsAndTheBackgroundRunnerStillDeliversThem(): void
     {
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue(
@@ -156,10 +156,16 @@ final class CheckControllerRetryTest extends TestCase
 
         $this->assertSame('checked', $this->check($rig)['state']);
 
-        $this->assertSame([$this->put($rig), self::VALIDATE, self::EVENTS, self::VALIDATE, self::EVENTS], $rig->sent());
-        $this->assertTrue($rig->outboxRepo->rows[1]['recorded'], 'the waiting event was delivered after the working check');
-        $this->assertSame($firstKey, $rig->h->http->requests()[4]->header('idempotency-key'));
+        $this->assertSame([$this->put($rig), self::VALIDATE, self::EVENTS, self::VALIDATE], $rig->sent(), 'no event request in the check request');
+        $this->assertFalse($rig->outboxRepo->rows[1]['recorded'], 'the waiting event is left for the background runner');
+        $this->assertSame(1, $rig->outboxRepo->rows[1]['attempts']);
         $this->assertCount(1, $rig->outboxRepo->rows);
+
+        $this->assertSame(1, $rig->runner->run());
+
+        $this->assertSame([$this->put($rig), self::VALIDATE, self::EVENTS, self::VALIDATE, self::EVENTS], $rig->sent());
+        $this->assertTrue($rig->outboxRepo->rows[1]['recorded']);
+        $this->assertSame($firstKey, $rig->h->http->requests()[4]->header('idempotency-key'));
     }
 
     #[Test]

@@ -16,6 +16,7 @@ namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Support;
 
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
+use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookupInterface;
 use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
@@ -33,6 +34,7 @@ use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
 use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFacts;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Web\CheckBudget;
 use OpenEMR\Modules\OmniSyn\Web\CheckController;
 use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
@@ -66,12 +68,13 @@ final readonly class ControllerRig
     public ActingUserResolver $actingUsers;
     public RequestGuard $guard;
     public SkippedEventOutbox $outbox;
+    public CheckBudget $budget;
     public OutboxRunner $runner;
     private SnapshotFactory $snapshots;
     private FeeSheetMapper $mapper;
     private PatientSyncService $patients;
 
-    public function __construct(TestCase $case, bool $enabled = true, bool $configured = true)
+    public function __construct(TestCase $case, bool $enabled = true, bool $configured = true, ?ActorRoleLookupInterface $actors = null, int $callTimeoutMs = 3000)
     {
         $this->h = new Harness($case);
         $this->gate = new FakeAccessGate();
@@ -79,6 +82,7 @@ final readonly class ControllerRig
             'clinic_user' => ['Clerks'],
             'admin' => ['Administrators'],
             'mapped_admin' => ['Administrators', 'Clerks'],
+            'doctor_user' => ['Physicians'],
             'nobody' => ['Receptionists'],
         ]);
         $this->encounters = (new FakeEncounterGateway())->add(self::PID, self::ENCOUNTER, new EncounterHeader('2026-11-27', self::FACILITY));
@@ -96,7 +100,8 @@ final readonly class ControllerRig
             ['Clerks' => 'CLINIC_CLERK', 'Physicians' => 'CLINIC_DOCTOR'],
         );
         $this->guard = new RequestGuard($enabled, $configured, $this->gate);
-        $this->outbox = new SkippedEventOutbox($this->outboxRepo, $this->client, $this->keys, $this->h->clock, 900);
+        $this->outbox = new SkippedEventOutbox($this->outboxRepo, $this->client, $this->keys, $this->h->clock, 900, $actors);
+        $this->budget = new CheckBudget($this->h->clock, $callTimeoutMs);
         $this->runner = new OutboxRunner(true, $this->outboxRepo, $this->outbox, $this->h->clock, 20);
         $this->snapshots = new SnapshotFactory($this->encounters, new FeeSheetPostParser());
         $this->mapper = new FeeSheetMapper(
@@ -130,7 +135,7 @@ final readonly class ControllerRig
             $this->patients,
             $this->client,
             $this->outbox,
-            $this->runner,
+            $this->budget,
             $this->presenter,
         );
     }

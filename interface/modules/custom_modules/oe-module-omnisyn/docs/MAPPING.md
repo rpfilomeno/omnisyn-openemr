@@ -87,6 +87,10 @@ A key that exists in both bodies has one row per body.
 | `msv_month_used` | PUT | sent as omitted |
 | `msv_month_start` | PUT | sent as omitted |
 
+## Billed lines
+
+The fee sheet posts an already billed line (`bill[n][billed]` set) as hidden `code_type`, `code` and `mod` plus display text, with no units and no justification. A line with no units would be sent with a made-up default, so billed lines are not read: a partly billed sheet is checked on its unbilled lines only. This is a documented limit, not a claim that billed lines are outside the encounter.
+
 ## Line item keys
 
 The line items array is sent as omitted, so none of its entries is ever emitted. The guard still enforces a closed key list for entries, copied from the contract.

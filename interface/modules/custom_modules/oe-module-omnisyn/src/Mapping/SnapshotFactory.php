@@ -30,11 +30,6 @@ final readonly class SnapshotFactory
         return $this->build($pid, $encounter, $this->parser->parse($bill), $claimType, $careSetting, $grossSgd);
     }
 
-    public function fromSaved(int $pid, int $encounter, ?string $claimType, ?string $careSetting, int|float|null $grossSgd): ?FeeSheetSnapshot
-    {
-        return $this->build($pid, $encounter, $this->gateway->savedLines($pid, $encounter), $claimType, $careSetting, $grossSgd);
-    }
-
     /**
      * @param list<FeeSheetLine> $lines
      */

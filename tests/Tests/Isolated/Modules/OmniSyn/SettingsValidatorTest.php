@@ -68,6 +68,8 @@ final class SettingsValidatorTest extends TestCase
     {
         yield 'https' => ['https://omnisyn.example.test'];
         yield 'https with port and path' => ['https://omnisyn.example.test:8443/api'];
+        yield 'https with a deep path' => ['https://omnisyn.example.test/integrations/omnisyn/v1'];
+        yield 'http loopback with a path' => ['http://localhost:8080/api'];
         yield 'http localhost' => ['http://localhost:8080'];
         yield 'http loopback' => ['http://127.0.0.1:9000'];
         yield 'http ipv6 loopback' => ['http://[::1]:9000'];
@@ -100,6 +102,15 @@ final class SettingsValidatorTest extends TestCase
         yield 'no scheme' => ['omnisyn.example.test'];
         yield 'scheme without host' => ['https://'];
         yield 'localhost lookalike' => ['http://localhost.example.test'];
+        yield 'plain http to a remote address' => ['http://10.0.0.5:8080'];
+        yield 'query string after a path' => ['https://omnisyn.example.test/api?x=1'];
+        yield 'query string without a path' => ['https://omnisyn.example.test?x=1'];
+        yield 'empty query' => ['https://omnisyn.example.test/api?'];
+        yield 'fragment' => ['https://omnisyn.example.test/api#top'];
+        yield 'empty fragment' => ['https://omnisyn.example.test/api#'];
+        yield 'query and fragment' => ['https://omnisyn.example.test/api?x=1#top'];
+        yield 'query on a loopback http url' => ['http://localhost:8080/api?x=1'];
+        yield 'fragment on a loopback http url' => ['http://127.0.0.1:9000/#x'];
     }
 
     #[Test]
@@ -109,6 +120,18 @@ final class SettingsValidatorTest extends TestCase
         $input = $this->parse(self::fields(['base_url' => $url, 'enabled' => '0']));
 
         $this->assertContains(SettingsValidator::ERR_URL, $input->errors);
+    }
+
+    #[Test]
+    #[DataProvider('rejectedUrlProvider')]
+    public function aRejectedBaseUrlIsTheOnlyErrorAndTheMessageNamesTheRules(string $url): void
+    {
+        $input = $this->parse(self::fields(['base_url' => $url, 'enabled' => '0']));
+
+        $this->assertSame([SettingsValidator::ERR_URL], $input->errors);
+        $this->assertStringContainsString('https', SettingsValidator::ERR_URL);
+        $this->assertStringContainsString('query', SettingsValidator::ERR_URL);
+        $this->assertStringContainsString('fragment', SettingsValidator::ERR_URL);
     }
 
     #[Test]

@@ -93,7 +93,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
     public function postSkippedEvent(ActingUser $user, array $body, string $idempotencyKey): EventResult|Skipped
     {
         $this->allowList->assertEvent($body);
-        return $this->execute('POST', 'events', 'events', $user, $body, $idempotencyKey, true, [201], $this->decoder->event(...));
+        return $this->execute('POST', 'events', 'events', $user, $body, $idempotencyKey, true, [201], $this->decoder->event(...), false, true);
     }
 
     /**
@@ -101,6 +101,8 @@ final readonly class OmniSynClient implements OmniSynClientInterface
      * @param array<string, mixed>|null $body
      * @param list<int> $okStatuses
      * @param callable(array<string, mixed>): T $decode
+     * @param bool $isolated the call honours an open circuit and ends a half-open probe, but its
+     *                       own failures never open the circuit that guards the check itself
      * @return T|Skipped
      */
     private function execute(
@@ -114,6 +116,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         array $okStatuses,
         callable $decode,
         bool $isRetry = false,
+        bool $isolated = false,
     ): object {
         $started = $this->clock->now();
         if ($useBreaker && !$isRetry && !$this->breaker->allowRequest()) {
@@ -137,7 +140,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             $response = $this->http->sendRequest($request);
         } catch (ClientExceptionInterface $e) {
             $reason = $this->isTimeout($e) ? SkipReason::Timeout : SkipReason::NetworkError;
-            return $this->skip($reason, $method, $route, 0, $started, $useBreaker);
+            return $this->skip($reason, $method, $route, 0, $started, $useBreaker, null, $isolated);
         }
 
         $status = $response->getStatusCode();
@@ -147,9 +150,11 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             try {
                 $value = $decode($this->decoder->parseJson($raw));
             } catch (ResponseDecodeException) {
-                return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, $useBreaker, new Skipped(SkipReason::SchemaMismatch, $status, true));
+                return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, $useBreaker, new Skipped(SkipReason::SchemaMismatch, $status, true), $isolated);
             }
-            if ($useBreaker) {
+            if ($useBreaker && $isolated) {
+                $this->breaker->recordReachable();
+            } elseif ($useBreaker) {
                 $this->breaker->recordSuccess();
             }
             $claimRef = $value instanceof ClaimResult ? $value->claimRef : null;
@@ -158,7 +163,11 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         }
 
         if ($status >= 500) {
-            return $this->skip(SkipReason::Http5xx, $method, $route, $status, $started, $useBreaker);
+            return $this->skip(SkipReason::Http5xx, $method, $route, $status, $started, $useBreaker, null, $isolated);
+        }
+        if ($useBreaker && ($status === 401 || $status === 403 || $status === 400 || $status === 404 || $status === 422)) {
+            // The server answered: that ends a half-open probe. The refusal is still reported below.
+            $this->breaker->recordReachable();
         }
         if ($status === 401) {
             return $this->skip(SkipReason::Http401, $method, $route, $status, $started, false);
@@ -169,7 +178,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         if ($status === 422 && $idempotencyKey !== null && $this->errorCode($raw) === 'IDEMPOTENCY_KEY_REUSED') {
             if (!$isRetry) {
                 $this->logger->log($method, $route, $status, null, $this->elapsedMs($started), null);
-                return $this->execute($method, $route, $path, $user, $body, $this->keys->withRetrySuffix($idempotencyKey), $useBreaker, $okStatuses, $decode, true);
+                return $this->execute($method, $route, $path, $user, $body, $this->keys->withRetrySuffix($idempotencyKey), $useBreaker, $okStatuses, $decode, true, $isolated);
             }
             return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true));
         }
@@ -177,7 +186,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404));
         }
         // 429, other 4xx and unexpected statuses have no enum value of their own.
-        return $this->skip(SkipReason::NetworkError, $method, $route, $status, $started, $useBreaker);
+        return $this->skip(SkipReason::NetworkError, $method, $route, $status, $started, $useBreaker, null, $isolated);
     }
 
     /**
@@ -191,9 +200,12 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         \DateTimeInterface $started,
         bool $trip = false,
         ?Skipped $override = null,
+        bool $isolated = false,
     ): Skipped {
         $this->logger->log($method, $route, $status, null, $this->elapsedMs($started), $reason);
-        if ($trip) {
+        if ($trip && $isolated) {
+            $this->breaker->recordProbeFailure();
+        } elseif ($trip) {
             $this->breaker->recordFailure();
         }
         return $override ?? new Skipped($reason, $status === 0 ? null : $status);
