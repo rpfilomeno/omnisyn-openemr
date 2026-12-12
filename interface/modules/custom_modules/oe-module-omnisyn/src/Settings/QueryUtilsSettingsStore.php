@@ -22,7 +22,10 @@ final readonly class QueryUtilsSettingsStore implements SettingsStore
     {
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT setting_key, setting_value, is_encrypted
+            SELECT
+                setting_key,
+                setting_value,
+                is_encrypted
             FROM omnisyn_settings
             SQL
         );
@@ -42,7 +45,8 @@ final readonly class QueryUtilsSettingsStore implements SettingsStore
     {
         $count = QueryUtils::fetchSingleValue(
             <<<'SQL'
-            SELECT COUNT(*) AS present FROM omnisyn_settings WHERE setting_key = ?
+            SELECT COUNT(*) AS present FROM omnisyn_settings
+            WHERE setting_key = ?
             SQL,
             'present',
             [$key]
@@ -56,7 +60,8 @@ final readonly class QueryUtilsSettingsStore implements SettingsStore
             <<<'SQL'
             INSERT INTO omnisyn_settings (setting_key, setting_value, is_encrypted)
             VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), is_encrypted = VALUES(is_encrypted)
+            ON DUPLICATE KEY UPDATE setting_value = VALUES (setting_value),
+            is_encrypted = VALUES (is_encrypted)
             SQL,
             [$key, $value, $encrypted ? 1 : 0]
         );

@@ -39,7 +39,12 @@ final readonly class OutboxRepository implements OutboxRepositoryInterface
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
             INSERT IGNORE INTO omnisyn_outbox (
-                encounter_ref, reason, occurred_at, idempotency_key, actor_user_id, actor_role,
+                encounter_ref,
+                reason,
+                occurred_at,
+                idempotency_key,
+                actor_user_id,
+                actor_role,
                 facility_token, attempts, next_attempt_at, created_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
@@ -66,7 +71,8 @@ final readonly class OutboxRepository implements OutboxRepositoryInterface
     {
         $id = QueryUtils::fetchSingleValue(
             <<<'SQL'
-            SELECT id FROM omnisyn_outbox WHERE idempotency_key = ?
+            SELECT id FROM omnisyn_outbox
+            WHERE idempotency_key = ?
             SQL,
             'id',
             [$idempotencyKey]
@@ -78,8 +84,17 @@ final readonly class OutboxRepository implements OutboxRepositoryInterface
     {
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT id, encounter_ref, reason, occurred_at, idempotency_key, actor_user_id, actor_role,
-                   facility_token, attempts, last_http_status
+            SELECT
+                id,
+                encounter_ref,
+                reason,
+                occurred_at,
+                idempotency_key,
+                actor_user_id,
+                actor_role,
+                facility_token,
+                attempts,
+                last_http_status
             FROM omnisyn_outbox
             WHERE recorded_at IS NULL AND next_attempt_at <= ?
             ORDER BY id ASC
@@ -126,7 +141,8 @@ final readonly class OutboxRepository implements OutboxRepositoryInterface
     {
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
-            UPDATE omnisyn_outbox SET recorded_at = ? WHERE id = ?
+            UPDATE omnisyn_outbox SET recorded_at = ?
+            WHERE id = ?
             SQL,
             [$now->format(self::FORMAT), $id]
         );
@@ -148,7 +164,8 @@ final readonly class OutboxRepository implements OutboxRepositoryInterface
     {
         $count = QueryUtils::fetchSingleValue(
             <<<'SQL'
-            SELECT COUNT(*) AS waiting FROM omnisyn_outbox WHERE recorded_at IS NULL
+            SELECT COUNT(*) AS waiting FROM omnisyn_outbox
+            WHERE recorded_at IS NULL
             SQL,
             'waiting'
         );

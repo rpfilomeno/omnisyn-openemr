@@ -51,7 +51,8 @@ class ModuleManagerListener extends AbstractModuleActionListener
     {
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
-            UPDATE background_services SET active = ? WHERE name = ?
+            UPDATE background_services SET active = ?
+            WHERE name = ?
             SQL,
             [$active, self::SERVICE_NAME]
         );

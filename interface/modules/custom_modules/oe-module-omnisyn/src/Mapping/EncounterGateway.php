@@ -22,7 +22,9 @@ final class EncounterGateway implements EncounterGatewayInterface
     {
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT `date`, facility_id
+            SELECT
+                `date`,
+                facility_id
             FROM form_encounter
             WHERE pid = ? AND encounter = ?
             LIMIT 1

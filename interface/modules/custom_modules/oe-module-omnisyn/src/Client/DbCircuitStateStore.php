@@ -22,7 +22,11 @@ final class DbCircuitStateStore implements CircuitStateStore
     {
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT state, consecutive_failures, opened_at, probe_started_at
+            SELECT
+                state,
+                consecutive_failures,
+                opened_at,
+                probe_started_at
             FROM omnisyn_circuit
             WHERE id = 1
             SQL
@@ -44,13 +48,15 @@ final class DbCircuitStateStore implements CircuitStateStore
     {
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
-            INSERT INTO omnisyn_circuit (id, state, consecutive_failures, opened_at, probe_started_at)
+            INSERT INTO omnisyn_circuit (
+                id, state, consecutive_failures, opened_at, probe_started_at
+            )
             VALUES (1, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
-                state = VALUES(state),
-                consecutive_failures = VALUES(consecutive_failures),
-                opened_at = VALUES(opened_at),
-                probe_started_at = VALUES(probe_started_at)
+            state = VALUES (state),
+            consecutive_failures = VALUES (consecutive_failures),
+            opened_at = VALUES (opened_at),
+            probe_started_at = VALUES (probe_started_at)
             SQL,
             [$snapshot->state->value, $snapshot->consecutiveFailures, $snapshot->openedAt, $snapshot->probeStartedAt]
         );
@@ -67,14 +73,19 @@ final class DbCircuitStateStore implements CircuitStateStore
             <<<'SQL'
             UPDATE omnisyn_circuit
             SET state = 'HALF_OPEN', probe_started_at = ?, probe_token = ?
-            WHERE id = 1
-              AND ((state = 'OPEN' AND opened_at <= ?) OR (state = 'HALF_OPEN' AND probe_started_at <= ?))
+            WHERE
+                id = 1
+                AND (
+                    (state = 'OPEN' AND opened_at <= ?)
+                    OR (state = 'HALF_OPEN' AND probe_started_at <= ?)
+                )
             SQL,
             [$now, $token, $cutoff, $cutoff]
         );
         $stored = QueryUtils::fetchSingleValue(
             <<<'SQL'
-            SELECT probe_token FROM omnisyn_circuit WHERE id = 1 AND state = 'HALF_OPEN'
+            SELECT probe_token FROM omnisyn_circuit
+            WHERE id = 1 AND state = 'HALF_OPEN'
             SQL,
             'probe_token'
         );

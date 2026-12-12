@@ -97,8 +97,18 @@ final class OutboxRepositoryTest extends OmniSynDbTestCase
         return QueryUtils::sqlInsert(
             <<<'SQL'
             INSERT INTO omnisyn_outbox (
-                encounter_ref, reason, occurred_at, idempotency_key, actor_user_id, actor_role,
-                facility_token, attempts, next_attempt_at, last_http_status, recorded_at, created_at
+                encounter_ref,
+                reason,
+                occurred_at,
+                idempotency_key,
+                actor_user_id,
+                actor_role,
+                facility_token,
+                attempts,
+                next_attempt_at,
+                last_http_status,
+                recorded_at,
+                created_at
             )
             VALUES (?, ?, '2027-01-15T12:00:00.000Z', ?, 'u', ?, 'FAC', 0, ?, ?, ?, ?)
             SQL,

@@ -39,9 +39,9 @@ final class PatientSyncRepository implements PatientSyncRepositoryInterface
             INSERT INTO omnisyn_patient_sync (pid, patient_token, attrs_hash, synced_at)
             VALUES (?, ?, ?, NOW())
             ON DUPLICATE KEY UPDATE
-                patient_token = VALUES(patient_token),
-                attrs_hash = VALUES(attrs_hash),
-                synced_at = VALUES(synced_at)
+            patient_token = VALUES (patient_token),
+            attrs_hash = VALUES (attrs_hash),
+            synced_at = VALUES (synced_at)
             SQL,
             [$pid, $patientToken, $attrsHash]
         );

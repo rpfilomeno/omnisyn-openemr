@@ -78,7 +78,13 @@ final class TableSqlTest extends OmniSynDbTestCase
             $columns = [];
             foreach (self::fetchRows(
                 <<<'SQL'
-                SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_KEY, EXTRA
+                SELECT
+                    COLUMN_NAME,
+                    COLUMN_TYPE,
+                    IS_NULLABLE,
+                    COLUMN_DEFAULT,
+                    COLUMN_KEY,
+                    EXTRA
                 FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
                 ORDER BY ORDINAL_POSITION
@@ -162,7 +168,10 @@ final class TableSqlTest extends OmniSynDbTestCase
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
             SELECT NON_UNIQUE FROM information_schema.STATISTICS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'omnisyn_outbox' AND COLUMN_NAME = 'idempotency_key'
+            WHERE
+                TABLE_SCHEMA = DATABASE()
+                AND TABLE_NAME = 'omnisyn_outbox'
+                AND COLUMN_NAME = 'idempotency_key'
             SQL
         );
         $this->assertNotSame([], $rows);

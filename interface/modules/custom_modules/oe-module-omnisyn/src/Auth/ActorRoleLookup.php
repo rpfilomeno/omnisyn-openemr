@@ -32,7 +32,8 @@ final readonly class ActorRoleLookup implements ActorRoleLookupInterface
         }
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT username FROM users WHERE id = ? AND active = 1 LIMIT 1
+            SELECT username FROM users
+            WHERE id = ? AND active = 1 LIMIT 1
             SQL,
             [(int) $userId]
         );
