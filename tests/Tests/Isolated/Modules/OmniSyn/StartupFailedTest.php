@@ -264,6 +264,67 @@ final class StartupFailedTest extends TestCase
         $this->assertSame($url, $input->values[SettingsRepository::KEY_BASE_URL] ?? null);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function hostAllowListRejectedProvider(): iterable
+    {
+        yield 'percent-encoded digits at the end' => ['https://169.254.169.%32%35%34/'];
+        yield 'percent-encoded digits at the start' => ['https://%31%36%39.254.169.254'];
+        yield 'percent-encoded dots' => ['https://169%2e254%2e169%2e254'];
+        yield 'percent-encoded trailing dot' => ['https://169.254.169.254%2e'];
+        yield 'ideographic full stop separators' => ["https://169\u{3002}254\u{3002}169\u{3002}254"];
+        yield 'fullwidth full stop separators' => ["https://169\u{FF0E}254\u{FF0E}169\u{FF0E}254"];
+        yield 'ipv4-translated metadata address' => ['https://[::ffff:0:a9fe:a9fe]'];
+        yield 'nat64 metadata address' => ['https://[64:ff9b::a9fe:a9fe]'];
+        yield '6to4 metadata address' => ['https://[2002:a9fe:a9fe::]'];
+        yield 'ipv4-compatible metadata address' => ['https://[::a9fe:a9fe]'];
+        yield 'ipv4-mapped octal dotted tail' => ['https://[::ffff:0251.0376.0251.0376]'];
+        yield 'ipv6 literal with a zone id' => ['https://[fe80::1%25eth0]'];
+        yield 'backslash in the host' => ['https://a\\b.example.com'];
+    }
+
+    #[Test]
+    #[DataProvider('hostAllowListRejectedProvider')]
+    public function hostsOutsideTheAllowListOrInTransitionRangesAreRejectedAsTheOnlyError(string $url): void
+    {
+        $this->assertSame([SettingsValidator::ERR_URL], $this->parse($url)->errors);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function hostAllowListAcceptedProvider(): iterable
+    {
+        yield 'name starting with a digit' => ['https://0day.io'];
+        yield 'numeric first label with a name' => ['https://123.example.com'];
+        yield 'hex-prefix label with a name' => ['https://0x.example.com'];
+        yield 'plain domain' => ['https://example.com'];
+        yield 'demo host' => ['https://demo.omnisynpoc.site'];
+        yield 'ipv6 unique local' => ['https://[fd00::1]'];
+        yield 'ipv6 site local' => ['https://[fec0::1]'];
+        yield 'ipv6 loopback' => ['https://[::1]'];
+        yield 'ipv4 loopback' => ['https://127.0.0.1'];
+        yield '6to4 of a private address' => ['https://[2002:0a00:0001::]'];
+        yield 'nat64 of a private address' => ['https://[64:ff9b::a00:1]'];
+        yield 'documentation range, not a transition range' => ['https://[2001:db8::a9fe:a9fe]'];
+        yield 'ipv4-mapped private address' => ['https://[::ffff:10.0.0.1]'];
+    }
+
+    #[Test]
+    #[DataProvider('hostAllowListAcceptedProvider')]
+    public function legitimateHostsPassTheAllowListAndAreStoredAsTyped(string $url): void
+    {
+        $input = $this->parse($url);
+
+        $this->assertSame([], $input->errors);
+        $this->assertSame($url, $input->values[SettingsRepository::KEY_BASE_URL] ?? null);
+    }
+
     #[Test]
     public function aLinkLocalAddressOverPlainHttpIsRejectedToo(): void
     {

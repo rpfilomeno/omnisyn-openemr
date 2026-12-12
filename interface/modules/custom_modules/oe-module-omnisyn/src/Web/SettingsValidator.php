@@ -118,6 +118,11 @@ final readonly class SettingsValidator
         if ($host === '') {
             return false;
         }
+        // Allow-list first: plain ASCII names, or an IP literal in brackets. No percent escapes, non-ASCII
+        // characters, backslashes, control characters or zone ids can get past this.
+        if (preg_match('/^[A-Za-z0-9.-]+$|^\[[0-9A-Fa-f:.]+\]$/D', $host) !== 1) {
+            return false;
+        }
         if ($scheme === 'https') {
             return !$this->isLinkLocalLiteral($host);
         }
@@ -125,41 +130,40 @@ final readonly class SettingsValidator
     }
 
     /**
-     * Refuses IP literals in the link-local ranges (169.254.0.0/16, fe80::/10), an IPv4-mapped IPv6 literal
-     * (::ffff:0:0/96) that embeds a link-local IPv4 address, and the AWS IPv6 metadata address fd00:ec2::254.
-     * Cloud metadata services live there. Loopback and private ranges stay allowed: on-premise and local
-     * test servers are legitimate. One trailing dot is ignored. A host made only of numeric parts (decimal,
+     * Hosts must be plain ASCII names or IP literals (checked before this method is reached). Refuses IP
+     * literals in the link-local ranges (169.254.0.0/16, fe80::/10), the AWS IPv6 metadata address
+     * fd00:ec2::254, and IPv6 forms that embed a link-local IPv4 address: IPv4-mapped (::ffff:0:0/96),
+     * IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/96), 6to4 (2002::/16, address in bytes 2 to 5) and
+     * IPv4-compatible (::a.b.c.d). A bracketed literal that inet_pton cannot read is refused. Cloud metadata
+     * services live in these ranges. Loopback and private ranges stay allowed: on-premise and local test
+     * servers are legitimate. One trailing dot is ignored. A host made only of numeric parts (decimal,
      * octal or 0x hex, such as 2852039166 or 0xa9fea9fe) is read as inet_aton does and refused when it is
-     * link-local or cannot be read. Host names are not resolved and are not checked here.
+     * link-local or cannot be read. DNS names are not resolved and are not checked here.
      */
     private function isLinkLocalLiteral(string $host): bool
     {
+        if (str_starts_with($host, '[')) {
+            return $this->isLinkLocalIpv6(substr($host, 1, -1));
+        }
         if (str_ends_with($host, '.')) {
             $host = substr($host, 0, -1);
         }
         $parts = explode('.', $host);
-        $numeric = true;
         foreach ($parts as $part) {
             if ($part !== '' && preg_match('/^(0[xX][0-9a-fA-F]*|[0-9]+)$/D', $part) !== 1) {
-                $numeric = false;
-                break;
+                return false;
             }
         }
-        if ($numeric) {
-            // Looks like a numeric IPv4 spelling that curl resolves like inet_aton; refuse when it cannot be read.
-            $address = $this->parseNumericIpv4($parts);
-            return $address === null || ((($address >> 24) & 0xff) === 169 && (($address >> 16) & 0xff) === 254);
-        }
-        $packed = inet_pton(trim($host, '[]'));
-        if ($packed === false) {
-            return false;
-        }
-        $length = strlen($packed);
-        if ($length === 4) {
-            return ord($packed[0]) === 169 && ord($packed[1]) === 254;
-        }
-        if ($length !== 16) {
-            return false;
+        // Looks like a numeric IPv4 spelling that curl resolves like inet_aton; refuse when it cannot be read.
+        $address = $this->parseNumericIpv4($parts);
+        return $address === null || ((($address >> 24) & 0xff) === 169 && (($address >> 16) & 0xff) === 254);
+    }
+
+    private function isLinkLocalIpv6(string $literal): bool
+    {
+        $packed = inet_pton($literal);
+        if ($packed === false || strlen($packed) !== 16) {
+            return true;
         }
         if (ord($packed[0]) === 0xfe && (ord($packed[1]) & 0xc0) === 0x80) {
             return true;
@@ -167,8 +171,24 @@ final readonly class SettingsValidator
         if ($packed === inet_pton('fd00:ec2::254')) {
             return true;
         }
-        $mappedPrefix = substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff";
-        return $mappedPrefix && ord($packed[12]) === 169 && ord($packed[13]) === 254;
+        $zeros = static fn (int $count): string => str_repeat("\0", $count);
+        $first10Zero = substr($packed, 0, 10) === $zeros(10);
+        $mapped = $first10Zero && substr($packed, 10, 2) === "\xff\xff";
+        $compatible = substr($packed, 0, 12) === $zeros(12);
+        $translated = substr($packed, 0, 8) === $zeros(8) && substr($packed, 8, 4) === "\xff\xff\0\0";
+        $nat64 = substr($packed, 0, 4) === "\0\x64\xff\x9b" && substr($packed, 4, 8) === $zeros(8);
+        if ($mapped || $compatible || $translated || $nat64) {
+            return $this->isLinkLocalV4Bytes($packed, 12);
+        }
+        if (substr($packed, 0, 2) === "\x20\x02") {
+            return $this->isLinkLocalV4Bytes($packed, 2);
+        }
+        return false;
+    }
+
+    private function isLinkLocalV4Bytes(string $packed, int $offset): bool
+    {
+        return ord($packed[$offset]) === 169 && ord($packed[$offset + 1]) === 254;
     }
 
     /**
