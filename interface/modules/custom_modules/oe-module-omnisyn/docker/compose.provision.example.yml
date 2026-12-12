@@ -1,0 +1,38 @@
+# Example override: a one-shot sidecar that sets the OmniSyn module up after OpenEMR has configured itself.
+#
+# Use it next to the OpenEMR compose file you already run, for example:
+#   export OPENEMR_IMAGE=<the same image the openemr service uses>
+#   export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # values come from your shell or an env file kept outside the repository
+#   docker compose -f docker-compose.yml -f compose.provision.example.yml up --detach --wait
+#
+# Only variable NAMES appear under "environment": compose copies each value from the shell (or from an
+# --env-file you keep outside the repository). Never write a value into this file.
+# The module directory must exist inside the openemr container at
+# /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn (bind mount, or COPY
+# into a derived image). The service runs on every "up" and is safe to repeat. If it fails, OpenEMR keeps running.
+services:
+  omnisyn-provision:
+    image: ${OPENEMR_IMAGE:?set OPENEMR_IMAGE to the image the openemr service uses}
+    volumes_from:
+      - openemr
+    depends_on:
+      openemr:
+        condition: service_healthy
+    restart: on-failure
+    entrypoint: []
+    command:
+      - su-exec
+      - apache
+      - php
+      - /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn/bin/provision.php
+    environment:
+      - OMNISYN_BASE_URL
+      - OMNISYN_INTEGRATION_ID
+      - OMNISYN_INTEGRATION_KEY
+      - OMNISYN_ROLE_MAP
+      - OMNISYN_TOSP_CODE_TYPE
+      - OMNISYN_RESIDENCY_FIELD
+      - OMNISYN_RESIDENCY_MAP
+      - OMNISYN_PATIENT_TOKEN_OVERRIDES
+      - OMNISYN_KILL_SWITCH
+      - OMNISYN_SEED_DEMO

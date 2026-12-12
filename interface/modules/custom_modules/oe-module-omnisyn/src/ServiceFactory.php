@@ -49,10 +49,20 @@ use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Provision\DemoSeeder;
+use OpenEMR\Modules\OmniSyn\Provision\PatientServiceDemoStore;
+use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
+use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsCodeStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsLayoutStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsModuleRegistry;
+use OpenEMR\Modules\OmniSyn\Provision\ResidencyLayoutProvisioner;
+use OpenEMR\Modules\OmniSyn\Provision\SettingsApplier;
 use OpenEMR\Modules\OmniSyn\Settings\Defaults;
 use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
 use OpenEMR\Modules\OmniSyn\Settings\QueryUtilsSettingsStore;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
+use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
 use OpenEMR\Modules\OmniSyn\Web\AccessGateInterface;
 use OpenEMR\Modules\OmniSyn\Web\CheckBudget;
 use OpenEMR\Modules\OmniSyn\Web\CheckController;
@@ -63,6 +73,7 @@ use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
 use OpenEMR\Modules\OmniSyn\Web\SettingsController;
 use OpenEMR\Modules\OmniSyn\Web\TasksController;
 use OpenEMR\Modules\OmniSyn\Web\TestConnectionController;
+use OpenEMR\Services\PatientService;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Client\ClientInterface;
 use Twig\Environment;
@@ -140,6 +151,40 @@ final class ServiceFactory
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
             OEGlobalsBag::getInstance()->getString('v_js_includes'),
             StartupStatus::failed(),
+        );
+    }
+
+    /**
+     * One-time setup from the environment, for the provisioning script and the Module Manager enable action.
+     * The only place the environment reader is wired in; nothing that serves a request uses it.
+     */
+    public function provisioner(): Provisioner
+    {
+        $env = new ProcessEnvReader();
+        $store = new QueryUtilsSettingsStore();
+        $repository = $this->settingsRepository();
+        $rules = new SettingsRules();
+        return new Provisioner(
+            $env,
+            new QueryUtilsModuleRegistry(Bootstrap::MODULE_DIRECTORY, dirname(__DIR__), new BackgroundServiceSwitch()),
+            $store,
+            $repository,
+            new SettingsApplier(
+                $env,
+                $store,
+                $repository,
+                $rules,
+                static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
+            ),
+            new ResidencyLayoutProvisioner(new QueryUtilsLayoutStore(), $rules),
+            new DemoSeeder(
+                new QueryUtilsCodeStore(),
+                new PatientServiceDemoStore(static fn(): PatientService => new PatientService()),
+                $repository,
+                $rules,
+                $this->clock,
+            ),
+            ServiceContainer::getLogger(),
         );
     }
 

@@ -21,6 +21,58 @@ Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is b
 
 `cleanup.sql` removes the four tables and the background service row.
 
+## Provisioning from the environment
+
+`bin/provision.php` sets a site up from environment variables, so a fresh volume comes back configured. It runs from the command line as the web server user (it refuses to run as root), prints nothing, and exits 0 on success or skips, 1 when a step failed. Run it with `php bin/provision.php --site=default`. The key is never logged or printed.
+
+What one run does, in order:
+
+1. Registers the module, runs `table.sql` (safe to repeat) and, on the first run only, enables the module and its background service. After that first run a module an admin switched off stays off.
+2. Stores the settings below. The integration key is stored encrypted.
+3. Adds the residency field: a `TEXT` column on `patient_data` and a text row in the demographics layout, when the stored residency field is the one the variables ask for. An existing column or row is never changed. This is schema work done at run time, the same statement the layout editor issues, because the field name is configurable.
+4. Nothing at provisioning for the menu: the "OmniSyn Settings" entry under Modules is added by the module on every page load, whether the check is on or off, for users with admin / manage_modules.
+5. With `OMNISYN_SEED_DEMO=1` only: synthetic CPT4 codes and seven synthetic patients (see below).
+
+With no `OMNISYN_*` variable set at all, a run changes nothing and writes one log line. An invalid value (a URL that fails the settings page rules, an unknown ACL group, a bad token) is skipped and the other settings still apply. Each run writes exactly one log record that lists item names (applied, present, skipped, failed) and never a value.
+
+Existing values are never overwritten. The URL, integration id and key are filled when empty or absent. Every other setting is filled only when its row is absent, because a row that exists, even an empty one, is an admin save.
+
+| Variable | Meaning | Format | Default | Effect |
+|---|---|---|---|---|
+| `OMNISYN_BASE_URL` | OmniSyn base URL | https URL (http only for localhost), no credentials, query or fragment; trailing `/` removed | none | Stored as `base_url`. |
+| `OMNISYN_INTEGRATION_ID` | Integration id | non-empty text | none | Stored as `integration_id`. |
+| `OMNISYN_INTEGRATION_KEY` | Integration key | non-empty text; only a trailing newline is removed | none | Stored encrypted as `integration_key`. |
+| `OMNISYN_ROLE_MAP` | ACL group to role mapping | entries `ACL group title=CLINIC_CLERK` or `=CLINIC_DOCTOR`; the group must exist | none | Stored as `role_map`. One bad entry refuses the whole value. |
+| `OMNISYN_TOSP_CODE_TYPE` | Code types that hold TOSP codes | comma list of letters, digits and underscores | `CPT4` (once any variable is set) | Stored as `tosp_code_types`. |
+| `OMNISYN_RESIDENCY_FIELD` | Patient field holding residency | letters, digits and underscores | `citizenship` | Stored as `residency_field_id`; drives the column and layout row (step 3). |
+| `OMNISYN_RESIDENCY_MAP` | Residency text to code | entries `VALUE=SC`, `PR`, `EP` or `MDW` | `Singaporean=SC` and `Permanent Resident=PR` | Stored as `residency_map`. |
+| `OMNISYN_PATIENT_TOKEN_OVERRIDES` | Fixed tokens for chosen patients | entries `PID=TOKEN`, token `SYN-...` or `OEMR-...` | none | Stored as `patient_token_overrides`. |
+| `OMNISYN_KILL_SWITCH` | Start with the check off | `1`, `true`, `yes` or `on` (any case) is on; anything else is off | unset | Seeds an absent `enabled` row only, see below. |
+| `OMNISYN_SEED_DEMO` | Seed synthetic demo data | exactly `1` | unset | Step 5. Any other value seeds nothing. |
+
+List variables take entries separated by a newline, a literal backslash and n, or a semicolon; blank entries are ignored.
+
+The kill switch variable is the inverse of the settings page label. The page checkbox "Turn the OmniSyn check on (kill switch)" turns the check on when ticked, while `OMNISYN_KILL_SWITCH=1` keeps it off. The variable only seeds an absent `enabled` row: with the row absent, a truthy value stores off; otherwise the check starts on when the URL, id and key are all stored; an `enabled` row that already exists is never changed, whatever the variable says. To switch a running site off, use the settings page.
+
+Demo seed (`OMNISYN_SEED_DEMO=1`): adds the codes `1B 2B 2C 3A 3B 4A 5A 5B MSP` of type CPT4 (no fee) where missing, and seven patients with pubpid `SYN-P01, SYN-P03, SYN-P06, SYN-P07, SYN-P09, SYN-P10, SYN-P13` (first name `Synthetic`, last name the `Pxx` suffix), aged 38, 56, 29, 44, 7, 35 and 58 on the day they are created. P07 is `Permanent Resident`; the others are `Singaporean`. Their token overrides (`pid` to `SYN-Pxx`) are added where that pid has none and the token is not used by another pid. An existing patient with the same pubpid is never modified, so the ages drift as time passes; a reseed needs a fresh volume. Synthetic data only.
+
+## Deploying with Docker
+
+`docker/compose.provision.example.yml` is a compose override with a one-shot sidecar, `omnisyn-provision`. It uses the same image and volumes as the `openemr` service, waits until `openemr` is healthy (so OpenEMR's own auto-configure has finished), runs `bin/provision.php` as the `apache` user, and exits. A failing sidecar does not stop `openemr`.
+
+```bash
+export OPENEMR_IMAGE=<the image your openemr service uses>
+export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # set these in your shell: <set in your shell>
+docker compose -f docker-compose.yml -f interface/modules/custom_modules/oe-module-omnisyn/docker/compose.provision.example.yml up --detach --wait
+```
+
+- Variables are passed by bare name under `environment:`, so compose copies the values from your shell or from an `--env-file` you keep outside the repository. No value belongs in a committed file.
+- The module directory must be present inside the container at `/var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn`: bind-mount it, or `COPY` it into a derived image. The development-easy stack already bind-mounts the repository.
+- The sidecar runs on every `docker compose up`, not on a bare container restart. State lives in the database volume, so only a fresh volume needs it.
+- Re-running is safe: nothing that exists is overwritten, no row is duplicated. A module an admin disabled after the first run stays disabled, and a changed value in the settings page is kept even if the variable differs.
+- If the sidecar runs as the wrong user on a host whose uid is not 1000, run the same command through `docker compose exec -u apache openemr php .../bin/provision.php` instead.
+- Enabling the module in Manage Modules also applies steps 2 and 3, but only when the variables reach the web server process, which php-fpm usually prevents. The script is the supported path.
+
 ## Configure
 
 Open the module's configure button (the settings page, admin / manage_modules only). Fields:
@@ -39,7 +91,7 @@ Open the module's configure button (the settings page, admin / manage_modules on
 
 Test connection needs the admin's own user to map to a role too; an unmapped admin is told to map their ACL group first and no request is sent.
 
-The settings page keeps its key and the salt encrypted in the database. The salt is created once, when its row is absent. A salt row that cannot be read or decrypted is never replaced (that would change every token and reference); the module then reports itself as off until it is repaired. If the module tables are missing or the settings cannot be read, the module is treated as disabled and the page loads normally. The module never reads environment variables at runtime and never writes a key to disk in plain text.
+The settings page keeps its key and the salt encrypted in the database. The salt is created once, when its row is absent. A salt row that cannot be read or decrypted is never replaced (that would change every token and reference); the module then reports itself as off until it is repaired. If the module tables are missing or the settings cannot be read, the module is treated as disabled and the page loads normally. The module reads environment variables only at provisioning (`bin/provision.php`, see below), never while serving requests, and never writes a key to disk in plain text.
 
 ## Security
 
@@ -85,7 +137,7 @@ Last driven on 2026-12-12 with Chrome (Selenium) against the demo API and synthe
 
 ## Integration test
 
-An optional test is skipped unless all three variables are set in the shell: `OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`. Production code never reads them.
+An optional test is skipped unless all three variables are set in the shell: `OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`. Only the provisioning script reads them (see "Provisioning from the environment"); nothing that serves a request does.
 
 ## Demo scenarios
 
