@@ -41,6 +41,12 @@ Test connection needs the admin's own user to map to a role too; an unmapped adm
 
 The settings page keeps its key and the salt encrypted in the database. The salt is created once, when its row is absent. A salt row that cannot be read or decrypted is never replaced (that would change every token and reference); the module then reports itself as off until it is repaired. If the module tables are missing or the settings cannot be read, the module is treated as disabled and the page loads normally. The module never reads environment variables at runtime and never writes a key to disk in plain text.
 
+## Security
+
+- The base URL is admin-trusted: only a user with module management rights can set it. It must be https (http only for localhost), without credentials, query or fragment, and a link-local IP literal (169.254.0.0/16, fe80::/10) is refused. Loopback and private addresses are accepted on purpose, because on-premise and local test servers use them; point the module only at a host you trust.
+- The module sends requests only to the configured host and sends nothing while the kill switch is off.
+- If the module is enabled in Manage Modules but fails to start (tables missing, settings or key store unreadable), it fails closed: no script, button or request. The cause is logged, and an admin who opens the settings page sees a warning that the module failed to start instead of the form.
+
 ## Fields the clerk can type
 
 Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, the toolbar offers optional inputs. They are sent as entered after enum or range validation, and are never computed. `gross_sgd` is parsed as a JSON number, so a value with more than about 15 significant digits would not round-trip exactly; amounts of normal precision are unaffected. OmniSyn fixtures send `gross_sgd` in almost every scenario, so a check without it may come back `UNPRICED` or weak.

@@ -33,6 +33,7 @@ final readonly class SettingsController
         private Environment $twig,
         private \Closure $groupTitles,
         private string $assetVersion = '',
+        private bool $startupFailed = false,
     ) {
     }
 
@@ -40,6 +41,9 @@ final readonly class SettingsController
     {
         if (!$this->gate->mayManage()) {
             return new Response($this->twig->render('omnisyn/denied.html.twig'), Response::HTTP_FORBIDDEN);
+        }
+        if ($this->startupFailed) {
+            return new Response($this->twig->render('omnisyn/startup_failed.html.twig'), Response::HTTP_SERVICE_UNAVAILABLE);
         }
         $errors = [];
         $saved = false;

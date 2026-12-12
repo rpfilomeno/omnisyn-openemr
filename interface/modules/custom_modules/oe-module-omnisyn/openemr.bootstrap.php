@@ -33,6 +33,7 @@ try {
     ServiceContainer::getLogger()->error('OmniSyn settings could not be read; the module is treated as disabled', [
         'exception' => $e,
     ]);
+    StartupStatus::markFailed();
     $omnisynEnabled = false;
 }
 

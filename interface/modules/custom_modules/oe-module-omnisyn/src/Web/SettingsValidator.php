@@ -119,9 +119,25 @@ final readonly class SettingsValidator
             return false;
         }
         if ($scheme === 'https') {
-            return true;
+            return !$this->isLinkLocalLiteral($host);
         }
         return $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+    }
+
+    /**
+     * Refuses the link-local range literal (169.254.0.0/16, fe80::/10), where cloud metadata services live.
+     * Loopback and private ranges stay allowed: on-premise and local test servers are legitimate.
+     */
+    private function isLinkLocalLiteral(string $host): bool
+    {
+        $bare = trim($host, '[]');
+        if (filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            return str_starts_with($bare, '169.254.');
+        }
+        if (filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
+            return preg_match('/^fe[89ab][0-9a-f]:/i', $bare) === 1;
+        }
+        return false;
     }
 
     /**

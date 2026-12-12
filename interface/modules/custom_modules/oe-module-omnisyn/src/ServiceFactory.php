@@ -139,6 +139,7 @@ final class ServiceFactory
             $this->twig(),
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
             OEGlobalsBag::getInstance()->getString('v_js_includes'),
+            StartupStatus::failed(),
         );
     }
 
