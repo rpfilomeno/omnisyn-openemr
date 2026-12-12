@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Provision;
 
+use Doctrine\DBAL\Exception as DbalException;
 use OpenEMR\Common\Crypto\CryptoGenException;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsStore;
@@ -111,7 +112,8 @@ final readonly class Provisioner
     }
 
     /**
-     * Runs one step. A database, crypto or randomness failure is recorded against the step by exception class name
+     * Runs one step. A database (ADODB layer: SqlQueryException; DBAL), crypto (CryptoGenException), randomness or
+     * runtime (for example UuidRegistry) failure is recorded against the step by exception class name
      * only (an exception can carry the key in its trace), and the next step still runs. An \Error propagates.
      *
      * @param \Closure(): ProvisionReport $work
@@ -120,7 +122,7 @@ final readonly class Provisioner
     {
         try {
             return $report->merge($work());
-        } catch (CryptoGenException | \RuntimeException | \Random\RandomException $e) {
+        } catch (CryptoGenException | DbalException | \RuntimeException | \Random\RandomException $e) {
             return $report->withFailure($step, $name, $e::class);
         }
     }

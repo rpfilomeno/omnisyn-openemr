@@ -35,6 +35,8 @@ What one run does, in order:
 
 With no `OMNISYN_*` variable set at all, a run changes nothing and writes one log line. An invalid value (a URL that fails the settings page rules, an unknown ACL group, a bad token) is skipped and the other settings still apply. Each run writes exactly one log record that lists item names (applied, present, skipped, failed) and never a value.
 
+If the residency field is set to a column the demo patients' insert fills itself (such as `pubpid`, `fname`, `lname`, `DOB` or `sex`), the demo patients are skipped and the report names the skip.
+
 Existing values are never overwritten. The URL, integration id and key are filled when empty or absent. Every other setting is filled only when its row is absent, because a row that exists, even an empty one, is an admin save.
 
 | Variable | Meaning | Format | Default | Effect |
@@ -58,19 +60,24 @@ Demo seed (`OMNISYN_SEED_DEMO=1`): adds the codes `1B 2B 2C 3A 3B 4A 5A 5B MSP` 
 
 ## Deploying with Docker
 
-`docker/compose.provision.example.yml` is a compose override with a one-shot sidecar, `omnisyn-provision`. It uses the same image and volumes as the `openemr` service, waits until `openemr` is healthy (so OpenEMR's own auto-configure has finished), runs `bin/provision.php` as the `apache` user, and exits. A failing sidecar does not stop `openemr`.
+`docker/compose.provision.example.yml` is a compose override with a one-shot sidecar, `omnisyn-provision`. It uses the same image and volumes as the `openemr` service, waits until `openemr` is healthy (so OpenEMR's own auto-configure has finished), runs `bin/provision.php` as the `apache` user, and exits. A failing sidecar does not stop `openemr`, and `restart: on-failure:3` limits a persistent failure to three retries.
 
 ```bash
 export OPENEMR_IMAGE=<the image your openemr service uses>
 export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # set these in your shell: <set in your shell>
-docker compose -f docker-compose.yml -f interface/modules/custom_modules/oe-module-omnisyn/docker/compose.provision.example.yml up --detach --wait
+docker compose -f docker-compose.yml -f interface/modules/custom_modules/oe-module-omnisyn/docker/compose.provision.example.yml up --detach
 ```
+
+Do not add `--wait` to this command: compose reports an error ("container omnisyn-provision exited (0)") once the one-shot sidecar has finished, even though provisioning succeeded. `openemr` has its own healthcheck, so `docker compose up --detach --wait mysql openemr` still works for the main services. When a script must know the sidecar finished, run `docker compose wait omnisyn-provision` (it returns the sidecar's exit code) or read `docker compose logs omnisyn-provision` and its exit code.
+
+**Sidecar user id.** The sidecar bypasses the `openemr` image entrypoint, so the `apache` user has not adopted `HOST_UID` and `HOST_GID`; it was verified only with the default uid 1000. On a host with another uid, do not use the sidecar; run the script inside the running `openemr` container instead: `docker compose exec -u apache openemr php /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn/bin/provision.php` (pass the `OMNISYN_*` variables with `-e NAME` for each one). Adding `HOST_UID` or `HOST_GID` to the sidecar is not enough.
+
 
 - Variables are passed by bare name under `environment:`, so compose copies the values from your shell or from an `--env-file` you keep outside the repository. No value belongs in a committed file.
 - The module directory must be present inside the container at `/var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn`: bind-mount it, or `COPY` it into a derived image. The development-easy stack already bind-mounts the repository.
 - The sidecar runs on every `docker compose up`, not on a bare container restart. State lives in the database volume, so only a fresh volume needs it.
-- Re-running is safe: nothing that exists is overwritten, no row is duplicated. A module an admin disabled after the first run stays disabled, and a changed value in the settings page is kept even if the variable differs.
-- If the sidecar runs as the wrong user on a host whose uid is not 1000, run the same command through `docker compose exec -u apache openemr php .../bin/provision.php` instead.
+- Re-running is safe: nothing that exists is overwritten, no row is duplicated. A module an admin disabled after the first run stays disabled, and a changed value in the settings page is kept even if the variable differs. The `provisioned` row in `omnisyn_settings`, written last on the first run, is what makes an admin's later disable permanent; a module that is registered but disabled before that row was written is enabled by the next run.
+- The key never appears in an exception trace because the image's CLI runs with `zend.exception_ignore_args=On` (checked in the flex image's `/etc/php85/php.ini`). The provisioner also logs only item names and exception class names. If you run a different image, keep that setting On.
 - Enabling the module in Manage Modules also applies steps 2 and 3, but only when the variables reach the web server process, which php-fpm usually prevents. The script is the supported path.
 
 ## Configure

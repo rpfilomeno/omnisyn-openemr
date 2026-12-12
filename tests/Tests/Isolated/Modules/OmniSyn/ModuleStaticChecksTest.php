@@ -290,13 +290,46 @@ final class ModuleStaticChecksTest extends TestCase
             $this->assertMatchesRegularExpression('/^OMNISYN_[A-Z_]+$/D', $name, 'only bare OMNISYN_ names, no value');
         }
         $this->assertSame(['openemr'], $sidecar['volumes_from'] ?? null);
-        $this->assertMatchesRegularExpression('/^on-failure(:\d+)?$/D', is_string($sidecar['restart'] ?? null) ? $sidecar['restart'] : '', 'restart on failure, optionally capped');
+        $this->assertSame('on-failure:3', $sidecar['restart'] ?? null, 'restart on failure, capped at three tries');
         $this->assertSame([], $sidecar['entrypoint'] ?? null);
         $dependsOn = $sidecar['depends_on'] ?? null;
         $this->assertIsArray($dependsOn);
         $openemr = $dependsOn['openemr'] ?? null;
         $this->assertIsArray($openemr);
         $this->assertSame('service_healthy', $openemr['condition'] ?? null);
+    }
+
+    /**
+     * `up --wait` on a stack that holds a one-shot sidecar reports failure when the sidecar exits, so neither the
+     * compose file's header comment nor the README may recommend it with the sidecar.
+     */
+    #[Test]
+    public function neitherTheComposeHeaderNorTheReadmeRecommendsWaitWithTheSidecar(): void
+    {
+        $compose = (string) file_get_contents(self::moduleDir() . '/docker/compose.provision.example.yml');
+        $warning = '/\b(not|never|avoid|without|don\'t|do not)\b/i';
+        $blocks = [];
+        $current = '';
+        foreach (explode("\n", $compose) as $line) {
+            if (str_starts_with(ltrim($line), '#')) {
+                $current .= ' ' . $line;
+                continue;
+            }
+            $blocks[] = $current;
+            $current = '';
+        }
+        $blocks[] = $current;
+        foreach ($blocks as $block) {
+            if (str_contains($block, '--wait')) {
+                $this->assertMatchesRegularExpression($warning, $block, 'a --wait mention in the compose comments must be a warning: ' . $block);
+            }
+        }
+        $readme = (string) file_get_contents(self::moduleDir() . '/README.md');
+        foreach (preg_split('/\n\s*\n/', $readme) ?: [] as $paragraph) {
+            if (str_contains($paragraph, '--wait') && str_contains($paragraph, 'compose.provision')) {
+                $this->assertMatchesRegularExpression($warning, $paragraph, 'README recommends --wait with the sidecar: ' . $paragraph);
+            }
+        }
     }
 
     #[Test]

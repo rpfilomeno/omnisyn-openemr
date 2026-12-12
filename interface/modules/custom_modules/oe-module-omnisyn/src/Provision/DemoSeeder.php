@@ -37,6 +37,11 @@ final readonly class DemoSeeder
         'P10' => 35,
         'P13' => 58,
     ];
+    /** Columns the demo patient insert sets itself (lower case; MySQL column names are case-insensitive). */
+    private const INSERT_COLUMNS = [
+        'id', 'pid', 'uuid', 'pubpid', 'fname', 'lname', 'dob', 'sex', 'date', 'regdate', 'created_by', 'updated_by',
+        'active', 'inactive_reason', 'inactive_date',
+    ];
     private const RESIDENCY_EXCEPTIONS = ['P07' => 'Permanent Resident'];
 
     public function __construct(
@@ -53,6 +58,10 @@ final readonly class DemoSeeder
      */
     public function seed(?string $residencyField): ProvisionReport
     {
+        // Checked first so that a refused run writes nothing at all, not even the demo codes.
+        if ($residencyField !== null && in_array(strtolower($residencyField), self::INSERT_COLUMNS, true)) {
+            return (new ProvisionReport())->with(Step::Demo, 'patients_residency_field_is_reserved_column', Outcome::Skipped);
+        }
         $report = $this->seedCodes(new ProvisionReport());
         if ($residencyField === null || !$this->rules->isValidFieldId($residencyField) || !$this->patients->hasColumn($residencyField)) {
             return $report->with(Step::Demo, 'patients', Outcome::Skipped);

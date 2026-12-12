@@ -3,7 +3,11 @@
 # Use it next to the OpenEMR compose file you already run, for example:
 #   export OPENEMR_IMAGE=<the same image the openemr service uses>
 #   export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # values come from your shell or an env file kept outside the repository
-#   docker compose -f docker-compose.yml -f compose.provision.example.yml up --detach --wait
+#   docker compose -f docker-compose.yml -f compose.provision.example.yml up --detach
+#   docker compose -f docker-compose.yml -f compose.provision.example.yml wait omnisyn-provision   # only when a script must know it finished
+#
+# Do not use "up --detach --wait" with this file: compose reports an error when the one-shot sidecar exits (0). Use
+# "up --detach --wait mysql openemr" to wait for the main services only.
 #
 # Only variable NAMES appear under "environment": compose copies each value from the shell (or from an
 # --env-file you keep outside the repository). Never write a value into this file.
@@ -18,7 +22,7 @@ services:
     depends_on:
       openemr:
         condition: service_healthy
-    restart: on-failure
+    restart: on-failure:3
     entrypoint: []
     command:
       - su-exec

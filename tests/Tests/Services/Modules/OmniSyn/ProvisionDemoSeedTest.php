@@ -198,6 +198,59 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
         $this->assertStringContainsString('Skipped', print_r($report, true), 'the report names the skip');
     }
 
+    // ---- reserved residency field ---------------------------------------------------------------------------
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function reservedColumnProvider(): iterable
+    {
+        foreach (['pubpid', 'fname', 'lname', 'DOB', 'sex', 'pid', 'uuid', 'date', 'regdate', 'active'] as $column) {
+            yield $column => [$column];
+        }
+        yield 'dob lower case' => ['dob'];
+        yield 'FNAME upper case' => ['FNAME'];
+        yield 'Lname mixed case' => ['Lname'];
+        yield 'Sex mixed case' => ['Sex'];
+        yield 'REGDATE upper case' => ['REGDATE'];
+    }
+
+    #[Test]
+    #[DataProvider('reservedColumnProvider')]
+    public function aResidencyFieldTheDemoInsertSetsItselfSkipsStepFiveAndWritesNothing(string $field): void
+    {
+        $this->setEnv(self::trio(['SEED_DEMO' => '1', 'RESIDENCY_FIELD' => $field]));
+        QueryUtils::sqlStatementThrowException('DELETE FROM omnisyn_settings');
+        $codes = self::codeCount();
+        $patients = self::patientCount();
+
+        $report = self::provisioner()->run();
+
+        $this->assertStringContainsString('patients_residency_field_is_reserved_column', print_r($report, true), 'the skip is named');
+        $this->assertStringContainsString('Skipped', print_r($report, true));
+        $this->assertSame($codes, self::codeCount(), 'no demo codes');
+        $this->assertSame([], self::demoCodeRows(), 'no demo code rows of any type');
+        $this->assertSame($patients, self::patientCount(), 'no patients');
+        $this->assertSame([], self::demoPatients());
+        $this->assertStringNotContainsString('SYN-P', (string) self::setting('patient_token_overrides'), 'no token overrides');
+    }
+
+    #[Test]
+    public function aNormalResidencyFieldStillSeeds(): void
+    {
+        $this->setEnv(self::trio(['SEED_DEMO' => '1', 'RESIDENCY_FIELD' => self::FIELD]));
+        QueryUtils::sqlStatementThrowException('DELETE FROM omnisyn_settings');
+
+        $report = self::provisioner()->run();
+
+        $this->assertStringNotContainsString('patients_residency_field_is_reserved_column', print_r($report, true));
+        $this->assertCount(7, self::demoPatients());
+        $this->assertNotSame([], self::demoCodeRows());
+        $this->assertStringContainsString('SYN-P01', (string) self::setting('patient_token_overrides'));
+    }
+
     // ---- 25: patients ---------------------------------------------------------------------------------------
 
     /**
