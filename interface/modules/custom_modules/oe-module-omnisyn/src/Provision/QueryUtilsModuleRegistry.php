@@ -34,7 +34,66 @@ final readonly class QueryUtilsModuleRegistry implements ModuleRegistry
     ) {
     }
 
+    /**
+     * Registered means both the modules row and its ACL section row exist, so a run that stopped between the two
+     * inserts is registered again (and repaired) on the next run.
+     */
     public function isRegistered(): bool
+    {
+        return $this->present(
+            <<<'SQL'
+            SELECT COUNT(*) AS present FROM modules
+            INNER JOIN module_acl_sections ON module_acl_sections.module_id = modules.mod_id
+            WHERE modules.mod_directory = ?
+            SQL
+        );
+    }
+
+    /**
+     * Adds whichever of the two rows is missing, in one transaction. Writes nothing when both exist.
+     */
+    public function register(): void
+    {
+        $name = InfoTxt::read($this->moduleRoot . '/info.txt')->name ?? $this->directory;
+        QueryUtils::inOuterTransaction(function () use ($name): void {
+            if (!$this->modulesRowExists()) {
+                $this->insertModulesRow($name);
+            }
+            $modId = QueryUtils::fetchSingleValue(
+                <<<'SQL'
+                SELECT mod_id FROM modules
+                WHERE mod_directory = ?
+                SQL,
+                'mod_id',
+                [$this->directory]
+            );
+            if (!is_numeric($modId)) {
+                throw new \RuntimeException('The module row could not be read back after registration.');
+            }
+            $aclRows = QueryUtils::fetchSingleValue(
+                <<<'SQL'
+                SELECT COUNT(*) AS present FROM module_acl_sections
+                WHERE module_id = ?
+                SQL,
+                'present',
+                [(int) $modId]
+            );
+            if (is_numeric($aclRows) && (int) $aclRows > 0) {
+                return;
+            }
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                INSERT INTO module_acl_sections (
+                    section_id, section_name, parent_section, section_identifier, module_id
+                )
+                VALUES (?, ?, 0, ?, ?)
+                SQL,
+                [(int) $modId, $name, strtolower($this->directory), (int) $modId]
+            );
+        });
+    }
+
+    private function modulesRowExists(): bool
     {
         return $this->present(
             <<<'SQL'
@@ -44,9 +103,8 @@ final readonly class QueryUtilsModuleRegistry implements ModuleRegistry
         );
     }
 
-    public function register(): void
+    private function insertModulesRow(string $name): void
     {
-        $name = InfoTxt::read($this->moduleRoot . '/info.txt')->name ?? $this->directory;
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
             INSERT INTO modules (
@@ -70,26 +128,6 @@ final readonly class QueryUtilsModuleRegistry implements ModuleRegistry
                 $this->directory,
                 self::MODULE_TYPE_CUSTOM,
             ]
-        );
-        $modId = QueryUtils::fetchSingleValue(
-            <<<'SQL'
-            SELECT mod_id FROM modules
-            WHERE mod_directory = ?
-            SQL,
-            'mod_id',
-            [$this->directory]
-        );
-        if (!is_numeric($modId)) {
-            throw new \RuntimeException('The module row could not be read back after registration.');
-        }
-        QueryUtils::sqlStatementThrowException(
-            <<<'SQL'
-            INSERT INTO module_acl_sections (
-                section_id, section_name, parent_section, section_identifier, module_id
-            )
-            VALUES (?, ?, 0, ?, ?)
-            SQL,
-            [(int) $modId, $name, strtolower($this->directory), (int) $modId]
         );
     }
 

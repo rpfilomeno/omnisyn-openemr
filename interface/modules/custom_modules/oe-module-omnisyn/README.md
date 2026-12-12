@@ -45,7 +45,7 @@ Existing values are never overwritten. The URL, integration id and key are fille
 | `OMNISYN_INTEGRATION_ID` | Integration id | non-empty text | none | Stored as `integration_id`. |
 | `OMNISYN_INTEGRATION_KEY` | Integration key | non-empty text; only a trailing newline is removed | none | Stored encrypted as `integration_key`. |
 | `OMNISYN_ROLE_MAP` | ACL group to role mapping | entries `ACL group title=CLINIC_CLERK` or `=CLINIC_DOCTOR`; the group must exist | none | Stored as `role_map`. One bad entry refuses the whole value. |
-| `OMNISYN_TOSP_CODE_TYPE` | Code types that hold TOSP codes | comma list of letters, digits and underscores | `CPT4` (once any variable is set) | Stored as `tosp_code_types`. |
+| `OMNISYN_TOSP_CODE_TYPE` | Code types that hold TOSP codes | comma-separated code-type keys; only letters, digits, underscores, commas and spaces are accepted | `CPT4` (once any variable is set) | Stored as `tosp_code_types`. |
 | `OMNISYN_RESIDENCY_FIELD` | Patient field holding residency | letters, digits and underscores | `citizenship` | Stored as `residency_field_id`; drives the column and layout row (step 3). |
 | `OMNISYN_RESIDENCY_MAP` | Residency text to code | entries `VALUE=SC`, `PR`, `EP` or `MDW` | `Singaporean=SC` and `Permanent Resident=PR` | Stored as `residency_map`. |
 | `OMNISYN_PATIENT_TOKEN_OVERRIDES` | Fixed tokens for chosen patients | entries `PID=TOKEN`, token `SYN-...` or `OEMR-...` | none | Stored as `patient_token_overrides`. |
@@ -73,6 +73,7 @@ Do not add `--wait` to this command: compose reports an error ("container omnisy
 **Sidecar user id.** The sidecar bypasses the `openemr` image entrypoint, so the `apache` user has not adopted `HOST_UID` and `HOST_GID`; it was verified only with the default uid 1000. On a host with another uid, do not use the sidecar; run the script inside the running `openemr` container instead: `docker compose exec -u apache openemr php /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn/bin/provision.php` (pass the `OMNISYN_*` variables with `-e NAME` for each one). Adding `HOST_UID` or `HOST_GID` to the sidecar is not enough.
 
 
+- A key passed as a compose environment variable is visible through `docker inspect` and in `/proc` inside the sidecar. Prefer an `--env-file` kept outside the repository, or a secret store, and limit who can run `docker inspect` on the host.
 - Variables are passed by bare name under `environment:`, so compose copies the values from your shell or from an `--env-file` you keep outside the repository. No value belongs in a committed file.
 - The module directory must be present inside the container at `/var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn`: bind-mount it, or `COPY` it into a derived image. The development-easy stack already bind-mounts the repository.
 - The sidecar runs on every `docker compose up`, not on a bare container restart. State lives in the database volume, so only a fresh volume needs it.

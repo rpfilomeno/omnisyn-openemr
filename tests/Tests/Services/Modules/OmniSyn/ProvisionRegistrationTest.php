@@ -143,6 +143,72 @@ final class ProvisionRegistrationTest extends ProvisionDbTestCase
         $this->assertSame($sectionsBefore, self::countRows('module_acl_sections'), 'no second ACL section');
     }
 
+    // ---- interrupted registration ---------------------------------------------------------------------------
+
+    /**
+     * The modules row exists and is disabled, but the registration stopped before the ACL section was written.
+     */
+    private function interruptedRegistration(): int
+    {
+        $this->freshInstall();
+        QueryUtils::sqlStatementThrowException(
+            'INSERT INTO modules (mod_name, mod_directory, mod_active, mod_ui_name, mod_relative_link, directory, date, sql_run, type, sql_version, acl_version) '
+            . "VALUES (?, ?, 0, ?, '', '', NOW(), 0, 0, '', '')",
+            ['OmniSyn SG pre-treatment billing check', self::MODULE, 'Oe-module-omnisyn']
+        );
+        $row = self::moduleRow();
+        $this->assertNotNull($row);
+        $this->assertSame([], self::fetchRows('SELECT * FROM module_acl_sections WHERE module_id = ?', [self::asInt($row['mod_id'])]), 'precondition: no ACL section');
+        return self::asInt($row['mod_id']);
+    }
+
+    #[Test]
+    public function aModulesRowWithoutAnAclSectionGetsExactlyOneAndIsEnabled(): void
+    {
+        $modId = $this->interruptedRegistration();
+
+        self::provisioner()->run();
+
+        $sections = self::fetchRows('SELECT * FROM module_acl_sections WHERE module_id = ?', [$modId]);
+        $this->assertCount(1, $sections, 'exactly one ACL section for the module');
+        $this->assertCount(1, self::fetchRows('SELECT mod_id FROM modules WHERE mod_directory = ?', [self::MODULE]), 'no second modules row');
+        $module = self::moduleRow();
+        $this->assertNotNull($module);
+        $this->assertSame($modId, self::asInt($module['mod_id']), 'the existing row is kept');
+        $this->assertSame(1, self::asInt($module['mod_active']));
+        $this->assertSame(1, self::backgroundActive());
+        $this->assertNotNull(self::setting('provisioned'), 'marker written');
+    }
+
+    #[Test]
+    public function aSecondRunAfterTheRepairChangesNothing(): void
+    {
+        $this->interruptedRegistration();
+        self::provisioner()->run();
+        $before = self::dump(self::TABLES_TOUCHED);
+
+        self::provisioner()->run();
+
+        $this->assertSame($before, self::dump(self::TABLES_TOUCHED));
+    }
+
+    #[Test]
+    public function whenBothRowsExistNoNewAclSectionIsWritten(): void
+    {
+        $modId = $this->interruptedRegistration();
+        self::provisioner()->run();
+        $sectionsBefore = self::fetchRows('SELECT * FROM module_acl_sections WHERE module_id = ?', [$modId]);
+        $this->assertCount(1, $sectionsBefore);
+        $total = self::countRows('module_acl_sections');
+        QueryUtils::sqlStatementThrowException('UPDATE modules SET mod_active = 0 WHERE mod_directory = ?', [self::MODULE]);
+        QueryUtils::sqlStatementThrowException("DELETE FROM omnisyn_settings WHERE setting_key = 'provisioned'");
+
+        self::provisioner()->run();
+
+        $this->assertSame($total, self::countRows('module_acl_sections'), 'no new section row');
+        $this->assertSame($sectionsBefore, self::fetchRows('SELECT * FROM module_acl_sections WHERE module_id = ?', [$modId]));
+    }
+
     // ---- 5: the module manager listener ---------------------------------------------------------------------
 
     #[Test]
