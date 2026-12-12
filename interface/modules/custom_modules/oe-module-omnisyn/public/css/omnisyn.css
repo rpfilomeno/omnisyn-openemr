@@ -7,12 +7,43 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-.omnisyn-toolbar { margin: 0.5rem 0; }
-.omnisyn-toolbar .omnisyn-optional { margin-left: 1rem; }
-.omnisyn-status { margin: 0.5rem 0; }
-.omnisyn-panel { border: 1px solid #ccc; border-radius: 4px; padding: 0.5rem; margin: 0.5rem 0; }
-.omnisyn-blocking-dialog { border: 2px solid #c00; }
-.omnisyn-blocking-list { padding-left: 1.25rem; }
-.omnisyn-settlement { max-width: 28rem; }
-.omnisyn-not-assessed { font-style: italic; color: #666; }
-.omnisyn-corrections { background: #f7f7f7; padding: 0.25rem 0.5rem; }
+.omnisyn-toolbar {
+  margin: 0.5rem 0;
+}
+
+.omnisyn-toolbar .omnisyn-optional {
+  margin-left: 1rem;
+}
+
+.omnisyn-status {
+  margin: 0.5rem 0;
+}
+
+.omnisyn-panel {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.omnisyn-blocking-dialog {
+  border: 2px solid #c00;
+}
+
+.omnisyn-blocking-list {
+  padding-left: 1.25rem;
+}
+
+.omnisyn-settlement {
+  max-width: 28rem;
+}
+
+.omnisyn-not-assessed {
+  font-style: italic;
+  color: #666;
+}
+
+.omnisyn-corrections {
+  background: #f7f7f7;
+  padding: 0.25rem 0.5rem;
+}
