@@ -43,7 +43,7 @@ The settings page keeps its key and the salt encrypted in the database. The salt
 
 ## Security
 
-- The base URL is admin-trusted: only a user with module management rights can set it. It must be https (http only for localhost), without credentials, query or fragment, and a link-local IP literal (169.254.0.0/16, fe80::/10) is refused. Loopback and private addresses are accepted on purpose, because on-premise and local test servers use them; point the module only at a host you trust.
+- The base URL is admin-trusted: only a user with module management rights can set it. It must be https (http only for localhost), without credentials, query or fragment, and a link-local IP literal (169.254.0.0/16, fe80::/10, an IPv4-mapped IPv6 literal such as `::ffff:169.254.169.254`, and the AWS IPv6 metadata address `fd00:ec2::254`) is refused. The guard covers IP literals only: DNS names are trusted and are never resolved or checked, so a name that resolves to a link-local address is not caught. Loopback and private addresses are accepted on purpose, because on-premise and local test servers use them; point the module only at a host you trust.
 - The module sends requests only to the configured host and sends nothing while the kill switch is off.
 - If the module is enabled in Manage Modules but fails to start (tables missing, settings or key store unreadable), it fails closed: no script, button or request. The cause is logged, and an admin who opens the settings page sees a warning that the module failed to start instead of the form.
 

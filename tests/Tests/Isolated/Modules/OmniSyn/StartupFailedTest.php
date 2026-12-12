@@ -147,6 +147,13 @@ final class StartupFailedTest extends TestCase
         yield 'ipv6 fe90' => ['https://[fe90::1]'];
         yield 'ipv6 fea0' => ['https://[fea0::1]'];
         yield 'ipv6 febf' => ['https://[febf::1]'];
+        yield 'ipv4-mapped metadata address, dotted' => ['https://[::ffff:169.254.169.254]/'];
+        yield 'ipv4-mapped metadata address, hex' => ['https://[::ffff:a9fe:a9fe]/'];
+        yield 'ipv4-mapped link-local, uppercase prefix' => ['https://[::FFFF:169.254.0.1]/'];
+        yield 'ipv4-mapped link-local with port and path' => ['https://[::ffff:169.254.1.1]:8443/api'];
+        yield 'aws ipv6 metadata address' => ['https://[fd00:ec2::254]/'];
+        yield 'aws ipv6 metadata address, expanded form' => ['https://[fd00:0ec2:0:0:0:0:0:0254]'];
+        yield 'aws ipv6 metadata address, uppercase' => ['https://[FD00:EC2::254]'];
     }
 
     #[Test]
@@ -176,6 +183,11 @@ final class StartupFailedTest extends TestCase
         yield 'neighbouring ipv4 range 169.255' => ['https://169.255.1.1'];
         yield 'host name that only looks like the range' => ['https://fe80.example.test'];
         yield 'host name starting with the octets' => ['https://169.254.example.test'];
+        yield 'ipv4-mapped private address' => ['https://[::ffff:10.0.0.1]'];
+        yield 'ipv4-mapped loopback' => ['https://[::ffff:127.0.0.1]'];
+        yield 'ipv4-mapped neighbouring range 169.253' => ['https://[::ffff:169.253.1.1]'];
+        yield 'address next to the aws metadata address' => ['https://[fd00:ec2::255]'];
+        yield 'aws prefix with another host part' => ['https://[fd00:ec2::1]'];
         yield 'plain http loopback' => ['http://127.0.0.1:8080'];
     }
 

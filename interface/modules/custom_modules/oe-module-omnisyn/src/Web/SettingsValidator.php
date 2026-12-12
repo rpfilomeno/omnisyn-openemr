@@ -125,19 +125,32 @@ final readonly class SettingsValidator
     }
 
     /**
-     * Refuses the link-local range literal (169.254.0.0/16, fe80::/10), where cloud metadata services live.
-     * Loopback and private ranges stay allowed: on-premise and local test servers are legitimate.
+     * Refuses IP literals in the link-local ranges (169.254.0.0/16, fe80::/10), an IPv4-mapped IPv6 literal
+     * (::ffff:0:0/96) that embeds a link-local IPv4 address, and the AWS IPv6 metadata address fd00:ec2::254.
+     * Cloud metadata services live there. Loopback and private ranges stay allowed: on-premise and local
+     * test servers are legitimate. Host names are not resolved and are not checked here.
      */
     private function isLinkLocalLiteral(string $host): bool
     {
-        $bare = trim($host, '[]');
-        if (filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
-            return str_starts_with($bare, '169.254.');
+        $packed = inet_pton(trim($host, '[]'));
+        if ($packed === false) {
+            return false;
         }
-        if (filter_var($bare, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
-            return preg_match('/^fe[89ab][0-9a-f]:/i', $bare) === 1;
+        $length = strlen($packed);
+        if ($length === 4) {
+            return ord($packed[0]) === 169 && ord($packed[1]) === 254;
         }
-        return false;
+        if ($length !== 16) {
+            return false;
+        }
+        if (ord($packed[0]) === 0xfe && (ord($packed[1]) & 0xc0) === 0x80) {
+            return true;
+        }
+        if ($packed === inet_pton('fd00:ec2::254')) {
+            return true;
+        }
+        $mappedPrefix = substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff";
+        return $mappedPrefix && ord($packed[12]) === 169 && ord($packed[13]) === 254;
     }
 
     /**
