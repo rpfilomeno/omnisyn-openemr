@@ -128,10 +128,28 @@ final readonly class SettingsValidator
      * Refuses IP literals in the link-local ranges (169.254.0.0/16, fe80::/10), an IPv4-mapped IPv6 literal
      * (::ffff:0:0/96) that embeds a link-local IPv4 address, and the AWS IPv6 metadata address fd00:ec2::254.
      * Cloud metadata services live there. Loopback and private ranges stay allowed: on-premise and local
-     * test servers are legitimate. Host names are not resolved and are not checked here.
+     * test servers are legitimate. One trailing dot is ignored. A host made only of numeric parts (decimal,
+     * octal or 0x hex, such as 2852039166 or 0xa9fea9fe) is read as inet_aton does and refused when it is
+     * link-local or cannot be read. Host names are not resolved and are not checked here.
      */
     private function isLinkLocalLiteral(string $host): bool
     {
+        if (str_ends_with($host, '.')) {
+            $host = substr($host, 0, -1);
+        }
+        $parts = explode('.', $host);
+        $numeric = true;
+        foreach ($parts as $part) {
+            if ($part !== '' && preg_match('/^(0[xX][0-9a-fA-F]*|[0-9]+)$/D', $part) !== 1) {
+                $numeric = false;
+                break;
+            }
+        }
+        if ($numeric) {
+            // Looks like a numeric IPv4 spelling that curl resolves like inet_aton; refuse when it cannot be read.
+            $address = $this->parseNumericIpv4($parts);
+            return $address === null || ((($address >> 24) & 0xff) === 169 && (($address >> 16) & 0xff) === 254);
+        }
         $packed = inet_pton(trim($host, '[]'));
         if ($packed === false) {
             return false;
@@ -151,6 +169,63 @@ final readonly class SettingsValidator
         }
         $mappedPrefix = substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff";
         return $mappedPrefix && ord($packed[12]) === 169 && ord($packed[13]) === 254;
+    }
+
+    /**
+     * Reads 1 to 4 dot-separated decimal, octal (leading 0) or hex (0x) parts the way inet_aton does.
+     * The last part fills all the remaining bytes. Returns the 32-bit address, or null when unreadable.
+     *
+     * @param list<string> $parts
+     */
+    private function parseNumericIpv4(array $parts): ?int
+    {
+        $count = count($parts);
+        if ($count < 1 || $count > 4) {
+            return null;
+        }
+        $address = 0;
+        foreach ($parts as $index => $part) {
+            $value = $this->numericPart($part);
+            if ($value === null) {
+                return null;
+            }
+            if ($index < $count - 1) {
+                if ($value > 255) {
+                    return null;
+                }
+                $address |= $value << (8 * (3 - $index));
+                continue;
+            }
+            if ($value >= 1 << (8 * (5 - $count))) {
+                return null;
+            }
+            $address |= $value;
+        }
+        return $address;
+    }
+
+    private function numericPart(string $part): ?int
+    {
+        if (preg_match('/^0[xX]([0-9a-fA-F]+)$/D', $part, $hex) === 1) {
+            $digits = ltrim($hex[1], '0');
+            if (strlen($digits) > 8) {
+                return null;
+            }
+            $value = hexdec($digits === '' ? '0' : $digits);
+            return is_int($value) ? $value : null;
+        }
+        if (preg_match('/^0([0-7]+)$/D', $part, $oct) === 1) {
+            $digits = ltrim($oct[1], '0');
+            if (strlen($digits) > 11) {
+                return null;
+            }
+            $value = octdec($digits === '' ? '0' : $digits);
+            return is_int($value) ? $value : null;
+        }
+        if (preg_match('/^(0|[1-9][0-9]{0,9})$/D', $part) === 1) {
+            return (int) $part;
+        }
+        return null;
     }
 
     /**

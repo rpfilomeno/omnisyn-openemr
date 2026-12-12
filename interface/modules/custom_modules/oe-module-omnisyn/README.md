@@ -43,7 +43,7 @@ The settings page keeps its key and the salt encrypted in the database. The salt
 
 ## Security
 
-- The base URL is admin-trusted: only a user with module management rights can set it. It must be https (http only for localhost), without credentials, query or fragment, and a link-local IP literal (169.254.0.0/16, fe80::/10, an IPv4-mapped IPv6 literal such as `::ffff:169.254.169.254`, and the AWS IPv6 metadata address `fd00:ec2::254`) is refused. The guard covers IP literals only: DNS names are trusted and are never resolved or checked, so a name that resolves to a link-local address is not caught. Loopback and private addresses are accepted on purpose, because on-premise and local test servers use them; point the module only at a host you trust.
+- The base URL is admin-trusted: only a user with module management rights can set it. It must be https (http only for localhost), without credentials, query or fragment, and a link-local IP literal (169.254.0.0/16, fe80::/10, an IPv4-mapped IPv6 literal such as `::ffff:169.254.169.254`, and the AWS IPv6 metadata address `fd00:ec2::254`) is refused. The guard covers IP literals, including numeric IPv4 spellings (decimal such as `2852039166`, hex such as `0xa9fea9fe`, octal such as `0251.0376.0251.0376`, and a trailing dot), and refuses a numeric host it cannot read. DNS names are not resolved or checked, so a name that resolves to a link-local address is not caught. Loopback and private addresses are accepted on purpose, because on-premise and local test servers use them; point the module only at a host you trust.
 - The module sends requests only to the configured host and sends nothing while the kill switch is off.
 - If the module is enabled in Manage Modules but fails to start (tables missing, settings or key store unreadable), it fails closed: no script, button or request. The cause is logged, and an admin who opens the settings page sees a warning that the module failed to start instead of the form.
 
@@ -97,5 +97,5 @@ Rows are filled only by running the demo API. Anything not run says so. The firs
 | Advisory | SYN-P01 or SYN-P06 (reference scenario S03, fixture `scenario_s03_advisory`) | ADVISORY | ADVISORY, 2 corrections, settlement total/corp/cash matched the fixture | 2026-12-12 |
 | Blocked | SYN-P01 or SYN-P06 (reference scenario S02, fixture `scenario_s02_blocked`) | BLOCKED | BLOCKED, blocking count matched the fixture | 2026-12-12 |
 | Referred | SYN-P01 or SYN-P06 (reference scenario S38, fixture `scenario_s38_referred`) | REFERRED | REFERRED | 2026-12-12 |
-| Unpriced | SYN-P01 (reference probe X18, code `9Z`, fixture `scenario_x18_unpriced`) | UNPRICED (from the probe's documented intent) | UNPRICED, medisave and cash null | 2026-12-12 |
+| Unpriced | SYN-P01 (reference probe X18, code `9Z`, fixture `scenario_x18_unpriced`) | UNPRICED | UNPRICED, medisave and cash null (the live run returned it) | 2026-12-12 |
 | Server unreachable (fail open) | none (closed local port, no credentials) | not checked | Skipped outcome (NETWORK_ERROR or TIMEOUT), no exception; the browser badge was not exercised | 2026-12-12 |

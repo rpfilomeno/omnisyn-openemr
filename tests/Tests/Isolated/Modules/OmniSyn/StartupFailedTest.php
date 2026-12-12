@@ -201,6 +201,69 @@ final class StartupFailedTest extends TestCase
         $this->assertSame($url, $input->values[SettingsRepository::KEY_BASE_URL] ?? null);
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function numericHostRejectedProvider(): iterable
+    {
+        yield 'decimal integer form of the metadata address' => ['https://2852039166'];
+        yield 'hex integer' => ['https://0xa9fea9fe'];
+        yield 'hex integer, uppercase prefix and digits' => ['https://0XA9FEA9FE'];
+        yield 'octal dotted' => ['https://0251.0376.0251.0376'];
+        yield 'dotted decimal with a trailing dot' => ['https://169.254.169.254.'];
+        yield 'hex dotted' => ['https://0xa9.0xfe.0xa9.0xfe'];
+        yield 'three parts, last part fills two bytes' => ['https://169.254.43518'];
+        yield 'two parts, last part fills three bytes' => ['https://169.16689662'];
+        yield 'octal dotted with a trailing dot' => ['https://0251.0376.0251.0376.'];
+        yield 'too many parts' => ['https://1.2.3.4.5'];
+        yield 'invalid octal digit' => ['https://08.1.1.1'];
+        yield 'empty middle part' => ['https://1..2'];
+        yield 'bare hex prefix without digits' => ['https://0x'];
+        yield 'single number above 32 bits' => ['https://4294967296'];
+        yield 'private address over plain http' => ['http://10.0.0.5'];
+    }
+
+    #[Test]
+    #[DataProvider('numericHostRejectedProvider')]
+    public function numericHostSpellingsAreRejectedAsTheOnlyError(string $url): void
+    {
+        $this->assertSame([SettingsValidator::ERR_URL], $this->parse($url)->errors);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function numericHostAcceptedProvider(): iterable
+    {
+        yield 'loopback' => ['https://127.0.0.1'];
+        yield 'private 10/8' => ['https://10.0.0.5'];
+        yield 'private 172.16/12' => ['https://172.16.0.1'];
+        yield 'private 192.168/16' => ['https://192.168.1.10'];
+        yield 'neighbouring range 169.253' => ['https://169.253.1.1'];
+        yield 'neighbouring range 169.255' => ['https://169.255.1.1'];
+        yield 'host name made of hex-looking labels' => ['https://deadbeef.cafe'];
+        yield 'host name starting with fe80' => ['https://fe80.example.test'];
+        yield 'host name starting with the metadata octets' => ['https://169.254.example.test'];
+        yield 'demo host' => ['https://demo.omnisynpoc.site'];
+        yield 'plain domain' => ['https://example.com'];
+        yield 'http localhost' => ['http://localhost:8080'];
+        yield 'http loopback address' => ['http://127.0.0.1:9000'];
+    }
+
+    #[Test]
+    #[DataProvider('numericHostAcceptedProvider')]
+    public function ordinaryHostsAreStillAcceptedAndStoredAsTyped(string $url): void
+    {
+        $input = $this->parse($url);
+
+        $this->assertSame([], $input->errors);
+        $this->assertSame($url, $input->values[SettingsRepository::KEY_BASE_URL] ?? null);
+    }
+
     #[Test]
     public function aLinkLocalAddressOverPlainHttpIsRejectedToo(): void
     {
