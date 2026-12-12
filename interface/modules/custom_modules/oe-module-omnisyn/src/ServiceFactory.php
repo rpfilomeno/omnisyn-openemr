@@ -114,11 +114,13 @@ final class ServiceFactory
 
     public function tasksController(): TasksController
     {
+        $settings = $this->settings();
         return new TasksController(
             $this->guard(),
             $this->accessGate(),
             $this->actingUsers(),
             new EncounterGateway(),
+            new EncounterRefFactory($settings->salt, $settings->siteId),
             $this->client(),
             $this->presenter(),
         );
@@ -132,17 +134,17 @@ final class ServiceFactory
             new OutboxRepository(),
             $this->twig(),
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
+            OEGlobalsBag::getInstance()->getString('v_js_includes'),
         );
     }
 
     public function testConnectionController(): TestConnectionController
     {
-        $settings = $this->settings();
         return new TestConnectionController(
             $this->guard(),
             $this->accessGate(),
+            $this->actingUsers(),
             $this->client(),
-            new FacilityTokenFactory($settings->salt, $settings->siteId),
             $this->twig(),
         );
     }

@@ -14,11 +14,9 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Web;
 
-use OpenEMR\Modules\OmniSyn\Auth\ActingRole;
-use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
+use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
-use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Twig\Environment;
@@ -28,8 +26,8 @@ final readonly class TestConnectionController
     public function __construct(
         private RequestGuard $guard,
         private AccessGateInterface $gate,
+        private ActingUserResolver $actingUsers,
         private OmniSynClientInterface $client,
-        private FacilityTokenFactory $facilities,
         private Environment $twig,
     ) {
     }
@@ -51,8 +49,15 @@ final readonly class TestConnectionController
         if ($user === null) {
             return new JsonResponse(['ok' => false], 403);
         }
-        // A heartbeat needs a token; the least privileged role is used for it.
-        $acting = new ActingUser((string) $user->id, ActingRole::ClinicClerk, $this->facilities->forFacility(0));
+        // A heartbeat needs a token, and a token needs a mapped role: an unmapped admin is refused
+        // locally, with no request sent. No facility applies to a heartbeat, so facility 0 is used.
+        $acting = $this->actingUsers->resolve($user, 0);
+        if ($acting === null) {
+            return new JsonResponse([
+                'ok' => false,
+                'html' => $this->twig->render('omnisyn/connection_result.html.twig', ['ok' => false, 'reason' => '', 'configurationFault' => false, 'roleUnmapped' => true]),
+            ]);
+        }
         $result = $this->client->ping($acting);
         $ok = !$result instanceof Skipped;
         return new JsonResponse([

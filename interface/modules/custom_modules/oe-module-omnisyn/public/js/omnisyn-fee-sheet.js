@@ -21,6 +21,8 @@
     var toolbarEl = null;
     var pendingButton = null;
     var busy = false;
+    var ready = false;
+    var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
 
     function csrfToken() {
         var field = form.querySelector('input[name="csrf_token_form"]');
@@ -98,9 +100,43 @@
         form.submit();
     }
 
+    function showNotChecked() {
+        // Save went ahead without a check because the toolbar never came up: say so visibly.
+        var host = statusEl;
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'omnisyn-status';
+            var anchor = form.querySelector('button[name="bn_save"]');
+            var container = anchor ? (anchor.closest('.form-group') || anchor.parentNode) : null;
+            if (container && container.parentNode) {
+                container.parentNode.insertBefore(host, container);
+            } else {
+                form.insertBefore(host, form.firstChild);
+            }
+            statusEl = host;
+        }
+        var badge = document.createElement('div');
+        badge.className = 'omnisyn-panel omnisyn-badge';
+        var label = document.createElement('span');
+        label.className = 'badge badge-warning';
+        label.textContent = toolbarEl && toolbarEl.getAttribute('data-msg-not-checked')
+            ? toolbarEl.getAttribute('data-msg-not-checked')
+            : NOT_CHECKED_TEXT;
+        badge.appendChild(label);
+        host.replaceChildren(badge);
+    }
+
     function onSaveClick(event) {
-        var button = event.target.closest ? event.target.closest('button[name]') : null;
-        if (!button || !form.contains(button) || SAVE_BUTTONS.indexOf(button.name) === -1) {
+        var target = event.target;
+        var button = target && target.closest ? target.closest('button[name]') : null;
+        var feeSheet = document.getElementById('fee_sheet_form');
+        if (!button || !feeSheet || !feeSheet.contains(button) || SAVE_BUTTONS.indexOf(button.name) === -1) {
+            return;
+        }
+        form = feeSheet;
+        if (!ready) {
+            // Fail open: init has not finished or failed. Save proceeds untouched, with a visible badge.
+            showNotChecked();
             return;
         }
         event.preventDefault();
@@ -184,9 +220,12 @@
             });
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
-            document.addEventListener('click', onSaveClick, true);
+            ready = true;
         }, function () {});
     }
+
+    // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.
+    document.addEventListener('click', onSaveClick, true);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);

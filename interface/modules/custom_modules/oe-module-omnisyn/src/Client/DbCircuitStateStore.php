@@ -68,7 +68,16 @@ final class DbCircuitStateStore implements CircuitStateStore
             SQL,
             [$now, $cutoff, $cutoff]
         );
-        return QueryUtils::affectedRows() === 1;
+        $changed = QueryUtils::affectedRows();
+        // Success is confirmed against the stored row, not the row count alone: the counting
+        // mode of the connection (CLIENT_FOUND_ROWS) changes what an UPDATE reports. The WHERE
+        // clause makes the UPDATE the only arbiter, because a second claimer re-evaluates it
+        // after the first commit and no longer matches.
+        if (!is_int($changed) || $changed < 1) {
+            return false;
+        }
+        $current = $this->get();
+        return $current->state === CircuitState::HalfOpen && $current->probeStartedAt === $now;
     }
 
     private function toInt(mixed $value): ?int

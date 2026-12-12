@@ -9,6 +9,8 @@
  #}
 {% if ok %}
     <span class="text-success">{{ 'Connected to OmniSyn'|xlt }}</span>
+{% elseif roleUnmapped|default(false) %}
+    <span class="text-danger">{{ "Your user is not mapped to an OmniSyn role. Map your user's ACL group to a role in the settings first. No request was sent."|xlt }}</span>
 {% else %}
     <span class="text-danger">{{ 'Could not reach OmniSyn'|xlt }} {{ reason|text }}</span>
     {% if configurationFault %}

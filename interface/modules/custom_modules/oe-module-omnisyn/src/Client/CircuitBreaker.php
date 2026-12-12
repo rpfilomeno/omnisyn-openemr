@@ -54,6 +54,9 @@ final readonly class CircuitBreaker
 
     public function recordFailure(): void
     {
+        // Read-modify-write on purpose: the CircuitStateStore contract has no atomic increment,
+        // and a lost increment under concurrent failures only delays opening by one failure.
+        // The part that must be exclusive, the half-open probe, is claimed atomically in the store.
         $current = $this->store->get();
         $now = $this->now();
         if ($current->state !== CircuitState::Closed) {

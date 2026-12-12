@@ -97,6 +97,6 @@
     <p>{{ 'Events waiting to be recorded'|xlt }}: {{ stats.waiting }}
         {% if stats.lastHttpStatus is not null %}({{ 'last HTTP status'|xlt }} {{ stats.lastHttpStatus }}){% endif %}</p>
 </div>
-<script src="js/omnisyn-settings.js"></script>
+<script src="js/omnisyn-settings.js?v={{ assetVersion|attr_url }}"></script>
 </body>
 </html>

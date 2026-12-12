@@ -46,16 +46,20 @@ final readonly class SettingsRepository implements SettingsRepositoryInterface
     public function load(): OmniSynSettings
     {
         $raw = $this->readAll();
-        if (($raw[self::KEY_SALT] ?? '') === '') {
-            $raw[self::KEY_SALT] = bin2hex(random_bytes(32));
-            $this->write(self::KEY_SALT, $raw[self::KEY_SALT]);
+        if (($raw[self::KEY_SALT] ?? '') === '' && !$this->saltRowExists()) {
+            // Only an absent row gets a new salt. An existing row that reads empty or fails to
+            // decrypt is never replaced: a new salt would silently change every token and reference.
+            $this->createSaltIfAbsent();
+            $raw = $this->readAll();
         }
+        $salt = $raw[self::KEY_SALT] ?? '';
         return new OmniSynSettings(
-            enabled: ($raw[self::KEY_ENABLED] ?? '') === '1',
+            // Without a readable salt no safe token can be built, so the module reports itself off.
+            enabled: $salt !== '' && ($raw[self::KEY_ENABLED] ?? '') === '1',
             baseUrl: $raw[self::KEY_BASE_URL] ?? '',
             integrationId: $raw[self::KEY_INTEGRATION_ID] ?? '',
             integrationKey: $raw[self::KEY_INTEGRATION_KEY] ?? '',
-            salt: $raw[self::KEY_SALT],
+            salt: $salt,
             timeoutMs: $this->intOr($raw[self::KEY_TIMEOUT_MS] ?? '', Defaults::TIMEOUT_MS),
             circuitFailureThreshold: $this->intOr($raw[self::KEY_FAILURES] ?? '', Defaults::CIRCUIT_FAILURE_THRESHOLD),
             circuitCooldownSeconds: $this->intOr($raw[self::KEY_COOLDOWN] ?? '', Defaults::CIRCUIT_COOLDOWN_SECONDS),
@@ -116,6 +120,32 @@ final readonly class SettingsRepository implements SettingsRepositoryInterface
             $out[$key] = $value;
         }
         return $out;
+    }
+
+    private function saltRowExists(): bool
+    {
+        $count = QueryUtils::fetchSingleValue(
+            <<<'SQL'
+            SELECT COUNT(*) AS present FROM omnisyn_settings WHERE setting_key = ?
+            SQL,
+            'present',
+            [self::KEY_SALT]
+        );
+        return is_numeric($count) && (int) $count > 0;
+    }
+
+    /**
+     * INSERT IGNORE keeps the first writer's salt when two first loads race; both then re-read it.
+     */
+    private function createSaltIfAbsent(): void
+    {
+        QueryUtils::sqlStatementThrowException(
+            <<<'SQL'
+            INSERT IGNORE INTO omnisyn_settings (setting_key, setting_value, is_encrypted)
+            VALUES (?, ?, 1)
+            SQL,
+            [self::KEY_SALT, $this->crypto->encryptForDatabase(bin2hex(random_bytes(32)))]
+        );
     }
 
     private function write(string $key, string $value): void

@@ -24,15 +24,18 @@ final class OutboxRepository implements OutboxRepositoryInterface
 
     public function enqueue(OutboxEvent $event, \DateTimeImmutable $now): ?int
     {
+        if ($this->idByKey($event->idempotencyKey) !== null) {
+            // Already queued: the runner owns its delivery.
+            return null;
+        }
         $stamp = $now->format(self::FORMAT);
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
-            INSERT INTO omnisyn_outbox (
+            INSERT IGNORE INTO omnisyn_outbox (
                 encounter_ref, reason, occurred_at, idempotency_key, actor_user_id, actor_role,
                 facility_token, attempts, next_attempt_at, created_at
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
-            ON DUPLICATE KEY UPDATE idempotency_key = idempotency_key
             SQL,
             [
                 $event->encounterRef,
@@ -46,10 +49,22 @@ final class OutboxRepository implements OutboxRepositoryInterface
                 $stamp,
             ]
         );
-        if (QueryUtils::affectedRows() !== 1) {
-            return null;
-        }
-        return (int) QueryUtils::getLastInsertId();
+        // The row is looked up by its unique key; neither the affected-row count nor the
+        // last insert id is trusted. A racing writer that won the insert yields the same id,
+        // and a repeated delivery is harmless because the Idempotency-Key is the same.
+        return $this->idByKey($event->idempotencyKey);
+    }
+
+    private function idByKey(string $idempotencyKey): ?int
+    {
+        $id = QueryUtils::fetchSingleValue(
+            <<<'SQL'
+            SELECT id FROM omnisyn_outbox WHERE idempotency_key = ?
+            SQL,
+            'id',
+            [$idempotencyKey]
+        );
+        return is_numeric($id) ? (int) $id : null;
     }
 
     public function due(\DateTimeImmutable $now, int $limit): array
@@ -61,9 +76,8 @@ final class OutboxRepository implements OutboxRepositoryInterface
             FROM omnisyn_outbox
             WHERE recorded_at IS NULL AND next_attempt_at <= ?
             ORDER BY id ASC
-            LIMIT ?
-            SQL,
-            [$now->format(self::FORMAT), $limit]
+            SQL . ' LIMIT ' . max(0, $limit),
+            [$now->format(self::FORMAT)]
         );
         $out = [];
         foreach ($rows as $row) {

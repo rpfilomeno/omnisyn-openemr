@@ -32,6 +32,7 @@ final readonly class SettingsController
         private OutboxRepositoryInterface $outbox,
         private Environment $twig,
         private \Closure $groupTitles,
+        private string $assetVersion = '',
     ) {
     }
 
@@ -64,6 +65,7 @@ final readonly class SettingsController
             'tospText' => implode(', ', $current->tospCodeTypes),
             'errors' => $errors,
             'saved' => $saved,
+            'assetVersion' => $this->assetVersion,
             'stats' => $this->outbox->stats(),
         ]));
     }

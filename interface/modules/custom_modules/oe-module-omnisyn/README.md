@@ -11,7 +11,7 @@ Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is b
 - Sends only opaque tokens, codes and allow-listed non-identifying attributes. See `docs/MAPPING.md`.
 - Blocks the Save only when the returned `status` is exactly `BLOCKED`. `REFERRED` never blocks, even when it carries `blocking` items. `UNPRICED` shows "NOT PRICED".
 - Fails open and visibly: when OmniSyn cannot answer, billing continues, the badge reads "OmniSyn: not checked", and a CHECK_SKIPPED event is queued and retried with the same Idempotency-Key until OmniSyn records it.
-- Never edits or resolves OmniSyn tasks and never sends a decision.
+- Never edits or resolves OmniSyn tasks and never sends a decision. The claim and task refresh is accepted only for a claim whose `encounter_ref` matches the encounter open in the session.
 
 ## Install
 
@@ -37,11 +37,13 @@ Open the module's configure button (the settings page, admin / manage_modules on
 | Residency field and value map | A patient field plus `VALUE=SC` style lines. Required: without both, no call is made and the fee sheet shows a local "residency not recorded" or "setup incomplete" state. |
 | Patient token overrides | Optional `PID=SYN-xxx` lines so a synthetic patient can use a seeded demo token. |
 
-The settings page keeps its key and the install-generated salt encrypted in the database. The module never reads environment variables at runtime and never writes a key to disk in plain text.
+Test connection needs the admin's own user to map to a role too; an unmapped admin is told to map their ACL group first and no request is sent.
+
+The settings page keeps its key and the salt encrypted in the database. The salt is created once, when its row is absent. A salt row that cannot be read or decrypted is never replaced (that would change every token and reference); the module then reports itself as off until it is repaired. If the module tables are missing or the settings cannot be read, the module is treated as disabled and the page loads normally. The module never reads environment variables at runtime and never writes a key to disk in plain text.
 
 ## Fields the clerk can type
 
-Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, the toolbar offers optional inputs. They are sent exactly as entered after enum or range validation, and are never computed. OmniSyn fixtures send `gross_sgd` in almost every scenario, so a check without it may come back `UNPRICED` or weak.
+Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, the toolbar offers optional inputs. They are sent as entered after enum or range validation, and are never computed. `gross_sgd` is parsed as a JSON number, so a value with more than about 15 significant digits would not round-trip exactly; amounts of normal precision are unaffected. OmniSyn fixtures send `gross_sgd` in almost every scenario, so a check without it may come back `UNPRICED` or weak.
 
 ## Background retries
 
@@ -59,6 +61,7 @@ CHECK_SKIPPED events wait in `omnisyn_outbox` and are retried with exponential b
 2. Open the fee sheet: the button and status area are present; open any other page: they are not.
 3. Press Save with a BLOCKED answer: the page stays, the dialog shows, and `SELECT COUNT(*) FROM billing WHERE encounter = ?` is unchanged.
 4. With CLEARED, REFERRED, UNPRICED or an unreachable server, Save completes as it does without the module.
+5. If the toolbar did not load (init failed or was still running), Save completes and the "OmniSyn: not checked" badge is shown.
 
 ## Integration test
 

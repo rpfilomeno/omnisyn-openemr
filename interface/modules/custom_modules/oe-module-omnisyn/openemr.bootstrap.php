@@ -14,6 +14,9 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn;
 
+use OpenEMR\BC\ServiceContainer;
+use OpenEMR\Common\Database\SqlQueryException;
+
 /**
  * @var \OpenEMR\Core\ModulesClassLoader $classLoader Injected by the OpenEMR module loader.
  * @var \Symfony\Component\EventDispatcher\EventDispatcherInterface $eventDispatcher Injected by the OpenEMR module loader.
@@ -21,5 +24,15 @@ namespace OpenEMR\Modules\OmniSyn;
 
 $classLoader->registerNamespaceIfNotExists('OpenEMR\\Modules\\OmniSyn\\', __DIR__ . DIRECTORY_SEPARATOR . 'src');
 
-$bootstrap = new Bootstrap($eventDispatcher, (new ServiceFactory())->settings()->enabled);
+try {
+    $omnisynEnabled = (new ServiceFactory())->settings()->enabled;
+} catch (SqlQueryException $e) {
+    // Missing tables or unreadable settings must not take every page down: treat the module as off.
+    ServiceContainer::getLogger()->error('OmniSyn settings could not be read; the module is treated as disabled', [
+        'exception' => $e,
+    ]);
+    $omnisynEnabled = false;
+}
+
+$bootstrap = new Bootstrap($eventDispatcher, $omnisynEnabled);
 $bootstrap->subscribeToEvents();

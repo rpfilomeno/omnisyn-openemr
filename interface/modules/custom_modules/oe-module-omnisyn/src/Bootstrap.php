@@ -50,7 +50,7 @@ final readonly class Bootstrap
             return;
         }
         $scripts = $event->getScripts();
-        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js';
+        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js' . $this->cacheBuster();
         $event->setScripts($scripts);
     }
 
@@ -60,13 +60,22 @@ final readonly class Bootstrap
             return;
         }
         $styles = $event->getStyles();
-        $styles[] = $this->publicPath() . 'css/omnisyn.css';
+        $styles[] = $this->publicPath() . 'css/omnisyn.css' . $this->cacheBuster();
         $event->setStyles($styles);
     }
 
     private function isFeeSheet(mixed $scriptName): bool
     {
         return is_string($scriptName) && str_ends_with($scriptName, self::FEE_SHEET_SUFFIX);
+    }
+
+    /**
+     * Same version string the core asset helpers append, so a changed file is re-fetched.
+     * The module safelist strips the query before it checks the path.
+     */
+    private function cacheBuster(): string
+    {
+        return '?v=' . rawurlencode(OEGlobalsBag::getInstance()->getString('v_js_includes'));
     }
 
     private function publicPath(): string

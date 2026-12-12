@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
+use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,6 +33,7 @@ final readonly class TasksController
         private AccessGateInterface $gate,
         private ActingUserResolver $actingUsers,
         private EncounterGatewayInterface $encounters,
+        private EncounterRefFactory $encounterRefs,
         private OmniSynClientInterface $client,
         private ResultPresenter $presenter,
     ) {
@@ -54,15 +56,26 @@ final readonly class TasksController
         $pid = $this->gate->activePid();
         $encounter = $this->gate->activeEncounter();
         $header = $pid > 0 && $encounter > 0 ? $this->encounters->header($pid, $encounter) : null;
-        $acting = $user === null ? null : $this->actingUsers->resolve($user, $header->facilityId ?? 0);
+        if ($header === null) {
+            // No encounter in the session: nothing a claim could be verified against.
+            return new JsonResponse(['state' => 'invalid'], Response::HTTP_FORBIDDEN);
+        }
+        $acting = $user === null ? null : $this->actingUsers->resolve($user, $header->facilityId);
         if ($acting === null) {
             return new JsonResponse($this->presenter->local(ResultPresenter::STATE_UNAVAILABLE)->toArray());
         }
 
+        // The claim reference comes from the browser, so it is trusted only when the claim it names
+        // belongs to the encounter open in this session (pid and encounter come from the session).
+        $claim = $this->client->getClaim($acting, $claimRef);
+        if ($claim instanceof Skipped) {
+            return new JsonResponse($this->presenter->present($claim)->toArray());
+        }
+        if ($claim->encounterRef !== $this->encounterRefs->forEncounter($pid, $encounter)) {
+            return new JsonResponse(['state' => 'invalid'], Response::HTTP_FORBIDDEN);
+        }
         if ($request->request->getString('action') === 'claim') {
-            $claim = $this->client->getClaim($acting, $claimRef);
-            $outcome = $claim instanceof Skipped ? $claim : new Checked($claim);
-            return new JsonResponse($this->presenter->present($outcome)->toArray());
+            return new JsonResponse($this->presenter->present(new Checked($claim))->toArray());
         }
         $tasks = $this->client->getTasks($acting, $claimRef);
         if ($tasks instanceof Skipped) {
