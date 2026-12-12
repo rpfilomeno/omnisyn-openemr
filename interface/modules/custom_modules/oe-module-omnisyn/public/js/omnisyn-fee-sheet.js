@@ -1,0 +1,346 @@
+/**
+ * OmniSyn fee sheet hook. DOM work only: it posts the form's bill lines to the module
+ * endpoint and shows the HTML fragment it gets back. It does no arithmetic and decides
+ * nothing: it reads the two booleans `blocks` and `needs_confirm` produced by the server.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+(function () {
+    'use strict';
+
+    var SAVE_BUTTONS = ['bn_save', 'bn_save_close', 'bn_save_stay'];
+    // Plain requests (init, refresh) make at most one outgoing call on the server.
+    var REQUEST_TIMEOUT_MS = 15000;
+    // Used only until init tells the real value, which the server derives from its own check budget.
+    var DEFAULT_CHECK_TIMEOUT_MS = 30000;
+    var MARKER_PREFIX = 'omnisyn.notchecked.';
+    var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
+    var currentScript = document.currentScript;
+    var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
+    var form = null;
+    var statusEl = null;
+    var toolbarEl = null;
+    var pendingButton = null;
+    var busy = false;
+    var ready = false;
+    // True when the server said the module is not active for this user or page: stay silent.
+    var inactive = false;
+    var INACTIVE_STATES = ['setup', 'forbidden', 'disabled', 'unavailable'];
+    var checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
+    var encounterKey = '';
+    var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
+
+    function csrfToken() {
+        var field = form.querySelector('input[name="csrf_token_form"]');
+        return field ? field.value : '';
+    }
+
+    function buildData(action) {
+        var data = new FormData();
+        data.append('csrf_token_form', csrfToken());
+        data.append('action', action);
+        data.append('source', 'post');
+        Array.prototype.forEach.call(form.elements, function (el) {
+            if (!el.name || el.name.indexOf('bill[') !== 0 || el.disabled) {
+                return;
+            }
+            if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) {
+                return;
+            }
+            data.append(el.name, el.value);
+        });
+        if (toolbarEl) {
+            data.append('omnisyn_claim_type', toolbarEl.querySelector('.omnisyn-claim-type').value);
+            data.append('omnisyn_care_setting', toolbarEl.querySelector('.omnisyn-care-setting').value);
+            data.append('omnisyn_gross_sgd', toolbarEl.querySelector('.omnisyn-gross').value);
+        }
+        return data;
+    }
+
+    function post(endpoint, data, timeoutMs) {
+        var controller = new AbortController();
+        var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs || REQUEST_TIMEOUT_MS);
+        return fetch(base + endpoint, {
+            method: 'POST',
+            body: data,
+            credentials: 'same-origin',
+            signal: controller.signal
+        }).then(function (response) {
+            window.clearTimeout(timer);
+            return response.json().catch(function () {
+                return null;
+            }).then(function (body) {
+                return { ok: response.ok, status: response.status, body: body };
+            });
+        });
+    }
+
+    // The page may reload right after a skipped check, so the "not checked" state is kept for the
+    // next load. It holds a status word and a reason code only: no patient data, no tokens.
+    function storeMarker(reason) {
+        if (!encounterKey) {
+            return;
+        }
+        try {
+            window.sessionStorage.setItem(MARKER_PREFIX + encounterKey, JSON.stringify({
+                state: 'skipped',
+                reason: REASON_PATTERN.test(reason || '') ? reason : ''
+            }));
+        } catch {
+            // Storage may be blocked or full: the badge then simply does not survive a reload.
+        }
+    }
+
+    function clearMarker() {
+        if (!encounterKey) {
+            return;
+        }
+        try {
+            window.sessionStorage.removeItem(MARKER_PREFIX + encounterKey);
+        } catch {
+            // Nothing to clear when storage is unavailable.
+        }
+    }
+
+    function readMarker() {
+        if (!encounterKey) {
+            return null;
+        }
+        try {
+            var raw = window.sessionStorage.getItem(MARKER_PREFIX + encounterKey);
+            var marker = raw ? JSON.parse(raw) : null;
+            if (!marker || marker.state !== 'skipped') {
+                return null;
+            }
+            return { reason: REASON_PATTERN.test(marker.reason || '') ? marker.reason : '' };
+        } catch {
+            return null;
+        }
+    }
+
+    function notCheckedText() {
+        return toolbarEl && toolbarEl.getAttribute('data-msg-not-checked')
+            ? toolbarEl.getAttribute('data-msg-not-checked')
+            : NOT_CHECKED_TEXT;
+    }
+
+    function renderNotChecked(host, reason) {
+        var badge = document.createElement('div');
+        badge.className = 'omnisyn-panel omnisyn-badge';
+        var label = document.createElement('span');
+        label.className = 'badge badge-warning';
+        label.textContent = notCheckedText();
+        badge.appendChild(label);
+        if (reason) {
+            var code = document.createElement('span');
+            code.className = 'omnisyn-skip-reason';
+            code.textContent = ' ' + reason;
+            badge.appendChild(code);
+        }
+        host.replaceChildren(badge);
+    }
+
+    function failOpen() {
+        // The server could not be reached: billing continues and the badge says so.
+        renderNotChecked(statusEl, '');
+        storeMarker('');
+        return { blocks: false, needs_confirm: false };
+    }
+
+    function syncContinue() {
+        // Continue only has a meaning while a Save is waiting for the clerk's confirmation.
+        var button = statusEl ? statusEl.querySelector('.omnisyn-continue') : null;
+        if (button) {
+            button.hidden = pendingButton === null;
+        }
+    }
+
+    function runCheck() {
+        return post('check.php', buildData('check'), checkTimeoutMs).then(function (result) {
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
+                return failOpen();
+            }
+            statusEl.innerHTML = result.body.html;
+            if (result.body.state === 'skipped') {
+                var reasonEl = statusEl.querySelector('.omnisyn-skip-reason');
+                storeMarker(reasonEl ? reasonEl.textContent.trim() : '');
+            } else if (result.body.state === 'checked') {
+                clearMarker();
+            }
+            return {
+                blocks: result.body.blocks === true,
+                needs_confirm: result.body.needs_confirm === true
+            };
+        }).catch(failOpen);
+    }
+
+    function proceed(button) {
+        pendingButton = null;
+        if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit(button);
+            return;
+        }
+        var mirror = document.createElement('input');
+        mirror.type = 'hidden';
+        mirror.name = button.name;
+        mirror.value = button.value;
+        form.appendChild(mirror);
+        form.submit();
+    }
+
+    function showNotChecked() {
+        // Save went ahead without a check because the toolbar never came up: say so visibly.
+        var host = statusEl;
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'omnisyn-status';
+            var anchor = form.querySelector('button[name="bn_save"]');
+            var container = anchor ? (anchor.closest('.form-group') || anchor.parentNode) : null;
+            if (container && container.parentNode) {
+                container.parentNode.insertBefore(host, container);
+            } else {
+                form.insertBefore(host, form.firstChild);
+            }
+            statusEl = host;
+        }
+        renderNotChecked(host, '');
+        storeMarker('');
+    }
+
+    function onSaveClick(event) {
+        var target = event.target;
+        var button = target && target.closest ? target.closest('button[name]') : null;
+        var feeSheet = document.getElementById('fee_sheet_form');
+        if (!button || !feeSheet || !feeSheet.contains(button) || SAVE_BUTTONS.indexOf(button.name) === -1) {
+            return;
+        }
+        form = feeSheet;
+        if (inactive) {
+            return;
+        }
+        if (!ready) {
+            // Fail open: init has not finished or failed. Save proceeds untouched, with a visible badge.
+            showNotChecked();
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (busy) {
+            return;
+        }
+        busy = true;
+        runCheck().then(function (result) {
+            busy = false;
+            if (result.blocks) {
+                return;
+            }
+            if (result.needs_confirm) {
+                pendingButton = button;
+                syncContinue();
+                return;
+            }
+            proceed(button);
+        }).catch(function () {
+            busy = false;
+        });
+    }
+
+    function onStatusClick(event) {
+        var target = event.target;
+        if (target.classList.contains('omnisyn-go-back')) {
+            statusEl.replaceChildren();
+            pendingButton = null;
+        } else if (target.classList.contains('omnisyn-continue') && pendingButton) {
+            proceed(pendingButton);
+        } else if (target.classList.contains('omnisyn-refresh-claim')) {
+            refresh('claim', target.getAttribute('data-claim-ref'), null);
+        } else if (target.classList.contains('omnisyn-refresh-tasks')) {
+            refresh('tasks', target.getAttribute('data-claim-ref'), target.parentNode.querySelector('.omnisyn-tasks'));
+        }
+    }
+
+    function refresh(action, claimRef, into) {
+        var data = new FormData();
+        data.append('csrf_token_form', csrfToken());
+        data.append('action', action);
+        data.append('claim_ref', claimRef);
+        post('tasks.php', data).then(function (result) {
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
+                return;
+            }
+            if (into) {
+                into.innerHTML = result.body.html;
+            } else {
+                statusEl.innerHTML = result.body.html;
+            }
+        }).catch(function () {});
+    }
+
+    function onStatusChange(event) {
+        if (event.target.classList.contains('omnisyn-confirm')) {
+            var button = statusEl.querySelector('.omnisyn-continue');
+            if (button) {
+                button.disabled = !event.target.checked;
+            }
+        }
+    }
+
+    function init() {
+        form = document.getElementById('fee_sheet_form');
+        var anchor = form ? form.querySelector('button[name="bn_save"]') : null;
+        if (!anchor) {
+            return;
+        }
+        var data = new FormData();
+        data.append('csrf_token_form', csrfToken());
+        data.append('action', 'init');
+        post('check.php', data).then(function (result) {
+            var state = result.body && typeof result.body.state === 'string' ? result.body.state : '';
+            if (INACTIVE_STATES.indexOf(state) !== -1 && (result.ok || result.status === 403 || result.status === 404)) {
+                // Not configured, disabled, refused or no role: no badge and no interception.
+                inactive = true;
+                return;
+            }
+            if (!result.ok || state !== 'init' || typeof result.body.html !== 'string') {
+                // 5xx or a malformed answer is a real failure: a Save then shows the "not checked" badge.
+                return;
+            }
+            var container = anchor.closest('.form-group') || anchor.parentNode;
+            container.insertAdjacentHTML('beforebegin', result.body.html);
+            if (typeof result.body.check_timeout_ms === 'number' && result.body.check_timeout_ms > 0) {
+                checkTimeoutMs = result.body.check_timeout_ms;
+            }
+            encounterKey = typeof result.body.encounter_key === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(result.body.encounter_key)
+                ? result.body.encounter_key
+                : '';
+            toolbarEl = document.getElementById('omnisyn-toolbar');
+            statusEl = document.getElementById('omnisyn-status');
+            toolbarEl.querySelector('.omnisyn-check-button').addEventListener('click', function () {
+                // A check from the toolbar has no Save waiting on it.
+                pendingButton = null;
+                runCheck().then(syncContinue);
+            });
+            statusEl.addEventListener('click', onStatusClick);
+            statusEl.addEventListener('change', onStatusChange);
+            var marker = readMarker();
+            if (marker) {
+                // A check was skipped just before this page loaded: keep saying so.
+                renderNotChecked(statusEl, marker.reason);
+            }
+            ready = true;
+        }).catch(function () {});
+    }
+
+    // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.
+    document.addEventListener('click', onSaveClick, true);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
+}());

@@ -1,0 +1,201 @@
+<?php
+
+/**
+ * Fee sheet check endpoint: parses input, calls OmniSyn, returns a rendered fragment.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Modules\OmniSyn\Web;
+
+use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
+use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
+use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
+use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
+use OpenEMR\Modules\OmniSyn\Client\SkipReason;
+use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
+use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
+use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
+use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
+use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
+use OpenEMR\Modules\OmniSyn\Patient\PatientSyncOutcome;
+use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Patient\SetupIssue;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+
+final readonly class CheckController
+{
+    public function __construct(
+        private RequestGuard $guard,
+        private AccessGateInterface $gate,
+        private ActingUserResolver $actingUsers,
+        private EncounterGatewayInterface $encounters,
+        private EncounterRefFactory $encounterRefs,
+        private SnapshotFactory $snapshots,
+        private FeeSheetMapper $mapper,
+        private PatientSyncService $patients,
+        private OmniSynClientInterface $client,
+        private SkippedEventOutbox $outbox,
+        private CheckBudget $budget,
+        private ResultPresenter $presenter,
+    ) {
+    }
+
+    public function handle(Request $request): JsonResponse
+    {
+        $denied = $this->guard->denyCheck($request);
+        if ($denied !== null) {
+            return $denied;
+        }
+        if (!$this->guard->isConfigured()) {
+            return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
+        }
+        if ($request->request->getString('action', 'check') === 'init') {
+            return new JsonResponse($this->initPayload());
+        }
+
+        $user = $this->gate->currentUser();
+        $pid = $this->gate->activePid();
+        $encounter = $this->gate->activeEncounter();
+        $header = $pid > 0 && $encounter > 0 ? $this->encounters->header($pid, $encounter) : null;
+        if ($user === null || $header === null) {
+            return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
+        }
+        $acting = $this->actingUsers->resolve($user, $header->facilityId);
+        if ($acting === null) {
+            // No role: no HTTP request and no CHECK_SKIPPED event, because no check was attempted.
+            return $this->json($this->presenter->local(ResultPresenter::STATE_UNAVAILABLE));
+        }
+
+        $notes = [];
+        $gross = $this->grossInput($request, $notes);
+        $claimType = $this->optionalString($request, 'omnisyn_claim_type');
+        $careSetting = $this->optionalString($request, 'omnisyn_care_setting');
+        $bill = $request->request->all('bill');
+        // Every check, Save or the toolbar button, reads the lines posted from the open form.
+        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross);
+        if ($snapshot === null) {
+            return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
+        }
+        $encounterRef = $this->encounterRefs->forEncounter($pid, $encounter);
+
+        $deadline = $this->budget->start();
+        $sync = $this->patients->ensure($acting, $pid);
+        if (!$sync->isReady()) {
+            return $this->json($this->notReady($sync, $acting, $encounterRef, $notes, $deadline));
+        }
+        if (!$deadline->allowsCall()) {
+            return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
+        }
+
+        $mapped = $this->mapper->map($snapshot);
+        $notes = array_merge($notes, $mapped->notes);
+        $outcome = $this->client->validate($acting, $mapped->body);
+        if ($outcome instanceof Skipped && $outcome->unknownPatient) {
+            // One re-sync and one retry, as the contract allows, while the time budget lasts.
+            if (!$deadline->allowsCall()) {
+                return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
+            }
+            $resync = $this->patients->ensure($acting, $pid, true);
+            if (!$resync->isReady()) {
+                return $this->json($this->notReady($resync, $acting, $encounterRef, $notes, $deadline));
+            }
+            if (!$deadline->allowsCall()) {
+                return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
+            }
+            // Same body, so the client derives the same Idempotency-Key for the retry.
+            $outcome = $this->client->validate($acting, $mapped->body);
+            if ($outcome instanceof Skipped && $outcome->unknownPatient) {
+                // Still unknown after a fresh PUT: OmniSyn and this module disagree on the contract.
+                $outcome = new Skipped(SkipReason::SchemaMismatch, $outcome->httpStatus, true);
+            }
+        }
+        if ($outcome instanceof Skipped) {
+            $this->outbox->record($acting, $encounterRef, $outcome, $deadline->allowsCall());
+        }
+        return $this->json($this->presenter->present($outcome, $notes));
+    }
+
+    /**
+     * @return array{state: string, html: string, check_timeout_ms: int, encounter_key: string}
+     */
+    private function initPayload(): array
+    {
+        $pid = $this->gate->activePid();
+        $encounter = $this->gate->activeEncounter();
+        return [
+            'state' => 'init',
+            'html' => $this->presenter->toolbar(),
+            'check_timeout_ms' => $this->budget->abortMs(),
+            'encounter_key' => $pid > 0 && $encounter > 0 ? $this->encounterRefs->forEncounter($pid, $encounter) : '',
+        ];
+    }
+
+    /**
+     * The time budget is spent: no further call is started. The check is reported as not done,
+     * and the event is queued for the background retry instead of being sent now.
+     *
+     * @param list<string> $notes
+     */
+    private function outOfTime(ActingUser $acting, string $encounterRef, array $notes, CheckDeadline $deadline): PresentedResult
+    {
+        $skipped = new Skipped(SkipReason::Timeout);
+        $this->outbox->record($acting, $encounterRef, $skipped, $deadline->allowsCall());
+        return $this->presenter->present($skipped, $notes);
+    }
+
+    /**
+     * @param list<string> $notes
+     */
+    private function notReady(PatientSyncOutcome $sync, ActingUser $acting, string $encounterRef, array $notes, CheckDeadline $deadline): PresentedResult
+    {
+        if ($sync->skipped !== null) {
+            $this->outbox->record($acting, $encounterRef, $sync->skipped, $deadline->allowsCall());
+            return $this->presenter->present($sync->skipped, $notes);
+        }
+        $state = match ($sync->issue) {
+            SetupIssue::ResidencyNotRecorded, SetupIssue::ResidencyUnmapped => ResultPresenter::STATE_RESIDENCY,
+            SetupIssue::ResidencyFieldUnset, SetupIssue::PatientNotFound, SetupIssue::AgeUnavailable, null => ResultPresenter::STATE_SETUP,
+        };
+        return $this->presenter->local($state, $notes);
+    }
+
+    private function json(PresentedResult $result): JsonResponse
+    {
+        return new JsonResponse($result->toArray());
+    }
+
+    private function optionalString(Request $request, string $key): ?string
+    {
+        $value = trim($request->request->getString($key));
+        return $value === '' ? null : $value;
+    }
+
+    /**
+     * The clerk's gross amount is sent exactly as entered or not at all.
+     *
+     * @param list<string> $notes
+     */
+    private function grossInput(Request $request, array &$notes): int|float|null
+    {
+        $text = trim($request->request->getString('omnisyn_gross_sgd'));
+        if ($text === '') {
+            return null;
+        }
+        if (preg_match('/^\d+$/D', $text) === 1) {
+            return (int) $text;
+        }
+        if (preg_match('/^\d+\.\d+$/D', $text) === 1) {
+            return (float) $text;
+        }
+        $notes[] = FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED;
+        return null;
+    }
+}

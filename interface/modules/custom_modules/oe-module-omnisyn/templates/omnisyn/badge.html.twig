@@ -1,0 +1,33 @@
+{#
+ # Badge for states in which no result is shown: not checked, or a local state.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<div class="omnisyn-panel omnisyn-badge omnisyn-state-{{ state|attr }}" data-omnisyn-state="{{ state|attr }}">
+    {% if state == 'skipped' %}
+        <span class="badge badge-warning">{{ 'OmniSyn: not checked'|xlt }}</span>
+        <span class="omnisyn-skip-reason">{{ reason|text }}</span>
+        {% if configurationFault %}
+            <div class="omnisyn-config-fault text-danger">{{ 'Configuration fault, contact an administrator'|xlt }}</div>
+        {% endif %}
+        {% if contractFault %}
+            <div class="omnisyn-contract-fault text-danger">{{ 'Contract fault, contact an administrator'|xlt }}</div>
+        {% endif %}
+        <div class="omnisyn-skip-note small">{{ 'Billing can continue. The check will be recorded when OmniSyn is reachable.'|xlt }}</div>
+    {% elseif state == 'unavailable' %}
+        <span class="badge badge-secondary">{{ 'OmniSyn: not available for your role'|xlt }}</span>
+    {% elseif state == 'residency' %}
+        <span class="badge badge-secondary">{{ 'OmniSyn: patient residency not recorded'|xlt }}</span>
+    {% elseif state == 'setup' %}
+        <span class="badge badge-secondary">{{ 'OmniSyn: setup incomplete'|xlt }}</span>
+    {% elseif state == 'disabled' %}
+        <span class="badge badge-secondary">{{ 'OmniSyn: turned off'|xlt }}</span>
+    {% endif %}
+    {% for note in notes %}
+        <div class="omnisyn-note small">{{ note|xlt }}</div>
+    {% endfor %}
+</div>

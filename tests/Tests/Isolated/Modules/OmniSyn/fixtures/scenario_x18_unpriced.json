@@ -1,0 +1,14 @@
+{
+  "id": "X18",
+  "note": "Synthetic scenario from the OmniSyn reference probes (entry X18, patient SYN-P01, pre-seeded in the demo API). The expected status UNPRICED is taken from the probe's documented intent (a TOSP code with no cap: medisave and cash are null, never 0), not from a recorded response. No real data.",
+  "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 3000,
+    "tosp_codes": ["9Z"],
+    "care_setting": "DAY_SURGERY"
+  },
+  "expect": {
+    "status": "UNPRICED",
+    "settlement_null": ["medisave", "cash"]
+  }
+}

@@ -1,0 +1,129 @@
+{#
+ # OmniSyn result panel. Every value is printed exactly as returned: no rounding,
+ # no arithmetic, no reformatting. A null amount is "Not assessed", never zero.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+{% macro amount(label, value) %}
+    <tr>
+        <th scope="row">{{ label|xlt }}</th>
+        <td class="omnisyn-amount">{% if value is null %}<span class="omnisyn-not-assessed">{{ 'Not assessed'|xlt }}</span>{% else %}{{ value }}{% endif %}</td>
+    </tr>
+{% endmacro %}
+{% import _self as m %}
+<div class="omnisyn-panel omnisyn-result omnisyn-status-{{ result.status|attr }}" data-omnisyn-state="checked" data-omnisyn-status="{{ result.status|attr }}">
+    {% if result.status == 'CLEARED' and result.advisories is empty and result.corrections is empty %}
+        <span class="badge badge-success">{{ 'OmniSyn: OK'|xlt }}</span>
+    {% elseif result.status == 'UNPRICED' %}
+        <span class="badge badge-warning">{{ 'NOT PRICED'|xlt }}</span>
+    {% else %}
+        <span class="badge badge-info">{{ 'OmniSyn'|xlt }}: {{ result.status|text }}</span>
+    {% endif %}
+
+    {% if result.status == 'BLOCKED' %}
+        {% include 'omnisyn/blocking_dialog.html.twig' with {'items': result.blocking} only %}
+    {% elseif result.blocking is not empty %}
+        <div class="omnisyn-referred-items alert alert-warning">
+            <h6>{{ 'Items OmniSyn reported'|xlt }}</h6>
+            <ul>
+                {% for item in result.blocking %}
+                    <li class="omnisyn-blocking-item">
+                        <div class="omnisyn-reason"><strong>{{ item.reason|text }}</strong></div>
+                        <div class="omnisyn-recommendation">{{ item.recommendation|text }}</div>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if result.unpriced is not null %}
+        <div class="omnisyn-unpriced alert alert-warning">
+            <div><strong>{{ 'NOT PRICED'|xlt }}</strong> {{ result.unpriced.reason|text }}</div>
+            <div>{{ 'Missing codes'|xlt }}: <span class="omnisyn-missing-codes">{{ result.unpriced.missingCodes|join(', ')|text }}</span></div>
+            <div>{{ 'Fill with'|xlt }}: {{ result.unpriced.fillWith|text }}</div>
+        </div>
+    {% endif %}
+
+    {% if result.advisories is not empty %}
+        <div class="omnisyn-advisory-banner alert alert-warning">
+            {% for advisory in result.advisories %}
+                <div class="omnisyn-advisory">
+                    <strong>{{ advisory.message|text }}</strong>
+                    {% if advisory.checklist is not empty %}
+                        <ul class="omnisyn-checklist">
+                            {% for entry in advisory.checklist %}
+                                <li>{{ entry|text }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    {% if advisory.recommendation is not null %}
+                        <div class="omnisyn-recommendation">{{ advisory.recommendation|text }}</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if needsConfirm %}
+        <div class="omnisyn-confirm-block alert alert-warning">
+            {% if result.advisories is empty %}
+                <div class="omnisyn-advisory">{{ 'OmniSyn reported an advisory for this claim.'|xlt }}</div>
+            {% endif %}
+            <label class="omnisyn-confirm-label">
+                <input type="checkbox" class="omnisyn-confirm"> {{ 'I have reviewed this advisory'|xlt }}
+            </label>
+            <button type="button" class="btn btn-primary omnisyn-continue" disabled>{{ 'Continue'|xlt }}</button>
+        </div>
+    {% endif %}
+
+    {% if result.corrections is not empty %}
+        <div class="omnisyn-corrections small">
+            <strong>{{ 'OmniSyn corrections'|xlt }}</strong>
+            <ul>
+                {% for item in result.corrections %}
+                    <li class="omnisyn-correction">
+                        <span class="omnisyn-reason">{{ item.reason|text }}</span>
+                        <span class="omnisyn-recommendation">{{ item.recommendation|text }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if result.hitlTask is not null %}
+        <div class="omnisyn-hitl small">
+            <strong>{{ 'Review task'|xlt }}</strong>
+            {{ result.hitlTask.taskType|text }} {{ result.hitlTask.state|text }}
+            <div>{{ result.hitlTask.reason|text }}</div>
+            <div>{{ result.hitlTask.recommendation|text }}</div>
+            <button type="button" class="btn btn-sm btn-secondary omnisyn-refresh-tasks" data-claim-ref="{{ result.claimRef|attr }}">{{ 'Refresh tasks'|xlt }}</button>
+            <div class="omnisyn-tasks"></div>
+        </div>
+    {% endif %}
+
+    <table class="table table-sm omnisyn-settlement">
+        <tbody>
+            {{ m.amount('Corporate', result.settlement.corp) }}
+            {{ m.amount('Subsidy', result.settlement.subsidy) }}
+            {{ m.amount('Insurance', result.settlement.ip) }}
+            {{ m.amount('MediSave', result.settlement.medisave) }}
+            {{ m.amount('Cash', result.settlement.cash) }}
+            {{ m.amount('Total', result.settlement.total) }}
+            {{ m.amount('Known total', result.settlement.knownTotalSgd) }}
+            {{ m.amount('Prevented leakage', result.settlement.preventedLeakageSgd) }}
+        </tbody>
+    </table>
+
+    <div class="omnisyn-meta small">
+        {{ 'Claim'|xlt }} {{ result.claimRef|text }} {{ result.asOf|text }} {{ result.provenance|text }}
+        <button type="button" class="btn btn-sm btn-link omnisyn-refresh-claim" data-claim-ref="{{ result.claimRef|attr }}">{{ 'Refresh'|xlt }}</button>
+    </div>
+
+    {% for note in notes %}
+        <div class="omnisyn-note small">{{ note|xlt }}</div>
+    {% endfor %}
+</div>

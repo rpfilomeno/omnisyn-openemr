@@ -1,0 +1,27 @@
+{#
+ # Fee sheet toolbar: the check button, optional pass through inputs, and the status area.
+ # Inputs have no name attribute so they are never posted to the fee sheet itself.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<div id="omnisyn-toolbar" class="omnisyn-toolbar"
+     data-msg-not-checked="{{ 'OmniSyn: not checked'|xla }}"
+     data-msg-checking="{{ 'OmniSyn: checking'|xla }}">
+    <button type="button" class="btn btn-secondary omnisyn-check-button">{{ 'Check with OmniSyn'|xlt }}</button>
+    <span class="omnisyn-optional small">
+        <select class="omnisyn-claim-type">
+            <option value="">{{ 'Claim type'|xlt }}</option>
+            {% for value in claimTypes %}<option value="{{ value|attr }}">{{ value|text }}</option>{% endfor %}
+        </select>
+        <select class="omnisyn-care-setting">
+            <option value="">{{ 'Care setting'|xlt }}</option>
+            {% for value in careSettings %}<option value="{{ value|attr }}">{{ value|text }}</option>{% endfor %}
+        </select>
+        <input type="text" class="omnisyn-gross" inputmode="decimal" placeholder="{{ 'Gross SGD'|xla }}">
+    </span>
+</div>
+<div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>

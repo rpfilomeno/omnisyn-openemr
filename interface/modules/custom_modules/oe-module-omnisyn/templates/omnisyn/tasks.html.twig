@@ -1,0 +1,20 @@
+{#
+ # Read-only task list. The module never edits or resolves a task.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<ul class="omnisyn-task-list">
+    {% for task in tasks %}
+        <li class="omnisyn-task">
+            {{ task.taskType|text }} {{ task.state|text }}
+            <div>{{ task.reason|text }}</div>
+            <div>{{ task.recommendation|text }}</div>
+        </li>
+    {% else %}
+        <li>{{ 'No tasks'|xlt }}</li>
+    {% endfor %}
+</ul>

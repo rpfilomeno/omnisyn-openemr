@@ -1,0 +1,22 @@
+{#
+ # Shown to an admin instead of the settings form when the module is enabled but did not start.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ 'OmniSyn settings'|xlt }}</title>
+    {{ setupHeader() }}
+</head>
+<body class="body_top">
+<div class="container mt-3">
+    <h3>{{ 'OmniSyn settings'|xlt }}</h3>
+    <div class="alert alert-danger">{{ 'The OmniSyn module is enabled but failed to start, so it is switched off. The module tables may be missing or the settings could not be read. Reinstall the module from Manage Modules and check the OpenEMR error log.'|xlt }}</div>
+</div>
+</body>
+</html>
