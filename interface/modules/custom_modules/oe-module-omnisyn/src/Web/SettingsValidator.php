@@ -176,11 +176,11 @@ final readonly class SettingsValidator
         $mapped = $first10Zero && substr($packed, 10, 2) === "\xff\xff";
         $compatible = substr($packed, 0, 12) === $zeros(12);
         $translated = substr($packed, 0, 8) === $zeros(8) && substr($packed, 8, 4) === "\xff\xff\0\0";
-        $nat64 = substr($packed, 0, 4) === "\0\x64\xff\x9b" && substr($packed, 4, 8) === $zeros(8);
+        $nat64 = str_starts_with($packed, "\0\x64\xff\x9b") &&substr($packed, 4, 8) === $zeros(8);
         if ($mapped || $compatible || $translated || $nat64) {
             return $this->isLinkLocalV4Bytes($packed, 12);
         }
-        if (substr($packed, 0, 2) === "\x20\x02") {
+        if (str_starts_with($packed, "\x20\x02")) {
             return $this->isLinkLocalV4Bytes($packed, 2);
         }
         return false;
