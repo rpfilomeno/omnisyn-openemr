@@ -1,0 +1,15 @@
+{
+    "name": "openemr/oe-module-omnisyn",
+    "description": "OmniSyn SG pre-treatment billing check from the OpenEMR fee sheet (thin client, synthetic data only)",
+    "license": "GPL-3.0-or-later",
+    "type": "openemr-module",
+    "require": {
+        "php": ">=8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "OpenEMR\\Modules\\OmniSyn\\": "src/"
+        }
+    },
+    "config": {}
+}

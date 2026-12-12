@@ -1,0 +1,280 @@
+<?php
+
+/**
+ * Composition root for the entry scripts: the only place services are constructed.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Modules\OmniSyn;
+
+use GuzzleHttp\Psr7\HttpFactory;
+use OpenEMR\BC\ServiceContainer;
+use OpenEMR\Common\Acl\AclExtended;
+use OpenEMR\Common\Session\SessionWrapperFactory;
+use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Modules\OmniSyn\Auth\AclGroupTitleProvider;
+use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
+use OpenEMR\Modules\OmniSyn\Auth\RandomJtiGenerator;
+use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
+use OpenEMR\Modules\OmniSyn\Auth\TokenMinter;
+use OpenEMR\Modules\OmniSyn\Client\CircuitBreaker;
+use OpenEMR\Modules\OmniSyn\Client\DbCircuitStateStore;
+use OpenEMR\Modules\OmniSyn\Client\HttpClientFactory;
+use OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory;
+use OpenEMR\Modules\OmniSyn\Client\OmniSynClient;
+use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
+use OpenEMR\Modules\OmniSyn\Client\RequestLogger;
+use OpenEMR\Modules\OmniSyn\Client\ResponseDecoder;
+use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
+use OpenEMR\Modules\OmniSyn\Mapping\EncounterGateway;
+use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
+use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
+use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
+use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetPostParser;
+use OpenEMR\Modules\OmniSyn\Mapping\PatientAttributeMapper;
+use OpenEMR\Modules\OmniSyn\Mapping\PatientTokenFactory;
+use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
+use OpenEMR\Modules\OmniSyn\Outbox\OutboxRepository;
+use OpenEMR\Modules\OmniSyn\Outbox\OutboxRunner;
+use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
+use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
+use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
+use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
+use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Settings\Defaults;
+use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
+use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
+use OpenEMR\Modules\OmniSyn\Web\AccessGateInterface;
+use OpenEMR\Modules\OmniSyn\Web\CheckController;
+use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
+use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
+use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
+use OpenEMR\Modules\OmniSyn\Web\SettingsController;
+use OpenEMR\Modules\OmniSyn\Web\TasksController;
+use OpenEMR\Modules\OmniSyn\Web\TestConnectionController;
+use Psr\Clock\ClockInterface;
+use Psr\Http\Client\ClientInterface;
+use Twig\Environment;
+use Twig\Loader\FilesystemLoader;
+
+final class ServiceFactory
+{
+    private ?OmniSynSettings $settings = null;
+    private ?SettingsRepository $settingsRepository = null;
+    private ?AccessGateInterface $gate = null;
+    private ?OmniSynClientInterface $client = null;
+    private ?Environment $twig = null;
+    private ?CircuitBreaker $breaker = null;
+
+    /**
+     * @param ClientInterface|null $httpClient replaced in tests; the default is built from settings
+     */
+    public function __construct(
+        private readonly ?ClientInterface $httpClient = null,
+        private readonly ClockInterface $clock = new SystemClock(),
+    ) {
+    }
+
+    public function settings(): OmniSynSettings
+    {
+        return $this->settings ??= $this->settingsRepository()->load();
+    }
+
+    public function accessGate(): AccessGateInterface
+    {
+        return $this->gate ??= new OpenEmrAccessGate(SessionWrapperFactory::getInstance()->getActiveSession());
+    }
+
+    public function checkController(): CheckController
+    {
+        $settings = $this->settings();
+        $gateway = new EncounterGateway();
+        return new CheckController(
+            $this->guard(),
+            $this->accessGate(),
+            $this->actingUsers(),
+            $gateway,
+            new EncounterRefFactory($settings->salt, $settings->siteId),
+            new SnapshotFactory($gateway, new FeeSheetPostParser()),
+            $this->mapper(),
+            $this->patientSync(),
+            $this->client(),
+            $this->skippedOutbox(),
+            $this->outboxRunner(),
+            $this->presenter(),
+        );
+    }
+
+    public function tasksController(): TasksController
+    {
+        return new TasksController(
+            $this->guard(),
+            $this->accessGate(),
+            $this->actingUsers(),
+            new EncounterGateway(),
+            $this->client(),
+            $this->presenter(),
+        );
+    }
+
+    public function settingsController(): SettingsController
+    {
+        return new SettingsController(
+            $this->accessGate(),
+            $this->settingsRepository(),
+            new OutboxRepository(),
+            $this->twig(),
+            static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
+        );
+    }
+
+    public function testConnectionController(): TestConnectionController
+    {
+        $settings = $this->settings();
+        return new TestConnectionController(
+            $this->guard(),
+            $this->accessGate(),
+            $this->client(),
+            new FacilityTokenFactory($settings->salt, $settings->siteId),
+            $this->twig(),
+        );
+    }
+
+    public function outboxRunner(): OutboxRunner
+    {
+        return new OutboxRunner(
+            $this->settings()->enabled,
+            new OutboxRepository(),
+            $this->skippedOutbox(),
+            $this->clock,
+            Defaults::OUTBOX_BATCH,
+        );
+    }
+
+    public function presenter(): ResultPresenter
+    {
+        return new ResultPresenter($this->twig());
+    }
+
+    private function guard(): RequestGuard
+    {
+        return new RequestGuard($this->settings()->enabled, $this->settings()->hasCredentials(), $this->accessGate());
+    }
+
+    private function actingUsers(): ActingUserResolver
+    {
+        $settings = $this->settings();
+        return new ActingUserResolver(
+            new RoleResolver(new AclGroupTitleProvider()),
+            new FacilityTokenFactory($settings->salt, $settings->siteId),
+            $settings->roleMap,
+        );
+    }
+
+    private function mapper(): FeeSheetMapper
+    {
+        $settings = $this->settings();
+        return new FeeSheetMapper(
+            new PatientTokenFactory($settings->salt, $settings->siteId, $settings->patientTokenOverrides),
+            new EncounterRefFactory($settings->salt, $settings->siteId),
+            new FacilityTokenFactory($settings->salt, $settings->siteId),
+            new BodyAllowList(),
+            $settings->tospCodeTypes,
+        );
+    }
+
+    private function patientSync(): PatientSyncService
+    {
+        $settings = $this->settings();
+        return new PatientSyncService(
+            new PatientFactsReader(),
+            new PatientAttributeMapper(new AgeCalculator($this->clock), new BodyAllowList(), $settings->residencyFieldId, $settings->residencyMap),
+            new PatientTokenFactory($settings->salt, $settings->siteId, $settings->patientTokenOverrides),
+            new PatientSyncRepository(),
+            $this->client(),
+            new IdempotencyKeyFactory(),
+            $settings->residencyFieldId,
+        );
+    }
+
+    private function skippedOutbox(): SkippedEventOutbox
+    {
+        return new SkippedEventOutbox(
+            new OutboxRepository(),
+            $this->client(),
+            new IdempotencyKeyFactory(),
+            $this->clock,
+            $this->settings()->backoffCapSeconds,
+        );
+    }
+
+    private function client(): OmniSynClientInterface
+    {
+        if ($this->client !== null) {
+            return $this->client;
+        }
+        $settings = $this->settings();
+        $factory = new HttpFactory();
+        $this->client = new OmniSynClient(
+            $this->httpClient ?? (new HttpClientFactory())->create($settings),
+            $factory,
+            $factory,
+            new TokenMinter($this->clock, new RandomJtiGenerator()),
+            $this->breaker(),
+            new IdempotencyKeyFactory(),
+            new RequestLogger(ServiceContainer::getLogger()),
+            new ResponseDecoder(),
+            new BodyAllowList(),
+            $this->clock,
+            $settings,
+        );
+        return $this->client;
+    }
+
+    private function breaker(): CircuitBreaker
+    {
+        $settings = $this->settings();
+        return $this->breaker ??= new CircuitBreaker(
+            new DbCircuitStateStore(),
+            $this->clock,
+            $settings->circuitFailureThreshold,
+            $settings->circuitCooldownSeconds,
+        );
+    }
+
+    private function settingsRepository(): SettingsRepository
+    {
+        return $this->settingsRepository ??= new SettingsRepository(
+            ServiceContainer::getCrypto(),
+            $this->siteId(),
+        );
+    }
+
+    private function siteId(): string
+    {
+        // The site directory name is the site id, in web requests and in background runs alike.
+        $dir = OEGlobalsBag::getInstance()->get('OE_SITE_DIR');
+        $site = is_string($dir) ? basename($dir) : '';
+        return $site !== '' ? $site : Defaults::SITE_ID;
+    }
+
+    private function twig(): Environment
+    {
+        if ($this->twig !== null) {
+            return $this->twig;
+        }
+        $twig = ServiceContainer::getTwig();
+        $loader = $twig->getLoader();
+        if ($loader instanceof FilesystemLoader) {
+            $loader->addPath(dirname(__DIR__) . '/templates');
+        }
+        return $this->twig = $twig;
+    }
+}

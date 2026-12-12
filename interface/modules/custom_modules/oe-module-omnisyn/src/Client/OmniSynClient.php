@@ -1,0 +1,237 @@
+<?php
+
+/**
+ * HTTP client for the OmniSyn integration API: auth, circuit breaker, idempotency, skip mapping.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Modules\OmniSyn\Client;
+
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
+use OpenEMR\Modules\OmniSyn\Auth\TokenMinter;
+use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
+use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
+use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
+use OpenEMR\Modules\OmniSyn\Client\Dto\EventResult;
+use OpenEMR\Modules\OmniSyn\Client\Dto\PatientPutResult;
+use OpenEMR\Modules\OmniSyn\Client\Dto\PingResult;
+use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
+use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
+use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
+use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
+use Psr\Clock\ClockInterface;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+
+final readonly class OmniSynClient implements OmniSynClientInterface
+{
+    private const PREFIX = '/integration/v1/';
+    private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/';
+    private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/';
+
+    public function __construct(
+        private ClientInterface $http,
+        private RequestFactoryInterface $requests,
+        private StreamFactoryInterface $streams,
+        private TokenMinter $minter,
+        private CircuitBreaker $breaker,
+        private IdempotencyKeyFactory $keys,
+        private RequestLogger $logger,
+        private ResponseDecoder $decoder,
+        private BodyAllowList $allowList,
+        private ClockInterface $clock,
+        private OmniSynSettings $settings,
+    ) {
+    }
+
+    public function ping(ActingUser $user): PingResult|Skipped
+    {
+        return $this->execute('GET', 'ping', 'ping', $user, null, null, false, [200], $this->decoder->ping(...));
+    }
+
+    public function putPatient(ActingUser $user, string $patientToken, array $body): PatientPutResult|Skipped
+    {
+        if (preg_match(self::TOKEN_PATTERN, $patientToken) !== 1) {
+            throw new \InvalidArgumentException('Patient token does not match the contract pattern.');
+        }
+        $this->allowList->assertPatient($body);
+        return $this->execute('PUT', 'patients/{token}', 'patients/' . $patientToken, $user, $body, null, true, [200, 201], $this->decoder->patient(...));
+    }
+
+    public function validate(ActingUser $user, array $body): CheckOutcome
+    {
+        $this->allowList->assertValidate($body);
+        $encounterRef = $body['encounter_ref'] ?? 'none';
+        $key = $this->keys->forValidate(is_string($encounterRef) ? $encounterRef : 'none', $body);
+        $result = $this->execute('POST', 'claims/validate', 'claims/validate', $user, $body, $key, true, [200], $this->decoder->claim(...));
+        return $result instanceof Skipped ? $result : new Checked($result);
+    }
+
+    public function getClaim(ActingUser $user, string $claimRef): ClaimResult|Skipped
+    {
+        $this->assertRef($claimRef);
+        return $this->execute('GET', 'claims/{ref}', 'claims/' . $claimRef, $user, null, null, true, [200], $this->decoder->claim(...));
+    }
+
+    public function getTasks(ActingUser $user, string $claimRef): TasksResult|Skipped
+    {
+        $this->assertRef($claimRef);
+        return $this->execute('GET', 'tasks', 'tasks?claim_ref=' . $claimRef, $user, null, null, true, [200], $this->decoder->tasks(...));
+    }
+
+    public function postSkippedEvent(ActingUser $user, array $body, string $idempotencyKey): EventResult|Skipped
+    {
+        $this->allowList->assertEvent($body);
+        return $this->execute('POST', 'events', 'events', $user, $body, $idempotencyKey, true, [201], $this->decoder->event(...));
+    }
+
+    /**
+     * @template T of object
+     * @param array<string, mixed>|null $body
+     * @param list<int> $okStatuses
+     * @param callable(array<string, mixed>): T $decode
+     * @return T|Skipped
+     */
+    private function execute(
+        string $method,
+        string $route,
+        string $path,
+        ActingUser $user,
+        ?array $body,
+        ?string $idempotencyKey,
+        bool $useBreaker,
+        array $okStatuses,
+        callable $decode,
+        bool $isRetry = false,
+    ): object {
+        $started = $this->clock->now();
+        if ($useBreaker && !$isRetry && !$this->breaker->allowRequest()) {
+            return $this->skip(SkipReason::CircuitOpen, $method, $route, 0, $started);
+        }
+
+        $request = $this->requests->createRequest($method, rtrim($this->settings->baseUrl, '/') . self::PREFIX . $path)
+            ->withHeader('x-omnisyn-integration', $this->settings->integrationId)
+            ->withHeader('Authorization', 'Bearer ' . $this->minter->mint($user, $this->settings))
+            ->withHeader('Accept', 'application/json');
+        if ($idempotencyKey !== null) {
+            $request = $request->withHeader('Idempotency-Key', $idempotencyKey);
+        }
+        if ($body !== null) {
+            $request = $request
+                ->withHeader('Content-Type', 'application/json')
+                ->withBody($this->streams->createStream(json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION)));
+        }
+
+        try {
+            $response = $this->http->sendRequest($request);
+        } catch (ClientExceptionInterface $e) {
+            $reason = $this->isTimeout($e) ? SkipReason::Timeout : SkipReason::NetworkError;
+            return $this->skip($reason, $method, $route, 0, $started, $useBreaker);
+        }
+
+        $status = $response->getStatusCode();
+        $raw = (string) $response->getBody();
+
+        if (in_array($status, $okStatuses, true)) {
+            try {
+                $value = $decode($this->decoder->parseJson($raw));
+            } catch (ResponseDecodeException) {
+                return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, $useBreaker, new Skipped(SkipReason::SchemaMismatch, $status, true));
+            }
+            if ($useBreaker) {
+                $this->breaker->recordSuccess();
+            }
+            $claimRef = $value instanceof ClaimResult ? $value->claimRef : null;
+            $this->logger->log($method, $route, $status, $claimRef, $this->elapsedMs($started), null);
+            return $value;
+        }
+
+        if ($status >= 500) {
+            return $this->skip(SkipReason::Http5xx, $method, $route, $status, $started, $useBreaker);
+        }
+        if ($status === 401) {
+            return $this->skip(SkipReason::Http401, $method, $route, $status, $started, false);
+        }
+        if ($status === 403) {
+            return $this->skip(SkipReason::Http403, $method, $route, $status, $started, false);
+        }
+        if ($status === 422 && $idempotencyKey !== null && $this->errorCode($raw) === 'IDEMPOTENCY_KEY_REUSED') {
+            if (!$isRetry) {
+                $this->logger->log($method, $route, $status, null, $this->elapsedMs($started), null);
+                return $this->execute($method, $route, $path, $user, $body, $this->keys->withRetrySuffix($idempotencyKey), $useBreaker, $okStatuses, $decode, true);
+            }
+            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true));
+        }
+        if ($status === 400 || $status === 404 || $status === 422) {
+            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404));
+        }
+        // 429, other 4xx and unexpected statuses have no enum value of their own.
+        return $this->skip(SkipReason::NetworkError, $method, $route, $status, $started, $useBreaker);
+    }
+
+    /**
+     * Logs the skip and counts outage-type failures against the circuit breaker.
+     */
+    private function skip(
+        SkipReason $reason,
+        string $method,
+        string $route,
+        int $status,
+        \DateTimeInterface $started,
+        bool $trip = false,
+        ?Skipped $override = null,
+    ): Skipped {
+        $this->logger->log($method, $route, $status, null, $this->elapsedMs($started), $reason);
+        if ($trip) {
+            $this->breaker->recordFailure();
+        }
+        return $override ?? new Skipped($reason, $status === 0 ? null : $status);
+    }
+
+    private function elapsedMs(\DateTimeInterface $started): int
+    {
+        $delta = (float) $this->clock->now()->format('U.u') - (float) $started->format('U.u');
+        return max(0, (int) round($delta * 1000));
+    }
+
+    private function errorCode(string $raw): ?string
+    {
+        try {
+            $data = $this->decoder->parseJson($raw);
+        } catch (ResponseDecodeException) {
+            return null;
+        }
+        $code = $data['code'] ?? null;
+        return is_string($code) ? $code : null;
+    }
+
+    /**
+     * The exception text is read only to classify a timeout; it is never logged or shown.
+     */
+    private function isTimeout(ClientExceptionInterface $e): bool
+    {
+        if (($e instanceof ConnectException || $e instanceof RequestException) && ($e->getHandlerContext()['errno'] ?? null) === 28) {
+            return true;
+        }
+        $text = strtolower($e->getMessage());
+        return str_contains($text, 'timed out') || str_contains($text, 'timeout') || str_contains($text, 'curl error 28');
+    }
+
+    private function assertRef(string $ref): void
+    {
+        if (preg_match(self::REF_PATTERN, $ref) !== 1) {
+            throw new \InvalidArgumentException('Reference does not match the contract pattern.');
+        }
+    }
+}

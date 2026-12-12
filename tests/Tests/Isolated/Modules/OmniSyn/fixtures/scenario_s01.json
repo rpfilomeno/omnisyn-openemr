@@ -1,0 +1,16 @@
+{
+  "id": "S01",
+  "note": "Synthetic scenario copied from the OmniSyn reference scenarios (patient SYN-P01, pre-seeded in the demo API). No real data.",
+  "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 2200,
+    "tosp_codes": ["1B"],
+    "care_setting": "DAY_SURGERY"
+  },
+  "expect": {
+    "status": "CLEARED",
+    "blocking": 0,
+    "corrections": 0,
+    "settlement": {"total": 2200, "corp": 2200, "cash": 0}
+  }
+}

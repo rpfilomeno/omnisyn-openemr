@@ -1,0 +1,17 @@
+{#
+ # Result of the Test connection button.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+{% if ok %}
+    <span class="text-success">{{ 'Connected to OmniSyn'|xlt }}</span>
+{% else %}
+    <span class="text-danger">{{ 'Could not reach OmniSyn'|xlt }} {{ reason|text }}</span>
+    {% if configurationFault %}
+        <div class="text-danger">{{ 'Configuration fault, check the integration id and key'|xlt }}</div>
+    {% endif %}
+{% endif %}

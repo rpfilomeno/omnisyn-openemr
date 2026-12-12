@@ -1,0 +1,57 @@
+-- OmniSyn module tables. Every statement is guarded so the script is safe to re-run.
+-- No PHI is stored in any of these tables.
+
+#IfNotTable omnisyn_settings
+CREATE TABLE `omnisyn_settings` (
+    `setting_key`   varchar(64) NOT NULL,
+    `setting_value` text,
+    `is_encrypted`  tinyint(1) NOT NULL DEFAULT '0',
+    PRIMARY KEY (`setting_key`)
+) ENGINE = InnoDB;
+#EndIf
+
+#IfNotTable omnisyn_outbox
+CREATE TABLE `omnisyn_outbox` (
+    `id`               bigint(20) NOT NULL AUTO_INCREMENT,
+    `encounter_ref`    varchar(64) NOT NULL,
+    `reason`           varchar(32) NOT NULL,
+    `occurred_at`      varchar(40) NOT NULL,
+    `idempotency_key`  varchar(128) NOT NULL,
+    `actor_user_id`    varchar(64) NOT NULL,
+    `actor_role`       varchar(32) NOT NULL,
+    `facility_token`   varchar(64) NOT NULL,
+    `attempts`         int(11) NOT NULL DEFAULT '0',
+    `next_attempt_at`  datetime NOT NULL,
+    `last_http_status` int(11) DEFAULT NULL,
+    `recorded_at`      datetime DEFAULT NULL,
+    `created_at`       datetime NOT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `idempotency_key` (`idempotency_key`),
+    KEY `due` (`recorded_at`, `next_attempt_at`)
+) ENGINE = InnoDB;
+#EndIf
+
+#IfNotTable omnisyn_circuit
+CREATE TABLE `omnisyn_circuit` (
+    `id`                   int(11) NOT NULL,
+    `state`                varchar(16) NOT NULL DEFAULT 'CLOSED',
+    `consecutive_failures` int(11) NOT NULL DEFAULT '0',
+    `opened_at`            bigint(20) DEFAULT NULL,
+    `probe_started_at`     bigint(20) DEFAULT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE = InnoDB;
+#EndIf
+
+#IfNotTable omnisyn_patient_sync
+CREATE TABLE `omnisyn_patient_sync` (
+    `pid`           bigint(20) NOT NULL,
+    `patient_token` varchar(64) NOT NULL,
+    `attrs_hash`    varchar(64) NOT NULL,
+    `synced_at`     datetime NOT NULL,
+    PRIMARY KEY (`pid`)
+) ENGINE = InnoDB;
+#EndIf
+
+#IfNotRow background_services name OmniSynOutbox
+INSERT INTO `background_services` (`name`, `title`, `active`, `running`, `next_run`, `execute_interval`, `function`, `require_once`, `sort_order`) VALUES ('OmniSynOutbox', 'OmniSyn skipped check events', '0', '0', current_timestamp(), '5', 'OpenEMR\\Modules\\OmniSyn\\OutboxTask::run', '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php', '100');
+#EndIf
