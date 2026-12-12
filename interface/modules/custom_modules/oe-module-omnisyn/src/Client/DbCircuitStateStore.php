@@ -59,25 +59,26 @@ final class DbCircuitStateStore implements CircuitStateStore
     public function claimProbe(int $now, int $cooldownSeconds): bool
     {
         $cutoff = $now - $cooldownSeconds;
+        // Each claimer stamps its own random token. Two claimers in the same second share
+        // probe_started_at, so only the token tells them apart; the UPDATE's row count is not
+        // trusted either (the connection's counting mode changes what it reports).
+        $token = bin2hex(random_bytes(16));
         QueryUtils::sqlStatementThrowException(
             <<<'SQL'
             UPDATE omnisyn_circuit
-            SET state = 'HALF_OPEN', probe_started_at = ?
+            SET state = 'HALF_OPEN', probe_started_at = ?, probe_token = ?
             WHERE id = 1
               AND ((state = 'OPEN' AND opened_at <= ?) OR (state = 'HALF_OPEN' AND probe_started_at <= ?))
             SQL,
-            [$now, $cutoff, $cutoff]
+            [$now, $token, $cutoff, $cutoff]
         );
-        $changed = QueryUtils::affectedRows();
-        // Success is confirmed against the stored row, not the row count alone: the counting
-        // mode of the connection (CLIENT_FOUND_ROWS) changes what an UPDATE reports. The WHERE
-        // clause makes the UPDATE the only arbiter, because a second claimer re-evaluates it
-        // after the first commit and no longer matches.
-        if (!is_int($changed) || $changed < 1) {
-            return false;
-        }
-        $current = $this->get();
-        return $current->state === CircuitState::HalfOpen && $current->probeStartedAt === $now;
+        $stored = QueryUtils::fetchSingleValue(
+            <<<'SQL'
+            SELECT probe_token FROM omnisyn_circuit WHERE id = 1 AND state = 'HALF_OPEN'
+            SQL,
+            'probe_token'
+        );
+        return is_string($stored) && hash_equals($token, $stored);
     }
 
     private function toInt(mixed $value): ?int

@@ -17,5 +17,11 @@ declare(strict_types=1);
 use OpenEMR\Core\ModulesClassLoader;
 use OpenEMR\Core\OEGlobalsBag;
 
+// Only the background service runner has OpenEMR loaded. A direct web request to this file
+// has no autoloader, so it returns without output instead of failing with a path in the error.
+if (!class_exists(ModulesClassLoader::class) || !class_exists(OEGlobalsBag::class)) {
+    return;
+}
+
 $omnisynClassLoader = new ModulesClassLoader(OEGlobalsBag::getInstance()->getProjectDir());
 $omnisynClassLoader->registerNamespaceIfNotExists('OpenEMR\\Modules\\OmniSyn\\', dirname(__DIR__) . '/src');

@@ -24,6 +24,9 @@ final class InMemoryOutboxRepository implements OutboxRepositoryInterface
     /** @var array<int, array{event: OutboxEvent, attempts: int, next: DateTimeImmutable, recorded: bool, lastStatus: ?int}> */
     public array $rows = [];
 
+    /** Reported as OutboxStats::staleOverDay. */
+    public int $staleOverDay = 0;
+
     private int $nextId = 1;
 
     public function enqueue(OutboxEvent $event, DateTimeImmutable $now): ?int
@@ -102,7 +105,7 @@ final class InMemoryOutboxRepository implements OutboxRepositoryInterface
                 $last = $row['lastStatus'] ?? $last;
             }
         }
-        return new OutboxStats($waiting, $last);
+        return new OutboxStats($waiting, $last, $this->staleOverDay);
     }
 
     /**

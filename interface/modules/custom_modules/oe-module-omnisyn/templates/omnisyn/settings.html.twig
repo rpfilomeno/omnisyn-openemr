@@ -95,7 +95,8 @@
     </form>
     <hr>
     <p>{{ 'Events waiting to be recorded'|xlt }}: {{ stats.waiting }}
-        {% if stats.lastHttpStatus is not null %}({{ 'last HTTP status'|xlt }} {{ stats.lastHttpStatus }}){% endif %}</p>
+        {% if stats.lastHttpStatus is not null %}({{ 'last HTTP status'|xlt }} {{ stats.lastHttpStatus }}){% endif %}
+        {% if stats.staleOverDay > 0 %}<br>{{ 'Waiting more than 24 hours'|xlt }}: {{ stats.staleOverDay }}{% endif %}</p>
 </div>
 <script src="js/omnisyn-settings.js?v={{ assetVersion|attr_url }}"></script>
 </body>

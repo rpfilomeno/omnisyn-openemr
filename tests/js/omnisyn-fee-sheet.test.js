@@ -18,8 +18,9 @@
 const fs = require('fs');
 const path = require('path');
 
+// module.filename is a CommonJS global the ESLint config knows (unlike __dirname).
 const SCRIPT_PATH = path.resolve(
-    __dirname,
+    path.dirname(module.filename),
     '../../interface/modules/custom_modules/oe-module-omnisyn/public/js/omnisyn-fee-sheet.js'
 );
 const SOURCE = fs.readFileSync(SCRIPT_PATH, 'utf8');

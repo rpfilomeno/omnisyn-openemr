@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Access gate backed by AclMain, CsrfUtils and the active session.
+ * Access gate backed by an AclBackend and the active session.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -14,34 +14,32 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Web;
 
-use OpenEMR\Common\Acl\AclMain;
-use OpenEMR\Common\Csrf\CsrfUtils;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
 final readonly class OpenEmrAccessGate implements AccessGateInterface
 {
-    public function __construct(private SessionInterface $session)
+    public function __construct(private SessionInterface $session, private AclBackend $acl)
     {
     }
 
     public function mayCheck(): bool
     {
-        return (bool) AclMain::aclCheckForm('fee_sheet');
+        return $this->acl->feeSheetAllowed();
     }
 
     public function mayManage(): bool
     {
-        return AclMain::aclCheckCore('admin', 'manage_modules');
+        return $this->acl->manageModulesAllowed();
     }
 
     public function csrfValid(string $token): bool
     {
-        return CsrfUtils::verifyCsrfToken($token, $this->session);
+        return $this->acl->csrfTokenValid($token, $this->session);
     }
 
     public function csrfToken(): string
     {
-        return CsrfUtils::collectCsrfToken($this->session);
+        return $this->acl->csrfTokenFor($this->session);
     }
 
     public function currentUser(): ?SessionUser

@@ -50,10 +50,12 @@ use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Settings\Defaults;
 use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
+use OpenEMR\Modules\OmniSyn\Settings\QueryUtilsSettingsStore;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
 use OpenEMR\Modules\OmniSyn\Web\AccessGateInterface;
 use OpenEMR\Modules\OmniSyn\Web\CheckController;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
+use OpenEMR\Modules\OmniSyn\Web\OpenEmrAclBackend;
 use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
 use OpenEMR\Modules\OmniSyn\Web\SettingsController;
@@ -89,7 +91,7 @@ final class ServiceFactory
 
     public function accessGate(): AccessGateInterface
     {
-        return $this->gate ??= new OpenEmrAccessGate(SessionWrapperFactory::getInstance()->getActiveSession());
+        return $this->gate ??= new OpenEmrAccessGate(SessionWrapperFactory::getInstance()->getActiveSession(), new OpenEmrAclBackend());
     }
 
     public function checkController(): CheckController
@@ -256,6 +258,8 @@ final class ServiceFactory
         return $this->settingsRepository ??= new SettingsRepository(
             ServiceContainer::getCrypto(),
             $this->siteId(),
+            new QueryUtilsSettingsStore(),
+            ServiceContainer::getLogger(),
         );
     }
 

@@ -16,7 +16,8 @@ namespace OpenEMR\Modules\OmniSyn\Settings;
 
 use OpenEMR\Common\Crypto\CryptoGenException;
 use OpenEMR\Common\Crypto\CryptoInterface;
-use OpenEMR\Common\Database\QueryUtils;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 final readonly class SettingsRepository implements SettingsRepositoryInterface
 {
@@ -40,13 +41,15 @@ final readonly class SettingsRepository implements SettingsRepositoryInterface
     public function __construct(
         private CryptoInterface $crypto,
         private string $siteId,
+        private SettingsStore $store,
+        private LoggerInterface $logger = new NullLogger(),
     ) {
     }
 
     public function load(): OmniSynSettings
     {
         $raw = $this->readAll();
-        if (($raw[self::KEY_SALT] ?? '') === '' && !$this->saltRowExists()) {
+        if (($raw[self::KEY_SALT] ?? '') === '' && !$this->store->exists(self::KEY_SALT)) {
             // Only an absent row gets a new salt. An existing row that reads empty or fails to
             // decrypt is never replaced: a new salt would silently change every token and reference.
             $this->createSaltIfAbsent();
@@ -96,70 +99,42 @@ final readonly class SettingsRepository implements SettingsRepositoryInterface
      */
     private function readAll(): array
     {
-        $rows = QueryUtils::fetchRecords(
-            <<<'SQL'
-            SELECT setting_key, setting_value, is_encrypted
-            FROM omnisyn_settings
-            SQL
-        );
         $out = [];
-        foreach ($rows as $row) {
-            $key = $row['setting_key'] ?? null;
-            $value = $row['setting_value'] ?? '';
-            if (!is_string($key) || !is_string($value)) {
-                continue;
-            }
-            if (($row['is_encrypted'] ?? 0) == 1 && $value !== '') {
+        foreach ($this->store->readAll() as $row) {
+            $value = $row['value'];
+            if ($row['encrypted'] && $value !== '') {
                 try {
                     $value = $this->crypto->decryptFromDatabase($value);
-                } catch (CryptoGenException) {
+                } catch (CryptoGenException $e) {
                     // An unreadable secret reads as unset so the module reports "not configured".
+                    $this->logger->error('OmniSyn could not decrypt a stored setting; it is treated as unset', [
+                        'setting_key' => $row['key'],
+                        'exception' => $e,
+                    ]);
                     $value = '';
                 }
             }
-            $out[$key] = $value;
+            $out[$row['key']] = $value;
         }
         return $out;
     }
 
-    private function saltRowExists(): bool
-    {
-        $count = QueryUtils::fetchSingleValue(
-            <<<'SQL'
-            SELECT COUNT(*) AS present FROM omnisyn_settings WHERE setting_key = ?
-            SQL,
-            'present',
-            [self::KEY_SALT]
-        );
-        return is_numeric($count) && (int) $count > 0;
-    }
-
     /**
-     * INSERT IGNORE keeps the first writer's salt when two first loads race; both then re-read it.
+     * insertIfAbsent keeps the first writer's salt when two first loads race; both then re-read it.
      */
     private function createSaltIfAbsent(): void
     {
-        QueryUtils::sqlStatementThrowException(
-            <<<'SQL'
-            INSERT IGNORE INTO omnisyn_settings (setting_key, setting_value, is_encrypted)
-            VALUES (?, ?, 1)
-            SQL,
-            [self::KEY_SALT, $this->crypto->encryptForDatabase(bin2hex(random_bytes(32)))]
+        $this->store->insertIfAbsent(
+            self::KEY_SALT,
+            $this->crypto->encryptForDatabase(bin2hex(random_bytes(32))),
+            true
         );
     }
 
     private function write(string $key, string $value): void
     {
         $encrypted = in_array($key, self::ENCRYPTED, true);
-        $stored = $encrypted ? $this->crypto->encryptForDatabase($value) : $value;
-        QueryUtils::sqlStatementThrowException(
-            <<<'SQL'
-            INSERT INTO omnisyn_settings (setting_key, setting_value, is_encrypted)
-            VALUES (?, ?, ?)
-            ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), is_encrypted = VALUES(is_encrypted)
-            SQL,
-            [$key, $stored, $encrypted ? 1 : 0]
-        );
+        $this->store->write($key, $encrypted ? $this->crypto->encryptForDatabase($value) : $value, $encrypted);
     }
 
     private function intOr(string $value, int $default): int

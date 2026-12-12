@@ -153,6 +153,17 @@ final class OutboxRepository implements OutboxRepositoryInterface
             SQL,
             'last_http_status'
         );
-        return new OutboxStats(is_numeric($count) ? (int) $count : 0, is_numeric($last) ? (int) $last : null);
+        $stale = QueryUtils::fetchSingleValue(
+            <<<'SQL'
+            SELECT COUNT(*) AS stale FROM omnisyn_outbox
+            WHERE recorded_at IS NULL AND created_at < (NOW() - INTERVAL 24 HOUR)
+            SQL,
+            'stale'
+        );
+        return new OutboxStats(
+            is_numeric($count) ? (int) $count : 0,
+            is_numeric($last) ? (int) $last : null,
+            is_numeric($stale) ? (int) $stale : 0,
+        );
     }
 }

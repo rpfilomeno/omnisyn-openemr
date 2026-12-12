@@ -20,14 +20,29 @@ use Psr\Http\Client\ClientInterface;
 
 final class HttpClientFactory
 {
+    /**
+     * Upper bound for the connect phase, whatever the overall timeout is set to.
+     */
+    public const MAX_CONNECT_TIMEOUT_SECONDS = 3.0;
+
     public function create(OmniSynSettings $settings): ClientInterface
     {
-        $seconds = $settings->timeoutMs / 1000;
-        return new Client([
+        return new Client($this->options($settings));
+    }
+
+    /**
+     * The Guzzle options the transport is built with.
+     *
+     * @return array{timeout: float, connect_timeout: float, http_errors: false, allow_redirects: false}
+     */
+    public function options(OmniSynSettings $settings): array
+    {
+        $seconds = $settings->timeoutMs / 1000.0;
+        return [
             'timeout' => $seconds,
-            'connect_timeout' => $seconds,
+            'connect_timeout' => min($seconds, self::MAX_CONNECT_TIMEOUT_SECONDS),
             'http_errors' => false,
             'allow_redirects' => false,
-        ]);
+        ];
     }
 }

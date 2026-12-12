@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OmniSyn;
 
 use OpenEMR\BC\ServiceContainer;
+use OpenEMR\Common\Crypto\CryptoGenException;
 use OpenEMR\Common\Database\SqlQueryException;
 
 /**
@@ -26,8 +27,8 @@ $classLoader->registerNamespaceIfNotExists('OpenEMR\\Modules\\OmniSyn\\', __DIR_
 
 try {
     $omnisynEnabled = (new ServiceFactory())->settings()->enabled;
-} catch (SqlQueryException $e) {
-    // Missing tables or unreadable settings must not take every page down: treat the module as off.
+} catch (SqlQueryException | CryptoGenException | \RuntimeException | \Random\RandomException $e) {
+    // Missing tables, a failing key store, no randomness for the first salt or unreadable settings must not take every page down: treat the module as off.
     ServiceContainer::getLogger()->error('OmniSyn settings could not be read; the module is treated as disabled', [
         'exception' => $e,
     ]);

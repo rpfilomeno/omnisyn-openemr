@@ -42,6 +42,10 @@ CREATE TABLE `omnisyn_circuit` (
 ) ENGINE = InnoDB;
 #EndIf
 
+#IfMissingColumn omnisyn_circuit probe_token
+ALTER TABLE `omnisyn_circuit` ADD `probe_token` varchar(64) DEFAULT NULL;
+#EndIf
+
 #IfNotTable omnisyn_patient_sync
 CREATE TABLE `omnisyn_patient_sync` (
     `pid`           bigint(20) NOT NULL,
