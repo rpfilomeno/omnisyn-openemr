@@ -26,6 +26,7 @@ use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\Harness;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\OpenApi;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\OutcomeReader;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\Probe;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -95,6 +96,71 @@ final class OmniSynIntegrationTest extends TestCase
         $this->assertEquals($expected['total'] ?? null, Probe::get($settlement, 'total'));
         $this->assertEquals($expected['corp'] ?? null, Probe::get($settlement, 'corp'));
         $this->assertEquals($expected['cash'] ?? null, Probe::get($settlement, 'cash'));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function scenarioProvider(): iterable
+    {
+        yield 'S02 blocked by the age gate' => ['scenario_s02_blocked.json'];
+        yield 'S03 advisory with corrections' => ['scenario_s03_advisory.json'];
+        yield 'S38 referred, held for a ruling' => ['scenario_s38_referred.json'];
+        yield 'X18 unpriced, a code with no cap' => ['scenario_x18_unpriced.json'];
+    }
+
+    #[Test]
+    #[DataProvider('scenarioProvider')]
+    public function aSyntheticScenarioMatchesItsRecordedOutcome(string $file): void
+    {
+        $fixture = OpenApi::obj(json_decode((string) file_get_contents(__DIR__ . '/fixtures/' . $file), true, 512, JSON_THROW_ON_ERROR), 'fixture');
+        $payload = [...OpenApi::obj($fixture['payload'] ?? null, 'payload'), 'encounter_ref' => 'ENC-ITEST-' . bin2hex(random_bytes(6))];
+        $expect = OpenApi::obj($fixture['expect'] ?? null, 'expect');
+
+        $outcome = $this->h->validate($payload);
+
+        $this->assertSame('Checked', Probe::kind($outcome), OutcomeReader::isSkipped($outcome) ? 'skipped with reason ' . OutcomeReader::reason($outcome) : 'outcome is ' . Probe::kind($outcome));
+        $claim = OutcomeReader::claim($outcome);
+        $this->assertSame($expect['status'] ?? null, OutcomeReader::status($outcome));
+        if (array_key_exists('blocking', $expect)) {
+            $blocking = Probe::get($claim, 'blocking');
+            $this->assertIsArray($blocking);
+            $expectedBlocking = $expect['blocking'];
+            $this->assertIsInt($expectedBlocking);
+            $this->assertCount($expectedBlocking, $blocking);
+        }
+        if (array_key_exists('settlement_null', $expect)) {
+            $nullFields = $expect['settlement_null'];
+            $this->assertIsArray($nullFields);
+            $settlement = Probe::get($claim, 'settlement');
+            foreach ($nullFields as $field) {
+                $this->assertIsString($field);
+                $this->assertNull(Probe::get($settlement, $field), 'settlement ' . $field . ' is null for an unpriced claim, never 0');
+            }
+            $this->assertNotNull(Probe::get($claim, 'unpriced'), 'the claim carries the unpriced detail');
+        }
+        if (array_key_exists('corrections', $expect)) {
+            $corrections = Probe::get($claim, 'corrections');
+            $this->assertIsArray($corrections);
+            $expectedCorrections = $expect['corrections'];
+            $this->assertIsInt($expectedCorrections);
+            $this->assertCount($expectedCorrections, $corrections);
+        }
+        if (array_key_exists('err_codes', $expect)) {
+            $codes = Probe::get($claim, 'errCodes');
+            $this->assertIsArray($codes);
+            $this->assertIsArray($expect['err_codes']);
+            $this->assertEqualsCanonicalizing($expect['err_codes'], $codes);
+        }
+        if (array_key_exists('settlement', $expect)) {
+            $expected = OpenApi::obj($expect['settlement'], 'expect.settlement');
+            $settlement = Probe::get($claim, 'settlement');
+            foreach ($expected as $field => $value) {
+                $this->assertEquals($value, Probe::get($settlement, $field), 'settlement ' . $field);
+            }
+        }
     }
 
     #[Test]

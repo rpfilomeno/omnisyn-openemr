@@ -1,0 +1,27 @@
+{
+  "id": "S03",
+  "note": "Synthetic scenario copied from the OmniSyn reference scenarios (patient SYN-P01, pre-seeded in the demo API). No real data.",
+  "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 4800,
+    "tosp_codes": [
+      "2C",
+      "3A"
+    ],
+    "care_setting": "DAY_SURGERY"
+  },
+  "expect": {
+    "status": "ADVISORY",
+    "blocking": 0,
+    "corrections": 2,
+    "err_codes": [
+      "ERR-01",
+      "ERR-17"
+    ],
+    "settlement": {
+      "total": 4800,
+      "corp": 4800,
+      "cash": 0
+    }
+  }
+}

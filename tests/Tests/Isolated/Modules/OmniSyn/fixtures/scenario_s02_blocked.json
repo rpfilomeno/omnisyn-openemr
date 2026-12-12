@@ -1,0 +1,20 @@
+{
+  "id": "S02",
+  "note": "Synthetic scenario copied from the OmniSyn reference scenarios (patient SYN-P01, pre-seeded in the demo API). No real data.",
+  "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 1600,
+    "tosp_codes": [
+      "2C"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "screening": true
+  },
+  "expect": {
+    "status": "BLOCKED",
+    "blocking": 1,
+    "err_codes": [
+      "ERR-03"
+    ]
+  }
+}

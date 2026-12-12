@@ -87,13 +87,13 @@ An optional test is skipped unless all three variables are set in the shell: `OM
 
 ## Demo scenarios
 
-Rows are filled only by running the demo API. Anything not run says so. The first row comes from `OmniSynIntegrationTest` run against the demo host with synthetic data; the other rows have not been run live.
+Rows are filled only by running the demo API. Anything not run says so. The first row comes from `OmniSynIntegrationTest` run against the demo host with synthetic data; the other rows come from the same test class and `OmniSynFailOpenLiveTest`. The fail-open row covers the client outcome only, not the badge in a browser.
 
 | Scenario | Patient token used | Expected status | Observed status | Date |
 |---|---|---|---|---|
 | Cleared with no corrections | SYN-P01 (fixture `scenario_s01`) | CLEARED | CLEARED, settlement total/corp/cash matched the fixture | 2026-12-12 |
-| Advisory | not yet run | ADVISORY | not yet run | not yet run |
-| Blocked | not yet run | BLOCKED | not yet run | not yet run |
-| Referred | not yet run | REFERRED | not yet run | not yet run |
-| Unpriced | not yet run | UNPRICED | not yet run | not yet run |
-| Server unreachable (fail open) | not yet run | not checked | not yet run | not yet run |
+| Advisory | SYN-P01 or SYN-P06 (reference scenario S03, fixture `scenario_s03_advisory`) | ADVISORY | ADVISORY, 2 corrections, settlement total/corp/cash matched the fixture | 2026-12-12 |
+| Blocked | SYN-P01 or SYN-P06 (reference scenario S02, fixture `scenario_s02_blocked`) | BLOCKED | BLOCKED, blocking count matched the fixture | 2026-12-12 |
+| Referred | SYN-P01 or SYN-P06 (reference scenario S38, fixture `scenario_s38_referred`) | REFERRED | REFERRED | 2026-12-12 |
+| Unpriced | SYN-P01 (reference probe X18, code `9Z`, fixture `scenario_x18_unpriced`) | UNPRICED (from the probe's documented intent) | UNPRICED, medisave and cash null | 2026-12-12 |
+| Server unreachable (fail open) | none (closed local port, no credentials) | not checked | Skipped outcome (NETWORK_ERROR or TIMEOUT), no exception; the browser badge was not exercised | 2026-12-12 |

@@ -1,0 +1,17 @@
+{
+  "id": "S38",
+  "note": "Synthetic scenario copied from the OmniSyn reference scenarios (patient SYN-P06, pre-seeded in the demo API). No real data.",
+  "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 800,
+    "accident_ref": "WICA-P06-DISPUTED"
+  },
+  "expect": {
+    "status": "REFERRED",
+    "blocking": 1,
+    "err_codes": [
+      "ERR-31"
+    ]
+  }
+}
