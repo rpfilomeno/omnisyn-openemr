@@ -317,3 +317,21 @@ Off limits to everyone: `sites/**`, `public/assets/**`, `swagger/**`, `docs/omni
 14. BLOCKED handling: the plan blocks the Save with a dialog and offers "Go back" only. Is there a supervisor "save anyway" path? That would be a policy decision and, if a decision is recorded anywhere, it must not use `decided_by`. Also: is a Selenium/E2E check of the fee-sheet hook required for acceptance, or is a manual run documented in the README enough?
 15. Is ACL via existing ACOs (`admin/manage_modules`, the fee-sheet form ACL) enough for "ACL setup", or do you want a dedicated ACO (for example `omnisyn/check`) created by an install script? A custom ACO needs GACL changes beyond `table.sql`.
 16. The patient attribute `age` is derived from the date of birth by an existing core helper. Is that derivation allowed under "the module never computes numbers", or should age be a stored layout field?
+
+## 9. Decisions (user said "go with the defaults"; supersedes section 8)
+
+Answers to questions 4-16 are the proposed defaults in that list (see the bracketed values in the orchestrator's question list):
+- Q2 decimals: `420.00` shown as `420` is acceptable. Q3: settings page is the only runtime source; env is used only by the integration test.
+- Q4: `STATUTORY_OVERRIDE` shows the panel and never blocks. Q5: the module generates `OEMR-<hmac>` by default and also supports an optional admin-set pid-to-token override (so a synthetic patient can map to a seeded `SYN-Pnn` demo token).
+- Q6: both roles -> CLINIC_CLERK; unmapped user -> local "not available for your role" message, no call, no event. Q7: `OUTAGE_SIMULATED` is never emitted.
+- Q8: 400/422/404 -> `SCHEMA_MISMATCH`; 429 and other 4xx -> `NETWORK_ERROR`. Q9: breaker 5 failures / 60 s cooldown; backoff cap 15 min; outbox tick 5 min (all settings, defaults in one `Defaults` class).
+- Q10: `iat` = now - 5 s, `exp` = iat + 60 s at most. Q11: same opaque facility token for JWT `facility` and body `facility_id`.
+- Q12: kill switch off -> queued events wait and flush on re-enable; Test connection disabled. Q14: BLOCKED dialog offers "Go back" only; manual browser run documented in README (no Selenium required).
+- Q15/Q18: reuse existing ACOs (`admin/manage_modules`, fee-sheet ACL); module-owned `table.sql` only, no `version.php`/`sql/` change. Q16: `age` via the existing core helper.
+
+Questions 1-3 had no safe default. Conservative decisions (the user may override):
+- Q1 `residency`: admin setting names the patient field that holds residency plus a value map to SC/PR/EP/MDW. If the field is unset or the value unmapped, the module makes NO call and shows a local "OmniSyn: patient residency not recorded" state (not a CHECK_SKIPPED event, since no check was attempted). Never guessed or defaulted.
+- Q2 `gross_sgd` / `line_items`: the module never sums or computes. `gross_sgd` and `claim_type` and `care_setting` are OMITTED from the mapped body unless the clerk types them into optional pass-through inputs on the OmniSyn panel, which are sent exactly as entered (validated against the OpenAPI enums/range only). Listed in docs/MAPPING.md. Note: the OmniSyn fixtures send `gross_sgd` in 47 of 48 scenarios, so checks without it may return UNPRICED or weak results; flag this in README.
+- Q3: `tosp_codes` come from billing lines whose code_type is chosen in settings (default: unset, then omitted); more than 20 codes -> field omitted and a visible local note, never truncated. `primary_diagnosis`: first justified diagnosis in line order only if exactly one diagnosis code exists, otherwise omitted.
+
+Reference (read-only, source/docs/fixtures only, never `.env` files): the OmniSyn repo at /home/ubuntu/workspace/omnisyn-poc; request/response fixtures in packages/engine/test/fixtures/scenarios_43.json (synthetic, 48 scenarios).
