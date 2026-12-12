@@ -89,7 +89,7 @@ final class OmniSynIntegrationTest extends TestCase
 
         $outcome = $this->h->validate($payload);
 
-        $this->assertSame('Checked', Probe::kind($outcome), 'skipped with reason ' . OutcomeReader::reason($outcome));
+        $this->assertSame('Checked', Probe::kind($outcome), OutcomeReader::isSkipped($outcome) ? 'skipped with reason ' . OutcomeReader::reason($outcome) : 'outcome is ' . Probe::kind($outcome));
         $this->assertSame($expect['status'] ?? null, OutcomeReader::status($outcome));
         $settlement = Probe::get(OutcomeReader::claim($outcome), 'settlement');
         $this->assertEquals($expected['total'] ?? null, Probe::get($settlement, 'total'));
@@ -110,7 +110,7 @@ final class OmniSynIntegrationTest extends TestCase
             'gross_sgd' => 100,
             'tosp_codes' => ['1B'],
         ]);
-        $this->assertSame('Checked', Probe::kind($outcome), 'skipped with reason ' . OutcomeReader::reason($outcome));
+        $this->assertSame('Checked', Probe::kind($outcome), OutcomeReader::isSkipped($outcome) ? 'skipped with reason ' . OutcomeReader::reason($outcome) : 'outcome is ' . Probe::kind($outcome));
     }
 
     #[Test]
