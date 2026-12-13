@@ -56,17 +56,26 @@ use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
+use OpenEMR\Modules\OmniSyn\Provision\DemoResetMode;
+use OpenEMR\Modules\OmniSyn\Provision\DemoResetService;
 use OpenEMR\Modules\OmniSyn\Provision\DemoRoleMapMerger;
 use OpenEMR\Modules\OmniSyn\Provision\DemoSeeder;
+use OpenEMR\Modules\OmniSyn\Provision\DemoUserResetter;
 use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\EnvReader;
+use OpenEMR\Modules\OmniSyn\Provision\EventAuditResetAuditor;
 use OpenEMR\Modules\OmniSyn\Provision\PatientServiceDemoStore;
 use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsCodeStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoModuleRowStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoPatientPurger;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoUserStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsLayoutStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsModuleRegistry;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsResetLock;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsResetTransaction;
 use OpenEMR\Modules\OmniSyn\Provision\ResidencyLayoutProvisioner;
 use OpenEMR\Modules\OmniSyn\Provision\SettingsApplier;
 use OpenEMR\Modules\OmniSyn\Settings\Defaults;
@@ -77,6 +86,7 @@ use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
 use OpenEMR\Modules\OmniSyn\Web\AccessGateInterface;
 use OpenEMR\Modules\OmniSyn\Web\CheckBudget;
 use OpenEMR\Modules\OmniSyn\Web\CheckController;
+use OpenEMR\Modules\OmniSyn\Web\DemoResetController;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAclBackend;
 use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
@@ -165,6 +175,52 @@ final class ServiceFactory
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
             OEGlobalsBag::getInstance()->getString('v_js_includes'),
             StartupStatus::failed(),
+            DemoResetMode::fromEnv($this->envReader()),
+        );
+    }
+
+    /**
+     * The "Reset demo" endpoint. The demo flag is read from the environment here and passed in as a typed value.
+     */
+    public function demoResetController(): DemoResetController
+    {
+        return new DemoResetController(
+            $this->accessGate(),
+            $this->demoResetService(),
+            DemoResetMode::fromEnv($this->envReader()),
+            $this->twig(),
+            ServiceContainer::getLogger(),
+            StartupStatus::failed(),
+        );
+    }
+
+    public function demoResetService(): DemoResetService
+    {
+        $env = $this->envReader();
+        $settings = $this->settings();
+        $repository = $this->settingsRepository();
+        $rules = new SettingsRules();
+        $knownGroups = static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...)));
+        $patients = new PatientServiceDemoStore(static fn(): PatientService => new PatientService());
+        $codes = new QueryUtilsCodeStore();
+        $purger = new QueryUtilsDemoPatientPurger();
+        $userStore = new QueryUtilsDemoUserStore();
+        $logger = ServiceContainer::getLogger();
+        return new DemoResetService(
+            new QueryUtilsResetLock(),
+            new QueryUtilsResetTransaction(),
+            $purger,
+            new QueryUtilsDemoModuleRowStore(),
+            new DemoOverrideCleaner($repository, $purger),
+            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock),
+            $patients,
+            $codes,
+            new EncounterRefFactory($settings->salt, $settings->siteId),
+            new DemoUserResetter($userStore, $userStore, new AuthHashPasswordHasher(), $env, $knownGroups),
+            new DemoRoleMapMerger($env, new QueryUtilsSettingsStore(), $repository, $knownGroups),
+            new EventAuditResetAuditor(),
+            $logger,
+            $settings->residencyFieldId,
         );
     }
 
