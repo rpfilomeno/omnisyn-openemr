@@ -116,9 +116,13 @@ final readonly class Bootstrap
             return true;
         }
         // Without a request source the loader case cannot be told apart, so it fails closed.
-        return $this->request !== null
-            && str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)
-            && ($this->request)()->query->getString('formname') === self::FEE_SHEET_FORM_NAME;
+        if ($this->request === null || !str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)) {
+            return false;
+        }
+        // all() never throws; getString() raises BadRequestException for formname[]=x, which would break the core page.
+        $query = ($this->request)()->query->all();
+        $formName = $query['formname'] ?? null;
+        return is_string($formName) && $formName === self::FEE_SHEET_FORM_NAME;
     }
 
     private function publicPath(): string
