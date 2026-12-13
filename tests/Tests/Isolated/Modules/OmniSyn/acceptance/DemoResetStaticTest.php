@@ -275,7 +275,7 @@ final class DemoResetStaticTest extends TestCase
         foreach (['log', 'log_comment_encrypt', 'api_log'] as $must) {
             $this->assertContains($must, $not, $must . ' is kept on purpose');
         }
-        foreach (['external_encounters', 'external_procedures', 'documents_legal_detail', 'immunization_observation', 'medex_outgoing', 'medex_recalls', 'person_patient_link', 'contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses'] as $must) {
+        foreach (['external_encounters', 'external_procedures', 'documents_legal_detail', 'immunization_observation', 'medex_outgoing', 'medex_recalls', 'person_patient_link', 'contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'person', 'form_vital_details'] as $must) {
             $this->assertContains($must, $covered, $must . ' is covered by the purge');
         }
         $this->assertContains('phone_numbers', $not, 'phone_numbers.foreign_id is an owner id of another record kind');

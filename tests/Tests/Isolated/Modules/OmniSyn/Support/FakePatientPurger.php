@@ -35,6 +35,8 @@ final class FakePatientPurger implements DemoPatientPurger
         public array $purgeCounts = ['patient_data' => 0],
         public ?\Throwable $purgeFailure = null,
         public ?ResetEventLog $log = null,
+        /** @var list<bool> answers of the next hasUnsupportedForms calls, consumed first; the flag answers after that */
+        public array $unsupportedSequence = [],
     ) {
     }
 
@@ -53,6 +55,9 @@ final class FakePatientPurger implements DemoPatientPurger
     public function hasUnsupportedForms(array $pids): bool
     {
         $this->calls[] = ['hasUnsupportedForms', $pids];
+        if ($this->unsupportedSequence !== []) {
+            return array_shift($this->unsupportedSequence);
+        }
         return $this->unsupported;
     }
 

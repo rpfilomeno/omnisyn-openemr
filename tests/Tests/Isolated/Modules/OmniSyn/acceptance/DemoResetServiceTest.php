@@ -297,6 +297,31 @@ final class DemoResetServiceTest extends TestCase
     }
 
     #[Test]
+    public function anUnsupportedFormThatAppearsAfterThePrecheckRefusesInsideTheTransactionAndRollsBack(): void
+    {
+        $this->purger->unsupportedSequence = [false, true];
+        $this->restore->states = ['demo_clerk' => DemoUserState::Demo];
+
+        $outcome = $this->service()->reset('admin');
+
+        $this->assertSame(DemoResetStatus::Refused, $outcome->status);
+        $this->assertSame(DemoResetRefusal::UnsupportedForm, $outcome->refusal);
+        $this->assertNull($outcome->result);
+        $this->assertCount(2, array_filter($this->purger->calls, static fn (array $c): bool => $c[0] === 'hasUnsupportedForms'), 'checked before and inside the transaction');
+        $this->assertSame([], $this->purger->writes(), 'purge was never called');
+        $this->assertSame([], $this->log->withPrefix('patients.create'), 'nothing was seeded');
+        $this->assertSame([], $this->world->insertedCodes);
+        $this->assertSame([], $this->restore->writes);
+        $this->assertSame(1, $this->log->count('tx.begin'));
+        $this->assertSame(1, $this->log->count('tx.rollback'));
+        $this->assertSame(0, $this->log->count('tx.commit'));
+        $this->assertSame([], $this->log->withPrefix('acl:'));
+        $this->assertSame(0, $this->log->count('audit'));
+        $this->assertSame(1, $this->log->count('lock.release'));
+        $this->assertSame(['demo_clerk' => DemoUserState::Demo], $this->restore->states);
+    }
+
+    #[Test]
     public function aBusyLockGivesAlreadyRunningAndNothingElseIsCalled(): void
     {
         $this->world->lockFree = false;

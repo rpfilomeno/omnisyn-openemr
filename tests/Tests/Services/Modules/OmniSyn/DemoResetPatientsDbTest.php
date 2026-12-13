@@ -261,6 +261,137 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         $this->assertTrue(QueryUtils::existsTable('external_procedures'), 'the table is back');
     }
 
+    // ---- 11c: vitals details, person rows, group tables without a patient key -------------------------------
+
+    private function addVitals(int $pid, int $details): int
+    {
+        $id = QueryUtils::sqlInsert("INSERT INTO form_vitals (date, pid, user, groupname, authorized, activity) VALUES (NOW(), ?, 'x', 'Default', 1, 1)", [$pid]);
+        for ($i = 0; $i < $details; $i++) {
+            QueryUtils::sqlStatementThrowException("INSERT INTO form_vital_details (form_id, vitals_column) VALUES (?, ?)", [$id, 'col' . $i]);
+        }
+        return $id;
+    }
+
+    private function addFormsRow(int $pid, string $formdir, int $formId): int
+    {
+        return QueryUtils::sqlInsert(
+            "INSERT INTO forms (date, encounter, form_name, form_id, pid, user, groupname, authorized, formdir) VALUES (NOW(), 1, ?, ?, ?, 'x', 'Default', 1, ?)",
+            [$formdir, $formId, $pid, $formdir]
+        );
+    }
+
+    #[Test]
+    public function vitalDetailsOfDemoVitalsAreRemovedAndAnotherPatientsDetailsStay(): void
+    {
+        $demo = $this->seededDemo();
+        $pid = $demo['SYN-P06'];
+        $real = $this->createPatient('REAL-3', 'Real', 'Three');
+        $mine = $this->addVitals($pid, 2);
+        $theirs = $this->addVitals($real, 2);
+        $this->addFormsRow($pid, 'vitals', $mine);
+        $this->addFormsRow($real, 'vitals', $theirs);
+        // A demo forms row that points at the real patient's vitals id must not take that patient's details with it.
+        $this->addFormsRow($pid, 'vitals', $theirs);
+        $realDetails = self::fetchRows('SELECT * FROM form_vital_details WHERE form_id = ? ORDER BY id', [$theirs]);
+        $realVitals = self::fetchRows('SELECT * FROM form_vitals WHERE id = ?', [$theirs]);
+        $realBefore = self::patientRows([$real]);
+
+        $outcome = $this->resetDemo();
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status);
+        $result = $this->resultOf($outcome);
+        $this->assertSame(2, $result->deletedByTable['form_vital_details'] ?? null);
+        $this->assertSame(1, $result->deletedByTable['form_vitals'] ?? null);
+        $this->assertSame(0, self::rowCount('form_vital_details', 'form_id = ?', [$mine]), 'the demo details are gone');
+        $this->assertSame(0, self::rowCount('form_vitals', 'id = ?', [$mine]));
+        $this->assertSame($realDetails, self::fetchRows('SELECT * FROM form_vital_details WHERE form_id = ? ORDER BY id', [$theirs]), 'the real patient details are untouched');
+        $this->assertSame($realVitals, self::fetchRows('SELECT * FROM form_vitals WHERE id = ?', [$theirs]));
+        $this->assertSame($realBefore, self::patientRows([$real]));
+    }
+
+    #[Test]
+    public function aFormTableWithAFormIdButNoPatientKeyIsPurgedByFormIdOnlyAndABystanderRowStays(): void
+    {
+        $demo = $this->seededDemo();
+        $pid = $demo['SYN-P07'];
+        QueryUtils::sqlStatementThrowException('CREATE TABLE `form_zzomnisyn` (`id` bigint(20) NOT NULL AUTO_INCREMENT, `form_id` bigint(20) NOT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+        QueryUtils::clearSchemaCache();
+        try {
+            $formId = self::nextId('forms', 'form_id') + 500;
+            $this->addFormsRow($pid, 'zzomnisyn', $formId);
+            $mine = [
+                QueryUtils::sqlInsert('INSERT INTO form_zzomnisyn (form_id) VALUES (?)', [$formId]),
+                QueryUtils::sqlInsert('INSERT INTO form_zzomnisyn (form_id) VALUES (?)', [$formId]),
+            ];
+            // Another patient's row whose id happens to equal the form id; its own group key is different.
+            QueryUtils::sqlStatementThrowException('INSERT INTO form_zzomnisyn (id, form_id) VALUES (?, ?)', [$formId, $formId + 1]);
+
+            $outcome = $this->resetDemo();
+
+            $this->assertSame(DemoResetStatus::Done, $outcome->status);
+            $this->assertSame(2, $this->resultOf($outcome)->deletedByTable['form_zzomnisyn'] ?? null);
+            $this->assertSame(0, self::rowCount('form_zzomnisyn', 'id IN (' . implode(', ', $mine) . ')'), 'every row of the demo form group is gone');
+            $this->assertSame(1, self::rowCount('form_zzomnisyn', 'id = ? AND form_id = ?', [$formId, $formId + 1]), 'the bystander row survives');
+        } finally {
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `form_zzomnisyn`');
+            QueryUtils::clearSchemaCache();
+        }
+    }
+
+    #[Test]
+    public function personRowsOnlyTheDemoPatientsUseAreDeletedAndSharedOrReferencedOnesStay(): void
+    {
+        $demo = $this->seededDemo();
+        $pid = $demo['SYN-P09'];
+        $rowId = self::asInt(QueryUtils::fetchSingleValue('SELECT id FROM patient_data WHERE pid = ?', 'id', [$pid]));
+        $real = $this->createPatient('REAL-4', 'Real', 'Four');
+        $realRowId = self::asInt(QueryUtils::fetchSingleValue('SELECT id FROM patient_data WHERE pid = ?', 'id', [$real]));
+        $newPerson = static fn (string $name): int => QueryUtils::sqlInsert(
+            'INSERT INTO person (uuid, first_name, last_name) VALUES (?, ?, ?)',
+            [(new \OpenEMR\Common\Uuid\UuidRegistry(['table_name' => 'person']))->createUuid(), $name, 'Person']
+        );
+        $only = $newPerson('Only');
+        $shared = $newPerson('Shared');
+        $referenced = $newPerson('Referenced');
+        $onlyUuid = QueryUtils::fetchSingleValue('SELECT uuid FROM person WHERE id = ?', 'uuid', [$only]);
+        $this->assertIsString($onlyUuid);
+        $links = [
+            'only' => QueryUtils::sqlInsert('INSERT INTO person_patient_link (person_id, patient_id) VALUES (?, ?)', [$only, $rowId]),
+            'shared demo' => QueryUtils::sqlInsert('INSERT INTO person_patient_link (person_id, patient_id) VALUES (?, ?)', [$shared, $rowId]),
+            'shared real' => QueryUtils::sqlInsert('INSERT INTO person_patient_link (person_id, patient_id) VALUES (?, ?)', [$shared, $realRowId]),
+            'referenced' => QueryUtils::sqlInsert('INSERT INTO person_patient_link (person_id, patient_id) VALUES (?, ?)', [$referenced, $rowId]),
+        ];
+        // The demo-only person has its own contact data and a relation from the demo patient's contact targets it.
+        $personContact = QueryUtils::sqlInsert("INSERT INTO contact (foreign_table_name, foreign_id) VALUES ('person', ?)", [$only]);
+        $address = self::nextId('addresses');
+        QueryUtils::sqlStatementThrowException("INSERT INTO addresses (id, line1, city) VALUES (?, 'person street', 'Testville')", [$address]);
+        QueryUtils::sqlInsert('INSERT INTO contact_address (contact_id, address_id) VALUES (?, ?)', [$personContact, $address]);
+        $telecom = QueryUtils::sqlInsert("INSERT INTO contact_telecom (contact_id, `system`, value) VALUES (?, 'phone', '555-0100')", [$personContact]);
+        $demoContact = QueryUtils::sqlInsert("INSERT INTO contact (foreign_table_name, foreign_id) VALUES ('patient_data', ?)", [$pid]);
+        $towardsOnly = QueryUtils::sqlInsert("INSERT INTO contact_relation (contact_id, target_table, target_id) VALUES (?, 'person', ?)", [$demoContact, $only]);
+        // A real contact has a relation to the third person, so it must stay.
+        $realContact = QueryUtils::sqlInsert("INSERT INTO contact (foreign_table_name, foreign_id) VALUES ('patient_data', ?)", [$real]);
+        $realRelation = QueryUtils::sqlInsert("INSERT INTO contact_relation (contact_id, target_table, target_id) VALUES (?, 'person', ?)", [$realContact, $referenced]);
+
+        $outcome = $this->resetDemo();
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status);
+        $this->assertSame(1, $this->resultOf($outcome)->deletedByTable['person'] ?? null, 'only the demo-only person is deleted');
+        $this->assertSame(0, self::rowCount('person', 'id = ?', [$only]));
+        $this->assertSame(0, self::rowCount('uuid_registry', "table_name = 'person' AND uuid = ?", [$onlyUuid]), 'its registry row goes with it');
+        $this->assertSame(0, self::rowCount('contact', 'id = ?', [$personContact]), 'the person contact goes');
+        $this->assertSame(0, self::rowCount('contact_address', 'contact_id = ?', [$personContact]));
+        $this->assertSame(0, self::rowCount('addresses', 'id = ?', [$address]));
+        $this->assertSame(0, self::rowCount('contact_telecom', 'id = ?', [$telecom]));
+        $this->assertSame(0, self::rowCount('contact_relation', 'id = ?', [$towardsOnly]));
+        $this->assertSame(1, self::rowCount('person', 'id = ?', [$shared]), 'a person also linked to a real patient is kept');
+        $this->assertSame(1, self::rowCount('person_patient_link', 'id = ?', [$links['shared real']]), 'and so is its link to the real patient');
+        $this->assertSame(1, self::rowCount('person', 'id = ?', [$referenced]), 'a person a real contact has a relation to is kept');
+        $this->assertSame(1, self::rowCount('contact_relation', 'id = ?', [$realRelation]));
+        $this->assertSame(1, self::rowCount('contact', 'id = ?', [$realContact]));
+        $this->assertSame(0, self::rowCount('person_patient_link', 'id IN (?, ?, ?)', [$links['only'], $links['shared demo'], $links['referenced']]), 'every link of a demo patient is removed');
+    }
+
     // ---- 12 ------------------------------------------------------------------------------------------------
 
     #[Test]
