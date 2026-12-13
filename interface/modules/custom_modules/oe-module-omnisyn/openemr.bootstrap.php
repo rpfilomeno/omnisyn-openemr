@@ -17,6 +17,7 @@ namespace OpenEMR\Modules\OmniSyn;
 use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Common\Crypto\CryptoGenException;
 use OpenEMR\Common\Database\SqlQueryException;
+use OpenEMR\Common\Http\CurrentRequest;
 
 /**
  * @var \OpenEMR\Core\ModulesClassLoader $classLoader Injected by the OpenEMR module loader.
@@ -37,7 +38,7 @@ try {
     $omnisynEnabled = false;
 }
 
-$bootstrap = new Bootstrap($eventDispatcher, $omnisynEnabled);
+$bootstrap = new Bootstrap($eventDispatcher, $omnisynEnabled, CurrentRequest::get(...));
 $bootstrap->subscribeToEvents();
 
 // The login page picker is independent of the settings above: it registers only when the environment asks for it.

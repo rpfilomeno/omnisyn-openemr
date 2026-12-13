@@ -14,12 +14,12 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn;
 
-use OpenEMR\Common\Http\CurrentRequest;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\Core\ScriptFilterEvent;
 use OpenEMR\Events\Core\StyleFilterEvent;
 use OpenEMR\Menu\MenuEvent;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 final readonly class Bootstrap
 {
@@ -33,6 +33,8 @@ final readonly class Bootstrap
     public function __construct(
         private EventDispatcherInterface $dispatcher,
         private bool $enabled,
+        /** @var (\Closure(): Request)|null $request Read at event time, never at construction. */
+        private ?\Closure $request = null,
     ) {
     }
 
@@ -103,7 +105,7 @@ final readonly class Bootstrap
     /**
      * The fee sheet is served by two entry points: forms/fee_sheet/new.php directly (after a reload), and
      * the encounter form loader load_form.php?formname=fee_sheet (the menu link, first open).
-     * Only the script name reaches the events, so the loader case reads formname from the current request.
+     * Only the script name reaches the events, so the loader case reads formname from the injected request source.
      */
     private function isFeeSheet(mixed $scriptName): bool
     {
@@ -113,8 +115,10 @@ final readonly class Bootstrap
         if (str_ends_with($scriptName, self::FEE_SHEET_SUFFIX)) {
             return true;
         }
-        return str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)
-            && CurrentRequest::get()->query->getString('formname') === self::FEE_SHEET_FORM_NAME;
+        // Without a request source the loader case cannot be told apart, so it fails closed.
+        return $this->request !== null
+            && str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)
+            && ($this->request)()->query->getString('formname') === self::FEE_SHEET_FORM_NAME;
     }
 
     private function publicPath(): string
