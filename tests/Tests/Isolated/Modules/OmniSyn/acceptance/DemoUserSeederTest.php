@@ -220,50 +220,84 @@ final class DemoUserSeederTest extends TestCase
         $this->assertSame(['demo_doctor', 'demo_billing'], $demo->users->assigned());
     }
 
-    #[Test]
-    public function aMarkedUserWithNoGroupIsRepairedByAssigningExactlyTheCatalogueGroups(): void
+    /**
+     * @return array<string, array{?string, list<string>}> info, groups
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function existingUserProvider(): array
     {
-        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
-        $demo->users->preload('demo_clerk', FakeDemoUserStore::MARKER, [], 'CRASHED-HASH');
-
-        $report = $demo->rig->provisioner()->run();
-
-        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
-        $this->assertNotContains('demo_clerk', $demo->users->created(), 'no second create for the same username');
-        $assigned = array_values(array_filter($demo->users->writes, static fn (array $w): bool => $w['op'] === 'assign' && $w['username'] === 'demo_clerk'));
-        $this->assertCount(1, $assigned);
-        $titles = $assigned[0]['detail']['titles'];
-        $this->assertIsArray($titles);
-        sort($titles);
-        $this->assertSame(['Clinicians', 'Front Office'], $titles);
-        $this->assertSame('CRASHED-HASH', $demo->users->users['demo_clerk']['hash']);
-        $this->assertSame(FakeDemoUserStore::MARKER, $demo->users->users['demo_clerk']['info']);
+        return [
+            'marked, no group' => ['OmniSyn demo user', []],
+            'marked, with a group' => ['OmniSyn demo user', ['Accounting']],
+            'unmarked, no group' => ['somebody else', []],
+            'unmarked, with a group' => ['somebody else', ['Accounting']],
+            'no info, no group' => [null, []],
+        ];
     }
 
+    /**
+     * @param list<string> $groups
+     */
     #[Test]
-    public function anUnmarkedUserWithNoGroupIsLeftAlone(): void
+    #[DataProvider('existingUserProvider')]
+    public function anExistingUserIsNeverTouchedWhateverItsMarkerOrGroups(?string $info, array $groups): void
     {
         $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
-        $demo->users->preload('demo_clerk', 'somebody else', []);
+        $demo->users->preload('demo_clerk', $info, $groups, 'EXISTING-HASH');
+        $before = $demo->users->users['demo_clerk'];
 
         $report = $demo->rig->provisioner()->run();
 
         $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
-        $this->assertSame([], $demo->users->users['demo_clerk']['groups']);
-        $this->assertNotContains('demo_clerk', $demo->users->assigned());
+        $this->assertSame($before, $demo->users->users['demo_clerk']);
+        foreach ($demo->users->writes as $write) {
+            $this->assertNotSame('demo_clerk', $write['username'], 'no create, assign or delete for an existing user');
+        }
+        $this->assertSame(['demo_doctor', 'demo_billing'], $demo->users->created());
     }
 
     #[Test]
-    public function aMarkedUserThatAlreadyHasAGroupIsLeftAlone(): void
+    public function aFailedGroupAssignmentRemovesWhatThisRunCreatedAndTheNextUserIsStillAttempted(): void
     {
-        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
-        $demo->users->preload('demo_clerk', FakeDemoUserStore::MARKER, ['Accounting']);
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1', 'DEMO_PASSWORD' => self::OVERRIDE]);
+        $demo->users->failAssignFor = 'demo_clerk';
+        $demo->users->assignFailure = new \RuntimeException('assign-secret-message ' . self::OVERRIDE);
 
         $report = $demo->rig->provisioner()->run();
 
-        $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
-        $this->assertSame(['Accounting'], $demo->users->users['demo_clerk']['groups']);
-        $this->assertNotContains('demo_clerk', $demo->users->assigned());
+        $this->assertSame(Outcome::Failed, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
+        $this->assertSame(['demo_clerk'], $demo->users->deleted(), 'the rows this run created are removed again');
+        $this->assertArrayNotHasKey('demo_clerk', $demo->users->users);
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_doctor'));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_billing'));
+        $this->assertSame(['Physicians'], $demo->users->users['demo_doctor']['groups']);
+        $this->assertTrue($report->hasFailed());
+        $causes = [];
+        foreach ($report->entries() as $entry) {
+            if ($entry->label() === 'demo_users.user.demo_clerk') {
+                $causes[] = $entry->cause;
+            }
+        }
+        $this->assertSame([\RuntimeException::class], $causes);
+        $dump = $demo->rig->logger->dump();
+        $this->assertStringNotContainsString('assign-secret-message', $dump);
+        $this->assertStringNotContainsString(self::OVERRIDE, $dump);
+        $this->assertCount(1, $demo->rig->logger->records);
+    }
+
+    #[Test]
+    public function aFailedAssignmentOfAnExistingUsersNeighbourNeverDeletesTheExistingUser(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->users->preload('demo_clerk', FakeDemoUserStore::MARKER, [], 'EXISTING-HASH');
+        $demo->users->failAssignFor = 'demo_doctor';
+
+        $demo->rig->provisioner()->run();
+
+        $this->assertSame(['demo_doctor'], $demo->users->deleted());
+        $this->assertArrayHasKey('demo_clerk', $demo->users->users);
+        $this->assertSame('EXISTING-HASH', $demo->users->users['demo_clerk']['hash']);
     }
 
     /**

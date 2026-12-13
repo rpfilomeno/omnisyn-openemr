@@ -35,6 +35,16 @@ final class FakeDemoUserStore implements DemoUserStore
 
     public ?\Throwable $failure = null;
 
+    /** Username whose assignGroups() throws. */
+    public ?string $failAssignFor = null;
+
+    public ?\Throwable $assignFailure = null;
+
+    private int $nextId = 100;
+
+    /** @var array<string, int> */
+    private array $ids = [];
+
     public function __construct()
     {
         $this->facility = new DemoFacility(1, 'Synthetic Clinic');
@@ -53,23 +63,19 @@ final class FakeDemoUserStore implements DemoUserStore
         return isset($this->users[$username]);
     }
 
-    public function isUnfinishedDemoUser(string $username): bool
-    {
-        $user = $this->users[$username] ?? null;
-        return $user !== null && $user['info'] === self::MARKER && $user['groups'] === [];
-    }
-
     public function defaultFacility(): ?DemoFacility
     {
         return $this->facility;
     }
 
-    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $marker): void
+    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $label): int
     {
         if ($this->failCreateFor === $user->username) {
             throw $this->failure ?? new \RuntimeException('create failed');
         }
-        $this->users[$user->username] = ['info' => $marker, 'groups' => [], 'hash' => $passwordHash];
+        $id = $this->nextId++;
+        $this->users[$user->username] = ['info' => $label, 'groups' => [], 'hash' => $passwordHash];
+        $this->ids[$user->username] = $id;
         $this->writes[] = [
             'op' => 'create',
             'username' => $user->username,
@@ -81,9 +87,16 @@ final class FakeDemoUserStore implements DemoUserStore
                 'calendar' => $user->calendar,
                 'facility' => $facility,
                 'hash' => $passwordHash,
-                'marker' => $marker,
+                'marker' => $label,
             ],
         ];
+        return $id;
+    }
+
+    public function deleteCreated(int $id, string $username): void
+    {
+        $this->writes[] = ['op' => 'delete', 'username' => $username, 'detail' => ['id' => $id]];
+        unset($this->users[$username], $this->ids[$username]);
     }
 
     /**
@@ -91,6 +104,9 @@ final class FakeDemoUserStore implements DemoUserStore
      */
     public function assignGroups(DemoUser $user, array $titles): void
     {
+        if ($this->failAssignFor === $user->username) {
+            throw $this->assignFailure ?? new \RuntimeException('assign failed');
+        }
         $this->writes[] = ['op' => 'assign', 'username' => $user->username, 'detail' => ['titles' => $titles]];
         $current = $this->users[$user->username] ?? ['info' => null, 'groups' => [], 'hash' => ''];
         $current['groups'] = $titles;
@@ -105,6 +121,17 @@ final class FakeDemoUserStore implements DemoUserStore
         return array_values(array_map(
             static fn (array $w): string => $w['username'],
             array_filter($this->writes, static fn (array $w): bool => $w['op'] === 'create')
+        ));
+    }
+
+    /**
+     * @return list<string> usernames passed to deleteCreated(), in order
+     */
+    public function deleted(): array
+    {
+        return array_values(array_map(
+            static fn (array $w): string => $w['username'],
+            array_filter($this->writes, static fn (array $w): bool => $w['op'] === 'delete')
         ));
     }
 

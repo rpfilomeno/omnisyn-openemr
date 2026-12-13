@@ -20,6 +20,7 @@ require_once dirname(__DIR__) . '/Support/autoload.php';
 use OpenEMR\Modules\OmniSyn\Provision\Outcome;
 use OpenEMR\Modules\OmniSyn\Provision\Step;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\DemoRig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -138,6 +139,88 @@ final class DemoRoleMapMergerTest extends TestCase
         $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
         $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
         $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function unreadableMapProvider(): array
+    {
+        return [
+            'garbage string' => ['not json {'],
+            'json list' => ['["CLINIC_CLERK"]'],
+            'json scalar string' => ['"CLINIC_CLERK"'],
+            'json number' => ['42'],
+            'non-string entry' => ['{"Custom":["x"]}'],
+            'valid and non-string entries' => ['{"Custom":"CLINIC_DOCTOR","Bad":["x"],"Num":5}'],
+            'null entry' => ['{"Custom":null}'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unreadableMapProvider')]
+    public function aStoredValueThatIsNotAnObjectOfStringsIsSkippedAndLeftByteIdentical(string $stored): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->rig->seed('role_map', $stored);
+
+        $report = $demo->rig->provisioner()->run();
+
+        $this->assertSame(Outcome::Skipped, $report->outcome(Step::DemoUsers, 'role_map'));
+        $this->assertSame($stored, $demo->rig->value('role_map'), 'byte identical');
+        $this->assertSame(0, $demo->writesOf('role_map'), 'nothing written');
+    }
+
+    /**
+     * @return array<string, array{?string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function emptyMapProvider(): array
+    {
+        return [
+            'missing row' => [null],
+            'empty string' => [''],
+            'empty object' => ['{}'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('emptyMapProvider')]
+    public function aMissingEmptyOrEmptyObjectMapIsTreatedAsEmpty(?string $stored): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        if ($stored !== null) {
+            $demo->rig->seed('role_map', $stored);
+        }
+
+        $report = $demo->rig->provisioner()->run();
+
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'));
+        $actual = $demo->storedRoleMap();
+        ksort($actual);
+        $expected = DemoRig::EXPECTED_ROLE_MAP;
+        ksort($expected);
+        $this->assertSame($expected, $actual);
+    }
+
+    #[Test]
+    public function validEntriesAreKeptAsStoredWhenDemoTitlesAreAdded(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->rig->seed('role_map', '{"Custom":"CLINIC_DOCTOR","Accounting":"CLINIC_DOCTOR"}');
+
+        $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        $this->assertSame('CLINIC_DOCTOR', $stored['Custom'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Accounting'] ?? null, 'an admin-set entry for a demo title is not overwritten');
+        $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+        $this->assertCount(5, $stored);
     }
 
     /**

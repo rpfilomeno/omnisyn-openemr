@@ -18,6 +18,8 @@ use OpenEMR\Common\Acl\AclExtended;
 use OpenEMR\Common\Acl\AclMain;
 use OpenEMR\Common\Auth\AuthHash;
 use OpenEMR\Common\Database\QueryUtils;
+use OpenEMR\Common\Logging\EventAuditLogger;
+use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Modules\OmniSyn\Auth\AclGroupTitleProvider;
 use OpenEMR\Modules\OmniSyn\Auth\ActingRole;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
@@ -92,6 +94,7 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
                 self::restoreTable($table, $this->userBackup[$table]);
             }
         }
+        QueryUtils::sqlStatementThrowException('DELETE FROM log WHERE id > ?', [$this->logMark]);
         $this->userBackup = [];
         parent::tearDown();
     }
@@ -480,6 +483,68 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
         $this->assertFalse($report->hasFailed());
     }
 
+    /**
+     * @return array<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function unreadableMapProvider(): array
+    {
+        return [
+            'garbage string' => ['not json {'],
+            'json list' => ['["CLINIC_CLERK"]'],
+            'json scalar string' => ['"CLINIC_CLERK"'],
+            'non-string entry' => ['{"Custom":["x"]}'],
+            'valid and non-string entries' => ['{"Custom":"CLINIC_DOCTOR","Bad":["x"],"Num":5}'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('unreadableMapProvider')]
+    public function aStoredRoleMapThatIsNotAnObjectOfStringsIsSkippedAndLeftByteIdentical(string $stored): void
+    {
+        self::writeSetting('role_map', $stored);
+        $before = self::fetchRows("SELECT * FROM omnisyn_settings WHERE setting_key = 'role_map'");
+
+        $report = $this->seed();
+
+        $this->assertSame(Outcome::Skipped, $report->outcome(Step::DemoUsers, 'role_map'));
+        $this->assertSame($stored, self::setting('role_map'), 'byte identical');
+        $this->assertSame($before, self::fetchRows("SELECT * FROM omnisyn_settings WHERE setting_key = 'role_map'"), 'row, including last_update, unchanged');
+        $this->assertFalse($report->hasFailed());
+    }
+
+    #[Test]
+    public function anEmptyStringOrEmptyObjectOrMissingRowIsTreatedAsEmptyAndMerged(): void
+    {
+        foreach ([null, '', '{}'] as $stored) {
+            QueryUtils::sqlStatementThrowException("DELETE FROM omnisyn_settings WHERE setting_key = 'role_map'");
+            if ($stored !== null) {
+                self::writeSetting('role_map', $stored);
+            }
+
+            $report = $this->seed();
+
+            $label = $stored === null ? 'missing row' : 'stored ' . var_export($stored, true);
+            $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'), $label);
+            $this->assertSame(self::sortedMap(self::ROLE_MAP), self::sortedMap(self::storedRoleMap()), $label);
+            $this->removeDemoRows();
+        }
+    }
+
+    #[Test]
+    public function anAdminSetEntryForADemoTitleIsKeptAsStored(): void
+    {
+        self::writeSetting('role_map', '{"Custom":"CLINIC_DOCTOR","Accounting":"CLINIC_DOCTOR"}');
+
+        $this->seed();
+
+        $this->assertSame(
+            self::sortedMap(['Custom' => 'CLINIC_DOCTOR', 'Accounting' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Physicians' => 'CLINIC_DOCTOR', 'Administrators' => 'CLINIC_DOCTOR']),
+            self::sortedMap(self::storedRoleMap())
+        );
+    }
+
     // ---- ACL -------------------------------------------------------------------------------------------------
 
     #[Test]
@@ -492,6 +557,20 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
             $this->assertFalse(AclMain::aclCheckCore('admin', 'manage_modules', $username), $username . ' must not manage modules');
         }
         $this->assertTrue(AclMain::aclCheckCore('admin', 'manage_modules', 'admin'));
+    }
+
+    #[Test]
+    public function theClerkAndBillingUsersHoldClinicianWriteAccessAndNoModuleAdministration(): void
+    {
+        $this->seed();
+
+        foreach (['demo_clerk', 'demo_billing'] as $username) {
+            $this->assertContains('Clinicians', self::titles($username) ?? [], $username . ' is in Clinicians');
+            foreach ([['patients', 'med'], ['encounters', 'coding'], ['encounters', 'notes'], ['encounters', 'auth']] as [$section, $value]) {
+                $this->assertTrue(AclMain::aclCheckCore($section, $value, $username, 'write'), $username . ' may write ' . $section . '/' . $value);
+            }
+            $this->assertFalse(AclMain::aclCheckCore('admin', 'manage_modules', $username), $username . ' must not manage modules');
+        }
     }
 
     // ---- idempotency -----------------------------------------------------------------------------------------
@@ -538,26 +617,27 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
     }
 
     /**
-     * @return array<string, array{?string, ?list<string>, ?list<string>}> info, groups before, groups after
+     * @return array<string, array{?string, ?list<string>}> info, groups before
      *
      * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
      */
-    public static function interruptedProvider(): array
+    public static function existingUserProvider(): array
     {
         return [
-            'marked and no group is repaired' => [self::MARKER, null, ['Clinicians', 'Front Office']],
-            'unmarked and no group is left alone' => ['somebody else', null, null],
-            'marked with a group is left alone' => [self::MARKER, ['Accounting'], ['Accounting']],
+            'marked, no group' => [self::MARKER, null],
+            'marked, with a group' => [self::MARKER, ['Accounting']],
+            'unmarked, no group' => ['somebody else', null],
+            'unmarked, with a group' => ['somebody else', ['Accounting']],
+            'no info, no group' => [null, null],
         ];
     }
 
     /**
      * @param list<string>|null $groups
-     * @param list<string>|null $after
      */
     #[Test]
-    #[DataProvider('interruptedProvider')]
-    public function anInterruptedRunIsRepairedOnlyForAMarkedUserWithNoGroup(?string $info, ?array $groups, ?array $after): void
+    #[DataProvider('existingUserProvider')]
+    public function anExistingUserIsNeverTouchedWhateverItsMarkerOrGroups(?string $info, ?array $groups): void
     {
         QueryUtils::sqlInsert(
             'INSERT INTO users (username, password, fname, lname, active, authorized, info) VALUES (?, ?, ?, ?, 1, 0, ?)',
@@ -566,13 +646,27 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
         if ($groups !== null) {
             AclExtended::setUserAro($groups, 'demo_clerk', 'Demo', '', 'Clerk');
         }
-        $userBefore = self::userRow('demo_clerk');
+        $before = [
+            self::fetchRows('SELECT * FROM users WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM users_secure WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM `groups` WHERE `user` = ?', ['demo_clerk']),
+            self::titles('demo_clerk'),
+            self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' AND value = ?", ['demo_clerk']),
+        ];
 
-        $this->seed();
+        $report = $this->seed();
 
-        $this->assertSame($after, self::titles('demo_clerk'));
-        $this->assertSame($userBefore, self::userRow('demo_clerk'), 'the users row is not changed');
-        $this->assertSame(0, self::asInt(QueryUtils::fetchSingleValue('SELECT COUNT(*) AS n FROM users_secure WHERE username = ?', 'n', ['demo_clerk'])), 'no password row appears');
+        $after = [
+            self::fetchRows('SELECT * FROM users WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM users_secure WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM `groups` WHERE `user` = ?', ['demo_clerk']),
+            self::titles('demo_clerk'),
+            self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' AND value = ?", ['demo_clerk']),
+        ];
+        $this->assertSame($before, $after, 'users, users_secure, groups and ACL membership are byte-identical');
+        $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_doctor'));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_billing'));
     }
 
     #[Test]
@@ -613,6 +707,53 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
             if ($entry->outcome === Outcome::Failed) {
                 $this->assertIsString($entry->cause);
                 $this->assertStringNotContainsString(self::OVERRIDE, $entry->cause);
+            }
+        }
+    }
+
+    #[Test]
+    public function thePasswordHashNeverReachesTheAuditLog(): void
+    {
+        $bag = OEGlobalsBag::getInstance();
+        $names = ['enable_auditlog', 'audit_events_query', 'audit_events_other', 'audit_events_security-administration', 'audit_events_patient-record'];
+        $previous = [];
+        foreach ($names as $name) {
+            $previous[$name] = $bag->has($name) ? $bag->get($name) : null;
+            $bag->set($name, true);
+        }
+        $instances = new \ReflectionProperty(EventAuditLogger::class, 'instances');
+        $saved = $instances->getValue();
+        $instances->setValue(null, []);
+        try {
+            $report = $this->seed(['DEMO_PASSWORD' => self::OVERRIDE]);
+        } finally {
+            $instances->setValue(null, $saved);
+            foreach ($previous as $name => $value) {
+                if ($value === null) {
+                    $bag->remove($name);
+                } else {
+                    $bag->set($name, $value);
+                }
+            }
+        }
+
+        $this->assertFalse($report->hasFailed());
+        $hashes = [];
+        foreach (self::USERS as $username) {
+            $hash = self::secureRow($username)['password'];
+            $this->assertIsString($hash);
+            $hashes[] = $hash;
+        }
+        $rows = self::fetchRows('SELECT * FROM log WHERE id > ?', [$this->logMark]);
+        $this->assertNotSame([], $rows, 'query auditing was active: the run produced log rows');
+        foreach ($rows as $row) {
+            foreach ($row as $column => $value) {
+                $text = is_scalar($value) ? (string) $value : '';
+                $this->assertStringNotContainsString('$2y$', $text, 'log.' . $column);
+                $this->assertStringNotContainsString(self::OVERRIDE, $text, 'log.' . $column);
+                foreach ($hashes as $hash) {
+                    $this->assertStringNotContainsString($hash, $text, 'log.' . $column);
+                }
             }
         }
     }
