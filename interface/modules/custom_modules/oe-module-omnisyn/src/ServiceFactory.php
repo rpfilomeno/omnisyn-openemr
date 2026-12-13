@@ -49,11 +49,15 @@ use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\DemoRoleMapMerger;
 use OpenEMR\Modules\OmniSyn\Provision\DemoSeeder;
+use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\PatientServiceDemoStore;
 use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsCodeStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoUserStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsLayoutStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsModuleRegistry;
 use OpenEMR\Modules\OmniSyn\Provision\ResidencyLayoutProvisioner;
@@ -164,6 +168,7 @@ final class ServiceFactory
         $store = new QueryUtilsSettingsStore();
         $repository = $this->settingsRepository();
         $rules = new SettingsRules();
+        $knownGroups = static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...)));
         return new Provisioner(
             $env,
             new QueryUtilsModuleRegistry(Bootstrap::MODULE_DIRECTORY, dirname(__DIR__), new BackgroundServiceSwitch()),
@@ -174,7 +179,7 @@ final class ServiceFactory
                 $store,
                 $repository,
                 $rules,
-                static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
+                $knownGroups,
             ),
             new ResidencyLayoutProvisioner(new QueryUtilsLayoutStore(), $rules),
             new DemoSeeder(
@@ -184,6 +189,8 @@ final class ServiceFactory
                 $rules,
                 $this->clock,
             ),
+            new DemoRoleMapMerger($env, $repository, $knownGroups),
+            new DemoUserSeeder($env, new QueryUtilsDemoUserStore(), new AuthHashPasswordHasher(), $knownGroups),
             ServiceContainer::getLogger(),
         );
     }

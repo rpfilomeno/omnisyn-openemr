@@ -20,4 +20,5 @@ enum Step: string
     case Settings = 'settings';
     case Layout = 'layout';
     case Demo = 'demo';
+    case DemoUsers = 'demo_users';
 }

@@ -383,6 +383,165 @@ final class ModuleStaticChecksTest extends TestCase
         $this->assertStringNotContainsString('request_body', $m[1]);
     }
 
+    /**
+     * Demo users plan, criterion 21: the new classes exist, the new env var name is declared in EnvVar only.
+     */
+    #[Test]
+    public function theDemoUserClassesExistAndTheNewEnvVarIsDeclaredInEnvVarOnly(): void
+    {
+        foreach (['DemoUser', 'DemoUsers', 'DemoUserSeeder', 'DemoRoleMapMerger', 'DemoUserStore', 'QueryUtilsDemoUserStore', 'PasswordHasher', 'AuthHashPasswordHasher', 'DemoFacility'] as $class) {
+            $this->assertFileExists(self::moduleDir() . '/src/Provision/' . $class . '.php', $class);
+        }
+        $envVar = (string) file_get_contents(self::moduleDir() . '/src/Provision/EnvVar.php');
+        $this->assertMatchesRegularExpression("/case\\s+DEMO_PASSWORD\\s*=\\s*'OMNISYN_DEMO_PASSWORD'\\s*;/", $envVar);
+        $step = (string) file_get_contents(self::moduleDir() . '/src/Provision/Step.php');
+        $this->assertMatchesRegularExpression("/case\\s+DemoUsers\\s*=\\s*'demo_users'\\s*;/", $step);
+        foreach ($this->phpFiles() as $file) {
+            if ($file !== self::moduleDir() . '/src/Provision/EnvVar.php') {
+                $this->assertStringNotContainsString('OMNISYN_DEMO_PASSWORD', (string) file_get_contents($file), $file);
+            }
+        }
+    }
+
+    /**
+     * Demo users plan, criterion 21: password hashing, ACL assignment and the user inserts live in the two new
+     * Provision implementations only.
+     */
+    #[Test]
+    public function onlyTheDemoUserImplementationsHashPasswordsAssignAclOrInsertUsers(): void
+    {
+        $allowed = [
+            'AuthHash' => ['src/Provision/AuthHashPasswordHasher.php'],
+            'setUserAro' => ['src/Provision/QueryUtilsDemoUserStore.php'],
+        ];
+        $insert = ['src/Provision/QueryUtilsDemoUserStore.php'];
+        $found = ['AuthHash' => [], 'setUserAro' => [], 'insert' => []];
+        foreach ($this->phpFiles() as $file) {
+            $relative = substr($file, strlen(self::moduleDir()) + 1);
+            foreach (self::tokens($file) as [$id, $text]) {
+                if ($id === T_STRING && $text === 'AuthHash') {
+                    $found['AuthHash'][$relative] = true;
+                }
+                if ($id === T_STRING && $text === 'setUserAro') {
+                    $found['setUserAro'][$relative] = true;
+                }
+                if ($id === T_STRING && $text === 'password_hash') {
+                    $this->fail($relative . ' calls password_hash directly; use the core AuthHash');
+                }
+            }
+            if (preg_match('/INSERT\s+INTO\s+`?(users|users_secure)`?[\s(]/i', (string) file_get_contents($file)) === 1) {
+                $found['insert'][$relative] = true;
+            }
+        }
+        foreach (array_keys($found['AuthHash']) as $relative) {
+            $this->assertContains($relative, $allowed['AuthHash'], 'AuthHash is only for the hasher');
+        }
+        foreach (array_keys($found['setUserAro']) as $relative) {
+            $this->assertContains($relative, $allowed['setUserAro'], 'setUserAro is only for the store');
+        }
+        foreach (array_keys($found['insert']) as $relative) {
+            $this->assertContains($relative, $insert, 'users/users_secure inserts are only for the store');
+        }
+        $this->assertSame(['src/Provision/AuthHashPasswordHasher.php'], array_keys($found['AuthHash']), 'the hasher wraps core AuthHash');
+        $this->assertSame(['src/Provision/QueryUtilsDemoUserStore.php'], array_keys($found['setUserAro']));
+        $this->assertSame(['src/Provision/QueryUtilsDemoUserStore.php'], array_keys($found['insert']));
+    }
+
+    #[Test]
+    public function bothComposeFilesPassTheDemoPasswordByBareNameOnly(): void
+    {
+        foreach (['docker/compose.provision.example.yml', 'docker/docker-compose.yml'] as $relative) {
+            $path = self::moduleDir() . '/' . $relative;
+            $this->assertFileExists($path);
+            $parsed = \Symfony\Component\Yaml\Yaml::parseFile($path);
+            $this->assertIsArray($parsed);
+            $services = $parsed['services'] ?? null;
+            $this->assertIsArray($services);
+            $sidecar = $services['omnisyn-provision'] ?? null;
+            $this->assertIsArray($sidecar, $relative);
+            $environment = $sidecar['environment'] ?? null;
+            $this->assertIsArray($environment, $relative);
+            $bare = false;
+            foreach ($environment as $key => $value) {
+                if ($value === 'OMNISYN_DEMO_PASSWORD' && is_int($key)) {
+                    $bare = true;
+                }
+                if ($key === 'OMNISYN_DEMO_PASSWORD') {
+                    $this->assertNull($value, $relative . ': a value is written into the file');
+                    $bare = true;
+                }
+            }
+            $this->assertTrue($bare, $relative . ' lists OMNISYN_DEMO_PASSWORD');
+            foreach (explode("\n", (string) file_get_contents($path)) as $line) {
+                if (preg_match('/^\s*-\s*OMNISYN_DEMO_PASSWORD/', $line) === 1) {
+                    $this->assertDoesNotMatchRegularExpression('/=/', $line, $relative . ' passes a value');
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function theSingleFileComposeHeaderRepeatsTheDemoWarning(): void
+    {
+        $header = '';
+        foreach (explode("\n", (string) file_get_contents(self::moduleDir() . '/docker/docker-compose.yml')) as $line) {
+            if (str_starts_with($line, '#')) {
+                $header .= ' ' . $line;
+            } elseif (trim($line) !== '') {
+                break;
+            }
+        }
+        $this->assertMatchesRegularExpression('/\bOMNISYN_SEED_DEMO\b/', $header);
+        $this->assertMatchesRegularExpression('/\bdemo\b[^.]*\bpassword\b|\bpassword\b[^.]*\bdemo\b/i', $header);
+        $this->assertMatchesRegularExpression('/WARNING|warning|never/', $header);
+        $this->assertMatchesRegularExpression('/real data|real patient|untrusted/i', $header);
+    }
+
+    /**
+     * Demo users plan, criterion 22: a WARNING section with the required statements, in order.
+     */
+    #[Test]
+    public function theReadmeWarnsAboutTheDemoUsersInTheRequiredOrder(): void
+    {
+        $readme = (string) file_get_contents(self::moduleDir() . '/README.md');
+        $this->assertStringContainsString('OMNISYN_DEMO_PASSWORD', $readme);
+        $lines = explode("\n", $readme);
+        $start = null;
+        foreach ($lines as $i => $line) {
+            if (preg_match('/^(#+)\s.*WARNING/', $line) === 1) {
+                $start = $i;
+                break;
+            }
+        }
+        $this->assertNotNull($start, 'a section headed with the word WARNING');
+        $this->assertSame(1, preg_match('/^(#+)/', $lines[$start], $level));
+        $section = '';
+        for ($i = $start + 1; $i < count($lines); $i++) {
+            if (preg_match('/^(#+)\s/', $lines[$i], $m) === 1 && strlen($m[1]) <= strlen($level[1])) {
+                break;
+            }
+            $section .= $lines[$i] . "\n";
+        }
+        $ordered = [
+            'seed opt-in' => '/OMNISYN_SEED_DEMO/',
+            'publicly known' => '/publicly known|public(ly)? known|well[- ]known|known credential/i',
+            'real data' => '/real (patient )?data/i',
+            'untrusted network' => '/untrusted network/i',
+            'override' => '/OMNISYN_DEMO_PASSWORD/',
+            'never changed on re-run' => '/never (changed|modified|overwritten|updated|touched)|not (changed|modified|touched)|left (as they are|unchanged)/i',
+            'expiry' => '/password_expiration_days/',
+            'clinicians' => '/Clinicians/',
+        ];
+        $offset = 0;
+        foreach ($ordered as $what => $pattern) {
+            $this->assertSame(1, preg_match($pattern, $section, $match, PREG_OFFSET_CAPTURE, $offset), 'WARNING section, in order: ' . $what);
+            $offset = (int) $match[0][1] + 1;
+        }
+        foreach (['demo_clerk', 'demo_doctor', 'demo_billing', 'Front Office', 'Physicians', 'Accounting'] as $name) {
+            $this->assertStringContainsString($name, $section, 'the section lists ' . $name);
+        }
+    }
+
     #[Test]
     public function readmeNamesTheEnvVarsAndTheScenarioTable(): void
     {

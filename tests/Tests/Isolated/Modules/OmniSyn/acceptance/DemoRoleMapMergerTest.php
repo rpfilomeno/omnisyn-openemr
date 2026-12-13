@@ -1,0 +1,159 @@
+<?php
+
+/**
+ * Plan omnisyn-demo-users, criteria 9, 11 and 12 on fakes: the demo role-map entries are added only where the
+ * group title has no entry and the group exists; an admin's entry is never overwritten; nothing is written when
+ * nothing is added.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @copyright Copyright (c) 2026 OpenEMR contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Acceptance;
+
+require_once dirname(__DIR__) . '/Support/autoload.php';
+
+use OpenEMR\Modules\OmniSyn\Provision\Outcome;
+use OpenEMR\Modules\OmniSyn\Provision\Step;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\DemoRig;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+#[Group('isolated')]
+#[Group('omnisyn')]
+#[Group('omnisyn-acceptance')]
+final class DemoRoleMapMergerTest extends TestCase
+{
+    #[Test]
+    public function onAStoreWithNoRoleMapTheFourDemoMappingsAreStoredAndCliniciansIsNot(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+
+        $report = $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        ksort($stored);
+        $expected = DemoRig::EXPECTED_ROLE_MAP;
+        ksort($expected);
+        $this->assertSame($expected, $stored);
+        $this->assertArrayNotHasKey('Clinicians', $stored);
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'));
+    }
+
+    #[Test]
+    public function aStoredMapIsMergedAddMissingOnlyAndNeverOverwritten(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->rig->seed('role_map', '{"Physicians":"CLINIC_CLERK","Custom":"CLINIC_DOCTOR"}');
+
+        $demo->rig->provisioner()->run();
+
+        $this->assertSame([
+            'Physicians' => 'CLINIC_CLERK',
+            'Custom' => 'CLINIC_DOCTOR',
+            'Front Office' => 'CLINIC_CLERK',
+            'Accounting' => 'CLINIC_CLERK',
+            'Administrators' => 'CLINIC_DOCTOR',
+        ], $this->sorted($demo->storedRoleMap(), ['Physicians', 'Custom', 'Front Office', 'Accounting', 'Administrators']));
+    }
+
+    #[Test]
+    public function aConflictingAdminEntryForADemoTitleIsKept(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->rig->seed('role_map', '{"Front Office":"CLINIC_DOCTOR","Administrators":"CLINIC_CLERK"}');
+
+        $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        $this->assertSame('CLINIC_DOCTOR', $stored['Front Office'] ?? null);
+        $this->assertSame('CLINIC_CLERK', $stored['Administrators'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
+        $this->assertSame('CLINIC_CLERK', $stored['Accounting'] ?? null);
+    }
+
+    #[Test]
+    public function theEnvironmentRoleMapIsStoredFirstAndDemoTitlesAreOnlyAddedWhereMissing(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1', 'ROLE_MAP' => 'Physicians=CLINIC_CLERK']);
+
+        $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        $this->assertSame('CLINIC_CLERK', $stored['Physicians'] ?? null, 'the env map wins over the demo mapping');
+        $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
+        $this->assertSame('CLINIC_CLERK', $stored['Accounting'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+        $this->assertArrayNotHasKey('Clinicians', $stored);
+    }
+
+    #[Test]
+    public function aMapThatAlreadyHoldsAllFourDemoTitlesIsNotWrittenAgain(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $json = '{"Front Office":"CLINIC_CLERK","Physicians":"CLINIC_DOCTOR","Accounting":"CLINIC_CLERK","Administrators":"CLINIC_DOCTOR","Extra":"CLINIC_CLERK"}';
+        $demo->rig->seed('role_map', $json);
+
+        $report = $demo->rig->provisioner()->run();
+
+        $this->assertSame(0, $demo->writesOf('role_map'), 'no settings row write at all');
+        $this->assertSame($json, $demo->rig->value('role_map'), 'byte for byte');
+        foreach (array_keys(DemoRig::EXPECTED_ROLE_MAP) as $title) {
+            $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'role_map.' . $title), $title);
+        }
+        $this->assertNotSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'));
+    }
+
+    #[Test]
+    public function aSecondRunDoesNotWriteTheRoleMapAgain(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $provisioner = $demo->rig->provisioner();
+        $provisioner->run();
+        $writes = $demo->writesOf('role_map');
+        $stored = $demo->rig->value('role_map');
+
+        $provisioner->run();
+
+        $this->assertSame($writes, $demo->writesOf('role_map'));
+        $this->assertSame($stored, $demo->rig->value('role_map'));
+    }
+
+    #[Test]
+    public function aStoredMappingForAGroupThatDoesNotExistIsLeftUntouchedAndAMissingDemoGroupIsNotMapped(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1'], ['Administrators', 'Clinicians', 'Physicians', 'Front Office']);
+        $demo->rig->seed('role_map', '{"Ghost Group":"CLINIC_CLERK"}');
+
+        $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        $this->assertSame('CLINIC_CLERK', $stored['Ghost Group'] ?? null);
+        $this->assertArrayNotHasKey('Accounting', $stored, 'the Accounting group does not exist in this ACL');
+        $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+    }
+
+    /**
+     * @param array<string, string> $map
+     * @param list<string> $order
+     * @return array<string, string>
+     */
+    private function sorted(array $map, array $order): array
+    {
+        $out = [];
+        foreach ($order as $key) {
+            if (isset($map[$key])) {
+                $out[$key] = $map[$key];
+            }
+        }
+        $this->assertCount(count($map), $out, 'no unexpected key: ' . implode(',', array_keys($map)));
+        return $out;
+    }
+}

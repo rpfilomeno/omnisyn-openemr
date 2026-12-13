@@ -12,8 +12,11 @@
 # Do NOT use "up --detach --wait": compose reports an error when the one-shot service finishes (exit 0). To wait for
 # the main services only, use: docker compose -p omnisyn up --detach --wait mysql openemr
 # Optional variables: OMNISYN_ROLE_MAP, OMNISYN_TOSP_CODE_TYPE, OMNISYN_RESIDENCY_FIELD, OMNISYN_RESIDENCY_MAP,
-# OMNISYN_PATIENT_TOKEN_OVERRIDES, OMNISYN_KILL_SWITCH, OMNISYN_SEED_DEMO (see the module README). HTTP_PORT and
+# OMNISYN_PATIENT_TOKEN_OVERRIDES, OMNISYN_KILL_SWITCH, OMNISYN_SEED_DEMO, OMNISYN_DEMO_PASSWORD (see the module README). HTTP_PORT and
 # HTTPS_PORT change the published ports (defaults 8080 and 8443).
+#
+# WARNING: with OMNISYN_SEED_DEMO=1 this stack gets login users demo_clerk, demo_doctor and demo_billing whose default
+# password "demo" is publicly known; never use that on a stack that holds real data or is reachable from an untrusted network.
 #
 # What the services do:
 #   mysql              MariaDB for OpenEMR.
@@ -119,6 +122,7 @@ services:
       - OMNISYN_PATIENT_TOKEN_OVERRIDES
       - OMNISYN_KILL_SWITCH
       - OMNISYN_SEED_DEMO
+      - OMNISYN_DEMO_PASSWORD
 
 volumes:
   logvolume01: {}

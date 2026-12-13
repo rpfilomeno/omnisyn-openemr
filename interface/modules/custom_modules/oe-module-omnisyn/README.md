@@ -32,6 +32,7 @@ What one run does, in order:
 3. Adds the residency field: a `TEXT` column on `patient_data` and a text row in the demographics layout, when the stored residency field is the one the variables ask for. An existing column or row is never changed. This is schema work done at run time, the same statement the layout editor issues, because the field name is configurable.
 4. Nothing at provisioning for the menu: the "OmniSyn Settings" entry under Modules is added by the module on every page load, whether the check is on or off, for users with admin / manage_modules.
 5. With `OMNISYN_SEED_DEMO=1` only: synthetic CPT4 codes and seven synthetic patients (see below).
+6. With `OMNISYN_SEED_DEMO=1` only: the demo role-map entries, then three demo login users (see "Demo users").
 
 With no `OMNISYN_*` variable set at all, a run changes nothing and writes one log line. An invalid value (a URL that fails the settings page rules, an unknown ACL group, a bad token) is skipped and the other settings still apply. Each run writes exactly one log record that lists item names (applied, present, skipped, failed) and never a value.
 
@@ -50,13 +51,32 @@ Existing values are never overwritten. The URL, integration id and key are fille
 | `OMNISYN_RESIDENCY_MAP` | Residency text to code | entries `VALUE=SC`, `PR`, `EP` or `MDW` | `Singaporean=SC` and `Permanent Resident=PR` | Stored as `residency_map`. |
 | `OMNISYN_PATIENT_TOKEN_OVERRIDES` | Fixed tokens for chosen patients | entries `PID=TOKEN`, token `SYN-...` or `OEMR-...` | none | Stored as `patient_token_overrides`. |
 | `OMNISYN_KILL_SWITCH` | Start with the check off | `1`, `true`, `yes` or `on` (any case) is on; anything else is off | unset | Seeds an absent `enabled` row only, see below. |
-| `OMNISYN_SEED_DEMO` | Seed synthetic demo data | exactly `1` | unset | Step 5. Any other value seeds nothing. |
+| `OMNISYN_SEED_DEMO` | Seed synthetic demo data and demo users | exactly `1` | unset | Steps 5 and 6. Any other value seeds nothing. |
+| `OMNISYN_DEMO_PASSWORD` | Password of the demo users | any non-blank text | `demo` | Read only when `OMNISYN_SEED_DEMO=1` and a demo user is created. Stored only as a hash; never logged or reported. |
 
 List variables take entries separated by a newline, a literal backslash and n, or a semicolon; blank entries are ignored.
 
 The kill switch variable is the inverse of the settings page label. The page checkbox "Turn the OmniSyn check on (kill switch)" turns the check on when ticked, while `OMNISYN_KILL_SWITCH=1` keeps it off. The variable only seeds an absent `enabled` row: with the row absent, a truthy value stores off; otherwise the check starts on when the URL, id and key are all stored; an `enabled` row that already exists is never changed, whatever the variable says. To switch a running site off, use the settings page.
 
 Demo seed (`OMNISYN_SEED_DEMO=1`): adds the codes `1B 2B 2C 3A 3B 4A 5A 5B MSP` of type CPT4 (no fee) where missing, and seven patients with pubpid `SYN-P01, SYN-P03, SYN-P06, SYN-P07, SYN-P09, SYN-P10, SYN-P13` (first name `Synthetic`, last name the `Pxx` suffix), aged 38, 56, 29, 44, 7, 35 and 58 on the day they are created. P07 is `Permanent Resident`; the others are `Singaporean`. Their token overrides (`pid` to `SYN-Pxx`) are added where that pid has none and the token is not used by another pid. An existing patient with the same pubpid is never modified, so the ages drift as time passes; a reseed needs a fresh volume. Synthetic data only.
+
+## Demo users
+
+### WARNING: demo accounts with a known password
+
+The demo users and their default password `demo` exist only when `OMNISYN_SEED_DEMO` is exactly `1`; without it nothing here is created. `demo` is a publicly known credential. Never create these accounts on a production install, on a stack that holds real data, or on one reachable from an untrusted network. `OMNISYN_DEMO_PASSWORD` overrides the default (it is read only while seeding, hashed with the site's configured algorithm, and never stored in plain text, logged or reported). The accounts are never changed on a re-run: a user that already exists is not modified, and changing `OMNISYN_DEMO_PASSWORD` later does not change an existing password. The demo logins stop working after the site's password expiry (`password_expiration_days`, grace time included) counted from their creation, because OpenEMR has no forced-change-at-first-login flag and this feature leaves the expiry setting alone. The clerk and billing users also hold the stock `Clinicians` group because stock OpenEMR gives Front Office and Accounting no `encounters/coding` access, which the fee sheet needs; `Clinicians` is deliberately left out of the role map.
+
+| Username | Name | ACL groups | OmniSyn role |
+|---|---|---|---|
+| `demo_clerk` | Demo Clerk | Front Office, Clinicians | CLINIC_CLERK (through Front Office) |
+| `demo_doctor` | Demo Doctor | Physicians | CLINIC_DOCTOR (through Physicians) |
+| `demo_billing` | Demo Billing | Accounting, Clinicians | CLINIC_CLERK (through Accounting) |
+
+The users are placed in the first active facility. Passwords are written by the module directly with the core hashing class, so the site's password strength rules are not applied and no global setting is changed.
+
+Role map: the entries `Front Office=CLINIC_CLERK`, `Physicians=CLINIC_DOCTOR`, `Accounting=CLINIC_CLERK` and `Administrators=CLINIC_DOCTOR` are added to the stored role map when that group title has no entry and the group exists. This applies even when a role map is already stored, but an existing entry is never replaced, even when it differs. The existing `admin` user is not created or changed; only its group `Administrators` gets the mapping.
+
+The one exception to "never modified" is a user left half-created by an interrupted run (marked `OmniSyn demo user` in its info field and holding no group), which only gets its groups. A user whose group or the facility is missing is skipped and named in the report.
 
 ## Deploying with Docker
 
