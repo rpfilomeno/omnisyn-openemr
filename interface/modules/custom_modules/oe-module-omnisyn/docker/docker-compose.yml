@@ -30,6 +30,14 @@
 # each container wipes its own volume independently, and recreating only one leaves the database and the sites
 # folder out of step.
 #
+# OMNISYN_RESET_VOLUMES=always wipes each volume every time the container is NEWLY CREATED, so a redeploy that
+# recreates the containers always returns to the seeded state. A plain "docker restart" or a crash restart of the same
+# container keeps its data: the container records that it has started in the file /.omnisyn-container-seen in its own
+# writable layer (not in a volume), which a recreated container does not have. The redeploy must recreate both
+# containers, for example: docker compose -p omnisyn up --detach --force-recreate   (no service names). DEMO ONLY: every
+# redeploy IRREVERSIBLY deletes the database, the sites folder and the log files. "always" is recorded as the token, so
+# switching later to a token value resets once more.
+#
 # What the services do:
 #   mysql              MariaDB for OpenEMR.
 #   openemr            The stock OpenEMR image; it installs itself on the first start. The module directory
@@ -62,12 +70,19 @@ services:
         reset_volume() {
           [ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0
           marker="$$2/.omnisyn-reset-token"
-          if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+          if [ "$$OMNISYN_RESET_VOLUMES" = always ]; then
+            # Wipe only in a newly created container; a restart of the same container keeps its marker file.
+            if [ -e /.omnisyn-container-seen ]; then return 0; fi
+            reason="new container"
+          else
+            if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+            reason="token changed"
+          fi
           if ! grep -q " $$2 " /proc/self/mountinfo; then
             echo "omnisyn: not resetting $$1 ($$2 is not a mounted volume)"
             return 0
           fi
-          echo "omnisyn: resetting $$1 (token changed)"
+          echo "omnisyn: resetting $$1 ($$reason)"
           if [ "$$3" = files ]; then
             find "$$2" -mindepth 1 ! -type d ! -name .omnisyn-reset-token -delete
           else
@@ -77,6 +92,8 @@ services:
           printf '%s' "$$OMNISYN_RESET_VOLUMES" > "$$marker"
         }
         reset_volume database /var/lib/mysql all
+        # Marks this container as started once; it lives in the container's writable layer, not in a volume.
+        : > /.omnisyn-container-seen
         exec docker-entrypoint.sh "$$@"
       - --
     command: ['mariadbd', '--character-set-server=utf8mb4']
@@ -113,12 +130,19 @@ services:
         reset_volume() {
           [ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0
           marker="$$2/.omnisyn-reset-token"
-          if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+          if [ "$$OMNISYN_RESET_VOLUMES" = always ]; then
+            # Wipe only in a newly created container; a restart of the same container keeps its marker file.
+            if [ -e /.omnisyn-container-seen ]; then return 0; fi
+            reason="new container"
+          else
+            if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+            reason="token changed"
+          fi
           if ! grep -q " $$2 " /proc/self/mountinfo; then
             echo "omnisyn: not resetting $$1 ($$2 is not a mounted volume)"
             return 0
           fi
-          echo "omnisyn: resetting $$1 (token changed)"
+          echo "omnisyn: resetting $$1 ($$reason)"
           if [ "$$3" = files ]; then
             find "$$2" -mindepth 1 ! -type d ! -name .omnisyn-reset-token -delete
           else
@@ -129,6 +153,7 @@ services:
         }
         reset_volume sites /var/www/localhost/htdocs/openemr/sites all /swarm-pieces/sites/
         reset_volume logs /var/log files
+        : > /.omnisyn-container-seen
         exec ./openemr.sh
       - --
     ports:
