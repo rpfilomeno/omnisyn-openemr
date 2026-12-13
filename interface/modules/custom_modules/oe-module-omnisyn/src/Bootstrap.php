@@ -19,6 +19,7 @@ use OpenEMR\Events\Core\ScriptFilterEvent;
 use OpenEMR\Events\Core\StyleFilterEvent;
 use OpenEMR\Menu\MenuEvent;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 final readonly class Bootstrap
 {
@@ -26,10 +27,14 @@ final readonly class Bootstrap
     private const MODULES_MENU_ID = 'modimg';
     private const MENU_ENTRY_ID = 'omnisyn_settings';
     private const FEE_SHEET_SUFFIX = '/forms/fee_sheet/new.php';
+    private const LOAD_FORM_SUFFIX = '/patient_file/encounter/load_form.php';
+    private const FEE_SHEET_FORM_NAME = 'fee_sheet';
 
     public function __construct(
         private EventDispatcherInterface $dispatcher,
         private bool $enabled,
+        /** @var (\Closure(): Request)|null $request Read at event time, never at construction. */
+        private ?\Closure $request = null,
     ) {
     }
 
@@ -56,7 +61,7 @@ final readonly class Bootstrap
             return;
         }
         $scripts = $event->getScripts();
-        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js' . $this->cacheBuster();
+        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js';
         $event->setScripts($scripts);
     }
 
@@ -66,7 +71,7 @@ final readonly class Bootstrap
             return;
         }
         $styles = $event->getStyles();
-        $styles[] = $this->publicPath() . 'css/omnisyn.css' . $this->cacheBuster();
+        $styles[] = $this->publicPath() . 'css/omnisyn.css';
         $event->setStyles($styles);
     }
 
@@ -97,18 +102,27 @@ final readonly class Bootstrap
         return $event;
     }
 
+    /**
+     * The fee sheet is served by two entry points: forms/fee_sheet/new.php directly (after a reload), and
+     * the encounter form loader load_form.php?formname=fee_sheet (the menu link, first open).
+     * Only the script name reaches the events, so the loader case reads formname from the injected request source.
+     */
     private function isFeeSheet(mixed $scriptName): bool
     {
-        return is_string($scriptName) && str_ends_with($scriptName, self::FEE_SHEET_SUFFIX);
-    }
-
-    /**
-     * Same version string the core asset helpers append, so a changed file is re-fetched.
-     * The module safelist strips the query before it checks the path.
-     */
-    private function cacheBuster(): string
-    {
-        return '?v=' . rawurlencode(OEGlobalsBag::getInstance()->getString('v_js_includes'));
+        if (!is_string($scriptName)) {
+            return false;
+        }
+        if (str_ends_with($scriptName, self::FEE_SHEET_SUFFIX)) {
+            return true;
+        }
+        // Without a request source the loader case cannot be told apart, so it fails closed.
+        if ($this->request === null || !str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)) {
+            return false;
+        }
+        // all() never throws; getString() raises BadRequestException for formname[]=x, which would break the core page.
+        $query = ($this->request)()->query->all();
+        $formName = $query['formname'] ?? null;
+        return is_string($formName) && $formName === self::FEE_SHEET_FORM_NAME;
     }
 
     private function publicPath(): string
