@@ -53,6 +53,7 @@ Existing values are never overwritten. The URL, integration id and key are fille
 | `OMNISYN_KILL_SWITCH` | Start with the check off | `1`, `true`, `yes` or `on` (any case) is on; anything else is off | unset | Seeds an absent `enabled` row only, see below. |
 | `OMNISYN_SEED_DEMO` | Seed synthetic demo data and demo users | exactly `1` | unset | Steps 5 and 6. Any other value seeds nothing. |
 | `OMNISYN_DEMO_PASSWORD` | Password of the demo users | any non-blank text | `demo` | Read only when `OMNISYN_SEED_DEMO=1` and a demo user is created. Stored only as a hash; never logged or reported. |
+| `OMNISYN_DEMO_LOGIN_PICKER` | Demo account dropdown on the login page | `1` (username only) or `prefill` (also the password); anything else is off | unset | Read by the web process, not by provisioning; also needs `OMNISYN_SEED_DEMO=1`. See "Demo login picker". |
 
 List variables take entries separated by a newline, a literal backslash and n, or a semicolon; blank entries are ignored.
 
@@ -77,6 +78,19 @@ The users are placed in the first active facility. Passwords are written by the 
 Role map: the entries `Front Office=CLINIC_CLERK`, `Physicians=CLINIC_DOCTOR`, `Accounting=CLINIC_CLERK` and `Administrators=CLINIC_DOCTOR` are added to the stored role map when that group title has no entry and the group exists. This applies even when a role map is already stored, but an existing entry is never replaced, even when it differs. The exception is `Administrators=CLINIC_DOCTOR`, which is added only when the stored role map is absent or empty. The existing `admin` user is not created or changed; only its group `Administrators` gets the mapping.
 
 A user whose group or the facility is missing is skipped and named in the report. If the groups cannot be assigned to a newly created user, the rows just created for it are removed and the user is reported as failed. A stored role map that is not a plain JSON object of strings is left alone and reported as skipped.
+
+## Demo login picker
+
+### WARNING: a convenience for demo stacks only
+
+With `OMNISYN_DEMO_LOGIN_PICKER` set, the OpenEMR login page shows a "Demo accounts" dropdown that lists the demo users `demo_clerk`, `demo_doctor` and `demo_billing`. Choosing one fills the username field; you still press the normal Login button. The module changes nothing in core files, the login request or who may log in.
+
+- `OMNISYN_DEMO_LOGIN_PICKER=1` fills the username only and focuses the password field. No password is sent to the browser; the page notes that the password is the demo password of the stack (`demo` unless `OMNISYN_DEMO_PASSWORD` was set).
+- `OMNISYN_DEMO_LOGIN_PICKER=prefill` also fills the password field. This PUBLISHES the demo password to anyone who can open the login page. Use it only on a stack that holds no real data and is not reachable from an untrusted network.
+- `OMNISYN_SEED_DEMO=1` must also be set in the web container, otherwise the picker is off. Any other picker value, or an unset one, is off and the login page is unchanged. The compose file passes these variables to the `openemr` service by bare name, which also puts `OMNISYN_DEMO_PASSWORD` into the web server's environment when you set it.
+- The picker lists only users that exist, are active and carry the demo marker, and only from the fixed demo catalogue; other users are never listed. If none exist, nothing is shown.
+- The picker is absent until the module is enabled (the provisioning run enables it on first boot, so the first page load before that has no picker). A module an admin switched off shows no picker.
+- `OMNISYN_DEMO_PASSWORD` changed later does not change an existing demo user's password, so `prefill` can then fill a wrong password.
 
 ## Deploying with Docker
 

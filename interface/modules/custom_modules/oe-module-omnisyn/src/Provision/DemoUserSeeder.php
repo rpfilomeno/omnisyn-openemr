@@ -89,6 +89,6 @@ final readonly class DemoUserSeeder
      */
     private function password(): string
     {
-        return $this->env->get(EnvVar::DEMO_PASSWORD) ?? self::DEFAULT_PASSWORD;
+        return DemoPassword::resolve($this->env);
     }
 }

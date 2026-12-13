@@ -19,6 +19,8 @@ use OpenEMR\BC\ServiceContainer;
 use OpenEMR\Common\Acl\AclExtended;
 use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
+use OpenEMR\Events\Core\TemplatePageEvent;
+use OpenEMR\Events\Core\TwigEnvironmentEvent;
 use OpenEMR\Modules\OmniSyn\Auth\AclGroupTitleProvider;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookup;
@@ -33,6 +35,10 @@ use OpenEMR\Modules\OmniSyn\Client\OmniSynClient;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\RequestLogger;
 use OpenEMR\Modules\OmniSyn\Client\ResponseDecoder;
+use OpenEMR\Modules\OmniSyn\Login\DemoLoginMode;
+use OpenEMR\Modules\OmniSyn\Login\DemoLoginPickerListener;
+use OpenEMR\Modules\OmniSyn\Login\DemoLoginTwigPath;
+use OpenEMR\Modules\OmniSyn\Login\QueryUtilsDemoLoginUserProvider;
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGateway;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
@@ -53,6 +59,7 @@ use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
 use OpenEMR\Modules\OmniSyn\Provision\DemoRoleMapMerger;
 use OpenEMR\Modules\OmniSyn\Provision\DemoSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
+use OpenEMR\Modules\OmniSyn\Provision\EnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\PatientServiceDemoStore;
 use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
@@ -80,6 +87,7 @@ use OpenEMR\Modules\OmniSyn\Web\TestConnectionController;
 use OpenEMR\Services\PatientService;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Client\ClientInterface;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 
@@ -94,10 +102,12 @@ final class ServiceFactory
 
     /**
      * @param ClientInterface|null $httpClient replaced in tests; the default is built from settings
+     * @param EnvReader|null $env replaced in tests; the default reads the process environment
      */
     public function __construct(
         private readonly ?ClientInterface $httpClient = null,
         private readonly ClockInterface $clock = new SystemClock(),
+        private readonly ?EnvReader $env = null,
     ) {
     }
 
@@ -164,7 +174,7 @@ final class ServiceFactory
      */
     public function provisioner(): Provisioner
     {
-        $env = new ProcessEnvReader();
+        $env = $this->envReader();
         $store = new QueryUtilsSettingsStore();
         $repository = $this->settingsRepository();
         $rules = new SettingsRules();
@@ -195,6 +205,33 @@ final class ServiceFactory
         );
     }
 
+    /**
+     * Registers the login page demo picker, only when the environment asks for it. With the picker off nothing is
+     * registered, so the login page is untouched. The environment is read here and nowhere on the settings path.
+     */
+    public function demoLoginPicker(EventDispatcherInterface $dispatcher): DemoLoginMode
+    {
+        $env = $this->envReader();
+        $mode = DemoLoginMode::fromEnv($env);
+        if ($mode === DemoLoginMode::Off) {
+            return $mode;
+        }
+        $listener = new DemoLoginPickerListener(
+            $mode,
+            new QueryUtilsDemoLoginUserProvider(ServiceContainer::getLogger()),
+            $env,
+            static fn(): string => OEGlobalsBag::getInstance()->getWebRoot()
+                . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY . '/public/js/omnisyn-demo-login.js'
+                . '?v=' . rawurlencode(OEGlobalsBag::getInstance()->getString('v_js_includes')),
+        );
+        $dispatcher->addListener(TemplatePageEvent::RENDER_EVENT, $listener->onTemplatePage(...));
+        $dispatcher->addListener(
+            TwigEnvironmentEvent::EVENT_CREATED,
+            (new DemoLoginTwigPath(dirname(__DIR__) . '/templates'))->onTwigEnvironment(...),
+        );
+        return $mode;
+    }
+
     public function testConnectionController(): TestConnectionController
     {
         return new TestConnectionController(
@@ -220,6 +257,11 @@ final class ServiceFactory
     public function presenter(): ResultPresenter
     {
         return new ResultPresenter($this->twig());
+    }
+
+    private function envReader(): EnvReader
+    {
+        return $this->env ?? new ProcessEnvReader();
     }
 
     private function guard(): RequestGuard

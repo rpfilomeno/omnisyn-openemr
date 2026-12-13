@@ -39,3 +39,6 @@ try {
 
 $bootstrap = new Bootstrap($eventDispatcher, $omnisynEnabled);
 $bootstrap->subscribeToEvents();
+
+// The login page picker is independent of the settings above: it registers only when the environment asks for it.
+(new ServiceFactory())->demoLoginPicker($eventDispatcher);
