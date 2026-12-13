@@ -66,8 +66,19 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
             $id = QueryUtils::sqlInsert(
                 <<<'SQL'
                 INSERT INTO users
-                    (uuid, username, password, authorized, info, fname, lname, facility, facility_id, see_auth,
-                     active, calendar, billing_facility, billing_facility_id)
+                (
+                    uuid,
+                    username,
+                    password,
+                    authorized,
+                    info,
+                    fname,
+                    lname,
+                    facility,
+                    facility_id,
+                    see_auth,
+                    active, calendar, billing_facility, billing_facility_id
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)
                 SQL,
                 [
@@ -100,6 +111,41 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
     public function deleteCreated(int $id, string $username): void
     {
         QueryUtils::inTransaction(static function () use ($id, $username): void {
+            // The uuid and the ARO are looked up before the user row goes; only rows that belong to this exact user
+            // id and username are removed.
+            $uuid = QueryUtils::fetchSingleValue(
+                <<<'SQL'
+                SELECT uuid FROM users
+                WHERE id = ? AND username = ?
+                SQL,
+                'uuid',
+                [$id, $username]
+            );
+            $aroId = QueryUtils::fetchSingleValue(
+                <<<'SQL'
+                SELECT id FROM gacl_aro
+                WHERE section_value = 'users' AND value = ?
+                SQL,
+                'id',
+                [$username]
+            );
+            if (is_numeric($aroId)) {
+                // A partly failed AclExtended::setUserAro can leave the ARO and some group links behind.
+                QueryUtils::sqlStatementThrowException(
+                    <<<'SQL'
+                    DELETE FROM gacl_groups_aro_map
+                    WHERE aro_id = ?
+                    SQL,
+                    [(int) $aroId]
+                );
+                QueryUtils::sqlStatementThrowException(
+                    <<<'SQL'
+                    DELETE FROM gacl_aro
+                    WHERE id = ?
+                    SQL,
+                    [(int) $aroId]
+                );
+            }
             QueryUtils::sqlStatementThrowException(
                 <<<'SQL'
                 DELETE FROM users_secure
@@ -122,7 +168,22 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
                 SQL,
                 [$id, $username]
             );
+            if (is_string($uuid) && $uuid !== '') {
+                QueryUtils::sqlStatementThrowException(
+                    <<<'SQL'
+                    DELETE FROM uuid_registry
+                    WHERE table_name = 'users' AND uuid = ?
+                    SQL,
+                    [$uuid]
+                );
+            }
         });
+    }
+
+    public function hasAclGroups(string $username): bool
+    {
+        $titles = AclExtended::aclGetGroupTitles($username);
+        return is_array($titles) && $titles !== [];
     }
 
     public function assignGroups(DemoUser $user, array $titles): void

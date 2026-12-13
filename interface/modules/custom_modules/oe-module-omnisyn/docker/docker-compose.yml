@@ -19,13 +19,16 @@
 # password "demo" is publicly known; never use that on a stack that holds real data or is reachable from an untrusted
 # network. demo_clerk and demo_billing are in the stock Clinicians group, which grants write access to patient medical
 # data, encounter authorization/coding/notes, drugs and the gacl log (they are not fee-sheet-only), and the demo role
-# map maps every Administrators member to CLINIC_DOCTOR when the site's role map has no entry for that group.
+# map maps every Administrators member to CLINIC_DOCTOR when the site's stored role map is absent or empty (a deploy that already has role map entries is left alone).
 #
 # OMNISYN_RESET_VOLUMES is a TOKEN, not a switch. Unset or empty: nothing is ever wiped. Set: when a container
 # starts and the token differs from the one recorded in the file .omnisyn-reset-token inside its volume, the volume
 # is emptied (database, sites folder, log files of this project only) and the token is recorded; the same token
 # again changes nothing. Changing the value therefore DELETES THAT DATA IRREVERSIBLY. Example:
 #   OMNISYN_RESET_VOLUMES=$(date +%s) docker compose -p omnisyn up --detach --force-recreate
+# After changing the value, recreate BOTH mysql and openemr (the command above names no service, so it does):
+# each container wipes its own volume independently, and recreating only one leaves the database and the sites
+# folder out of step.
 #
 # What the services do:
 #   mysql              MariaDB for OpenEMR.

@@ -47,8 +47,13 @@ final readonly class DemoRoleMapMerger
         }
         $groups = ($this->knownGroups)();
         $added = false;
+        $freshMap = $map === [];
         foreach (DemoUsers::ROLE_MAP as $title => $role) {
             $name = 'role_map.' . $title;
+            if ($title === DemoUsers::ADMIN_GROUP && !$freshMap) {
+                // An admin may have left Administrators out on purpose: only a fresh deploy gets that entry.
+                continue;
+            }
             if (array_key_exists($title, $map)) {
                 $report = $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent);
                 continue;

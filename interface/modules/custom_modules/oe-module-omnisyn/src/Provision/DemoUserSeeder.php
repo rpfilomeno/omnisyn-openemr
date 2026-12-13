@@ -48,8 +48,11 @@ final readonly class DemoUserSeeder
             $name = 'user.' . $user->username;
             try {
                 if ($this->store->exists($user->username)) {
-                    // An existing user is never touched, whoever created it.
-                    $report = $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent);
+                    // An existing user is never touched, whoever created it. One with no ACL group at all is the
+                    // leftover of a crash between the users commit and the group assignment: reported, not repaired.
+                    $report = $this->store->hasAclGroups($user->username)
+                        ? $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent)
+                        : $report->with(Step::DemoUsers, $name . '.no_groups', Outcome::Skipped);
                     continue;
                 }
                 if (array_diff($user->groupTitles, $groups) !== []) {

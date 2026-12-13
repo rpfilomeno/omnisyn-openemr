@@ -21,12 +21,15 @@ final readonly class DemoUsers
     /** Group the clerk-role users also hold so that the fee sheet (encounters/coding) opens; never mapped to a role. */
     public const FEE_SHEET_GROUP = 'Clinicians';
 
+    /** Mapped only on a fresh deploy (no stored role map entries); see DemoRoleMapMerger. */
+    public const ADMIN_GROUP = 'Administrators';
+
     /** @var array<string, string> stock ACL group title => OmniSyn role */
     public const ROLE_MAP = [
         'Front Office' => 'CLINIC_CLERK',
         'Physicians' => 'CLINIC_DOCTOR',
         'Accounting' => 'CLINIC_CLERK',
-        'Administrators' => 'CLINIC_DOCTOR',
+        self::ADMIN_GROUP => 'CLINIC_DOCTOR',
     ];
 
     /**

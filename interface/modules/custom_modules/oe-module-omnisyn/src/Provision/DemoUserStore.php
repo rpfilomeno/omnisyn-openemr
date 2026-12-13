@@ -29,9 +29,15 @@ interface DemoUserStore
     public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $label): int;
 
     /**
-     * Removes the rows create() wrote for this user id and username, after a failed group assignment.
+     * Removes the rows create() wrote for this user id and username (user, credentials, group row, uuid registry row)
+     * and any ARO a partly failed group assignment left, after a failed group assignment.
      */
     public function deleteCreated(int $id, string $username): void;
+
+    /**
+     * Whether the user belongs to at least one ACL group.
+     */
+    public function hasAclGroups(string $username): bool;
 
     /**
      * @param list<string> $titles
