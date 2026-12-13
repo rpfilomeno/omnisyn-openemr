@@ -1,0 +1,74 @@
+{#
+ # Result page of the demo reset: counts only, or a short generic reason. Never a name, an id, a password or an
+ # exception message.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ 'Reset demo'|xlt }}</title>
+    {{ setupHeader() }}
+</head>
+<body class="body_top">
+<div class="container mt-3">
+    <h3>{{ 'Reset demo'|xlt }}</h3>
+    {% if state == 'done' and result is not null %}
+        <div class="alert alert-success">{{ 'The demo was reset.'|xlt }}</div>
+        <table class="table table-sm">
+            <tr><td>{{ 'Demo patients deleted'|xlt }}</td><td>{{ result.patientsDeleted }}</td></tr>
+            <tr><td>{{ 'Rows deleted'|xlt }}</td><td>{{ result.rowsDeleted }}</td></tr>
+            <tr><td>{{ 'Demo patients created'|xlt }}</td><td>{{ result.patientsCreated }}</td></tr>
+            <tr><td>{{ 'Demo codes added'|xlt }}</td><td>{{ result.codesAdded }}</td></tr>
+            <tr><td>{{ 'Queued events removed'|xlt }}</td><td>{{ result.outboxRemoved }}</td></tr>
+            <tr><td>{{ 'Patient sync rows removed'|xlt }}</td><td>{{ result.syncRemoved }}</td></tr>
+            <tr><td>{{ 'Patient token overrides removed'|xlt }}</td><td>{{ result.overridesRemoved }}</td></tr>
+            <tr><td>{{ 'Demo users created'|xlt }}</td><td>{{ result.usersCreated }}</td></tr>
+            <tr><td>{{ 'Demo users reset'|xlt }}</td><td>{{ result.usersReset }}</td></tr>
+            <tr><td>{{ 'Demo users skipped'|xlt }}</td><td>{{ result.usersSkipped }}</td></tr>
+            <tr><td>{{ 'Role map entries added'|xlt }}</td><td>{{ result.roleMapAdded }}</td></tr>
+            <tr><td>{{ 'Users whose groups could not be set'|xlt }}</td><td>{{ result.groupsFailed }}</td></tr>
+        </table>
+        {% if result.groupsFailed > 0 %}
+            <div class="alert alert-warning">{{ 'Some users did not get their groups. Press Reset demo again.'|xlt }}</div>
+        {% endif %}
+        {% if result.deletedByTable is not empty %}
+            <h5>{{ 'Rows deleted per table'|xlt }}</h5>
+            <table class="table table-sm">
+                {% for table, count in result.deletedByTable %}
+                    <tr><td>{{ table|text }}</td><td>{{ count }}</td></tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+    {% elseif state == 'confirm' %}
+        <div class="alert alert-danger">{{ 'The confirmation text did not match. Nothing was changed.'|xlt }}</div>
+        <form method="post" action="reset_demo.php" autocomplete="off">
+            <input type="hidden" name="csrf_token_form" value="{{ csrf|attr }}">
+            <div class="form-group">
+                <label for="omnisyn-reset-confirm">{{ 'Type the words below to confirm'|xlt }}: <code>{{ confirmPhrase|text }}</code></label>
+                <input type="text" class="form-control" id="omnisyn-reset-confirm" name="confirm" value="" autocomplete="off">
+            </div>
+            <button type="submit" class="btn btn-danger">{{ 'Reset demo'|xlt }}</button>
+        </form>
+    {% elseif state == 'demo_user' %}
+        <div class="alert alert-danger">{{ 'You are logged in as a demo account. Log in as a different administrator to reset the demo. Nothing was changed.'|xlt }}</div>
+    {% elseif state == 'running' %}
+        <div class="alert alert-warning">{{ 'Another reset is already running. Nothing was changed by this request.'|xlt }}</div>
+    {% elseif state == 'refused' %}
+        <div class="alert alert-danger">
+            {% if refusal == 'residency_field_unavailable' %}{{ 'The residency patient field is not set up, so the demo patients could not be created again. Nothing was changed.'|xlt }}
+            {% elseif refusal == 'no_code_type' %}{{ 'The CPT4 code type does not exist. Nothing was changed.'|xlt }}
+            {% elseif refusal == 'pubpid_conflict' %}{{ 'A record that is not a demo patient uses a demo patient id. Nothing was changed.'|xlt }}
+            {% else %}{{ 'A demo patient has a visit form this reset cannot remove. Nothing was changed.'|xlt }}{% endif %}
+        </div>
+    {% else %}
+        <div class="alert alert-danger">{{ 'The demo reset failed and was rolled back. Check the OpenEMR error log.'|xlt }}</div>
+    {% endif %}
+    <p><a href="settings.php">{{ 'Back to settings'|xlt }}</a></p>
+</div>
+</body>
+</html>

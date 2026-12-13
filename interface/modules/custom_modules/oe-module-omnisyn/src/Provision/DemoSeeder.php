@@ -21,28 +21,11 @@ use Psr\Clock\ClockInterface;
 
 final readonly class DemoSeeder
 {
-    private const CODE_TYPE_KEY = 'CPT4';
-    private const CODES = ['1B', '2B', '2C', '3A', '3B', '4A', '5A', '5B', 'MSP'];
-    private const DEFAULT_RESIDENCY = 'Singaporean';
-    private const SEX = 'Female';
-    private const FIRST_NAME = 'Synthetic';
-
-    /** Pubpid suffix and age in years; the residency value is the default unless one is named here. */
-    private const PATIENTS = [
-        'P01' => 38,
-        'P03' => 56,
-        'P06' => 29,
-        'P07' => 44,
-        'P09' => 7,
-        'P10' => 35,
-        'P13' => 58,
-    ];
     /** Columns the demo patient insert sets itself (lower case; MySQL column names are case-insensitive). */
     private const INSERT_COLUMNS = [
         'id', 'pid', 'uuid', 'pubpid', 'fname', 'lname', 'dob', 'sex', 'date', 'regdate', 'created_by', 'updated_by',
         'active', 'inactive_reason', 'inactive_date',
     ];
-    private const RESIDENCY_EXCEPTIONS = ['P07' => 'Permanent Resident'];
 
     public function __construct(
         private CodeStore $codes,
@@ -54,12 +37,20 @@ final readonly class DemoSeeder
     }
 
     /**
+     * Whether the residency field names a column that the demo patient insert fills itself.
+     */
+    public static function isReservedColumn(string $field): bool
+    {
+        return in_array(strtolower($field), self::INSERT_COLUMNS, true);
+    }
+
+    /**
      * @param string|null $residencyField the stored residency field id, whose patient_data column gets the residency text
      */
     public function seed(?string $residencyField): ProvisionReport
     {
         // Checked first so that a refused run writes nothing at all, not even the demo codes.
-        if ($residencyField !== null && in_array(strtolower($residencyField), self::INSERT_COLUMNS, true)) {
+        if ($residencyField !== null && self::isReservedColumn($residencyField)) {
             return (new ProvisionReport())->with(Step::Demo, 'patients_residency_field_is_reserved_column', Outcome::Skipped);
         }
         $report = $this->seedCodes(new ProvisionReport());
@@ -68,20 +59,20 @@ final readonly class DemoSeeder
         }
 
         $pids = [];
-        foreach (self::PATIENTS as $suffix => $age) {
-            $pubpid = 'SYN-' . $suffix;
+        foreach (DemoPatients::all() as $patient) {
+            $pubpid = $patient->pubpid;
             $pid = $this->patients->findPid($pubpid);
             if ($pid !== null) {
                 $report = $report->with(Step::Demo, 'patient.' . $pubpid, Outcome::AlreadyPresent);
             } else {
                 $pid = $this->patients->create(
                     $pubpid,
-                    self::FIRST_NAME,
-                    $suffix,
-                    $this->birthDate($age),
-                    self::SEX,
+                    $patient->firstName,
+                    $patient->lastName,
+                    $this->birthDate($patient->age),
+                    DemoPatients::SEX,
                     $residencyField,
-                    self::RESIDENCY_EXCEPTIONS[$suffix] ?? self::DEFAULT_RESIDENCY,
+                    $patient->residency,
                 );
                 $report = $report->with(Step::Demo, 'patient.' . $pubpid, Outcome::Applied);
             }
@@ -92,12 +83,12 @@ final readonly class DemoSeeder
 
     private function seedCodes(ProvisionReport $report): ProvisionReport
     {
-        $typeId = $this->codes->typeId(self::CODE_TYPE_KEY);
+        $typeId = $this->codes->typeId(DemoPatients::CODE_TYPE_KEY);
         if ($typeId === null) {
             return $report->with(Step::Demo, 'codes', Outcome::Skipped);
         }
         $added = false;
-        foreach (self::CODES as $code) {
+        foreach (DemoPatients::CODES as $code) {
             if ($this->codes->exists($code, $typeId)) {
                 continue;
             }

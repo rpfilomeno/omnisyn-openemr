@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OmniSyn\Web;
 
 use OpenEMR\Modules\OmniSyn\Outbox\OutboxRepositoryInterface;
+use OpenEMR\Modules\OmniSyn\Provision\DemoResetMode;
 use OpenEMR\Modules\OmniSyn\Settings\OmniSynSettings;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -34,6 +35,7 @@ final readonly class SettingsController
         private \Closure $groupTitles,
         private string $assetVersion = '',
         private bool $startupFailed = false,
+        private DemoResetMode $resetMode = DemoResetMode::Off,
     ) {
     }
 
@@ -71,6 +73,9 @@ final readonly class SettingsController
             'saved' => $saved,
             'assetVersion' => $this->assetVersion,
             'stats' => $this->outbox->stats(),
+            // The settings gate above already passed, so the button needs only the demo flag.
+            'showDemoReset' => $this->resetMode === DemoResetMode::On,
+            'confirmPhrase' => DemoResetController::CONFIRM_PHRASE,
         ]));
     }
 

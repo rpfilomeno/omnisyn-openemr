@@ -94,6 +94,21 @@
         <button type="button" class="btn btn-secondary" id="omnisyn-test-connection"{% if not settings.enabled %} disabled{% endif %}>{{ 'Test connection'|xlt }}</button>
         <span id="omnisyn-test-result" class="ml-2"></span>
     </form>
+    {% if showDemoReset %}
+    <hr>
+    <h5>{{ 'Reset demo'|xlt }}</h5>
+    <div class="alert alert-warning">
+        {{ 'Deletes the synthetic demo patients (pubpid SYN-P01 and the other catalogue patients) and everything recorded for them, such as visits, billing lines and documents, then creates them again. The demo accounts demo_clerk, demo_doctor and demo_billing get their password reset, are activated and get their groups back. Real patients and other users are never touched. Patient ids change. Audit logs are kept.'|xlt }}
+    </div>
+    <form method="post" action="reset_demo.php" id="omnisyn-reset-demo-form" autocomplete="off">
+        <input type="hidden" name="csrf_token_form" value="{{ csrf|attr }}">
+        <div class="form-group">
+            <label for="omnisyn-reset-confirm">{{ 'Type the words below to confirm'|xlt }}: <code>{{ confirmPhrase|text }}</code></label>
+            <input type="text" class="form-control" id="omnisyn-reset-confirm" name="confirm" value="" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-danger">{{ 'Reset demo'|xlt }}</button>
+    </form>
+    {% endif %}
     <hr>
     <p>{{ 'Events waiting to be recorded'|xlt }}: {{ stats.waiting }}
         {% if stats.lastHttpStatus is not null %}({{ 'last HTTP status'|xlt }} {{ stats.lastHttpStatus }}){% endif %}

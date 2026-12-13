@@ -1,0 +1,23 @@
+<?php
+
+/**
+ * Runs one demo reset; the seam the controller depends on.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+declare(strict_types=1);
+
+namespace OpenEMR\Modules\OmniSyn\Provision;
+
+interface DemoResetRunner
+{
+    /**
+     * @param string $actorUsername the logged-in admin, for the audit event
+     */
+    public function reset(string $actorUsername): DemoResetOutcome;
+}
