@@ -70,6 +70,12 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         'therapy_groups_participant_attendance' => 'pid',
         'therapy_groups_participants' => 'pid',
         'voids' => 'patient_id',
+        'external_encounters' => 'ee_pid',
+        'external_procedures' => 'ep_pid',
+        'documents_legal_detail' => 'dld_pid',
+        'immunization_observation' => 'imo_pid',
+        'medex_outgoing' => 'msg_pid',
+        'medex_recalls' => 'r_pid',
     ];
     /**
      * Child rows that carry no patient key of their own, deleted before their parent rows:
@@ -80,6 +86,8 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         'care_team_member' => ['care_team_id', 'care_teams', 'id', 'pid'],
         'patient_tracker_element' => ['pt_tracker_id', 'patient_tracker', 'id', 'pid'],
         'lbt_data' => ['form_id', 'transactions', 'id', 'pid'],
+        // person_patient_link.patient_id is patient_data.id (the row id), not the pid.
+        'person_patient_link' => ['patient_id', 'patient_data', 'id', 'pid'],
     ];
     /** @var array<string, bool> per run cache of table and column presence, keyed by "table" or "table.column" */
     private array $present = [];
@@ -223,6 +231,7 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         $in = $this->placeholders($pids);
 
         $this->purgeFormData($pids, $counts);
+        $this->purgeContacts($pids, $counts);
         foreach (self::CHILD_TABLES as $table => [$column, $parent, $parentColumn, $parentKey]) {
             if (
                 !$this->columnExists($table, $column)
@@ -305,6 +314,8 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
             ),
             $pids
         );
+        /** @var array<string, list<int>> $byDir form directory => form_id values of the demo forms */
+        $byDir = [];
         foreach ($forms as $form) {
             $formdir = $form['formdir'] ?? null;
             $formId = $form['form_id'] ?? null;
@@ -319,8 +330,79 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
             if (preg_match('/^[a-z0-9_]+$/D', $formdir) !== 1 || !$this->tableExists('form_' . $formdir)) {
                 continue;
             }
-            $this->deleteRows($counts, 'form_' . $formdir, '`id` = ?', [(int) $formId]);
+            $byDir[$formdir][] = (int) $formId;
         }
+        foreach ($byDir as $formdir => $formIds) {
+            $this->purgeFormTable('form_' . $formdir, array_values(array_unique($formIds)), $pids, $counts);
+        }
+    }
+
+    /**
+     * Core deletes form_<dir> rows by id = forms.form_id. Tables such as form_clinical_notes and form_observation use
+     * form_id as a group key with several rows per visit form, so those rows are deleted by form_id as well. A table
+     * that has a pid column is only touched for the demo pids, so an id that merely equals a form_id cannot remove
+     * another patient's row; a table with a form_id but no pid column is deleted by form_id only.
+     *
+     * @param list<int> $formIds
+     * @param list<int> $pids
+     * @param array<string, int> $counts
+     */
+    private function purgeFormTable(string $table, array $formIds, array $pids, array &$counts): void
+    {
+        $ids = $this->placeholders($formIds);
+        $guard = '';
+        $binds = [];
+        if ($this->columnExists($table, 'pid')) {
+            $guard = ' AND `pid` IN (' . $this->placeholders($pids) . ')';
+            $binds = $pids;
+        }
+        $hasGroupKey = $this->columnExists($table, 'form_id');
+        if ($hasGroupKey) {
+            $this->deleteRows($counts, $table, '`form_id` IN (' . $ids . ')' . $guard, [...$formIds, ...$binds]);
+        }
+        if (!$hasGroupKey || $guard !== '') {
+            $this->deleteRows($counts, $table, '`id` IN (' . $ids . ')' . $guard, [...$formIds, ...$binds]);
+        }
+    }
+
+    /**
+     * The patients' contact rows (contact.foreign_id is the pid for foreign_table_name patient_data) with their
+     * addresses, telecoms and relations, and the relations other contacts have to the patient. The person rows these
+     * relations point at are left alone.
+     *
+     * @param list<int> $pids
+     * @param array<string, int> $counts
+     */
+    private function purgeContacts(array $pids, array &$counts): void
+    {
+        if (!$this->columnExists('contact', 'foreign_table_name') || !$this->columnExists('contact', 'foreign_id')) {
+            return;
+        }
+        $in = $this->placeholders($pids);
+        $own = '`contact_id` IN (SELECT `id` FROM `contact` WHERE `foreign_table_name` = \'patient_data\' AND `foreign_id` IN (' . $in . '))';
+        if ($this->columnExists('contact_address', 'contact_id') && $this->columnExists('addresses', 'id')) {
+            // An address row is only removed when no other contact still uses it.
+            $this->deleteRows(
+                $counts,
+                'addresses',
+                '`id` IN (SELECT `address_id` FROM `contact_address` WHERE ' . $own . ')'
+                . ' AND `id` NOT IN (SELECT `address_id` FROM `contact_address` WHERE NOT (' . $own . '))',
+                [...$pids, ...$pids]
+            );
+            $this->deleteRows($counts, 'contact_address', $own, $pids);
+        }
+        if ($this->columnExists('contact_telecom', 'contact_id')) {
+            $this->deleteRows($counts, 'contact_telecom', $own, $pids);
+        }
+        if ($this->columnExists('contact_relation', 'contact_id') && $this->columnExists('contact_relation', 'target_id')) {
+            $this->deleteRows(
+                $counts,
+                'contact_relation',
+                '(' . $own . ') OR (`target_table` = \'patient_data\' AND `target_id` IN (' . $in . '))',
+                [...$pids, ...$pids]
+            );
+        }
+        $this->deleteRows($counts, 'contact', '`foreign_table_name` = \'patient_data\' AND `foreign_id` IN (' . $in . ')', $pids);
     }
 
     /**
@@ -370,7 +452,8 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
     }
 
     /**
-     * Documents are flagged deleted, not removed, and the files stay on disk, as core does for ONC.
+     * Documents are flagged deleted, not removed, and the files stay on disk, as core does for ONC. The row's
+     * foreign_id is set to 0 so a patient that is later given the same pid does not inherit it.
      *
      * @param list<int> $pids
      * @param array<string, int> $counts
@@ -382,7 +465,7 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
             $this->fill(
                 <<<'SQL'
                 SELECT id FROM documents
-                WHERE foreign_id IN (__PIDS__) AND deleted = 0
+                WHERE foreign_id IN (__PIDS__)
                 SQL,
                 ['__PIDS__' => $in]
             ),
@@ -395,7 +478,7 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         QueryUtils::sqlStatementThrowException(
             $this->fill(
                 <<<'SQL'
-                UPDATE documents SET deleted = 1
+                UPDATE documents SET deleted = 1, foreign_id = 0
                 WHERE id IN (__IDS__) AND foreign_id IN (__PIDS__)
                 SQL,
                 ['__IDS__' => $docIn, '__PIDS__' => $in]

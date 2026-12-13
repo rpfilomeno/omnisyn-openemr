@@ -22,6 +22,7 @@ interface DemoPatientPurger
      * rows (id = forms.form_id).
      */
     public const COVERED_TABLES = [
+        'addresses',
         'amc_misc_data',
         'amendments',
         'amendments_history',
@@ -37,16 +38,24 @@ interface DemoPatientPurger
         'clinical_plans',
         'clinical_rules',
         'clinical_rules_log',
+        'contact',
+        'contact_address',
+        'contact_relation',
+        'contact_telecom',
         'dated_reminders',
         'document_templates',
         'documents',
+        'documents_legal_detail',
         'drug_sales',
         'employer_data',
         'erx_ttl_touch',
+        'external_encounters',
+        'external_procedures',
         'form_encounter',
         'forms',
         'gprelations',
         'history_data',
+        'immunization_observation',
         'immunizations',
         'insurance_data',
         'issue_encounter',
@@ -55,6 +64,8 @@ interface DemoPatientPurger
         'lists',
         'lists_medication',
         'lists_touch',
+        'medex_outgoing',
+        'medex_recalls',
         'notification_log',
         'omnisyn_outbox',
         'omnisyn_patient_sync',
@@ -75,6 +86,7 @@ interface DemoPatientPurger
         'patient_tracker_element',
         'patient_treatment_intervention_preferences',
         'payments',
+        'person_patient_link',
         'pnotes',
         'prescriptions',
         'pro_assessments',
@@ -93,16 +105,14 @@ interface DemoPatientPurger
     public const COVERED_TABLE_PREFIXES = ['form_'];
 
     /**
-     * Tables that carry a patient key and are left alone. Audit logs are kept on purpose. contact, addresses,
-     * phone_numbers and person_patient_link are keyed by a record id of another owner (patient_data.id or a person),
-     * not by the pid, and nothing the demo does writes them. procedure_order is not purged: a demo patient with orders
+     * Tables that carry a patient key and are left alone. Audit logs are kept on purpose. phone_numbers.foreign_id is
+     * an owner id of the legacy insurance company and pharmacy records, not a patient key, so a delete by pid could
+     * remove another owner's row. procedure_order is not purged: a demo patient with orders
      * makes the reset refuse. era_auto_post_claim only references a claim.
      */
     public const NOT_COVERED_TABLES = [
-        'addresses',
         'api_log',
         'audit_master',
-        'contact',
         'direct_message_log',
         'era_auto_post_claim',
         'extended_log',
@@ -111,7 +121,6 @@ interface DemoPatientPurger
         'notes',
         'omnisyn_circuit',
         'payment_processing_audit',
-        'person_patient_link',
         'phone_numbers',
         'procedure_order',
     ];
