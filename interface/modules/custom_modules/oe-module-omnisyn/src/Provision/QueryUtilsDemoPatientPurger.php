@@ -230,8 +230,12 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         $counts = [];
         $in = $this->placeholders($pids);
 
+        // Resolved first: the checks need the demo contacts and links that are deleted below.
+        $personIds = $this->exclusivePersonIds($pids);
+        $personUuids = $this->personUuids($personIds);
         $this->purgeFormData($pids, $counts);
-        $this->purgeContacts($pids, $counts);
+        $this->purgeContacts('patient_data', $pids, $counts);
+        $this->purgeContacts('person', $personIds, $counts);
         foreach (self::CHILD_TABLES as $table => [$column, $parent, $parentColumn, $parentKey]) {
             if (
                 !$this->columnExists($table, $column)
@@ -260,6 +264,12 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         $this->deleteRows($counts, 'openemr_postcalendar_events', '`pc_pid` IN (' . $this->placeholders($calendar) . ')', $calendar);
         $this->purgeLists($pids, $counts);
         $this->purgeDocuments($pids, $counts);
+        if ($personIds !== []) {
+            $this->deleteRows($counts, 'person', '`id` IN (' . $this->placeholders($personIds) . ')', $personIds);
+            foreach ($personUuids as $uuid) {
+                $this->deleteRows($counts, 'uuid_registry', '`table_name` = ? AND `uuid` = ?', ['person', $uuid]);
+            }
+        }
 
         $uuids = $this->registryUuids($pids);
         $this->deleteRows($counts, 'forms', '`pid` IN (' . $in . ')', $pids);
@@ -330,6 +340,9 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
             if (preg_match('/^[a-z0-9_]+$/D', $formdir) !== 1 || !$this->tableExists('form_' . $formdir)) {
                 continue;
             }
+            if ($formdir === 'vitals') {
+                $this->purgeVitalDetails((int) $formId, $pids, $counts);
+            }
             $byDir[$formdir][] = (int) $formId;
         }
         foreach ($byDir as $formdir => $formIds) {
@@ -366,20 +379,22 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
     }
 
     /**
-     * The patients' contact rows (contact.foreign_id is the pid for foreign_table_name patient_data) with their
-     * addresses, telecoms and relations, and the relations other contacts have to the patient. The person rows these
-     * relations point at are left alone.
+     * The contact rows of an owner kind (contact.foreign_id is the pid for foreign_table_name patient_data, the person
+     * id for person) with their addresses, telecoms and relations, and the relations other contacts have to the owner.
+     * $table is one of two literals of this class.
      *
-     * @param list<int> $pids
+     * @param 'patient_data'|'person' $table
+     * @param list<int> $ids
      * @param array<string, int> $counts
      */
-    private function purgeContacts(array $pids, array &$counts): void
+    private function purgeContacts(string $table, array $ids, array &$counts): void
     {
-        if (!$this->columnExists('contact', 'foreign_table_name') || !$this->columnExists('contact', 'foreign_id')) {
+        if ($ids === [] || !$this->columnExists('contact', 'foreign_table_name') || !$this->columnExists('contact', 'foreign_id')) {
             return;
         }
-        $in = $this->placeholders($pids);
-        $own = '`contact_id` IN (SELECT `id` FROM `contact` WHERE `foreign_table_name` = \'patient_data\' AND `foreign_id` IN (' . $in . '))';
+        $in = $this->placeholders($ids);
+        $owner = '`foreign_table_name` = \'' . $table . '\' AND `foreign_id` IN (' . $in . ')';
+        $own = '`contact_id` IN (SELECT `id` FROM `contact` WHERE ' . $owner . ')';
         if ($this->columnExists('contact_address', 'contact_id') && $this->columnExists('addresses', 'id')) {
             // An address row is only removed when no other contact still uses it.
             $this->deleteRows(
@@ -387,22 +402,100 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
                 'addresses',
                 '`id` IN (SELECT `address_id` FROM `contact_address` WHERE ' . $own . ')'
                 . ' AND `id` NOT IN (SELECT `address_id` FROM `contact_address` WHERE NOT (' . $own . '))',
-                [...$pids, ...$pids]
+                [...$ids, ...$ids]
             );
-            $this->deleteRows($counts, 'contact_address', $own, $pids);
+            $this->deleteRows($counts, 'contact_address', $own, $ids);
         }
         if ($this->columnExists('contact_telecom', 'contact_id')) {
-            $this->deleteRows($counts, 'contact_telecom', $own, $pids);
+            $this->deleteRows($counts, 'contact_telecom', $own, $ids);
         }
         if ($this->columnExists('contact_relation', 'contact_id') && $this->columnExists('contact_relation', 'target_id')) {
             $this->deleteRows(
                 $counts,
                 'contact_relation',
-                '(' . $own . ') OR (`target_table` = \'patient_data\' AND `target_id` IN (' . $in . '))',
-                [...$pids, ...$pids]
+                '(' . $own . ') OR (`target_table` = \'' . $table . '\' AND `target_id` IN (' . $in . '))',
+                [...$ids, ...$ids]
             );
         }
-        $this->deleteRows($counts, 'contact', '`foreign_table_name` = \'patient_data\' AND `foreign_id` IN (' . $in . ')', $pids);
+        $this->deleteRows($counts, 'contact', $owner, $ids);
+    }
+
+    /**
+     * Core's getOrCreatePersonForPatient makes one person per patient, linked by person_patient_link.patient_id =
+     * patient_data.id. A person is only removed when every link it has is to a demo patient and no contact that is
+     * neither a demo patient's nor its own relates to it.
+     *
+     * @param list<int> $pids
+     * @return list<int>
+     */
+    private function exclusivePersonIds(array $pids): array
+    {
+        if (
+            !$this->tableExists('person')
+            || !$this->columnExists('person_patient_link', 'person_id')
+            || !$this->columnExists('person_patient_link', 'patient_id')
+        ) {
+            return [];
+        }
+        $in = $this->placeholders($pids);
+        $demoRows = '(SELECT `id` FROM `patient_data` WHERE `pid` IN (' . $in . '))';
+        $candidates = $this->intList(QueryUtils::fetchRecords(
+            'SELECT DISTINCT `person_id` FROM `person_patient_link` WHERE `patient_id` IN ' . $demoRows
+            . ' AND `person_id` NOT IN (SELECT `person_id` FROM `person_patient_link` WHERE `patient_id` NOT IN ' . $demoRows . ')',
+            [...$pids, ...$pids]
+        ), 'person_id');
+        if ($candidates === [] || !$this->columnExists('contact_relation', 'target_id') || !$this->columnExists('contact', 'foreign_id')) {
+            return $candidates;
+        }
+        $cand = $this->placeholders($candidates);
+        $shared = $this->intList(QueryUtils::fetchRecords(
+            'SELECT DISTINCT cr.`target_id` AS person_id FROM `contact_relation` cr JOIN `contact` c ON c.`id` = cr.`contact_id`'
+            . ' WHERE cr.`target_table` = \'person\' AND cr.`target_id` IN (' . $cand . ')'
+            . ' AND NOT (c.`foreign_table_name` = \'patient_data\' AND c.`foreign_id` IN (' . $in . '))'
+            . ' AND NOT (c.`foreign_table_name` = \'person\' AND c.`foreign_id` IN (' . $cand . '))',
+            [...$candidates, ...$pids, ...$candidates]
+        ), 'person_id');
+        return array_values(array_diff($candidates, $shared));
+    }
+
+    /**
+     * @param list<int> $personIds
+     * @return list<string> binary uuids
+     */
+    private function personUuids(array $personIds): array
+    {
+        if ($personIds === [] || !$this->columnExists('person', 'uuid')) {
+            return [];
+        }
+        $out = [];
+        foreach (QueryUtils::fetchRecords('SELECT `uuid` FROM `person` WHERE `id` IN (' . $this->placeholders($personIds) . ') AND `uuid` IS NOT NULL', $personIds) as $row) {
+            $uuid = $row['uuid'] ?? null;
+            if (is_string($uuid) && $uuid !== '') {
+                $out[] = $uuid;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * form_vital_details.form_id is form_vitals.id and the table has no patient key, so it goes before its parent
+     * rows, which are deleted with the other form data.
+     *
+     * @param list<int> $pids
+     * @param array<string, int> $counts
+     */
+    private function purgeVitalDetails(int $formId, array $pids, array &$counts): void
+    {
+        if (!$this->columnExists('form_vital_details', 'form_id') || !$this->tableExists('form_vitals')) {
+            return;
+        }
+        $guard = '';
+        $binds = [$formId];
+        if ($this->columnExists('form_vitals', 'pid')) {
+            $guard = ' AND `form_id` IN (SELECT `id` FROM `form_vitals` WHERE `pid` IN (' . $this->placeholders($pids) . '))';
+            $binds = [$formId, ...$pids];
+        }
+        $this->deleteRows($counts, 'form_vital_details', '`form_id` = ?' . $guard, $binds);
     }
 
     /**

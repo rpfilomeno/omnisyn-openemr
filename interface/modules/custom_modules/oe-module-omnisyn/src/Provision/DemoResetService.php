@@ -67,6 +67,9 @@ final readonly class DemoResetService implements DemoResetRunner
         }
         try {
             [$result, $restored] = $this->transaction->run(fn(): array => $this->work($pids));
+        } catch (DemoResetRefused $e) {
+            $this->logger->warning('OmniSyn demo reset refused', ['reason' => $e->refusal->value]);
+            return DemoResetOutcome::refused($e->refusal);
         } catch (CryptoGenException | DbalException | \JsonException | \RuntimeException | \Random\RandomException $e) {
             // The class only: a database exception message can carry SQL and bound values.
             $this->logger->error('OmniSyn demo reset failed and was rolled back', ['exception_class' => $e::class]);
@@ -111,6 +114,10 @@ final readonly class DemoResetService implements DemoResetRunner
      */
     private function work(array $pids): array
     {
+        // Checked again inside the transaction: a row added since the read only precheck refuses and rolls back.
+        if ($this->purger->hasUnsupportedForms($pids)) {
+            throw new DemoResetRefused(DemoResetRefusal::UnsupportedForm);
+        }
         $refs = [];
         foreach ($this->purger->encounters($pids) as $visit) {
             $refs[] = $this->encounterRefs->forEncounter($visit['pid'], $visit['encounter']);
