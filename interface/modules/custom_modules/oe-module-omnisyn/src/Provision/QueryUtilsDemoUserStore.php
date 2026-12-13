@@ -37,23 +37,6 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
         return is_numeric($count) && (int) $count > 0;
     }
 
-    public function isUnfinishedDemoUser(string $username): bool
-    {
-        $info = QueryUtils::fetchSingleValue(
-            <<<'SQL'
-            SELECT info FROM users
-            WHERE username = ?
-            SQL,
-            'info',
-            [$username]
-        );
-        if ($info !== DemoUsers::MARKER) {
-            return false;
-        }
-        $titles = AclExtended::aclGetGroupTitles($username);
-        return !is_array($titles) || $titles === [];
-    }
-
     public function defaultFacility(): ?DemoFacility
     {
         $rows = QueryUtils::fetchRecords(
@@ -74,41 +57,33 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
         return new DemoFacility((int) $row['id'], $row['name']);
     }
 
-    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $marker): void
+    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $label): int
     {
-        $uuid = UuidRegistry::getRegistryForTable('users')->createUuid();
         $groupName = $this->defaultGroupName();
-        QueryUtils::inTransaction(function () use ($user, $facility, $passwordHash, $marker, $uuid, $groupName): void {
+        $id = QueryUtils::inTransaction(function () use ($user, $facility, $passwordHash, $label, $groupName): int {
+            // UuidRegistry::createUuid opens no transaction of its own, so the registry row rolls back with the rest.
+            $uuid = UuidRegistry::getRegistryForTable('users')->createUuid();
             $id = QueryUtils::sqlInsert(
                 <<<'SQL'
                 INSERT INTO users
-                (
-                    uuid,
-                    username,
-                    password,
-                    authorized,
-                    info,
-                    fname,
-                    lname,
-                    facility,
-                    facility_id,
-                    see_auth,
-                    active, calendar, billing_facility, billing_facility_id
-                )
+                    (uuid, username, password, authorized, info, fname, lname, facility, facility_id, see_auth,
+                     active, calendar, billing_facility, billing_facility_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)
                 SQL,
                 [
-                    $uuid, $user->username, self::PASSWORD_PLACEHOLDER, $user->authorized, $marker,
+                    $uuid, $user->username, self::PASSWORD_PLACEHOLDER, $user->authorized, $label,
                     $user->firstName, $user->lastName, $facility->name, $facility->id, $user->calendar,
                     $facility->name, $facility->id,
                 ]
             );
-            QueryUtils::sqlInsert(
+            // The no-log path: the audit log must never receive the bound hash. Core does the same for credentials.
+            QueryUtils::sqlStatementThrowException(
                 <<<'SQL'
                 INSERT INTO users_secure (id, username, password, last_update_password)
                 VALUES (?, ?, ?, NOW())
                 SQL,
-                [$id, $user->username, $passwordHash]
+                [$id, $user->username, $passwordHash],
+                true
             );
             QueryUtils::sqlInsert(
                 <<<'SQL'
@@ -116,6 +91,36 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
                 VALUES (?, ?)
                 SQL,
                 [$groupName, $user->username]
+            );
+            return (int) $id;
+        });
+        return $id;
+    }
+
+    public function deleteCreated(int $id, string $username): void
+    {
+        QueryUtils::inTransaction(static function () use ($id, $username): void {
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                DELETE FROM users_secure
+                WHERE id = ? AND username = ?
+                SQL,
+                [$id, $username],
+                true
+            );
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                DELETE FROM `groups`
+                WHERE user = ?
+                SQL,
+                [$username]
+            );
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                DELETE FROM users
+                WHERE id = ? AND username = ?
+                SQL,
+                [$id, $username]
             );
         });
     }

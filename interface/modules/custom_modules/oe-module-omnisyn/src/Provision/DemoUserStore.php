@@ -18,17 +18,20 @@ interface DemoUserStore
 {
     public function exists(string $username): bool;
 
-    /**
-     * A row this feature created (marker in users.info) that has no ACL group at all.
-     */
-    public function isUnfinishedDemoUser(string $username): bool;
-
     public function defaultFacility(): ?DemoFacility;
 
     /**
-     * Writes the user, the credentials and the group row together or not at all. Does not assign ACL groups.
+     * Writes the uuid, the user, the credentials and the group row together or not at all. Does not assign ACL
+     * groups.
+     *
+     * @return int the new user's id
      */
-    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $marker): void;
+    public function create(DemoUser $user, DemoFacility $facility, string $passwordHash, string $label): int;
+
+    /**
+     * Removes the rows create() wrote for this user id and username, after a failed group assignment.
+     */
+    public function deleteCreated(int $id, string $username): void;
 
     /**
      * @param list<string> $titles

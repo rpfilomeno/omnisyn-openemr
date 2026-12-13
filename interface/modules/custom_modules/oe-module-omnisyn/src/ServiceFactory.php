@@ -189,7 +189,7 @@ final class ServiceFactory
                 $rules,
                 $this->clock,
             ),
-            new DemoRoleMapMerger($env, $repository, $knownGroups),
+            new DemoRoleMapMerger($env, $store, $repository, $knownGroups),
             new DemoUserSeeder($env, new QueryUtilsDemoUserStore(), new AuthHashPasswordHasher(), $knownGroups),
             ServiceContainer::getLogger(),
         );

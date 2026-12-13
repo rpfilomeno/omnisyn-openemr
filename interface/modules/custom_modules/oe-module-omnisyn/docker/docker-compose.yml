@@ -16,7 +16,16 @@
 # HTTPS_PORT change the published ports (defaults 8080 and 8443).
 #
 # WARNING: with OMNISYN_SEED_DEMO=1 this stack gets login users demo_clerk, demo_doctor and demo_billing whose default
-# password "demo" is publicly known; never use that on a stack that holds real data or is reachable from an untrusted network.
+# password "demo" is publicly known; never use that on a stack that holds real data or is reachable from an untrusted
+# network. demo_clerk and demo_billing are in the stock Clinicians group, which grants write access to patient medical
+# data, encounter authorization/coding/notes, drugs and the gacl log (they are not fee-sheet-only), and the demo role
+# map maps every Administrators member to CLINIC_DOCTOR when the site's role map has no entry for that group.
+#
+# OMNISYN_RESET_VOLUMES is a TOKEN, not a switch. Unset or empty: nothing is ever wiped. Set: when a container
+# starts and the token differs from the one recorded in the file .omnisyn-reset-token inside its volume, the volume
+# is emptied (database, sites folder, log files of this project only) and the token is recorded; the same token
+# again changes nothing. Changing the value therefore DELETES THAT DATA IRREVERSIBLY. Example:
+#   OMNISYN_RESET_VOLUMES=$(date +%s) docker compose -p omnisyn up --detach --force-recreate
 #
 # What the services do:
 #   mysql              MariaDB for OpenEMR.
@@ -40,10 +49,39 @@ services:
   mysql:
     restart: always
     image: mariadb:12.3.4@sha256:627879448e584e4483ca080e2278c504e222324a745185b4e313a4e9a5ae3bba
+    # The wrapper runs before MariaDB starts (see OMNISYN_RESET_VOLUMES in the header); the command is the image's
+    # own entrypoint arguments, passed on unchanged.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        reset_volume() {
+          [ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0
+          marker="$$2/.omnisyn-reset-token"
+          if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+          if ! grep -q " $$2 " /proc/self/mountinfo; then
+            echo "omnisyn: not resetting $$1 ($$2 is not a mounted volume)"
+            return 0
+          fi
+          echo "omnisyn: resetting $$1 (token changed)"
+          if [ "$$3" = files ]; then
+            find "$$2" -mindepth 1 ! -type d ! -name .omnisyn-reset-token -delete
+          else
+            find "$$2" -mindepth 1 -maxdepth 1 ! -name .omnisyn-reset-token -exec rm -rf {} +
+          fi
+          if [ -n "$$4" ]; then rsync -a "$$4" "$$2/"; fi
+          printf '%s' "$$OMNISYN_RESET_VOLUMES" > "$$marker"
+        }
+        reset_volume database /var/lib/mysql all
+        exec docker-entrypoint.sh "$$@"
+      - --
     command: ['mariadbd', '--character-set-server=utf8mb4']
     volumes:
       - databasevolume:/var/lib/mysql
     environment:
+      # Bare name: compose copies it from the shell and recreates the service when it changes.
+      OMNISYN_RESET_VOLUMES:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASS:-root}
       # Auto-run mariadb-upgrade when the container starts against a data directory left by an older MariaDB version.
       MARIADB_AUTO_UPGRADE: '1'
@@ -63,6 +101,33 @@ services:
   openemr:
     restart: always
     image: *openemr-image
+    # The wrapper runs before the image's own start script (./openemr.sh, in the image's working directory).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        reset_volume() {
+          [ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0
+          marker="$$2/.omnisyn-reset-token"
+          if [ -f "$$marker" ] && [ "$$(cat "$$marker")" = "$$OMNISYN_RESET_VOLUMES" ]; then return 0; fi
+          if ! grep -q " $$2 " /proc/self/mountinfo; then
+            echo "omnisyn: not resetting $$1 ($$2 is not a mounted volume)"
+            return 0
+          fi
+          echo "omnisyn: resetting $$1 (token changed)"
+          if [ "$$3" = files ]; then
+            find "$$2" -mindepth 1 ! -type d ! -name .omnisyn-reset-token -delete
+          else
+            find "$$2" -mindepth 1 -maxdepth 1 ! -name .omnisyn-reset-token -exec rm -rf {} +
+          fi
+          if [ -n "$$4" ]; then rsync -a "$$4" "$$2/"; fi
+          printf '%s' "$$OMNISYN_RESET_VOLUMES" > "$$marker"
+        }
+        reset_volume sites /var/www/localhost/htdocs/openemr/sites all /swarm-pieces/sites/
+        reset_volume logs /var/log files
+        exec ./openemr.sh
+      - --
     ports:
       - "${HTTP_PORT:-8080}:80"
       - "${HTTPS_PORT:-8443}:443"
@@ -72,6 +137,7 @@ services:
       # The module directory, read-only. This file lives in its docker/ subdirectory, so the module root is "..".
       - ../:/var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn:ro
     environment:
+      OMNISYN_RESET_VOLUMES:
       MYSQL_HOST: mysql
       MYSQL_ROOT_PASS: ${MYSQL_ROOT_PASS:-root}
       MYSQL_USER: openemr

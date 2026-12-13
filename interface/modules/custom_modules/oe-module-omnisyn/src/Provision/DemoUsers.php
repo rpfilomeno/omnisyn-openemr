@@ -16,8 +16,8 @@ namespace OpenEMR\Modules\OmniSyn\Provision;
 
 final readonly class DemoUsers
 {
-    /** Stored in users.info so an admin can spot a demo account and an interrupted creation can be finished. */
-    public const MARKER = 'OmniSyn demo user';
+    /** Stored in users.info as a visible label only; nothing reads it back or acts on it. */
+    public const LABEL = 'OmniSyn demo user';
     /** Group the clerk-role users also hold so that the fee sheet (encounters/coding) opens; never mapped to a role. */
     public const FEE_SHEET_GROUP = 'Clinicians';
 

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Provisioning step 6 (demo opt-in only): creates the synthetic login users. Never modifies an existing user.
+ * Provisioning step 6 (demo opt-in only): creates the synthetic login users. Never touches an existing user.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -48,12 +48,8 @@ final readonly class DemoUserSeeder
             $name = 'user.' . $user->username;
             try {
                 if ($this->store->exists($user->username)) {
-                    if (!$this->store->isUnfinishedDemoUser($user->username)) {
-                        $report = $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent);
-                        continue;
-                    }
-                    $this->store->assignGroups($user, $user->groupTitles);
-                    $report = $report->with(Step::DemoUsers, $name, Outcome::Applied);
+                    // An existing user is never touched, whoever created it.
+                    $report = $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent);
                     continue;
                 }
                 if (array_diff($user->groupTitles, $groups) !== []) {
@@ -69,8 +65,14 @@ final readonly class DemoUserSeeder
                     continue;
                 }
                 $hash ??= $this->hasher->hash($this->password());
-                $this->store->create($user, $facility, $hash, DemoUsers::MARKER);
-                $this->store->assignGroups($user, $user->groupTitles);
+                $id = $this->store->create($user, $facility, $hash, DemoUsers::LABEL);
+                try {
+                    $this->store->assignGroups($user, $user->groupTitles);
+                } catch (CryptoGenException | DbalException | \RuntimeException | \Random\RandomException $e) {
+                    // Never leave a login without its groups: remove what this run just created, then report it.
+                    $this->store->deleteCreated($id, $user->username);
+                    throw $e;
+                }
                 $report = $report->with(Step::DemoUsers, $name, Outcome::Applied);
             } catch (CryptoGenException | DbalException | \RuntimeException | \Random\RandomException $e) {
                 $report = $report->withFailure(Step::DemoUsers, $name, $e::class);

@@ -64,7 +64,7 @@ Demo seed (`OMNISYN_SEED_DEMO=1`): adds the codes `1B 2B 2C 3A 3B 4A 5A 5B MSP` 
 
 ### WARNING: demo accounts with a known password
 
-The demo users and their default password `demo` exist only when `OMNISYN_SEED_DEMO` is exactly `1`; without it nothing here is created. `demo` is a publicly known credential. Never create these accounts on a production install, on a stack that holds real data, or on one reachable from an untrusted network. `OMNISYN_DEMO_PASSWORD` overrides the default (it is read only while seeding, hashed with the site's configured algorithm, and never stored in plain text, logged or reported). The accounts are never changed on a re-run: a user that already exists is not modified, and changing `OMNISYN_DEMO_PASSWORD` later does not change an existing password. The demo logins stop working after the site's password expiry (`password_expiration_days`, grace time included) counted from their creation, because OpenEMR has no forced-change-at-first-login flag and this feature leaves the expiry setting alone. The clerk and billing users also hold the stock `Clinicians` group because stock OpenEMR gives Front Office and Accounting no `encounters/coding` access, which the fee sheet needs; `Clinicians` is deliberately left out of the role map.
+The demo users and their default password `demo` exist only when `OMNISYN_SEED_DEMO` is exactly `1`; without it nothing here is created. `demo` is a publicly known credential. Never create these accounts on a production install, on a stack that holds real data, or on one reachable from an untrusted network. `OMNISYN_DEMO_PASSWORD` overrides the default (it is read only while seeding, hashed with the site's configured algorithm, and never stored in plain text, logged or reported). Existing users are never touched, on a re-run or otherwise: a user that already exists is not modified, and changing `OMNISYN_DEMO_PASSWORD` later does not change an existing password. To lock a demo account, set it inactive or delete it. The demo logins stop working after the site's password expiry (`password_expiration_days`, grace time included) counted from their creation, because OpenEMR has no forced-change-at-first-login flag and this feature leaves the expiry setting alone. `demo_clerk` and `demo_billing` are in the stock `Clinicians` group so the fee sheet opens (stock Front Office and Accounting have no `encounters/coding` access). They are NOT fee-sheet-only: in a stock install `Clinicians` grants write access to patient medical data, encounter authorization, coding and notes, drugs and the gacl log. `Clinicians` is deliberately left out of the role map. The demo role map also maps `Administrators` to CLINIC_DOCTOR, so with `OMNISYN_SEED_DEMO=1` on a site that already has a role map without that entry, every member of `Administrators` becomes a CLINIC_DOCTOR for the OmniSyn check.
 
 | Username | Name | ACL groups | OmniSyn role |
 |---|---|---|---|
@@ -76,7 +76,7 @@ The users are placed in the first active facility. Passwords are written by the 
 
 Role map: the entries `Front Office=CLINIC_CLERK`, `Physicians=CLINIC_DOCTOR`, `Accounting=CLINIC_CLERK` and `Administrators=CLINIC_DOCTOR` are added to the stored role map when that group title has no entry and the group exists. This applies even when a role map is already stored, but an existing entry is never replaced, even when it differs. The existing `admin` user is not created or changed; only its group `Administrators` gets the mapping.
 
-The one exception to "never modified" is a user left half-created by an interrupted run (marked `OmniSyn demo user` in its info field and holding no group), which only gets its groups. A user whose group or the facility is missing is skipped and named in the report.
+A user whose group or the facility is missing is skipped and named in the report. If the groups cannot be assigned to a newly created user, the rows just created for it are removed and the user is reported as failed. A stored role map that is not a plain JSON object of strings is left alone and reported as skipped.
 
 ## Deploying with Docker
 
@@ -103,6 +103,19 @@ Do not add `--wait` to this command: compose reports an error ("container omnisy
 
 **Sidecar user id.** The sidecar bypasses the `openemr` image entrypoint, so the `apache` user has not adopted `HOST_UID` and `HOST_GID`; it was verified only with the default uid 1000. On a host with another uid, do not use the sidecar; run the script inside the running `openemr` container instead: `docker compose exec -u apache openemr php /var/www/localhost/htdocs/openemr/interface/modules/custom_modules/oe-module-omnisyn/bin/provision.php` (pass the `OMNISYN_*` variables with `-e NAME` for each one). Adding `HOST_UID` or `HOST_GID` to the sidecar is not enough.
 
+
+### Resetting the volumes on deploy
+
+`OMNISYN_RESET_VOLUMES` is a token, not a switch. Unset or empty: nothing is ever wiped. Set to any value: when the `mysql` or `openemr` container starts, before its main process, it compares the value with the one recorded in the file `.omnisyn-reset-token` inside the volume. If they differ, the volume is emptied and the value is recorded; if they are equal, nothing happens. So restarts, crash restarts and redeploys with the same value keep the data, and changing the value resets. The first start with a value on a volume that has no marker also resets it, once.
+
+```bash
+OMNISYN_RESET_VOLUMES=$(date +%s) docker compose -p omnisyn up --detach --force-recreate
+```
+
+- A changed token deletes, irreversibly and for this compose project only: the database (`databasevolume`), the OpenEMR sites folder (`sitevolume`, restored from the image's pristine copy so OpenEMR installs itself again as on a new volume) and the files in the log volume (`logvolume01`; its directories stay). There is no backup step. The container prints one line per volume, `omnisyn: resetting <volume> (token changed)`, and never the value. A volume that is not a mounted volume at the expected path is not touched.
+- Leaving the same value set is safe: it resets nothing a second time. A platform can use the commit sha of the deploy as the value, so every new commit starts clean.
+- The wipe happens in the `mysql` and `openemr` services of `docker/docker-compose.yml` only. The override `docker/compose.provision.example.yml` does not reset anything, and neither does a stack you run yourself.
+- WARNING: a changed token means irreversible data loss. Do not set it on a stack that holds anything you want to keep.
 
 - A key passed as a compose environment variable is visible through `docker inspect` and in `/proc` inside the sidecar. Prefer an `--env-file` kept outside the repository, or a secret store, and limit who can run `docker inspect` on the host.
 - Variables are passed by bare name under `environment:`, so compose copies the values from your shell or from an `--env-file` you keep outside the repository. No value belongs in a committed file.
