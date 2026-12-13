@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn;
 
+use OpenEMR\Common\Http\CurrentRequest;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\Core\ScriptFilterEvent;
 use OpenEMR\Events\Core\StyleFilterEvent;
@@ -26,6 +27,8 @@ final readonly class Bootstrap
     private const MODULES_MENU_ID = 'modimg';
     private const MENU_ENTRY_ID = 'omnisyn_settings';
     private const FEE_SHEET_SUFFIX = '/forms/fee_sheet/new.php';
+    private const LOAD_FORM_SUFFIX = '/patient_file/encounter/load_form.php';
+    private const FEE_SHEET_FORM_NAME = 'fee_sheet';
 
     public function __construct(
         private EventDispatcherInterface $dispatcher,
@@ -56,7 +59,7 @@ final readonly class Bootstrap
             return;
         }
         $scripts = $event->getScripts();
-        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js' . $this->cacheBuster();
+        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js';
         $event->setScripts($scripts);
     }
 
@@ -66,7 +69,7 @@ final readonly class Bootstrap
             return;
         }
         $styles = $event->getStyles();
-        $styles[] = $this->publicPath() . 'css/omnisyn.css' . $this->cacheBuster();
+        $styles[] = $this->publicPath() . 'css/omnisyn.css';
         $event->setStyles($styles);
     }
 
@@ -97,18 +100,21 @@ final readonly class Bootstrap
         return $event;
     }
 
+    /**
+     * The fee sheet is served by two entry points: forms/fee_sheet/new.php directly (after a reload), and
+     * the encounter form loader load_form.php?formname=fee_sheet (the menu link, first open).
+     * Only the script name reaches the events, so the loader case reads formname from the current request.
+     */
     private function isFeeSheet(mixed $scriptName): bool
     {
-        return is_string($scriptName) && str_ends_with($scriptName, self::FEE_SHEET_SUFFIX);
-    }
-
-    /**
-     * Same version string the core asset helpers append, so a changed file is re-fetched.
-     * The module safelist strips the query before it checks the path.
-     */
-    private function cacheBuster(): string
-    {
-        return '?v=' . rawurlencode(OEGlobalsBag::getInstance()->getString('v_js_includes'));
+        if (!is_string($scriptName)) {
+            return false;
+        }
+        if (str_ends_with($scriptName, self::FEE_SHEET_SUFFIX)) {
+            return true;
+        }
+        return str_ends_with($scriptName, self::LOAD_FORM_SUFFIX)
+            && CurrentRequest::get()->query->getString('formname') === self::FEE_SHEET_FORM_NAME;
     }
 
     private function publicPath(): string
