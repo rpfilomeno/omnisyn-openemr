@@ -133,6 +133,134 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         $this->assertSame($expected, $overrides, 'every current demo pid has its token, and nothing else is mapped');
     }
 
+    // ---- 11b: newly covered tables -------------------------------------------------------------------------
+
+    /**
+     * @return array<string, int> ids of the planted rows, by name
+     */
+    private function plantContactData(int $pid, int $patientRowId, string $tag): array
+    {
+        $ids = [];
+        $ids['contact'] = QueryUtils::sqlInsert("INSERT INTO contact (foreign_table_name, foreign_id) VALUES ('patient_data', ?)", [$pid]);
+        $ids['address'] = self::nextId('addresses');
+        QueryUtils::sqlStatementThrowException('INSERT INTO addresses (id, line1, city) VALUES (?, ?, ?)', [$ids['address'], $tag . ' street', 'Testville']);
+        $ids['contact_address'] = QueryUtils::sqlInsert('INSERT INTO contact_address (contact_id, address_id) VALUES (?, ?)', [$ids['contact'], $ids['address']]);
+        $ids['telecom'] = QueryUtils::sqlInsert("INSERT INTO contact_telecom (contact_id, `system`, value) VALUES (?, 'phone', ?)", [$ids['contact'], '555-' . $tag]);
+        $ids['relation'] = QueryUtils::sqlInsert("INSERT INTO contact_relation (contact_id, target_table, target_id) VALUES (?, 'patient_data', ?)", [$ids['contact'], $pid]);
+        $ids['link'] = QueryUtils::sqlInsert('INSERT INTO person_patient_link (person_id, patient_id) VALUES (?, ?)', [990000 + strlen($tag), $patientRowId]);
+        $ids['external_encounter'] = QueryUtils::sqlInsert('INSERT INTO external_encounters (ee_pid, ee_date) VALUES (?, NOW())', [$pid]);
+        $ids['external_procedure'] = QueryUtils::sqlInsert('INSERT INTO external_procedures (ep_pid, ep_date, ep_code) VALUES (?, NOW(), ?)', [$pid, 'X' . $tag]);
+        $ids['observation'] = QueryUtils::sqlInsert('INSERT INTO immunization_observation (imo_im_id, imo_pid) VALUES (1, ?)', [$pid]);
+        return $ids;
+    }
+
+    #[Test]
+    public function theNewlyCoveredTablesAreEmptiedByTheirOwnKeysAndOtherOwnersRowsStay(): void
+    {
+        $demo = $this->seededDemo();
+        $pid = $demo['SYN-P03'];
+        $patientRowId = self::asInt(QueryUtils::fetchSingleValue('SELECT id FROM patient_data WHERE pid = ?', 'id', [$pid]));
+        $real = $this->createPatient('REAL-2', 'Real', 'Two');
+        $realRowId = self::asInt(QueryUtils::fetchSingleValue('SELECT id FROM patient_data WHERE pid = ?', 'id', [$real]));
+        foreach (['contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'external_encounters', 'external_procedures', 'immunization_observation', 'person_patient_link', 'phone_numbers', 'form_clinical_notes'] as $table) {
+            $this->assertTrue(QueryUtils::existsTable($table), $table . ' is part of the stock schema');
+        }
+        $mine = $this->plantContactData($pid, $patientRowId, 'demo');
+        $theirs = $this->plantContactData($real, $realRowId, 'real');
+        // An address shared with another contact stays, the link to it goes.
+        $shared = self::nextId('addresses');
+        QueryUtils::sqlStatementThrowException('INSERT INTO addresses (id, line1, city) VALUES (?, ?, ?)', [$shared, 'shared street', 'Testville']);
+        $sharedMine = QueryUtils::sqlInsert('INSERT INTO contact_address (contact_id, address_id) VALUES (?, ?)', [$mine['contact'], $shared]);
+        $sharedTheirs = QueryUtils::sqlInsert('INSERT INTO contact_address (contact_id, address_id) VALUES (?, ?)', [$theirs['contact'], $shared]);
+        // A relation another contact has to the demo patient goes; its relation to the real patient stays.
+        $towardsMe = QueryUtils::sqlInsert("INSERT INTO contact_relation (contact_id, target_table, target_id) VALUES (?, 'patient_data', ?)", [$theirs['contact'], $pid]);
+        // phone_numbers.foreign_id is an owner id of another record kind: never deleted by pid.
+        $phone = self::nextId('phone_numbers');
+        QueryUtils::sqlStatementThrowException("INSERT INTO phone_numbers (id, number, foreign_id) VALUES (?, '1234', ?)", [$phone, $pid]);
+        // A visit form whose table groups several rows by form_id, and a bystander row whose id equals the form id.
+        $formId = max(self::nextId('forms', 'form_id'), self::nextId('form_clinical_notes', 'id'), self::nextId('form_clinical_notes', 'form_id')) + 10;
+        $formsRow = QueryUtils::sqlInsert(
+            "INSERT INTO forms (date, encounter, form_name, form_id, pid, user, groupname, authorized, formdir) VALUES (NOW(), 1, 'Clinical Notes', ?, ?, 'x', 'Default', 1, 'clinical_notes')",
+            [$formId, $pid]
+        );
+        QueryUtils::sqlStatementThrowException('INSERT INTO form_clinical_notes (id, form_id, pid, encounter, activity) VALUES (?, ?, ?, 1, 1)', [$formId, $formId + 1, $real]);
+        $notes = [];
+        for ($i = 0; $i < 3; $i++) {
+            $notes[] = QueryUtils::sqlInsert('INSERT INTO form_clinical_notes (form_id, pid, encounter, activity) VALUES (?, ?, 1, 1)', [$formId, $pid]);
+        }
+        // Documents: one already flagged deleted, one active, both keyed to the demo patient.
+        $docSoft = self::nextId('documents');
+        QueryUtils::sqlStatementThrowException("INSERT INTO documents (id, url, mimetype, foreign_id, date, deleted, storagemethod) VALUES (?, 'file:///nowhere/a', 'text/plain', ?, NOW(), 1, 0)", [$docSoft, $pid]);
+        $docLive = self::nextId('documents');
+        QueryUtils::sqlStatementThrowException("INSERT INTO documents (id, url, mimetype, foreign_id, date, deleted, storagemethod) VALUES (?, 'file:///nowhere/b', 'text/plain', ?, NOW(), 0, 0)", [$docLive, $pid]);
+        $realDoc = self::nextId('documents');
+        QueryUtils::sqlStatementThrowException("INSERT INTO documents (id, url, mimetype, foreign_id, date, deleted, storagemethod) VALUES (?, 'file:///nowhere/c', 'text/plain', ?, NOW(), 0, 0)", [$realDoc, $real]);
+        $realBefore = self::patientRows([$real]);
+        $phoneBefore = self::fetchRows('SELECT * FROM phone_numbers WHERE id = ?', [$phone]);
+
+        $outcome = $this->resetDemo();
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status);
+        $result = $this->resultOf($outcome);
+        foreach (['contact' => 1, 'contact_telecom' => 1, 'external_encounters' => 1, 'external_procedures' => 1, 'immunization_observation' => 1, 'person_patient_link' => 1, 'form_clinical_notes' => 3, 'addresses' => 1, 'contact_address' => 2, 'contact_relation' => 2] as $table => $count) {
+            $this->assertSame($count, $result->deletedByTable[$table] ?? null, 'rows deleted from ' . $table);
+        }
+        // Demo rows are gone by their own keys.
+        $this->assertSame(0, self::rowCount('contact', 'id = ?', [$mine['contact']]));
+        $this->assertSame(0, self::rowCount('contact_telecom', 'id = ?', [$mine['telecom']]));
+        $this->assertSame(0, self::rowCount('contact_address', 'id IN (?, ?)', [$mine['contact_address'], $sharedMine]));
+        $this->assertSame(0, self::rowCount('addresses', 'id = ?', [$mine['address']]), 'an address only the demo contact used is removed');
+        $this->assertSame(0, self::rowCount('contact_relation', 'id IN (?, ?)', [$mine['relation'], $towardsMe]), 'relations of the patient and towards it are removed');
+        $this->assertSame(0, self::rowCount('person_patient_link', 'id = ?', [$mine['link']]));
+        $this->assertSame(0, self::rowCount('external_encounters', 'ee_id = ?', [$mine['external_encounter']]));
+        $this->assertSame(0, self::rowCount('external_procedures', 'ep_id = ?', [$mine['external_procedure']]));
+        $this->assertSame(0, self::rowCount('immunization_observation', 'imo_id = ?', [$mine['observation']]));
+        $this->assertSame(0, self::rowCount('form_clinical_notes', 'id IN (' . implode(', ', $notes) . ')'), 'every row that shares the form id is removed');
+        $this->assertSame(0, self::rowCount('forms', 'id = ?', [$formsRow]));
+        foreach ([$docSoft, $docLive] as $document) {
+            $row = self::fetchRows('SELECT deleted, foreign_id FROM documents WHERE id = ?', [$document]);
+            $this->assertCount(1, $row, 'a document row is kept');
+            $this->assertSame(1, self::asInt($row[0]['deleted']));
+            $this->assertSame(0, self::asInt($row[0]['foreign_id']), 'the patient key is cleared, so a reused pid does not inherit it');
+        }
+        // Everything of the other owners stays.
+        $this->assertSame(1, self::rowCount('addresses', 'id = ?', [$shared]), 'an address another contact uses is kept');
+        $this->assertSame(1, self::rowCount('addresses', 'id = ?', [$theirs['address']]));
+        $this->assertSame(1, self::rowCount('contact', 'id = ?', [$theirs['contact']]));
+        $this->assertSame(1, self::rowCount('contact_telecom', 'id = ?', [$theirs['telecom']]));
+        $this->assertSame(2, self::rowCount('contact_address', 'id IN (?, ?)', [$theirs['contact_address'], $sharedTheirs]), 'both address links of the real contact stay');
+        $this->assertSame(1, self::rowCount('contact_relation', 'id = ?', [$theirs['relation']]), 'the real contact keeps its relation to the real patient');
+        $this->assertSame(1, self::rowCount('person_patient_link', 'id = ?', [$theirs['link']]));
+        $this->assertSame(1, self::rowCount('external_encounters', 'ee_id = ?', [$theirs['external_encounter']]));
+        $this->assertSame(1, self::rowCount('external_procedures', 'ep_id = ?', [$theirs['external_procedure']]));
+        $this->assertSame(1, self::rowCount('immunization_observation', 'imo_id = ?', [$theirs['observation']]));
+        $this->assertSame(1, self::rowCount('form_clinical_notes', 'id = ? AND form_id = ? AND pid = ?', [$formId, $formId + 1, $real]), 'a bystander row whose id equals the form id stays');
+        $this->assertSame(0, self::rowCount('documents', 'id = ? AND (deleted <> 0 OR foreign_id <> ?)', [$realDoc, $real]));
+        $this->assertSame($phoneBefore, self::fetchRows('SELECT * FROM phone_numbers WHERE id = ?', [$phone]), 'phone_numbers is left alone');
+        $this->assertSame($realBefore, self::patientRows([$real]), 'every row keyed to the real patient is unchanged');
+    }
+
+    #[Test]
+    public function anOptionalTableThatDoesNotExistIsSkippedWithoutError(): void
+    {
+        $this->seededDemo();
+        $this->assertTrue(QueryUtils::existsTable('external_procedures') && QueryUtils::existsTable('medex_outgoing'), 'both tables are part of the stock schema');
+        QueryUtils::sqlStatementThrowException('RENAME TABLE `external_procedures` TO `zz_omnisyn_ep_hold`, `medex_outgoing` TO `zz_omnisyn_mo_hold`');
+        QueryUtils::clearSchemaCache();
+        try {
+            $outcome = $this->resetDemo();
+        } finally {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_ep_hold` TO `external_procedures`, `zz_omnisyn_mo_hold` TO `medex_outgoing`');
+            QueryUtils::clearSchemaCache();
+        }
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status, 'a table the install does not have is skipped, not an error');
+        $result = $this->resultOf($outcome);
+        $this->assertArrayNotHasKey('external_procedures', $result->deletedByTable);
+        $this->assertArrayNotHasKey('medex_outgoing', $result->deletedByTable);
+        $this->assertTrue(QueryUtils::existsTable('external_procedures'), 'the table is back');
+    }
+
     // ---- 12 ------------------------------------------------------------------------------------------------
 
     #[Test]

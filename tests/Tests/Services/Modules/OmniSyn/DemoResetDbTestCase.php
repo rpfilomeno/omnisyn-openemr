@@ -60,6 +60,8 @@ abstract class DemoResetDbTestCase extends ProvisionDbTestCase
         'immunizations', 'prescriptions', 'claims', 'drug_sales', 'payments', 'ar_activity', 'transactions',
         'employer_data', 'patient_history', 'openemr_postcalendar_events', 'shared_attributes', 'lists_touch',
         'uuid_registry', 'users', 'users_secure', 'groups', 'gacl_aro', 'gacl_groups_aro_map',
+        'contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'external_encounters',
+        'external_procedures', 'immunization_observation', 'person_patient_link', 'phone_numbers', 'form_clinical_notes',
     ];
 
     /** Tables snapshotted as a whole for the "nothing changed" comparisons. */
@@ -230,6 +232,19 @@ abstract class DemoResetDbTestCase extends ProvisionDbTestCase
             QueryUtils::sqlStatementThrowException('INSERT INTO categories_to_documents (category_id, document_id) VALUES (1, ?)', [$documentId]);
         }
         return $encounter;
+    }
+
+    protected static function nextId(string $table, string $column = 'id'): int
+    {
+        return self::asInt(QueryUtils::fetchSingleValue('SELECT COALESCE(MAX(`' . $column . '`), 0) + 1 AS n FROM `' . $table . '`', 'n'));
+    }
+
+    /**
+     * @param list<scalar|null> $params
+     */
+    protected static function rowCount(string $table, string $where, array $params = []): int
+    {
+        return self::asInt(QueryUtils::fetchSingleValue('SELECT COUNT(*) AS n FROM `' . $table . '` WHERE ' . $where, 'n', $params));
     }
 
     protected function tempFile(): string
