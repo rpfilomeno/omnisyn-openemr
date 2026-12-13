@@ -99,6 +99,11 @@ final class FakeDemoUserStore implements DemoUserStore
         unset($this->users[$username], $this->ids[$username]);
     }
 
+    public function hasAclGroups(string $username): bool
+    {
+        return ($this->users[$username]['groups'] ?? []) !== [];
+    }
+
     /**
      * @param list<string> $titles
      */

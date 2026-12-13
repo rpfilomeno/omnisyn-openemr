@@ -59,8 +59,7 @@ final class DemoRoleMapMergerTest extends TestCase
             'Custom' => 'CLINIC_DOCTOR',
             'Front Office' => 'CLINIC_CLERK',
             'Accounting' => 'CLINIC_CLERK',
-            'Administrators' => 'CLINIC_DOCTOR',
-        ], $this->sorted($demo->storedRoleMap(), ['Physicians', 'Custom', 'Front Office', 'Accounting', 'Administrators']));
+        ], $this->sorted($demo->storedRoleMap(), ['Physicians', 'Custom', 'Front Office', 'Accounting']));
     }
 
     #[Test]
@@ -79,6 +78,37 @@ final class DemoRoleMapMergerTest extends TestCase
     }
 
     #[Test]
+    public function aStoredNonEmptyMapWithoutAdministratorsStaysWithoutIt(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->rig->seed('role_map', '{"Custom":"CLINIC_DOCTOR"}');
+
+        $report = $demo->rig->provisioner()->run();
+
+        $stored = $demo->storedRoleMap();
+        $this->assertArrayNotHasKey('Administrators', $stored);
+        $this->assertSame('CLINIC_DOCTOR', $stored['Custom'] ?? null);
+        $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null, 'other demo entries are still added');
+        $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
+        $this->assertSame('CLINIC_CLERK', $stored['Accounting'] ?? null);
+        $this->assertCount(4, $stored);
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'));
+    }
+
+    #[Test]
+    public function aStoredMapHoldingEveryDemoTitleButAdministratorsIsNotWrittenAgain(): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $json = '{"Front Office":"CLINIC_CLERK","Physicians":"CLINIC_DOCTOR","Accounting":"CLINIC_CLERK"}';
+        $demo->rig->seed('role_map', $json);
+
+        $demo->rig->provisioner()->run();
+
+        $this->assertSame(0, $demo->writesOf('role_map'));
+        $this->assertSame($json, $demo->rig->value('role_map'), 'byte for byte, Administrators not added');
+    }
+
+    #[Test]
     public function theEnvironmentRoleMapIsStoredFirstAndDemoTitlesAreOnlyAddedWhereMissing(): void
     {
         $demo = new DemoRig($this, ['SEED_DEMO' => '1', 'ROLE_MAP' => 'Physicians=CLINIC_CLERK']);
@@ -89,7 +119,7 @@ final class DemoRoleMapMergerTest extends TestCase
         $this->assertSame('CLINIC_CLERK', $stored['Physicians'] ?? null, 'the env map wins over the demo mapping');
         $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
         $this->assertSame('CLINIC_CLERK', $stored['Accounting'] ?? null);
-        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+        $this->assertArrayNotHasKey('Administrators', $stored, 'a non-empty stored map never gains Administrators');
         $this->assertArrayNotHasKey('Clinicians', $stored);
     }
 
@@ -105,6 +135,10 @@ final class DemoRoleMapMergerTest extends TestCase
         $this->assertSame(0, $demo->writesOf('role_map'), 'no settings row write at all');
         $this->assertSame($json, $demo->rig->value('role_map'), 'byte for byte');
         foreach (array_keys(DemoRig::EXPECTED_ROLE_MAP) as $title) {
+            if ($title === 'Administrators') {
+                $this->assertNotSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map.' . $title), $title);
+                continue;
+            }
             $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'role_map.' . $title), $title);
         }
         $this->assertNotSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'role_map'));
@@ -138,7 +172,7 @@ final class DemoRoleMapMergerTest extends TestCase
         $this->assertArrayNotHasKey('Accounting', $stored, 'the Accounting group does not exist in this ACL');
         $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
         $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
-        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
+        $this->assertArrayNotHasKey('Administrators', $stored, 'a non-empty stored map never gains Administrators');
     }
 
     /**
@@ -219,8 +253,8 @@ final class DemoRoleMapMergerTest extends TestCase
         $this->assertSame('CLINIC_DOCTOR', $stored['Accounting'] ?? null, 'an admin-set entry for a demo title is not overwritten');
         $this->assertSame('CLINIC_CLERK', $stored['Front Office'] ?? null);
         $this->assertSame('CLINIC_DOCTOR', $stored['Physicians'] ?? null);
-        $this->assertSame('CLINIC_DOCTOR', $stored['Administrators'] ?? null);
-        $this->assertCount(5, $stored);
+        $this->assertArrayNotHasKey('Administrators', $stored);
+        $this->assertCount(4, $stored);
     }
 
     /**

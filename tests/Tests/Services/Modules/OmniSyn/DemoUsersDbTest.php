@@ -26,9 +26,13 @@ use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookup;
 use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
+use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\EnvVar;
 use OpenEMR\Modules\OmniSyn\Provision\Outcome;
+use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\ProvisionReport;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoUserStore;
 use OpenEMR\Modules\OmniSyn\Provision\Step;
 use OpenEMR\Modules\OmniSyn\ServiceFactory;
 use OpenEMR\Modules\OmniSyn\Web\SessionUser;
@@ -103,7 +107,14 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
 
     private function removeDemoRows(): void
     {
-        $names = [...self::USERS, self::BLOCKER];
+        $this->removeRowsFor([...self::USERS, self::BLOCKER]);
+    }
+
+    /**
+     * @param list<string> $names
+     */
+    private function removeRowsFor(array $names): void
+    {
         foreach ($names as $name) {
             foreach (QueryUtils::fetchTableColumn('SELECT uuid FROM users WHERE username = ?', 'uuid', [$name]) as $uuid) {
                 QueryUtils::sqlStatementThrowException("DELETE FROM uuid_registry WHERE table_name = 'users' AND uuid = ?", [$uuid]);
@@ -446,7 +457,20 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
         $this->seed();
 
         $this->assertSame(
-            self::sortedMap(['Physicians' => 'CLINIC_CLERK', 'Custom' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Accounting' => 'CLINIC_CLERK', 'Administrators' => 'CLINIC_DOCTOR']),
+            self::sortedMap(['Physicians' => 'CLINIC_CLERK', 'Custom' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Accounting' => 'CLINIC_CLERK']),
+            self::sortedMap(self::storedRoleMap())
+        );
+    }
+
+    #[Test]
+    public function aStoredNonEmptyMapWithoutAdministratorsNeverGainsIt(): void
+    {
+        self::writeSetting('role_map', '{"Custom":"CLINIC_DOCTOR"}');
+
+        $this->seed();
+
+        $this->assertSame(
+            self::sortedMap(['Custom' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Physicians' => 'CLINIC_DOCTOR', 'Accounting' => 'CLINIC_CLERK']),
             self::sortedMap(self::storedRoleMap())
         );
     }
@@ -540,7 +564,7 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
         $this->seed();
 
         $this->assertSame(
-            self::sortedMap(['Custom' => 'CLINIC_DOCTOR', 'Accounting' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Physicians' => 'CLINIC_DOCTOR', 'Administrators' => 'CLINIC_DOCTOR']),
+            self::sortedMap(['Custom' => 'CLINIC_DOCTOR', 'Accounting' => 'CLINIC_DOCTOR', 'Front Office' => 'CLINIC_CLERK', 'Physicians' => 'CLINIC_DOCTOR']),
             self::sortedMap(self::storedRoleMap())
         );
     }
@@ -624,11 +648,114 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
     public static function existingUserProvider(): array
     {
         return [
-            'marked, no group' => [self::MARKER, null],
             'marked, with a group' => [self::MARKER, ['Accounting']],
-            'unmarked, no group' => ['somebody else', null],
             'unmarked, with a group' => ['somebody else', ['Accounting']],
-            'no info, no group' => [null, null],
+            'no info, with a group' => [null, ['Accounting']],
+        ];
+    }
+
+    /**
+     * @return array<string, array{?string}> info
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function groupLessUserProvider(): array
+    {
+        return [
+            'marked' => [self::MARKER],
+            'unmarked' => ['somebody else'],
+            'no info' => [null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('groupLessUserProvider')]
+    public function anExistingUserWithNoAclGroupIsReportedSkippedAndNothingIsWritten(?string $info): void
+    {
+        QueryUtils::sqlInsert(
+            'INSERT INTO users (username, password, fname, lname, active, authorized, info) VALUES (?, ?, ?, ?, 1, 0, ?)',
+            ['demo_clerk', 'NoLongerUsed', 'Demo', 'Clerk', $info]
+        );
+        $before = [
+            self::fetchRows('SELECT * FROM users WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM users_secure WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM `groups` WHERE `user` = ?', ['demo_clerk']),
+            self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' AND value = ?", ['demo_clerk']),
+        ];
+        $this->assertNotContains('Clinicians', self::titles('demo_clerk') ?? []);
+
+        $report = $this->seed();
+
+        $this->assertSame(Outcome::Skipped, $report->outcome(Step::DemoUsers, 'user.demo_clerk.no_groups'));
+        $this->assertNotSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
+        $after = [
+            self::fetchRows('SELECT * FROM users WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM users_secure WHERE username = ?', ['demo_clerk']),
+            self::fetchRows('SELECT * FROM `groups` WHERE `user` = ?', ['demo_clerk']),
+            self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' AND value = ?", ['demo_clerk']),
+        ];
+        $this->assertSame($before, $after, 'nothing written, no group granted');
+        $this->assertSame([], self::titles('demo_clerk') ?? []);
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_doctor'));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_billing'));
+        $this->assertFalse($report->hasFailed());
+    }
+
+    /**
+     * @return array<string, array{bool}> whether the real assignment runs (and leaves an ARO) before it throws
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function failingAssignmentProvider(): array
+    {
+        return [
+            'fails before any ACL write' => [false],
+            'fails after the real ARO was written' => [true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('failingAssignmentProvider')]
+    public function aFailedGroupAssignmentLeavesEveryTableAsItWasForThatUserAndTheOthersAreCreated(bool $assignFirst): void
+    {
+        $this->setEnv(self::trio(['SEED_DEMO' => '1']));
+        $before = self::demoTablesSnapshot();
+        $seeder = new DemoUserSeeder(
+            new ProcessEnvReader(),
+            new FailingAssignStore(new QueryUtilsDemoUserStore(), 'demo_clerk', $assignFirst),
+            new AuthHashPasswordHasher(),
+            static fn (): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
+        );
+
+        $report = $seeder->seed();
+
+        $this->assertSame(Outcome::Failed, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
+        $this->assertSame(0, self::asInt(QueryUtils::fetchSingleValue('SELECT COUNT(*) AS n FROM users WHERE username = ?', 'n', ['demo_clerk'])));
+        $this->assertSame(0, self::asInt(QueryUtils::fetchSingleValue('SELECT COUNT(*) AS n FROM users_secure WHERE username = ?', 'n', ['demo_clerk'])));
+        $this->assertSame(0, self::asInt(QueryUtils::fetchSingleValue('SELECT COUNT(*) AS n FROM `groups` WHERE `user` = ?', 'n', ['demo_clerk'])));
+        $this->assertSame(0, self::asInt(QueryUtils::fetchSingleValue("SELECT COUNT(*) AS n FROM gacl_aro WHERE section_value = 'users' AND value = ?", 'n', ['demo_clerk'])));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_doctor'));
+        $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_billing'));
+        $this->assertSame(2, self::userCount());
+        $this->assertSame(['Physicians'], self::titles('demo_doctor'));
+        // Drop the two users that were meant to succeed; what remains must equal the pre-run state exactly,
+        // uuid_registry included.
+        $this->removeRowsFor(['demo_doctor', 'demo_billing']);
+        $this->assertSame($before, self::demoTablesSnapshot(), 'users, users_secure, groups, uuid_registry and gacl_aro identical to pre-run');
+    }
+
+    /**
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private static function demoTablesSnapshot(): array
+    {
+        return [
+            'users' => self::fetchRows('SELECT * FROM users ORDER BY id'),
+            'users_secure' => self::fetchRows('SELECT * FROM users_secure ORDER BY id'),
+            'groups' => self::fetchRows('SELECT * FROM `groups` ORDER BY id'),
+            'uuid_registry' => self::fetchRows("SELECT * FROM uuid_registry WHERE table_name = 'users' ORDER BY HEX(uuid)"),
+            'gacl_aro' => self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' ORDER BY id"),
+            'gacl_groups_aro_map' => self::fetchRows('SELECT * FROM gacl_groups_aro_map ORDER BY group_id, aro_id'),
         ];
     }
 

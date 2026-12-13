@@ -228,11 +228,9 @@ final class DemoUserSeederTest extends TestCase
     public static function existingUserProvider(): array
     {
         return [
-            'marked, no group' => ['OmniSyn demo user', []],
             'marked, with a group' => ['OmniSyn demo user', ['Accounting']],
-            'unmarked, no group' => ['somebody else', []],
             'unmarked, with a group' => ['somebody else', ['Accounting']],
-            'no info, no group' => [null, []],
+            'no info, with a group' => [null, ['Accounting']],
         ];
     }
 
@@ -250,11 +248,47 @@ final class DemoUserSeederTest extends TestCase
         $report = $demo->rig->provisioner()->run();
 
         $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
+        $this->assertNull($report->outcome(Step::DemoUsers, 'user.demo_clerk.no_groups'));
         $this->assertSame($before, $demo->users->users['demo_clerk']);
         foreach ($demo->users->writes as $write) {
             $this->assertNotSame('demo_clerk', $write['username'], 'no create, assign or delete for an existing user');
         }
         $this->assertSame(['demo_doctor', 'demo_billing'], $demo->users->created());
+    }
+
+    /**
+     * @return array<string, array{?string}> info
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function groupLessUserProvider(): array
+    {
+        return [
+            'marked' => ['OmniSyn demo user'],
+            'unmarked' => ['somebody else'],
+            'no info' => [null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('groupLessUserProvider')]
+    public function anExistingUserWithNoAclGroupIsReportedSkippedAndNothingIsWrittenForIt(?string $info): void
+    {
+        $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
+        $demo->users->preload('demo_clerk', $info, [], 'EXISTING-HASH');
+        $before = $demo->users->users['demo_clerk'];
+
+        $report = $demo->rig->provisioner()->run();
+
+        $this->assertSame(Outcome::Skipped, $report->outcome(Step::DemoUsers, 'user.demo_clerk.no_groups'));
+        $this->assertNotSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'), 'not reported healthy');
+        $this->assertSame($before, $demo->users->users['demo_clerk'], 'no group granted, hash and info untouched');
+        $this->assertSame([], $demo->users->users['demo_clerk']['groups']);
+        foreach ($demo->users->writes as $write) {
+            $this->assertNotSame('demo_clerk', $write['username'], 'no create, assign or delete for the group-less user');
+        }
+        $this->assertSame(['demo_doctor', 'demo_billing'], $demo->users->created());
+        $this->assertFalse($report->hasFailed());
     }
 
     #[Test]
@@ -290,7 +324,7 @@ final class DemoUserSeederTest extends TestCase
     public function aFailedAssignmentOfAnExistingUsersNeighbourNeverDeletesTheExistingUser(): void
     {
         $demo = new DemoRig($this, ['SEED_DEMO' => '1']);
-        $demo->users->preload('demo_clerk', FakeDemoUserStore::MARKER, [], 'EXISTING-HASH');
+        $demo->users->preload('demo_clerk', FakeDemoUserStore::MARKER, ['Accounting'], 'EXISTING-HASH');
         $demo->users->failAssignFor = 'demo_doctor';
 
         $demo->rig->provisioner()->run();
