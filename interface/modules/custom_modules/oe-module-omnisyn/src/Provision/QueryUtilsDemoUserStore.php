@@ -58,7 +58,10 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
     {
         $rows = QueryUtils::fetchRecords(
             <<<'SQL'
-            SELECT id, name FROM facility
+            SELECT
+                id,
+                name
+            FROM facility
             WHERE inactive = 0
             ORDER BY id
             LIMIT 1
@@ -79,8 +82,19 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore
             $id = QueryUtils::sqlInsert(
                 <<<'SQL'
                 INSERT INTO users
-                    (uuid, username, password, authorized, info, fname, lname, facility, facility_id, see_auth,
-                     active, calendar, billing_facility, billing_facility_id)
+                (
+                    uuid,
+                    username,
+                    password,
+                    authorized,
+                    info,
+                    fname,
+                    lname,
+                    facility,
+                    facility_id,
+                    see_auth,
+                    active, calendar, billing_facility, billing_facility_id
+                )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?)
                 SQL,
                 [
