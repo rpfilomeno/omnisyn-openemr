@@ -1,0 +1,32 @@
+{#
+ # Login page with the OmniSyn demo account dropdown added after the stock content. The page's own layout is passed
+ # in as omnisynBaseLayout; only the post_content block is extended. The select has no name, so it is never submitted.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+{% extends omnisynBaseLayout %}
+
+{% block post_content %}
+    {{ parent() }}
+    <div id="omnisyn-demo-login" class="mb-3"{% if omnisynDemoLogin.prefill %} data-prefill="1" data-password="{{ omnisynDemoLogin.password|attr }}"{% endif %}>
+        <div class="alert alert-warning small" role="note">
+            {% if omnisynDemoLogin.prefill %}
+                {{ 'Demo stack: this login page publishes the demo password. Never use this on a stack that holds real data.'|xlt }}
+            {% else %}
+                {{ 'Demo stack: demo accounts only. Password: the demo password of this stack.'|xlt }}
+            {% endif %}
+        </div>
+        <label for="omnisyn-demo-login-select">{{ 'Demo accounts'|xlt }}</label>
+        <select id="omnisyn-demo-login-select" class="form-control">
+            <option value=""></option>
+            {% for entry in omnisynDemoLogin.entries %}
+                <option value="{{ entry.username|attr }}">{{ entry.label|text }}</option>
+            {% endfor %}
+        </select>
+        <script src="{{ omnisynDemoLogin.scriptUrl|attr }}"></script>
+    </div>
+{% endblock %}

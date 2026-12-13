@@ -12,7 +12,7 @@
 # Do NOT use "up --detach --wait": compose reports an error when the one-shot service finishes (exit 0). To wait for
 # the main services only, use: docker compose -p omnisyn up --detach --wait mysql openemr
 # Optional variables: OMNISYN_ROLE_MAP, OMNISYN_TOSP_CODE_TYPE, OMNISYN_RESIDENCY_FIELD, OMNISYN_RESIDENCY_MAP,
-# OMNISYN_PATIENT_TOKEN_OVERRIDES, OMNISYN_KILL_SWITCH, OMNISYN_SEED_DEMO, OMNISYN_DEMO_PASSWORD (see the module README). HTTP_PORT and
+# OMNISYN_PATIENT_TOKEN_OVERRIDES, OMNISYN_KILL_SWITCH, OMNISYN_SEED_DEMO, OMNISYN_DEMO_PASSWORD, OMNISYN_DEMO_LOGIN_PICKER (see the module README). HTTP_PORT and
 # HTTPS_PORT change the published ports (defaults 8080 and 8443).
 #
 # WARNING: with OMNISYN_SEED_DEMO=1 this stack gets login users demo_clerk, demo_doctor and demo_billing whose default
@@ -20,6 +20,8 @@
 # network. demo_clerk and demo_billing are in the stock Clinicians group, which grants write access to patient medical
 # data, encounter authorization/coding/notes, drugs and the gacl log (they are not fee-sheet-only), and the demo role
 # map maps every Administrators member to CLINIC_DOCTOR when the site's stored role map is absent or empty (a deploy that already has role map entries is left alone).
+# With OMNISYN_DEMO_LOGIN_PICKER=1 (and OMNISYN_SEED_DEMO=1) the login page lists those accounts in a dropdown, and with
+# OMNISYN_DEMO_LOGIN_PICKER=prefill it also fills in the demo password, which then anyone who opens the login page can read.
 #
 # OMNISYN_RESET_VOLUMES is a TOKEN, not a switch. Unset or empty: nothing is ever wiped. Set: when a container
 # starts and the token differs from the one recorded in the file .omnisyn-reset-token inside its volume, the volume
@@ -172,6 +174,12 @@ services:
       MYSQL_PASS: ${MYSQL_PASS:-openemr}
       OE_USER: admin
       OE_PASS: ${OE_PASS:-pass}
+      # The login page demo picker reads these in the web process (bare names, copied from your shell). Setting
+      # OMNISYN_DEMO_PASSWORD here puts it into the web server's environment; it is printed on the login page
+      # only when OMNISYN_DEMO_LOGIN_PICKER=prefill.
+      OMNISYN_SEED_DEMO:
+      OMNISYN_DEMO_LOGIN_PICKER:
+      OMNISYN_DEMO_PASSWORD:
     depends_on:
       mysql:
         condition: service_healthy
