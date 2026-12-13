@@ -34,12 +34,14 @@ final readonly class Provisioner
         private SettingsApplier $settings,
         private ResidencyLayoutProvisioner $layout,
         private DemoSeeder $demo,
+        private DemoRoleMapMerger $demoRoleMap,
+        private DemoUserSeeder $demoUsers,
         private LoggerInterface $logger,
     ) {
     }
 
     /**
-     * Steps 1, 2, 3 and 5. With no provisioning variable set nothing is touched.
+     * Steps 1, 2, 3, 5 and 6. With no provisioning variable set nothing is touched.
      */
     public function run(): ProvisionReport
     {
@@ -51,6 +53,9 @@ final readonly class Provisioner
         $seed = $this->env->get(EnvVar::SEED_DEMO);
         if ($seed !== null && trim($seed) === '1') {
             $report = $this->attempt($report, Step::Demo, 'demo', fn(): ProvisionReport => $this->demo->seed($this->repository->load()->residencyFieldId));
+            // The role map first, so the environment's own map (step 2) has already won; then the users.
+            $report = $this->attempt($report, Step::DemoUsers, 'role_map', $this->demoRoleMap->merge(...));
+            $report = $this->attempt($report, Step::DemoUsers, 'users', $this->demoUsers->seed(...));
         }
         return $this->finish($report);
     }

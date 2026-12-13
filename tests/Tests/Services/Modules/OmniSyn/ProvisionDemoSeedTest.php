@@ -401,7 +401,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
         $baselines = self::fetchRows('SELECT * FROM patient_data WHERE pid = 9400032');
         $this->assertCount(1, $baselines);
         $baseline = $baselines[0];
-        $allowed = ['fname', 'lname', 'pubpid', 'DOB', 'sex', self::FIELD, 'id', 'pid', 'uuid', 'date', 'regdate', 'created_by', 'updated_by'];
+        $allowed = ['fname', 'lname', 'pubpid', 'DOB', 'sex', self::FIELD, 'id', 'pid', 'uuid', 'date', 'regdate', 'created_by', 'updated_by', 'last_updated'];
 
         foreach (self::demoPatients() as $pubpid => $row) {
             $this->assertSame('Synthetic', $row['fname'], $pubpid);

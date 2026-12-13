@@ -383,6 +383,324 @@ final class ModuleStaticChecksTest extends TestCase
         $this->assertStringNotContainsString('request_body', $m[1]);
     }
 
+    /**
+     * Demo users plan, criterion 21: the new classes exist, the new env var name is declared in EnvVar only.
+     */
+    #[Test]
+    public function theDemoUserClassesExistAndTheNewEnvVarIsDeclaredInEnvVarOnly(): void
+    {
+        foreach (['DemoUser', 'DemoUsers', 'DemoUserSeeder', 'DemoRoleMapMerger', 'DemoUserStore', 'QueryUtilsDemoUserStore', 'PasswordHasher', 'AuthHashPasswordHasher', 'DemoFacility'] as $class) {
+            $this->assertFileExists(self::moduleDir() . '/src/Provision/' . $class . '.php', $class);
+        }
+        $envVar = (string) file_get_contents(self::moduleDir() . '/src/Provision/EnvVar.php');
+        $this->assertMatchesRegularExpression("/case\\s+DEMO_PASSWORD\\s*=\\s*'OMNISYN_DEMO_PASSWORD'\\s*;/", $envVar);
+        $step = (string) file_get_contents(self::moduleDir() . '/src/Provision/Step.php');
+        $this->assertMatchesRegularExpression("/case\\s+DemoUsers\\s*=\\s*'demo_users'\\s*;/", $step);
+        foreach ($this->phpFiles() as $file) {
+            if ($file !== self::moduleDir() . '/src/Provision/EnvVar.php') {
+                $this->assertStringNotContainsString('OMNISYN_DEMO_PASSWORD', (string) file_get_contents($file), $file);
+            }
+        }
+    }
+
+    /**
+     * Demo users plan, criterion 21: password hashing, ACL assignment and the user inserts live in the two new
+     * Provision implementations only.
+     */
+    #[Test]
+    public function onlyTheDemoUserImplementationsHashPasswordsAssignAclOrInsertUsers(): void
+    {
+        $allowed = [
+            'AuthHash' => ['src/Provision/AuthHashPasswordHasher.php'],
+            'setUserAro' => ['src/Provision/QueryUtilsDemoUserStore.php'],
+        ];
+        $insert = ['src/Provision/QueryUtilsDemoUserStore.php'];
+        $found = ['AuthHash' => [], 'setUserAro' => [], 'insert' => []];
+        foreach ($this->phpFiles() as $file) {
+            $relative = substr($file, strlen(self::moduleDir()) + 1);
+            foreach (self::tokens($file) as [$id, $text]) {
+                if ($id === T_STRING && $text === 'AuthHash') {
+                    $found['AuthHash'][$relative] = true;
+                }
+                if ($id === T_STRING && $text === 'setUserAro') {
+                    $found['setUserAro'][$relative] = true;
+                }
+                if ($id === T_STRING && $text === 'password_hash') {
+                    $this->fail($relative . ' calls password_hash directly; use the core AuthHash');
+                }
+            }
+            if (preg_match('/INSERT\s+INTO\s+`?(users|users_secure)`?[\s(]/i', (string) file_get_contents($file)) === 1) {
+                $found['insert'][$relative] = true;
+            }
+        }
+        foreach (array_keys($found['AuthHash']) as $relative) {
+            $this->assertContains($relative, $allowed['AuthHash'], 'AuthHash is only for the hasher');
+        }
+        foreach (array_keys($found['setUserAro']) as $relative) {
+            $this->assertContains($relative, $allowed['setUserAro'], 'setUserAro is only for the store');
+        }
+        foreach (array_keys($found['insert']) as $relative) {
+            $this->assertContains($relative, $insert, 'users/users_secure inserts are only for the store');
+        }
+        $this->assertSame(['src/Provision/AuthHashPasswordHasher.php'], array_keys($found['AuthHash']), 'the hasher wraps core AuthHash');
+        $this->assertSame(['src/Provision/QueryUtilsDemoUserStore.php'], array_keys($found['setUserAro']));
+        $this->assertSame(['src/Provision/QueryUtilsDemoUserStore.php'], array_keys($found['insert']));
+    }
+
+    #[Test]
+    public function bothComposeFilesPassTheDemoPasswordByBareNameOnly(): void
+    {
+        foreach (['docker/compose.provision.example.yml', 'docker/docker-compose.yml'] as $relative) {
+            $path = self::moduleDir() . '/' . $relative;
+            $this->assertFileExists($path);
+            $parsed = \Symfony\Component\Yaml\Yaml::parseFile($path);
+            $this->assertIsArray($parsed);
+            $services = $parsed['services'] ?? null;
+            $this->assertIsArray($services);
+            $sidecar = $services['omnisyn-provision'] ?? null;
+            $this->assertIsArray($sidecar, $relative);
+            $environment = $sidecar['environment'] ?? null;
+            $this->assertIsArray($environment, $relative);
+            $bare = false;
+            foreach ($environment as $key => $value) {
+                if ($value === 'OMNISYN_DEMO_PASSWORD' && is_int($key)) {
+                    $bare = true;
+                }
+                if ($key === 'OMNISYN_DEMO_PASSWORD') {
+                    $this->assertNull($value, $relative . ': a value is written into the file');
+                    $bare = true;
+                }
+            }
+            $this->assertTrue($bare, $relative . ' lists OMNISYN_DEMO_PASSWORD');
+            foreach (explode("\n", (string) file_get_contents($path)) as $line) {
+                if (preg_match('/^\s*-\s*OMNISYN_DEMO_PASSWORD/', $line) === 1) {
+                    $this->assertDoesNotMatchRegularExpression('/=/', $line, $relative . ' passes a value');
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function theSingleFileComposeHeaderRepeatsTheDemoWarning(): void
+    {
+        $header = '';
+        foreach (explode("\n", (string) file_get_contents(self::moduleDir() . '/docker/docker-compose.yml')) as $line) {
+            if (str_starts_with($line, '#')) {
+                $header .= ' ' . $line;
+            } elseif (trim($line) !== '') {
+                break;
+            }
+        }
+        $this->assertMatchesRegularExpression('/\bOMNISYN_SEED_DEMO\b/', $header);
+        $this->assertMatchesRegularExpression('/\bdemo\b[^.]*\bpassword\b|\bpassword\b[^.]*\bdemo\b/i', $header);
+        $this->assertMatchesRegularExpression('/WARNING|warning|never/', $header);
+        $this->assertMatchesRegularExpression('/real data|real patient|untrusted/i', $header);
+        foreach (['Clinicians', 'medical', 'Administrators', 'CLINIC_DOCTOR'] as $keyword) {
+            $this->assertStringContainsStringIgnoringCase($keyword, $header, 'the compose header names: ' . $keyword);
+        }
+    }
+
+    /**
+     * Demo users plan, criterion 22: a WARNING section with the required statements, in order.
+     */
+    #[Test]
+    public function theReadmeWarnsAboutTheDemoUsersInTheRequiredOrder(): void
+    {
+        $readme = (string) file_get_contents(self::moduleDir() . '/README.md');
+        $this->assertStringContainsString('OMNISYN_DEMO_PASSWORD', $readme);
+        $lines = explode("\n", $readme);
+        $start = null;
+        foreach ($lines as $i => $line) {
+            if (preg_match('/^(#+)\s.*WARNING/', $line) === 1) {
+                $start = $i;
+                break;
+            }
+        }
+        $this->assertNotNull($start, 'a section headed with the word WARNING');
+        $this->assertSame(1, preg_match('/^(#+)/', $lines[$start], $level));
+        $section = '';
+        for ($i = $start + 1; $i < count($lines); $i++) {
+            if (preg_match('/^(#+)\s/', $lines[$i], $m) === 1 && strlen($m[1]) <= strlen($level[1])) {
+                break;
+            }
+            $section .= $lines[$i] . "\n";
+        }
+        $ordered = [
+            'seed opt-in' => '/OMNISYN_SEED_DEMO/',
+            'publicly known' => '/publicly known|public(ly)? known|well[- ]known|known credential/i',
+            'real data' => '/real (patient )?data/i',
+            'untrusted network' => '/untrusted network/i',
+            'override' => '/OMNISYN_DEMO_PASSWORD/',
+            'never changed on re-run' => '/never (changed|modified|overwritten|updated|touched)|not (changed|modified|touched)|left (as they are|unchanged)/i',
+            'expiry' => '/password_expiration_days/',
+            'clinicians' => '/Clinicians/',
+        ];
+        $offset = 0;
+        foreach ($ordered as $what => $pattern) {
+            $this->assertSame(1, preg_match($pattern, $section, $match, PREG_OFFSET_CAPTURE, $offset), 'WARNING section, in order: ' . $what);
+            $offset = (int) $match[0][1] + 1;
+        }
+        foreach (['demo_clerk', 'demo_doctor', 'demo_billing', 'Front Office', 'Physicians', 'Accounting'] as $name) {
+            $this->assertStringContainsString($name, $section, 'the section lists ' . $name);
+        }
+        foreach (['Clinicians', 'medical', 'Administrators', 'CLINIC_DOCTOR'] as $keyword) {
+            $this->assertStringContainsStringIgnoringCase($keyword, $section, 'the WARNING section names the clinical write access and the role spill-over: ' . $keyword);
+        }
+    }
+
+    /**
+     * @return array{0: array<string, mixed>, 1: string} the parsed services of the single-file compose, and its text
+     */
+    private static function singleFileCompose(): array
+    {
+        $path = self::moduleDir() . '/docker/docker-compose.yml';
+        $text = (string) file_get_contents($path);
+        $parsed = \Symfony\Component\Yaml\Yaml::parse($text);
+        self::assertIsArray($parsed);
+        $services = $parsed['services'] ?? null;
+        self::assertIsArray($services);
+        $typed = [];
+        foreach ($services as $name => $service) {
+            $typed[(string) $name] = $service;
+        }
+        return [$typed, $text];
+    }
+
+    /**
+     * @return list<string> the non-comment lines of a file
+     */
+    private static function codeLines(string $text): array
+    {
+        return array_values(array_filter(
+            explode("\n", $text),
+            static fn (string $line): bool => preg_match('/^\s*#/', $line) !== 1
+        ));
+    }
+
+    #[Test]
+    public function theResetVolumesTokenIsPassedByBareNameToTheMysqlAndOpenemrServices(): void
+    {
+        [$services] = self::singleFileCompose();
+        foreach (['mysql', 'openemr'] as $name) {
+            $service = $services[$name] ?? null;
+            $this->assertIsArray($service, $name);
+            $environment = $service['environment'] ?? null;
+            $this->assertIsArray($environment, $name . ' environment');
+            $bare = false;
+            foreach ($environment as $key => $value) {
+                if ($key === 'OMNISYN_RESET_VOLUMES') {
+                    $this->assertNull($value, $name . ': a value is written into the file');
+                    $bare = true;
+                }
+                if (is_int($key) && $value === 'OMNISYN_RESET_VOLUMES') {
+                    $bare = true;
+                }
+                if (is_int($key) && is_string($value)) {
+                    $this->assertDoesNotMatchRegularExpression('/^OMNISYN_RESET_VOLUMES\s*=/', $value, $name . ': passes a value');
+                }
+            }
+            $this->assertTrue($bare, $name . ' lists the bare name OMNISYN_RESET_VOLUMES');
+        }
+    }
+
+    #[Test]
+    public function theResetVolumesTokenIsNotInTheOverrideFileAndHasNoNonEmptyDefault(): void
+    {
+        $override = (string) file_get_contents(self::moduleDir() . '/docker/compose.provision.example.yml');
+        foreach (self::codeLines($override) as $line) {
+            $this->assertStringNotContainsString('OMNISYN_RESET_VOLUMES', $line, 'the override file must not carry the reset token');
+        }
+        [, $text] = self::singleFileCompose();
+        $this->assertSame(0, preg_match('/\$\{OMNISYN_RESET_VOLUMES:?[-+?=][ \t]*[^}\s]/', $text), 'a non-empty default for the token');
+        $this->assertSame(0, preg_match('/OMNISYN_RESET_VOLUMES[ \t]*=[ \t]*[^\s\'"]/', implode("\n", self::codeLines($text))), 'a value assigned to the token');
+        $this->assertSame(0, preg_match('/OMNISYN_RESET_VOLUMES:[ \t]*["\']?[^\s"\'#]/', implode("\n", self::codeLines($text))), 'a value assigned to the token in map form');
+    }
+
+    #[Test]
+    public function theWipeLogicOnlyRunsForANonEmptyTokenAndComparesAgainstTheMarkerFile(): void
+    {
+        [$services, $text] = self::singleFileCompose();
+        $code = implode("\n", self::codeLines($text));
+        $this->assertStringContainsString('.omnisyn-reset-token', $code, 'the token is compared against this marker file');
+        $this->assertSame(
+            1,
+            preg_match('/(\[+|\btest)\s+(-n|-z|!\s+-z)\s+"?\$\$?\{?OMNISYN_RESET_VOLUMES\b/', $code),
+            'the wrapper tests that the token is non-empty before it does anything'
+        );
+        foreach (['mysql', 'openemr'] as $name) {
+            $service = $services[$name] ?? null;
+            $this->assertIsArray($service, $name);
+            $wrapper = json_encode([$service['entrypoint'] ?? null, $service['command'] ?? null], JSON_THROW_ON_ERROR);
+            $this->assertStringContainsString('OMNISYN_RESET_VOLUMES', $wrapper, $name . ' wraps its start with the reset logic');
+            $this->assertStringContainsString('.omnisyn-reset-token', $wrapper, $name);
+        }
+    }
+
+    #[Test]
+    public function theAlwaysValueWipesOnlyANewlyCreatedContainerUsingAContainerLocalMarker(): void
+    {
+        [$services, $text] = self::singleFileCompose();
+        $code = implode("\n", self::codeLines($text));
+        $this->assertSame(
+            1,
+            preg_match('/"\$\$OMNISYN_RESET_VOLUMES"\s*=\s*always\b/', $code),
+            'the token value "always" is recognised'
+        );
+        $this->assertSame(0, preg_match('~/(var|vol)[^\s"\']*\.omnisyn-container-seen~', $code), 'the container marker is not in a volume path');
+        foreach (['mysql', 'openemr'] as $name) {
+            $service = $services[$name] ?? null;
+            $this->assertIsArray($service, $name);
+            $parts = array_merge((array) ($service['entrypoint'] ?? []), (array) ($service['command'] ?? []));
+            $wrapper = implode("\n", array_filter($parts, 'is_string'));
+            $this->assertStringContainsString('always', $wrapper, $name);
+            $this->assertStringContainsString('new container', $wrapper, $name . ' logs the reason');
+            $this->assertStringContainsString('if [ -e /.omnisyn-container-seen ]; then return 0; fi', $wrapper, $name . ' skips the wipe when the marker exists');
+            $this->assertStringContainsString(': > /.omnisyn-container-seen', $wrapper, $name . ' writes the marker at the container root');
+            $this->assertStringContainsString('[ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0', $wrapper, $name . ' never wipes for an unset or empty token');
+        }
+        $this->assertGreaterThanOrEqual(2, substr_count($code, 'reason="new container"'));
+    }
+
+    #[Test]
+    public function noServiceMountsOrUsesTheDockerSocket(): void
+    {
+        [$services, $text] = self::singleFileCompose();
+        foreach ($services as $name => $service) {
+            $encoded = json_encode($service, JSON_THROW_ON_ERROR);
+            $this->assertStringNotContainsString('docker.sock', $encoded, $name);
+            $this->assertStringNotContainsString('DOCKER_HOST', $encoded, $name);
+            $this->assertStringNotContainsString('/var/run/docker', $encoded, $name);
+        }
+        $this->assertStringNotContainsString('docker.sock', implode("\n", self::codeLines($text)));
+    }
+
+    #[Test]
+    public function theReadmeDocumentsResettingTheVolumesOnDeploy(): void
+    {
+        $lines = explode("\n", (string) file_get_contents(self::moduleDir() . '/README.md'));
+        $start = null;
+        foreach ($lines as $i => $line) {
+            if (preg_match('/^#+\s+Resetting the volumes on deploy\b/i', $line) === 1) {
+                $start = $i;
+                break;
+            }
+        }
+        $this->assertNotNull($start, 'a section headed "Resetting the volumes on deploy"');
+        $this->assertSame(1, preg_match('/^(#+)/', $lines[$start], $level));
+        $section = '';
+        for ($i = $start + 1; $i < count($lines); $i++) {
+            if (preg_match('/^(#+)\s/', $lines[$i], $m) === 1 && strlen($m[1]) <= strlen($level[1])) {
+                break;
+            }
+            $section .= $lines[$i] . "\n";
+        }
+        $this->assertStringContainsString('OMNISYN_RESET_VOLUMES', $section);
+        $this->assertMatchesRegularExpression('/token/i', $section);
+        $this->assertMatchesRegularExpression('/data loss|loses? (all )?(of )?(the )?data|destroy|deletes? (all )?(the )?data|permanently/i', $section, 'the section warns about data loss');
+        $this->assertMatchesRegularExpression('/compose\.provision|override file/i', $section, 'the section names the override file');
+        $this->assertMatchesRegularExpression('/(does not|doesn\'t|will not|never|not)\b[^.]*\breset|no reset/i', $section, 'the override file does not reset');
+    }
+
     #[Test]
     public function readmeNamesTheEnvVarsAndTheScenarioTable(): void
     {
