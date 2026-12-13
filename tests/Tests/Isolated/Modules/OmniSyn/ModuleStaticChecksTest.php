@@ -637,6 +637,31 @@ final class ModuleStaticChecksTest extends TestCase
     }
 
     #[Test]
+    public function theAlwaysValueWipesOnlyANewlyCreatedContainerUsingAContainerLocalMarker(): void
+    {
+        [$services, $text] = self::singleFileCompose();
+        $code = implode("\n", self::codeLines($text));
+        $this->assertSame(
+            1,
+            preg_match('/"\$\$OMNISYN_RESET_VOLUMES"\s*=\s*always\b/', $code),
+            'the token value "always" is recognised'
+        );
+        $this->assertSame(0, preg_match('~/(var|vol)[^\s"\']*\.omnisyn-container-seen~', $code), 'the container marker is not in a volume path');
+        foreach (['mysql', 'openemr'] as $name) {
+            $service = $services[$name] ?? null;
+            $this->assertIsArray($service, $name);
+            $parts = array_merge((array) ($service['entrypoint'] ?? []), (array) ($service['command'] ?? []));
+            $wrapper = implode("\n", array_filter($parts, 'is_string'));
+            $this->assertStringContainsString('always', $wrapper, $name);
+            $this->assertStringContainsString('new container', $wrapper, $name . ' logs the reason');
+            $this->assertStringContainsString('if [ -e /.omnisyn-container-seen ]; then return 0; fi', $wrapper, $name . ' skips the wipe when the marker exists');
+            $this->assertStringContainsString(': > /.omnisyn-container-seen', $wrapper, $name . ' writes the marker at the container root');
+            $this->assertStringContainsString('[ -n "$$OMNISYN_RESET_VOLUMES" ] || return 0', $wrapper, $name . ' never wipes for an unset or empty token');
+        }
+        $this->assertGreaterThanOrEqual(2, substr_count($code, 'reason="new container"'));
+    }
+
+    #[Test]
     public function noServiceMountsOrUsesTheDockerSocket(): void
     {
         [$services, $text] = self::singleFileCompose();
