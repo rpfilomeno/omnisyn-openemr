@@ -128,9 +128,11 @@ final class DemoResetUsersDbTest extends DemoResetDbTestCase
             $this->assertSame(self::asInt($facility[0]['id']), self::asInt($row['facility_id']), $name);
             $this->assertIsString($row['uuid']);
             $this->assertSame(16, strlen($row['uuid']), $name . ' uuid is 16 bytes');
-            $expectedGroups = $user->groupTitles;
-            sort($expectedGroups);
-            $this->assertSame($expectedGroups, self::groupTitles($name), $name . ' has exactly the catalogue groups');
+            $expectedGroups = self::withAccessGrants($name, $user->groupTitles);
+            $this->assertSame($expectedGroups, self::groupTitles($name), $name . ' has the catalogue groups plus its access grants only');
+            if (!isset(DemoUsers::ACCESS_GRANTS[$name])) {
+                $this->assertNotContains(DemoUsers::ACCESS_GROUP, self::groupTitles($name), $name . ' gains nothing extra');
+            }
             $hash = self::asString($secure['password']);
             $this->assertTrue(self::passwordMatches($effective, $hash), $name . ' accepts the effective password');
             $this->assertFalse(self::passwordMatches('wrong', $hash), $name . ' refuses a wrong password');

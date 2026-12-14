@@ -57,5 +57,9 @@ CREATE TABLE `omnisyn_patient_sync` (
 #EndIf
 
 #IfNotRow background_services name OmniSynOutbox
-INSERT INTO `background_services` (`name`, `title`, `active`, `running`, `next_run`, `execute_interval`, `function`, `require_once`, `sort_order`) VALUES ('OmniSynOutbox', 'OmniSyn skipped check events', '0', '0', current_timestamp(), '5', 'OpenEMR\\Modules\\OmniSyn\\OutboxTask::run', '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php', '100');
+INSERT INTO `background_services` (`name`, `title`, `active`, `running`, `next_run`, `execute_interval`, `function`, `require_once`, `sort_order`) VALUES ('OmniSynOutbox', 'OmniSyn skipped check events', '0', '0', current_timestamp(), '5', 'OpenEMR\\Modules\\OmniSyn\\run_outbox_task', '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php', '100');
 #EndIf
+
+-- Installs that hold the row written with the old handler name get the new one. Only the handler columns change,
+-- so the active flag, interval and schedule stay; a second run matches no row.
+UPDATE `background_services` SET `function` = 'OpenEMR\\Modules\\OmniSyn\\run_outbox_task', `require_once` = '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php' WHERE `name` = 'OmniSynOutbox' AND `function` <> 'OpenEMR\\Modules\\OmniSyn\\run_outbox_task';

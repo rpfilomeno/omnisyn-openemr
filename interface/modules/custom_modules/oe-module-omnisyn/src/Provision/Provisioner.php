@@ -37,6 +37,7 @@ final readonly class Provisioner
         private DemoRoleMapMerger $demoRoleMap,
         private DemoUserSeeder $demoUsers,
         private LoggerInterface $logger,
+        private ?DemoAccessGrant $access = null,
     ) {
     }
 
@@ -55,7 +56,13 @@ final readonly class Provisioner
             $report = $this->attempt($report, Step::Demo, 'demo', fn(): ProvisionReport => $this->demo->seed($this->repository->load()->residencyFieldId));
             // The role map first, so the environment's own map (step 2) has already won; then the users.
             $report = $this->attempt($report, Step::DemoUsers, 'role_map', $this->demoRoleMap->merge(...));
+            if ($this->access !== null) {
+                $report = $this->attempt($report, Step::DemoUsers, 'access_group', $this->access->ensureGroup(...));
+            }
             $report = $this->attempt($report, Step::DemoUsers, 'users', $this->demoUsers->seed(...));
+            if ($this->access !== null) {
+                $report = $this->attempt($report, Step::DemoUsers, 'access_members', $this->access->repairMembers(...));
+            }
         }
         return $this->finish($report);
     }

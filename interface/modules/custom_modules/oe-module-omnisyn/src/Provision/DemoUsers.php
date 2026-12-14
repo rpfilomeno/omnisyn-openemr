@@ -24,6 +24,18 @@ final readonly class DemoUsers
     /** Mapped only on a fresh deploy (no stored role map entries); see DemoRoleMapMerger. */
     public const ADMIN_GROUP = 'Administrators';
 
+    /**
+     * Dedicated ARO group whose only ACL grants acct/bill, the check the fee-sheet option and search endpoints make.
+     * Narrower than the stock Accounting group, which also carries EOB entry and financial reporting. Never mapped
+     * to an OmniSyn role.
+     */
+    public const ACCESS_GROUP = 'OmniSyn Fee Sheet';
+
+    /** @var array<string, list<string>> catalogue username => groups it holds in addition to its catalogue groups */
+    public const ACCESS_GRANTS = [
+        'demo_clerk' => [self::ACCESS_GROUP],
+    ];
+
     /** @var array<string, string> stock ACL group title => OmniSyn role */
     public const ROLE_MAP = [
         'Front Office' => 'CLINIC_CLERK',

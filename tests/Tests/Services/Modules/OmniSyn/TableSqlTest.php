@@ -186,7 +186,7 @@ final class TableSqlTest extends OmniSynDbTestCase
         $row = $this->serviceRow();
 
         $this->assertSame('OmniSynOutbox', $row['name']);
-        $this->assertSame('OpenEMR\Modules\OmniSyn\OutboxTask::run', $row['function']);
+        $this->assertSame('OpenEMR\Modules\OmniSyn\run_outbox_task', $row['function']);
         $this->assertSame(
             '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php',
             $row['require_once']
