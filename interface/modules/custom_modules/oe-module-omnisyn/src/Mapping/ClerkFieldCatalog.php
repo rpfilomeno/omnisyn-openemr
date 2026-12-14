@@ -36,6 +36,9 @@ final class ClerkFieldCatalog
     private const DIGIT_RUN_PATTERN = '/\d{7,}/';
     // Identity guard 2: only all-digit segments with 7 or more digits in total (phone, NRIC digits).
     private const SEPARATORS_PATTERN = '/[-._: ]/';
+    // Rule i: most digits a reference may hold in all. Rule j: digits of an NRIC.
+    private const MAX_TOTAL_DIGITS = 8;
+    private const NRIC_DIGITS = 7;
     // Rule f: consecutive digit-only segments must total fewer than this many digits.
     private const MAX_ADJACENT_DIGITS = 8;
     // Rule h: longest letters-only segment (the fixtures need CHRONIC and DISPUTED).
@@ -211,6 +214,10 @@ final class ClerkFieldCatalog
         ) {
             return false;
         }
+        // Rules i, j and k: digits scattered between letters still make a phone number or an NRIC.
+        if (self::scatteredIdentity($value)) {
+            return false;
+        }
         // Rule g: at least one digit, so a bare name is refused.
         if (preg_match('/\d/', $value) !== 1) {
             return false;
@@ -235,6 +242,27 @@ final class ClerkFieldCatalog
         }
         // Rule b: only digit segments are a phone-like number when they total 7 or more digits.
         return !($allDigits === strlen(str_replace('-', '', $value)) && $allDigits >= self::PHONE_MIN_DIGITS);
+    }
+
+    /**
+     * Rule i: 8 or more digits in all. Rule j: S, T, F, G or M, then 7 digits and a final letter once everything that is
+     * not a letter or digit is removed (letters may sit between the digits). Rule k: 7 or more digits with no run of
+     * more than 2 consecutive digits.
+     */
+    private static function scatteredIdentity(string $value): bool
+    {
+        $digits = preg_match_all('/\d/', $value);
+        if ($digits === false) {
+            return true;
+        }
+        if ($digits >= self::MAX_TOTAL_DIGITS) {
+            return true;
+        }
+        $alnum = (string) preg_replace('/[^A-Za-z0-9]/', '', $value);
+        if ($digits === self::NRIC_DIGITS && preg_match('/^[STFGM].*[A-Za-z]$/Di', $alnum) === 1) {
+            return true;
+        }
+        return $digits >= self::PHONE_MIN_DIGITS && preg_match('/\d{3}/', $value) !== 1;
     }
 
     /**

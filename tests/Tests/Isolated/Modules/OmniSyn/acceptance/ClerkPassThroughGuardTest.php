@@ -50,6 +50,9 @@ final class ClerkPassThroughGuardTest extends TestCase
         // rules (e) to (h)
         '9123-4567-X', 'X-9123-4567', 'S12-34567-A', 'S123-4567A', 'S1234-567A', '91-23-45-67-A', 'TAN-9123-4567',
         'LIMMEILING', 'TAN-AH-KOW', 'JOHN-TAN', 'TANWEIMING-LEE', 'MEILING',
+        // rules (i) to (k): digit totals and scattered digits
+        '9123-X-4567', '9123-A-4567', '9123-AB-4567', '91-X-23-X-45-X-67', '9123-4567X', 'X9123-4567', 'S12-X-34567-A',
+        'S1234-X-567A', '9-1-2-3-4-5-6-X', 'TAN-9-1-2-3-4-5-6', 'WICA-2024-0099', 'OMN-EP-ADM-2026-0001',
         // earlier rules
         'A12345678', 'ACC1234567-1',
     ];
@@ -165,6 +168,58 @@ final class ClerkPassThroughGuardTest extends TestCase
     public function shortOpaqueReferencesAreAccepted(string $target, string $value): void
     {
         $this->everyReferenceValueOfTheFixtureIsAccepted($target, $value);
+    }
+
+    /**
+     * Property of every value the module lets through: at most 7 digits in total, and with 7 digits a run of at least 3 in a
+     * row (so digits cannot be scattered to smuggle a phone or NRIC number). Candidates are the rejected and accepted
+     * samples and every fixture reference; the property is checked on whichever the module accepts.
+     *
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function candidateProvider(): iterable
+    {
+        $all = [...self::REJECTED, ...self::ACCEPTED];
+        foreach (self::fixtureReferenceProvider() as [, $value]) {
+            $all[] = $value;
+        }
+        foreach (array_values(array_unique($all)) as $value) {
+            yield $value => [$value];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('candidateProvider')]
+    public function everyAcceptedReferenceHasFewDigitsAndNoScatteredDigits(string $value): void
+    {
+        foreach (['accident_ref', 'admission_token'] as $key) {
+            $accepted = (ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'][$key] ?? null) === $value;
+            $line = ClerkChain::run(['omnisyn_lines' => [['type' => 'SERVICE', 'amount' => '1', 'code' => $value]]])['body']['line_items'] ?? [];
+            $acceptedAsCode = in_array($value, self::leaves($line), true);
+            foreach ([$accepted, $acceptedAsCode] as $isAccepted) {
+                $this->assertSame(in_array($value, self::ACCEPTED, true) || $this->isFixtureValue($value), $isAccepted, $value . ' acceptance matches the samples');
+                if (!$isAccepted) {
+                    continue;
+                }
+                $digits = preg_match_all('/\d/', $value);
+                preg_match_all('/\d+/', $value, $runs);
+                $longest = max(array_map('strlen', $runs[0] ?: ['']));
+                $this->assertLessThanOrEqual(7, $digits, $value);
+                $this->assertTrue($digits < 7 || $longest >= 3, $value . ' has ' . $digits . ' digits with a longest run of ' . $longest);
+            }
+        }
+    }
+
+    private function isFixtureValue(string $value): bool
+    {
+        foreach (self::fixtureReferenceProvider() as [, $fixture]) {
+            if ($fixture === $value) {
+                return true;
+            }
+        }
+        return false;
     }
 
     #[Test]
