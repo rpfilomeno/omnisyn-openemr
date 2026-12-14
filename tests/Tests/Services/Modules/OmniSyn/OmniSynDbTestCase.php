@@ -19,6 +19,8 @@ namespace OpenEMR\Tests\Services\Modules\OmniSyn;
 require_once dirname(__DIR__, 3) . '/Isolated/Modules/OmniSyn/Support/autoload.php';
 
 use OpenEMR\Common\Database\QueryUtils;
+use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
+use OpenEMR\Modules\OmniSyn\Provision\DemoUsers;
 use OpenEMR\Services\Utils\SQLUpgradeService;
 use PHPUnit\Framework\TestCase;
 
@@ -162,5 +164,39 @@ abstract class OmniSynDbTestCase extends TestCase
                 array_values($row)
             );
         }
+    }
+
+    /**
+     * Whether two row lists hold the same rows, in any order and counting duplicates.
+     *
+     * @param list<array<string, mixed>> $a
+     * @param list<array<string, mixed>> $b
+     */
+    protected static function sameRows(array $a, array $b): bool
+    {
+        $encode = static function (array $rows): array {
+            $encoded = [];
+            foreach ($rows as $row) {
+                $encoded[] = json_encode($row, JSON_THROW_ON_ERROR);
+            }
+            sort($encoded);
+            return $encoded;
+        };
+        return $encode($a) === $encode($b);
+    }
+
+    /**
+     * The group titles a demo user is expected to hold: the given (catalogue) titles plus the access groups
+     * DemoUsers::ACCESS_GRANTS gives that username, once the access group exists. Sorted.
+     *
+     * @param list<string> $titles
+     * @return list<string>
+     */
+    protected static function withAccessGrants(string $username, array $titles): array
+    {
+        $grants = (new AclDemoAccessGroupStore())->groupExists() ? (DemoUsers::ACCESS_GRANTS[$username] ?? []) : [];
+        $expected = array_values(array_unique([...$titles, ...$grants]));
+        sort($expected);
+        return $expected;
     }
 }

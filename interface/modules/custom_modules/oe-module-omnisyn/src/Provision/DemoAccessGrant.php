@@ -70,7 +70,7 @@ final readonly class DemoAccessGrant
                 continue;
             }
             try {
-                $report = $report->with(Step::DemoUsers, $name, $this->repair($user, $grants));
+                $report = $this->repair($report, $user, $name, $grants);
             } catch (CryptoGenException | DbalException | \RuntimeException | \Random\RandomException $e) {
                 $report = $report->withFailure(Step::DemoUsers, $name, $e::class);
             }
@@ -79,19 +79,26 @@ final readonly class DemoAccessGrant
     }
 
     /**
+     * A marked demo user with no ACL group at all is left alone, as the seeder leaves it: reported `.no_groups`,
+     * nothing written, so a deliberately group-less user never gains authorization from this step.
+     *
      * @param list<string> $grants
      */
-    private function repair(DemoUser $user, array $grants): Outcome
+    private function repair(ProvisionReport $report, DemoUser $user, string $name, array $grants): ProvisionReport
     {
         if ($this->users->stateOf($user->username) !== DemoUserState::Demo) {
-            return Outcome::Skipped;
+            return $report->with(Step::DemoUsers, $name, Outcome::Skipped);
         }
-        $missing = array_values(array_diff($grants, $this->members->groupTitlesOf($user->username)));
+        $current = $this->members->groupTitlesOf($user->username);
+        if ($current === []) {
+            return $report->with(Step::DemoUsers, $name . '.no_groups', Outcome::Skipped);
+        }
+        $missing = array_values(array_diff($grants, $current));
         if ($missing === []) {
-            return Outcome::AlreadyPresent;
+            return $report->with(Step::DemoUsers, $name, Outcome::AlreadyPresent);
         }
         $this->members->addGroups($user, $missing);
-        return Outcome::Applied;
+        return $report->with(Step::DemoUsers, $name, Outcome::Applied);
     }
 
     private function enabled(): bool

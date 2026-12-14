@@ -27,6 +27,7 @@ use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookup;
 use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\DemoUsers;
 use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\EnvVar;
 use OpenEMR\Modules\OmniSyn\Provision\Outcome;
@@ -393,7 +394,10 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
         $this->seed();
 
         foreach (self::GROUPS as $username => $titles) {
-            $this->assertSame($titles, self::titles($username), $username);
+            $this->assertSame(self::withAccessGrants($username, $titles), self::titles($username), $username);
+            if (!isset(DemoUsers::ACCESS_GRANTS[$username])) {
+                $this->assertSame($titles, self::titles($username), $username . ' gains nothing beyond the catalogue');
+            }
         }
         $this->assertSame(['Administrators'], self::titles('admin'), 'admin untouched');
     }
@@ -790,6 +794,11 @@ final class DemoUsersDbTest extends ProvisionDbTestCase
             self::titles('demo_clerk'),
             self::fetchRows("SELECT * FROM gacl_aro WHERE section_value = 'users' AND value = ?", ['demo_clerk']),
         ];
+        if ($info === self::MARKER && $groups !== null) {
+            // A marked demo user that already has groups gets the additive access group, and nothing else changes.
+            $this->assertSame(self::withAccessGrants('demo_clerk', $groups), $after[3], 'previous groups plus only the access group');
+            unset($before[3], $after[3]);
+        }
         $this->assertSame($before, $after, 'users, users_secure, groups and ACL membership are byte-identical');
         $this->assertSame(Outcome::AlreadyPresent, $report->outcome(Step::DemoUsers, 'user.demo_clerk'));
         $this->assertSame(Outcome::Applied, $report->outcome(Step::DemoUsers, 'user.demo_doctor'));

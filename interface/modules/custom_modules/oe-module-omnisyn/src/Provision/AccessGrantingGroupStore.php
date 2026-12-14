@@ -50,7 +50,8 @@ final readonly class AccessGrantingGroupStore implements DemoUserStore
     public function assignGroups(DemoUser $user, array $titles): void
     {
         $grants = DemoUsers::ACCESS_GRANTS[$user->username] ?? [];
-        if ($grants === [] || !$this->accessGroup->groupExists()) {
+        // An empty set means "no group at all" and stays that way; a grant must never make such a user group-ful.
+        if ($titles === [] || $grants === [] || !$this->accessGroup->groupExists()) {
             $this->inner->assignGroups($user, $titles);
             return;
         }

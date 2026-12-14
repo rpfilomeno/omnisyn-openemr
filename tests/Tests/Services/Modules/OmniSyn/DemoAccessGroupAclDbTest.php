@@ -51,21 +51,27 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
 
     protected function tearDown(): void
     {
-        // users and groups are not snapshotted: a failed restore of those would truncate shared tables.
-        QueryUtils::sqlStatementThrowException(
-            'DELETE FROM `groups` WHERE `user` IN (SELECT username FROM users WHERE lname = ?)',
-            [self::FIXTURE_LNAME]
-        );
-        $this->removeFixtureUsers();
-        QueryUtils::inTransaction(function (): void {
-            foreach (self::TOUCHED as $table) {
-                if (self::backupTable($table) !== $this->aclBackup[$table]) {
-                    self::restoreTable($table, $this->aclBackup[$table]);
-                }
+        try {
+            try {
+                // users and groups are not snapshotted: a failed restore of those would truncate shared tables.
+                QueryUtils::sqlStatementThrowException(
+                    'DELETE FROM `groups` WHERE `user` IN (SELECT username FROM users WHERE lname = ?)',
+                    [self::FIXTURE_LNAME]
+                );
+                $this->removeFixtureUsers();
+            } finally {
+                QueryUtils::inTransaction(function (): void {
+                    foreach (self::TOUCHED as $table) {
+                        if (!self::sameRows(self::backupTable($table), $this->aclBackup[$table])) {
+                            self::restoreTable($table, $this->aclBackup[$table]);
+                        }
+                    }
+                });
+                $this->aclBackup = [];
             }
-        });
-        $this->aclBackup = [];
-        parent::tearDown();
+        } finally {
+            parent::tearDown();
+        }
     }
 
     /**
@@ -158,14 +164,20 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
         $this->assertCount(1, $acl);
         $this->assertSame(1, self::asInt($acl[0]['allow']), 'allow');
         $this->assertSame(1, self::asInt($acl[0]['enabled']), 'enabled');
-        $before = [self::backupTable('gacl_aro_groups'), self::backupTable('gacl_acl'), self::backupTable('gacl_aco_map'), self::backupTable('gacl_aro_groups_map')];
+        $tables = ['gacl_aro_groups', 'gacl_acl', 'gacl_aco_map', 'gacl_aro_groups_map'];
+        $before = [];
+        foreach ($tables as $table) {
+            $before[$table] = self::backupTable($table);
+        }
 
         $second = $store->ensureGroup();
 
         $this->assertFalse($second, 'both already existed, nothing was written');
         $this->assertSame(1, $this->groupCount(), 'no second group');
         $this->assertSame($acls, $this->aclIds(), 'no second ACL');
-        $this->assertSame($before, [self::backupTable('gacl_aro_groups'), self::backupTable('gacl_acl'), self::backupTable('gacl_aco_map'), self::backupTable('gacl_aro_groups_map')], 'the second call changed no ACL row');
+        foreach ($tables as $table) {
+            $this->assertTrue(self::sameRows($before[$table], self::backupTable($table)), 'the second call changed no row of ' . $table);
+        }
     }
 
     #[Test]
@@ -201,6 +213,7 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
 
         $this->assertSame([DemoUsers::ACCESS_GROUP], $adder->groupTitlesOf($username));
         $this->assertTrue(AclMain::aclCheckCore('acct', 'bill', $username));
+        $this->assertFalse(AclMain::aclCheckCore('acct', 'bill', $username, 'write'), 'the group grants view, not write');
         $this->assertFalse(AclMain::aclCheckCore('acct', 'eob', $username));
         $this->assertFalse(AclMain::aclCheckCore('acct', 'rep_a', $username));
         $this->assertFalse(AclMain::aclCheckCore('admin', 'super', $username));

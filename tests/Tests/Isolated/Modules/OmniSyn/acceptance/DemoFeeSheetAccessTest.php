@@ -319,6 +319,32 @@ final class DemoFeeSheetAccessTest extends TestCase
         }
     }
 
+    #[Test]
+    public function aMarkedUserWithNoAclGroupIsSkippedAndNeverWritten(): void
+    {
+        $users = new FakeGroupAdderStore();
+        $users->preload('demo_clerk', [DemoUsers::LABEL], []);
+        $grant = $this->grant($users, new FakeAccessGroupStore(true));
+
+        $report = $grant->repairMembers();
+
+        $this->assertSame([], $users->writes, 'addGroups() is never called');
+        $this->assertSame([], $users->groups['demo_clerk']);
+        $this->assertSame(Outcome::Skipped, $report->outcome(Step::DemoUsers, 'access.demo_clerk.no_groups'));
+        $this->assertFalse($report->hasFailed());
+    }
+
+    #[Test]
+    public function theDecoratorAppendsNothingWhenTheClerkIsGivenNoTitles(): void
+    {
+        $inner = new FakeDemoUserStore();
+        $decorator = new AccessGrantingGroupStore($inner, new FakeAccessGroupStore(true));
+
+        $decorator->assignGroups($this->user('demo_clerk'), []);
+
+        $this->assertSame([], $inner->writes[0]['detail']['titles']);
+    }
+
     // Criterion 12
 
     /**
