@@ -19,6 +19,7 @@ final readonly class FeeSheetSnapshot
     /**
      * @param list<FeeSheetLine> $lines
      * @param int|float|null $grossSgd clerk-typed pass-through, never computed
+     * @param ClerkFields $clerk validated optional pass-through values, never computed
      */
     public function __construct(
         public int $pid,
@@ -29,6 +30,7 @@ final readonly class FeeSheetSnapshot
         public ?string $claimType = null,
         public ?string $careSetting = null,
         public int|float|null $grossSgd = null,
+        public ClerkFields $clerk = new ClerkFields(),
     ) {
     }
 }

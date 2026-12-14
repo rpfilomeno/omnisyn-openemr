@@ -94,7 +94,8 @@ final class ParityMappingTest extends TestCase
     public static function reproducibleProvider(): iterable
     {
         foreach (ParityReference::entries() as $entry) {
-            if ($entry['class'] === 'R' || $entry['liveDivergence'] !== null) {
+            // Payloads that need a clerk pass-through key are covered by ClerkPassThroughEquivalenceTest.
+            if (($entry['class'] === 'R' || $entry['liveDivergence'] !== null || $entry['partialStep'] !== null) && array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) === []) {
                 yield $entry['id'] => [$entry['id'], $entry['patient'], $entry['payload']];
             }
         }
@@ -108,7 +109,7 @@ final class ParityMappingTest extends TestCase
     public static function gapProvider(): iterable
     {
         foreach (ParityReference::entries() as $entry) {
-            if ($entry['class'] !== 'R' && $entry['liveDivergence'] === null) {
+            if ($entry['class'] !== 'R' && $entry['liveDivergence'] === null && $entry['missing'] !== []) {
                 yield $entry['class'] . ' ' . $entry['id'] => [$entry['id'], $entry['patient'], $entry['payload'], $entry['missing']];
             }
         }
@@ -120,21 +121,38 @@ final class ParityMappingTest extends TestCase
     public function theFixtureCoversEveryReferenceScenarioAndPresetOnceAndTheRClassIsExactlyTheSendableOnes(): void
     {
         $ids = array_map(static fn(array $entry): string => $entry['id'], ParityReference::entries());
-        $this->assertSame(count($ids), count(array_unique($ids)), 'an id appears twice in the fixture');
-        $this->assertSame(57, count(ParityReference::allIds()), '48 scenarios and 9 presets that have no scenario of their own');
+        $this->assertCount(count($ids), array_unique($ids), 'an id appears twice in the fixture');
+        $this->assertCount(57, ParityReference::allIds(), '48 scenarios and 9 presets that have no scenario of their own');
         $this->assertEqualsCanonicalizing(ParityReference::allIds(), $ids);
 
         $sendable = ParityReference::sendableKeys();
         $this->assertContains('claim_type', $sendable);
-        $this->assertNotContains('screening', $sendable);
+        $this->assertContains('screening', $sendable, 'screening is a clerk pass-through key now');
+        foreach (['patient_name', 'nric', 'screening_label', 'injury_description', 'exclusion_active', 'mcaf_signed', 'pa_policy_id', 'cancer_type'] as $never) {
+            $this->assertNotContains($never, $sendable, $never . ' is deferred or refused');
+        }
+        $this->assertSame([], array_values(array_diff(ParityReference::legacySendableKeys(), $sendable)), 'the legacy keys are still sendable');
+        $this->assertCount(31, $sendable, '9 legacy keys plus the 22 include rows of the clerk pass-through plan');
         foreach (ParityReference::entries() as $entry) {
             $outside = array_values(array_diff(array_keys($entry['payload']), $sendable));
             $this->assertSame($outside, $entry['missing'], $entry['id'] . ' declared missing keys');
             if ($outside === [] && $entry['liveDivergence'] !== null) {
                 $this->assertSame('P', $entry['class'], $entry['id'] . ' is sendable but diverges live, so its class is P');
                 $this->assertNotSame($entry['liveDivergence']['expected'] ?? null, $entry['liveDivergence']['observed'] ?? null, $entry['id'] . ' divergence');
+            } elseif ($outside === [] && $entry['partialStep'] !== null) {
+                $this->assertSame('P', $entry['class'], $entry['id'] . ' has a step that cannot happen in OpenEMR, so it is P, not R');
+                $reason = $entry['partialStep']['reason'] ?? null;
+                $this->assertIsString($reason, $entry['id'] . ' partialStep needs a reason');
+                $this->assertGreaterThan(30, strlen($reason), $entry['id'] . ' partialStep reason');
+                $this->assertFalse($entry['pendingLive'], $entry['id']);
+            } elseif ($outside === [] && $entry['pendingLive']) {
+                $this->assertContains($entry['class'], ['P', 'G'], $entry['id'] . ' is sendable offline but not yet proven live, so it is not R (plan 2.7)');
+                $this->assertFalse($entry['liveVerified'], $entry['id'] . ' cannot be both pending and verified');
             } elseif ($outside === []) {
                 $this->assertSame('R', $entry['class'], $entry['id'] . ' class');
+                if (array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) !== []) {
+                    $this->assertTrue($entry['liveVerified'], $entry['id'] . ' needs a pass-through key, so it may be R only with a matching live run in the same session (plan 2.7)');
+                }
             } else {
                 $this->assertContains($entry['class'], ['P', 'G'], $entry['id'] . ' class');
             }
@@ -166,8 +184,12 @@ final class ParityMappingTest extends TestCase
         sort($actualKeys);
         $this->assertSame($expectedKeys, $actualKeys, $id . ' body keys: the fixture keys plus encounter_ref, facility_id and service_date only');
         $this->assertSame($payload['service_date'] ?? self::SERVICE_DATE, $body['service_date'] ?? null, $id . ' service_date');
-        $this->assertMatchesRegularExpression('/^ENC-[0-9a-f]{24}$/', (string) ($body['encounter_ref'] ?? ''), $id);
-        $this->assertMatchesRegularExpression('/^FAC-[0-9a-f]{24}$/', (string) ($body['facility_id'] ?? ''), $id);
+        $encounterRef = $body['encounter_ref'] ?? null;
+        $facilityId = $body['facility_id'] ?? null;
+        $this->assertIsString($encounterRef, $id);
+        $this->assertIsString($facilityId, $id);
+        $this->assertMatchesRegularExpression('/^ENC-[0-9a-f]{24}$/', $encounterRef, $id);
+        $this->assertMatchesRegularExpression('/^FAC-[0-9a-f]{24}$/', $facilityId, $id);
     }
 
     // ---- 11 --------------------------------------------------------------------------------------------------
@@ -297,6 +319,16 @@ final class ParityMappingTest extends TestCase
                 $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
                 continue;
             }
+            if ($entry['partialStep'] !== null) {
+                $this->assertSame('P', $class, $id . ' has a step outside OpenEMR, so the doc class is P');
+                $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
+                continue;
+            }
+            if ($entry['missing'] === []) {
+                $this->assertTrue($entry['pendingLive'], $id . ' has nothing missing and is not R, so it must be pending a live run');
+                $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
+                continue;
+            }
             $listed = [];
             foreach ($entry['missing'] as $key) {
                 if (str_contains($rowText, '`' . $key . '`')) {
@@ -305,6 +337,81 @@ final class ParityMappingTest extends TestCase
             }
             $this->assertNotSame([], $listed, $id . ' must list at least one missing key (' . implode(', ', $entry['missing']) . ') in backticks');
             $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
+        }
+    }
+
+    // ---- plan omnisyn-clerk-passthrough, criterion 10 ---------------------------------------------------------
+
+    #[Test]
+    public function theClassCountsStatedInTheDocEqualTheCountsDerivedFromTheFixture(): void
+    {
+        $derived = ['R' => 0, 'P' => 0, 'G' => 0];
+        foreach (ParityReference::entries() as $entry) {
+            $derived[$entry['class']]++;
+        }
+        $total = array_sum($derived);
+
+        $text = (string) file_get_contents(self::docPath());
+        $this->assertSame(
+            1,
+            preg_match('/Of the (\d+) rows, (\d+) are R, (\d+) are P\b.*?and (\d+) are G\b/s', $text, $m),
+            'the doc must state the class counts as "Of the N rows, X are R, Y are P ... and Z are G"',
+        );
+        $this->assertSame($total, (int) $m[1], 'total rows stated in the doc');
+        $this->assertSame($derived['R'], (int) $m[2], 'R count stated in the doc');
+        $this->assertSame($derived['P'], (int) $m[3], 'P count stated in the doc');
+        $this->assertSame($derived['G'], (int) $m[4], 'G count stated in the doc');
+    }
+
+    #[Test]
+    public function theDocIntroNamesEveryNewlySendableKey(): void
+    {
+        $text = (string) file_get_contents(self::docPath());
+        $intro = explode("\n|", $text, 2)[0];
+        $this->assertNotSame('', $intro);
+        foreach (array_diff(ParityReference::sendableKeys(), ParityReference::legacySendableKeys()) as $key) {
+            $this->assertStringContainsString('`' . $key . '`', $intro, 'the doc intro must list the sendable key ' . $key);
+        }
+    }
+
+    #[Test]
+    public function everySendableRowIsEitherLiveVerifiedOrCarriesARecordedLiveDivergence(): void
+    {
+        $pending = [];
+        foreach (ParityReference::entries() as $entry) {
+            $sendable = array_diff(array_keys($entry['payload']), ParityReference::sendableKeys()) === [];
+            if ($entry['pendingLive']) {
+                $pending[] = $entry['id'];
+                $this->assertTrue($sendable, $entry['id'] . ' pending but not sendable');
+                $this->assertSame([], $entry['missing'], $entry['id']);
+            }
+        }
+        $this->assertSame([], $pending, 'every row was settled by the live via-module run: verified (R) or recorded divergence (P)');
+        $byId = [];
+        foreach (ParityReference::entries() as $entry) {
+            $byId[$entry['id']] = $entry;
+        }
+        foreach (['S02', 'S31', 'S44'] as $id) {
+            $this->assertSame('R', $byId[$id]['class'], $id . ' matched live');
+            $this->assertTrue($byId[$id]['liveVerified'], $id);
+        }
+        $partial = ['REPLAY', 'S22', 'S26', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-27'];
+        foreach ($partial as $id) {
+            $this->assertSame('P', $byId[$id]['class'], $id . ' has a step outside OpenEMR');
+            $this->assertNotNull($byId[$id]['partialStep'], $id);
+        }
+        foreach (['S08', 'ERR-14', 'S01'] as $id) {
+            $this->assertSame('R', $byId[$id]['class'], $id . ' stays R');
+            $this->assertNull($byId[$id]['partialStep'], $id);
+        }
+        foreach (['S33', 'ERR-25', 'UNPRICED'] as $id) {
+            $this->assertSame('P', $byId[$id]['class'], $id);
+            $this->assertFalse($byId[$id]['liveVerified'], $id);
+            $this->assertNotNull($byId[$id]['liveDivergence'], $id);
+        }
+        $this->assertNotContains('ERR-25', $pending, 'ERR-25 diverges live (REFERRED, not BLOCKED), so it is P with a recorded liveDivergence');
+        foreach (['S41', 'ERR-28'] as $id) {
+            $this->assertNotContains($id, $pending, $id . ' is identity by design and stays a gap');
         }
     }
 }

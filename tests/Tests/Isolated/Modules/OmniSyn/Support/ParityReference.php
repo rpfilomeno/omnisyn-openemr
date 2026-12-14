@@ -54,7 +54,7 @@ final class ParityReference
     /**
      * Scenarios of the reference fixture followed by the presets that have no scenario of their own.
      *
-     * @return list<array{id: string, patient: string, payload: array<string, mixed>, expect: array<string, mixed>|null, class: string, missing: list<string>, liveDivergence: array<string, mixed>|null}>
+     * @return list<array{id: string, patient: string, payload: array<string, mixed>, expect: array<string, mixed>|null, class: string, missing: list<string>, liveDivergence: array<string, mixed>|null, pendingLive: bool, liveVerified: bool, partialStep: array<string, mixed>|null}>
      */
     public static function entries(): array
     {
@@ -90,6 +90,9 @@ final class ParityReference
                     'class' => $class,
                     'liveDivergence' => $divergence === null ? null : array_combine(array_map(strval(...), array_keys($divergence)), array_values($divergence)),
                     'missing' => array_values(array_map(strval(...), array_filter($missing, is_string(...)))),
+                    'pendingLive' => ($row['pendingLive'] ?? false) === true,
+                    'liveVerified' => ($row['liveVerified'] ?? false) === true,
+                    'partialStep' => is_array($row['partialStep'] ?? null) ? array_combine(array_map(strval(...), array_keys($row['partialStep'])), array_values($row['partialStep'])) : null,
                 ];
             }
         }
@@ -105,7 +108,8 @@ final class ParityReference
     {
         $ids = [];
         foreach (self::rows('scenarios') as $row) {
-            $ids[] = (string) ($row['id'] ?? '');
+            $rowId = $row['id'] ?? '';
+            $ids[] = is_string($rowId) ? $rowId : '';
         }
         $presetIds = self::load()['preset_ids'] ?? [];
         if (is_array($presetIds)) {
@@ -124,6 +128,16 @@ final class ParityReference
     public static function sendableKeys(): array
     {
         return self::strings('sendable_keys');
+    }
+
+    /**
+     * The keys the module could send before the clerk pass-through fields (plan omnisyn-clerk-passthrough).
+     *
+     * @return list<string>
+     */
+    public static function legacySendableKeys(): array
+    {
+        return self::strings('legacy_sendable_keys');
     }
 
     public static function unpricedCode(): string

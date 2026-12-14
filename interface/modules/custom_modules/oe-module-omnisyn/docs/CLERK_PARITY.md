@@ -2,25 +2,40 @@
 
 This matrix says which clerk-screen scenarios of the OmniSyn demo (screens 1, 6 and 8 of the reference app, and the 48 engine scenarios) a clerk can do again from the OpenEMR fee sheet through this module, and which not.
 
-What the module sends (see `MAPPING.md`): `patient_token` (token override), `tosp_codes` (fee-sheet lines of the configured code type, in line order), `service_date`, `primary_diagnosis`, `facility_id`, `encounter_ref`, and the panel fields `claim_type`, `care_setting` and `gross_sgd`. The patient sync sends `age` and `residency` only. Every other key of the OmniSyn contract is sent as omitted.
+What the module sends (see `MAPPING.md`): `patient_token` (token override), `tosp_codes` (fee-sheet lines of the configured code type, in line order), `service_date`, `primary_diagnosis`, `facility_id`, `encounter_ref`, and the panel fields `claim_type`, `care_setting` and `gross_sgd`. The patient sync sends `age` and `residency` only. Phase 2 added 22 optional clerk fields, entered in the "More OmniSyn fields" part of the OmniSyn panel and sent as typed after validation, with numbers normalised (an empty or invalid entry is omitted): `screening`, `exclusion`, `panel_specialist`, `named_doctor`, `at_enrolled_clinic`, `approved_log_sgd`, `scheme`, `cdmp_chronicity`, `referral`, `service`, `scan_type`, `accident_flag`, `accident_status`, `accident_ref`, `days_since_accident`, `service_type`, `mc_days`, `light_duty_days`, `service_class`, `other_payer_paid_sgd`, `admission_token` and `line_items` (oncology rows only). The deferred and refused keys stay omitted: every other key of the OmniSyn contract is sent as omitted, including the identity keys (`patient_name`, `nric`), which the PHI guard refuses by design.
 
 OmniSyn keeps the history (tier, policy, MediSave, guardian limit, accidents, usage, e-LOG), keyed by the token `SYN-Pxx`. The demo seed (`OMNISYN_SEED_DEMO=1`) creates the 16 patients `SYN-P01` to `SYN-P16` with the OmniSyn age and residency, so a clerk who opens the fee sheet of one of them reaches the same history. No encounter, billing line or diagnosis is seeded: the clerk creates them.
 
 Classes:
 
 - **R** (reproducible): the payload is inside the sent keys, so the clerk gets the same result.
-- **P** (partial): the claim can be sent but one or two keys the scenario needs are missing, so the status or amounts may differ.
+- **P** (partial): the fee-sheet check is reproduced or has a recorded live divergence, but part of the scenario cannot happen in OpenEMR or diverges live.
 - **G** (gap): the scenario depends on keys the module never sends, or on an action outside the fee sheet.
 
-The classes come from static analysis of the sendable keys against each reference payload, plus a live run on 2026-12-14. 17 payloads were run live as the R set on 2026-12-14; 16 matched and UNPRICED diverged, so it is now class P. P and G rows were run live on 2026-12-14 in two passes (module-sendable keys only, and full payloads); see "Live evidence: full payloads (2026-12-14)" below.
+The classes come from the sendable keys against each reference payload, plus live runs on 2026-12-14. A row is R when the module's own parser and mapper body (or, for rows that need no pass-through keys, the fixture payload) matched the recorded expectation (status, error codes, settlement) live. The live runs built the bodies by calling the parser and mapper directly, not through the controller, the browser or the JavaScript. The rows that need pass-through keys had their bodies built by the module's parser and mapper in the live phase 2 run; the legacy R rows (which need none) used the fixture payloads. ERR-15 is R because the module result is BLOCKED ERR-15; there is no recorded fixture expectation for it. The identity guard was simplified afterwards (rules (e) and (f) removed as subsumed by (j) and (i); that the behaviour is unchanged is argued by subsumption in MAPPING.md, and the unchanged live result below confirms it), and on 2026-12-14 the module-built live pass was re-run against the live OmniSyn API (recorded in `evidence/clerk-parity-live-2026-12-14.json`) (bodies built by the module's own parser and mapper, demo usage rows cleared first, runner `--include-degraded --via-module`): 36 MODULE-MATCH, 3 recorded divergences (S33, ERR-25, UNPRICED), S41 and ERR-28 not sent, 0 failures. Of the 57 rows, 41 are R, 14 are P (S33, ERR-25 and UNPRICED with a recorded live divergence, and eleven with a step that happens outside OpenEMR) and 2 are G by design (S41, ERR-28).
 
-## Live evidence: full payloads (2026-12-14)
+R rows with limits:
 
-- With the module's sendable keys only, the P and G scenarios mostly diverge from the fixtures, because the missing fields change the outcome. For example, ERR-03 and S25 clear instead of block or advise, and S31 gets HTTP 400 without `line_items`.
-- Each P and G scenario's full OmniSyn fixture payload (all keys) was also sent to the live API (runner flags `--include-degraded --full-payload`; S41 and ERR-28 were never sent). 36 of 38 matched the recorded expectation (status, error codes, settlement). The OmniSyn API accepts and prices all the extra fields; the gap is only that the OpenEMR module does not send them.
-- Two still diverge. ERR-25 returns the same error code but status REFERRED instead of BLOCKED; this is probably fixture grading, not checked against the contract. UNPRICED now prices and clears on 7C, which is unrelated to missing fields.
-- Caveat: S44, S45, S46, S48 and S36 matched only after the demo database's leftover usage rows were cleared (oracle-replay draws for those accident refs and today's runs). The PA and WICA usage draws persist, so re-running without clearing them diverges again. The e-LOG pre step (S22, S26) was not exercised for P and G rows.
-- Conclusion: closing the gap needs a module change (pass-through fields in the allow-list and mapper). That is a separate decision.
+- S08 and ERR-14: the guardian limit and signature are not synced.
+- S31: drug name and cancer type are not sent.
+
+P because a step happens outside OpenEMR: REPLAY (no Replay button), S22 and S26 (the e-LOG request and variance steps are done in OmniSyn), and S34 to S40 and ERR-27 (the CONFIRM_ACCIDENT or ruling answer is given on OmniSyn Screen 6). In these rows the fee-sheet check itself is reproduced.
+
+S33: see the probable cause below (not proven).
+
+## Live evidence (2026-12-14)
+
+- Before phase 2, with the module's then sendable keys only, most P and G scenarios diverged from the fixtures, because the missing fields change the outcome. For example, ERR-03 and S25 cleared instead of blocking or advising, and S31 got HTTP 400 without `line_items`. Sending each full OmniSyn fixture payload matched 36 of 38, so the live API accepts and prices the extra fields and the gap was only on the module side.
+- Phase 2 live run: the request bodies were built by the module's own parser and mapper from the clerk fields, and sent to the live API. 36 matched the recorded expectation, and 3 diverged (recorded in the rows S33, ERR-25 and UNPRICED). S41 and ERR-28 were never sent, because identity in a payload is impossible from OpenEMR by design.
+- S33: probable cause: OmniSyn compares `primary_diagnosis` by exact string (not proven). The admission value is 'K80.2 gallstones' while the module sends the code only, and the live answer is ADVISORY ERR-21. This is an open decision: OmniSyn compares codes only, or the module sends code plus description.
+- ERR-25: same error code, but the status is REFERRED, not BLOCKED (probably fixture grading, not checked against the contract). UNPRICED: 7C now prices and clears, which is unrelated to missing fields.
+- Caveat: the usage rows in the demo database had to be cleared before each run (oracle-replay draws for the accident refs of S44, S45, S46, S48 and S36, and today's runs). The PA and WICA usage draws persist, so re-running without clearing them diverges again. The e-LOG pre step (S22, S26) was not exercised.
+- Recorded run, generated by the runner (not hand-pasted): [`evidence/clerk-parity-live-2026-12-14.json`](evidence/clerk-parity-live-2026-12-14.json) is the report file written by `node parity-runner.mjs --include-degraded --via-module --report <file>` (run from `tests/Tests/Isolated/Modules/OmniSyn/acceptance/parity/`) against the OmniSyn demo API on 2026-12-14, after the demo usage rows were cleared. The file is unedited. A reader can re-run the same command with the integration key and cleared usage rows; the demo API state changes over time, so a re-run can differ.
+- What the file shows: the module-built pass has 41 entries, of which 36 are MODULE-MATCH (`matches_expectation` true), 3 are MODULE-DIVERGES-RECORDED (S33, ERR-25, UNPRICED) and 2 are SKIPPED identity controls (S41, ERR-28, never sent). The runner's own plain pass over the 16 class R scenarios is `R 16/16 match`, with 1 finding and 0 failures. The finding is that claim_type SOC is accepted by the API (HTTP 200) although it is not in the reference contract enum; it is a finding, not a failure. The identity guardrail control S41, sent raw, got HTTP 422 with ERR-28 and PHI_REFUSED.
+- The three recorded divergences, as the file records them: S33 expected CLEARED, got ADVISORY ERR-21 (the file's probable cause, not proven: the API appears to compare `primary_diagnosis` by exact string with the admission value K80.2 gallstones, and the module sends the code only); ERR-25 expected BLOCKED, got REFERRED with the same error code; UNPRICED expected UNPRICED, got CLEARED. They are accepted as recorded, not fixed.
+- Limits: this is a recorded result. No automated test regenerates it, and no test checks the file against the live API. The S33 (ERR-21) cause is not proven. The file does not record the commit it ran on. The e-LOG pre step (S22, S26) was not exercised.
+
+- Identity probes, 2026-12-14, OmniSyn demo API `POST /integration/v1/claims/validate`, synthetic values only, 7 probes (not an exhaustive test of the server PHI scan). Base body: patient SYN-P01, service_date 2026-11-22. A PERSONAL_ACCIDENT claim with accident_ref PA-ACC-P01-PHI0 (clean control) gave 200 CLEARED. The name-like or digit-heavy values PA-ACC-TAN-AH-KOW-1, PA-ACC-123-4567 and WICA-AH-KOW-2 each gave 200 CLEARED, and admission_token OMN-EP-ADM-TAN-1 gave 200 CLEARED. An ONCOLOGY claim with line drug_code JOHN-DOE-1 and another with AB-123-4567 each gave 200 ADVISORY ERR-23. No probe got a PHI refusal. The demo database stored the accident references of the 4 PERSONAL_ACCIDENT probes (the control and the three name-like or digit-heavy values), 4 rows; the probe rows were deleted afterwards.
 
 Not verified when this matrix was written: the PHP gates (phpstan, phpcs, rector, PHPUnit), the DB-backed seed and reset, and the fee-sheet UI.
 
@@ -31,62 +46,62 @@ Rows R/P/G for scenario ids come from the reference fixture; `ERR-*`, `UNPRICED`
 | Id | Patient | Class | Missing keys | Note |
 |---|---|---|---|---|
 | S01 | SYN-P01 | R |  |  |
-| S02 | SYN-P01 | G | `screening` | The screening flag is never sent, so the same lines are priced as an ordinary claim and the age or repeat gate cannot fire. |
+| S02 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `screening`. |
 | S03 | SYN-P01 | R |  |  |
 | S04 | SYN-P01 | R |  |  |
 | S05 | SYN-P01 | R |  |  |
-| S06 | SYN-P01 | P | `panel_specialist` | The claim goes without the panel specialist flag; the corporate and cash split may differ. |
+| S06 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `panel_specialist`. |
 | S07 | SYN-P01 | R |  |  |
 | S08 | SYN-P09 | R | guardian limit (patient attribute) | The block (ERR-14) is reproduced; the fix, a guardian signature recorded as a patient attribute, is never synced by the module. |
-| S09 | SYN-P03 | P | `scheme`, `cdmp_chronicity` | claim_type CDMP and gross are sent; the scheme and chronicity inputs the subsidy rules need are not. |
-| S10 | SYN-P03 | P | `scheme`, `cdmp_chronicity`, `at_enrolled_clinic` | claim_type CDMP and gross are sent; the scheme and chronicity inputs the subsidy rules need are not. |
-| S11 | SYN-P03 | P | `scheme`, `cdmp_chronicity` | claim_type CDMP and gross are sent; the scheme and chronicity inputs the subsidy rules need are not. |
-| S12 | SYN-P05 | P | `referral`, `service` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S13 | SYN-P02 | P | `referral`, `scan_type` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S14 | SYN-P04 | P | `referral` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S15 | SYN-P04 | P | `referral`, `named_doctor` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S16 | SYN-P07 | P | `referral` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S17 | SYN-P08 | P | `scheme` | claim_type ACUTE_GP and gross are sent; the scheme is not. |
+| S09 | SYN-P03 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `scheme`, `cdmp_chronicity`. |
+| S10 | SYN-P03 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `scheme`, `cdmp_chronicity`, `at_enrolled_clinic`. |
+| S11 | SYN-P03 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `scheme`, `cdmp_chronicity`. |
+| S12 | SYN-P05 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`, `service`. |
+| S13 | SYN-P02 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`, `scan_type`. |
+| S14 | SYN-P04 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`. |
+| S15 | SYN-P04 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`, `named_doctor`. |
+| S16 | SYN-P07 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`. |
+| S17 | SYN-P08 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `scheme`. |
 | S18 | SYN-P06 | R |  |  |
-| S19 | SYN-P01 | G | `accident_flag`, `days_since_accident` | The personal accident facts the window and limit rules need are never sent. |
-| S20 | SYN-P01 | G | `accident_flag`, `days_since_accident` | The personal accident facts the window and limit rules need are never sent. |
+| S19 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`. |
+| S20 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`. |
 | S21 | SYN-P03 | R |  |  |
-| S22 | SYN-P01 | R |  | The claim part is reproduced; the e-LOG request and variance step is created in OmniSyn, not on the fee sheet. |
-| S23 | SYN-P12 | P | `accident_flag`, `accident_status` | Sent as a work-injury claim without the accident facts; status or amounts may differ. |
-| S24 | SYN-P11 | P | `referral` | claim_type SOC_OUTPATIENT and gross are sent; the referral inputs the discount rules need are not. |
-| S25 | SYN-P03 | G | `exclusion` | The pre-existing exclusion flag is never sent. |
-| S26 | SYN-P01 | R |  | The claim part is reproduced; the e-LOG request and variance step is created in OmniSyn, not on the fee sheet. |
+| S22 | SYN-P01 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The e-LOG request and variance steps that come before this check are performed in OmniSyn, not in OpenEMR. |
+| S23 | SYN-P12 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `accident_status`. |
+| S24 | SYN-P11 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `referral`. |
+| S25 | SYN-P03 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `exclusion`. |
+| S26 | SYN-P01 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The e-LOG request and variance steps that come before this check are performed in OmniSyn, not in OpenEMR. |
 | S27 | SYN-P07 | R |  |  |
 | S28 | SYN-P03 | R |  |  |
-| S29 | SYN-P05 | G | `screening` | The screening flag is never sent, so the same lines are priced as an ordinary claim and the age or repeat gate cannot fire. |
+| S29 | SYN-P05 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `screening`. |
 | S30 | SYN-P13 | R |  |  |
-| S31 | SYN-P14 | G | `line_items` | Oncology claims are priced from line items with amounts; the module never sends amounts. |
-| S32 | SYN-P14 | P | `service_class` | claim_type COB and gross are sent; the service class is not. |
-| S33 | SYN-P15 | P | `admission_token` | The pre/post-op claim goes without the admission link, so the window rule cannot run. |
-| S34 | SYN-P06 | G | `accident_ref`, `accident_status` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S35 | SYN-P06 | G | `accident_ref`, `accident_status`, `mc_days`, `light_duty_days` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S36 | SYN-P06 | G | `accident_ref`, `accident_status` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S37 | SYN-P06 | G | `accident_ref`, `accident_status` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S38 | SYN-P06 | G | `accident_ref` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S39 | SYN-P06 | G | `accident_ref` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
-| S40 | SYN-P06 | G | `accident_ref`, `accident_status` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
+| S31 | SYN-P14 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `line_items`. |
+| S32 | SYN-P14 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `service_class`. |
+| S33 | SYN-P15 | P |  | Live divergence (2026-12-14), probable cause: OmniSyn compares `primary_diagnosis` by exact string (not proven); the admission value is 'K80.2 gallstones', the module sends the code only, and the live answer is ADVISORY ERR-21. Open decision: OmniSyn compares codes only, or the module sends code plus description. |
+| S34 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S35 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S36 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S37 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S38 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S39 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
+| S40 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
 | S41 | SYN-P06 | G | `patient_name`, `nric` | Gap by design: BodyAllowList and the PHI guard make identity in a payload impossible from OpenEMR; the live API answers 422 ERR-28 to the raw payload. |
 | S42 | SYN-P10 | R |  |  |
-| S43 | SYN-P16 | G | `accident_ref` | The work-injury accident reference is never sent. |
-| S44 | SYN-P01 | G | `accident_flag`, `days_since_accident`, `accident_ref`, `service_type` | The personal accident facts the window and limit rules need are never sent. |
-| S45 | SYN-P01 | G | `accident_flag`, `days_since_accident`, `accident_ref`, `service_type` | The personal accident facts the window and limit rules need are never sent. |
-| S46 | SYN-P05 | G | `accident_flag`, `days_since_accident`, `accident_ref`, `service_type` | The personal accident facts the window and limit rules need are never sent. |
-| S47 | SYN-P05 | G | `accident_flag`, `days_since_accident`, `accident_ref`, `service_type` | The personal accident facts the window and limit rules need are never sent. |
-| S48 | SYN-P05 | G | `accident_flag`, `days_since_accident`, `accident_ref`, `service_type` | The personal accident facts the window and limit rules need are never sent. |
-| ERR-03 | SYN-P01 | G | `screening` | The screening flag is never sent, so the same lines are priced as an ordinary claim and the age or repeat gate cannot fire; the doctor-side symptom_code field is not part of this payload. |
+| S43 | SYN-P16 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_ref`. |
+| S44 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`, `accident_ref`, `service_type`. |
+| S45 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`, `accident_ref`, `service_type`. |
+| S46 | SYN-P05 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`, `accident_ref`, `service_type`. |
+| S47 | SYN-P05 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`, `accident_ref`, `service_type`. |
+| S48 | SYN-P05 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `accident_flag`, `days_since_accident`, `accident_ref`, `service_type`. |
+| ERR-03 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `screening`. |
 | ERR-14 | SYN-P09 | R | guardian limit (patient attribute) | The block is reproduced (same payload as S08); the fix is a patient attribute the module never syncs. |
-| ERR-15 | SYN-P04 | P | `named_doctor` | Lines and gross are sent; the named doctor flag that voids the subsidy is not. |
-| ERR-18 | SYN-P01 | G | `approved_log_sgd` | The approved e-LOG amount is never sent. |
-| ERR-25 | SYN-P14 | G | `service_class`, `other_payer_paid_sgd` | The other payer paid amount is never sent. |
-| ERR-27 | SYN-P06 | G | `accident_ref`, `accident_status` | The accident reference and status are never sent; the human answer (CONFIRM_ACCIDENT) is given on the OmniSyn work queue, as the module is read-only on tasks. |
+| ERR-15 | SYN-P04 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `named_doctor`. |
+| ERR-18 | SYN-P01 | R | none (needs the phase 2 clerk fields) | Reproduced live with the phase 2 clerk fields `approved_log_sgd`. |
+| ERR-25 | SYN-P14 | P |  | Live divergence (2026-12-14): the engine returns the same error code, but the status is REFERRED, not BLOCKED; probably fixture grading, not checked against the contract. |
+| ERR-27 | SYN-P06 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR. |
 | ERR-28 | SYN-P06 | G | `patient_name`, `nric` | Gap by design: same as S41. |
-| REPLAY | SYN-P01 | R | Replay button | The claim is reproduced; the module reuses an Idempotency-Key only for outbox retries, so a clerk Replay button does not exist. |
-| UNPRICED | SYN-P01 | P |  | Divergence on the live run: the payload is fully sendable, but the live API answered HTTP 200 CLEARED (corp 4800) on 2026-12-14, not UNPRICED. The live API likely holds a cap for 7C now, so the preset is not reproducible as described; no key is missing, so the difference comes from the live pricing rules, not from the sent keys. |
+| REPLAY | SYN-P01 | P | none (the fee-sheet check is reproduced) | The fee-sheet check is reproduced. OpenEMR has no Replay button: the same-key replay of a check cannot be done from the fee sheet. |
+| UNPRICED | SYN-P01 | P |  | Live divergence (2026-12-14): the payload is fully sendable, but the live API now prices 7C and answers HTTP 200 CLEARED (corp 4800), not UNPRICED; the difference comes from the live pricing rules, not from the sent keys. |
 
 Other Screen 8 features:
 

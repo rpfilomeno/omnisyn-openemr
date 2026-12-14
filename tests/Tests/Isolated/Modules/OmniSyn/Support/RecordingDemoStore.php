@@ -45,7 +45,7 @@ final class RecordingDemoStore implements DemoPatientStore, CodeStore
         return $this->pids[$pubpid];
     }
 
-    public function typeId(string $typeKey): ?int
+    public function typeId(string $typeKey): int
     {
         return 4;
     }

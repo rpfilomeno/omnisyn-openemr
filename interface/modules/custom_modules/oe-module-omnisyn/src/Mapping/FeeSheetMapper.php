@@ -90,6 +90,16 @@ final readonly class FeeSheetMapper
             }
         }
 
+        // Validated pass-through values come after the module's own keys and can never replace one.
+        foreach ($snapshot->clerk->values as $key => $value) {
+            if (!array_key_exists($key, $body)) {
+                $body[$key] = $value;
+            }
+        }
+        if ($snapshot->clerk->lineItems !== [] && !array_key_exists('line_items', $body)) {
+            $body['line_items'] = $snapshot->clerk->lineItems;
+        }
+
         $this->allowList->assertValidate($body);
         return new MappingResult($body, $notes);
     }
