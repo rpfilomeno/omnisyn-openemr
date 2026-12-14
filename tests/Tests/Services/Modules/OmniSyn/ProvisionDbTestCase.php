@@ -119,8 +119,9 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
         QueryUtils::sqlStatementThrowException("UPDATE patient_data SET pubpid = SUBSTRING(pubpid, 6) WHERE pubpid LIKE 'hold-SYN-P%'");
 
         $has = $this->columnExists();
+        // ALGORITHM=COPY rebuilds the table: an instant drop leaves the column in the table metadata, and enough add/drop cycles push patient_data over the row size limit.
         if ($has && !$this->hadColumn) {
-            QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`');
+            QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`, ALGORITHM=COPY');
         } elseif (!$has && $this->hadColumn) {
             QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data ADD COLUMN `' . self::FIELD . '` TEXT');
         }
@@ -270,7 +271,7 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
     protected function dropColumn(): void
     {
         if ($this->columnExists()) {
-            QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`');
+            QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`, ALGORITHM=COPY');
         }
         QueryUtils::clearSchemaCache();
     }

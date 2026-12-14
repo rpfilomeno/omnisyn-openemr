@@ -154,6 +154,33 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         return $ids;
     }
 
+    /**
+     * Rows of the newly covered tables that already belong to the demo patients, as the purger counts them.
+     *
+     * @param array<string, int> $demo pubpid => pid
+     * @return array<string, int>
+     */
+    private static function demoOwnedBaseline(array $demo): array
+    {
+        $pids = implode(', ', array_map(strval(...), array_values($demo)));
+        $rowIds = implode(', ', array_map(strval(...), array_map(self::asInt(...), QueryUtils::fetchTableColumn('SELECT id FROM patient_data WHERE pid IN (' . $pids . ')', 'id'))));
+        $contactSql = "SELECT id FROM contact WHERE foreign_table_name = 'patient_data' AND foreign_id IN (" . $pids . ')';
+        $contacts = array_map(self::asInt(...), QueryUtils::fetchTableColumn($contactSql, 'id'));
+        $in = $contacts === [] ? 'NULL' : implode(', ', array_map(strval(...), $contacts));
+        return [
+            'contact' => count($contacts),
+            'contact_telecom' => self::rowCount('contact_telecom', 'contact_id IN (' . $in . ')'),
+            'contact_address' => self::rowCount('contact_address', 'contact_id IN (' . $in . ')'),
+            'contact_relation' => self::rowCount('contact_relation', 'contact_id IN (' . $in . ") OR (target_table = 'patient_data' AND target_id IN (" . $pids . '))'),
+            'addresses' => self::rowCount('addresses', 'id IN (SELECT address_id FROM contact_address WHERE contact_id IN (' . $in . ')) AND id NOT IN (SELECT address_id FROM contact_address WHERE contact_id NOT IN (' . $in . '))'),
+            'external_encounters' => self::rowCount('external_encounters', 'ee_pid IN (' . $pids . ')'),
+            'external_procedures' => self::rowCount('external_procedures', 'ep_pid IN (' . $pids . ')'),
+            'immunization_observation' => self::rowCount('immunization_observation', 'imo_pid IN (' . $pids . ')'),
+            'person_patient_link' => self::rowCount('person_patient_link', 'patient_id IN (' . $rowIds . ')'),
+            'form_clinical_notes' => self::rowCount('form_clinical_notes', 'pid IN (' . $pids . ") OR form_id IN (SELECT form_id FROM forms WHERE formdir = 'clinical_notes' AND pid IN (" . $pids . '))'),
+        ];
+    }
+
     #[Test]
     public function theNewlyCoveredTablesAreEmptiedByTheirOwnKeysAndOtherOwnersRowsStay(): void
     {
@@ -165,6 +192,7 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         foreach (['contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'external_encounters', 'external_procedures', 'immunization_observation', 'person_patient_link', 'phone_numbers', 'form_clinical_notes'] as $table) {
             $this->assertTrue(QueryUtils::existsTable($table), $table . ' is part of the stock schema');
         }
+        $baseline = self::demoOwnedBaseline($demo);
         $mine = $this->plantContactData($pid, $patientRowId, 'demo');
         $theirs = $this->plantContactData($real, $realRowId, 'real');
         // An address shared with another contact stays, the link to it goes.
@@ -202,8 +230,8 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
         $this->assertSame(DemoResetStatus::Done, $outcome->status);
         $result = $this->resultOf($outcome);
-        foreach (['contact' => 1, 'contact_telecom' => 1, 'external_encounters' => 1, 'external_procedures' => 1, 'immunization_observation' => 1, 'person_patient_link' => 1, 'form_clinical_notes' => 3, 'addresses' => 1, 'contact_address' => 2, 'contact_relation' => 2] as $table => $count) {
-            $this->assertSame($count, $result->deletedByTable[$table] ?? null, 'rows deleted from ' . $table);
+        foreach (['contact' => 1, 'contact_telecom' => 1, 'external_encounters' => 1, 'external_procedures' => 1, 'immunization_observation' => 1, 'person_patient_link' => 1, 'form_clinical_notes' => 3, 'addresses' => 1, 'contact_address' => 2, 'contact_relation' => 2] as $table => $planted) {
+            $this->assertSame($baseline[$table] + $planted, $result->deletedByTable[$table] ?? null, 'rows deleted from ' . $table);
         }
         // Demo rows are gone by their own keys.
         $this->assertSame(0, self::rowCount('contact', 'id = ?', [$mine['contact']]));
@@ -299,6 +327,30 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
             }
             QueryUtils::clearSchemaCache();
         }
+    }
+
+    #[Test]
+    public function withoutTheFaxQueueTableTheResetIsDoneAndReportsNoFaxCount(): void
+    {
+        $this->seededDemo();
+        $existed = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($existed) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_hold`');
+        }
+        QueryUtils::clearSchemaCache();
+        try {
+            $this->assertFalse(QueryUtils::existsTable('oe_faxsms_queue'), 'the optional table is genuinely absent');
+            $outcome = $this->resetDemo();
+        } finally {
+            if ($existed) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status, 'an install without the fax module resets cleanly');
+        $this->assertArrayNotHasKey('oe_faxsms_queue', $this->resultOf($outcome)->deletedByTable);
+        $this->assertSame($existed, QueryUtils::existsTable('oe_faxsms_queue'), 'the table is as it was');
     }
 
     #[Test]
