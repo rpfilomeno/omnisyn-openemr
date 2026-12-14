@@ -101,7 +101,7 @@ Two layers apply.
 
 Layer 1, an agreed prefix allow-list, for the accident reference and the admission reference only: the value (case-sensitive) must start with `PA-ACC-`, `WICA-` or `OMN-EP-ADM-` and have at least one more character after the prefix. The list is fixed in code (`ClerkFieldCatalog::REFERENCE_PREFIXES`).
 
-Layer 2, structural rules (a) to (k) (rules (e) and (f) were removed because a differential run over 260326 strings showed they never changed an answer; the letters of the others are kept), for those two references and also for line item code and drug code:
+Layer 2, nine structural rules, lettered (a) to (k) with (e) and (f) left out (the letters of the others are kept), for those two references and also for line item code and drug code:
 
 - (a) No NRIC or FIN shape (S, T, F, G or M, seven digits, a letter, in any case) anywhere in the value.
 - (b) Not made only of digit segments totalling 7 or more digits.
@@ -113,11 +113,15 @@ Layer 2, structural rules (a) to (k) (rules (e) and (f) were removed because a d
 - (j) A value with exactly 7 digits that ends in a letter (once everything that is not a letter or digit is removed) is refused.
 - (k) A value with 7 or more digits whose longest run of consecutive digits is 2 or less is refused.
 
+Why there is no rule (e) or (f): each is subsumed by a rule that is kept. The token pattern (the shape that rule (c) states) allows only hyphen separators, so once the hyphens are stripped an NRIC shape has exactly 7 digits ending in a letter, which (j) refuses; with 8 or more digits, (i) refuses it, so (e) could never change an answer. Rule (f) would refuse adjacent digit-only segments that total 8 or more digits, and that already means 8 or more digits in all, which (i) refuses.
+
 What rules (i) to (k) actually stop: values with 8 or more digits in all, values with exactly 7 digits ending in a letter, and 7 or more digits split into runs of at most 2. They do not stop every NRIC or phone number with letters inserted. For example a value with 6 digits and letters between them passes these rules.
 
 Seven-digit values also still pass for the prefixed references: for example PA-ACC-123-4567 and PA-ACC-8123-A-456 are accepted, because the prefix list is not a check on the digits. Line item code and drug code have no agreed prefix, so for them the guard is structural best effort only. These still pass there: any value with 7 or fewer digits that is not ruled out above, including a run of 3 or more digits (for example AB-123-4567 has 7 digits in runs of 3 and 4, and passes).
 
 Residual risk for the references: a person's name placed after an allowed prefix with at least one digit (for example PA-ACC-TAN-AH-KOW-1) still passes structurally, because the module cannot tell a name from a reference. The prefixes are fixed in code, so a site that needs another prefix cannot use it until the code changes. Follow-up proposed: make the prefix list a module setting.
+
+Live finding, 2026-12-14, against the OmniSyn demo API with synthetic values only: the server did not refuse name-like references. It answered HTTP 200 CLEARED for accident reference PA-ACC-TAN-AH-KOW-1, PA-ACC-123-4567 and WICA-AH-KOW-2, and for admission reference OMN-EP-ADM-TAN-1; it answered HTTP 200 ADVISORY ERR-23 for oncology line drug code JOHN-DOE-1 and AB-123-4567. The demo database stored the three accident references. So the server-side PHI scan is not a second line of defence for name-like values: this guard is the only one, and closing the gap needs an agreed vocabulary with OmniSyn.
 
 False-rejection cost: any accident or admission reference that does not start with an allowed prefix is refused, as is any reference (or line item code) with 8 or more digits in total (for example WICA-2024-0099 or OMN-EP-ADM-2026-0001), and any letters-only segment longer than 8 letters. The clerk then sees the dropped-value note and the field is not sent. The references in the demo fixtures all pass.
 

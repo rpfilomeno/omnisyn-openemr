@@ -222,8 +222,8 @@ final class ClerkFieldCatalog
         if (strlen($value) > self::MAX_TOKEN_LENGTH || preg_match(self::TOKEN_PATTERN, $value) !== 1) {
             return false;
         }
-        // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. (Former rules e and f were removed:
-        // a differential run showed they never changed an answer.)
+        // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. (Former rules e and f were removed: e is
+        // subsumed by j and i, and f is subsumed by i; see docs/MAPPING.md.)
         if (preg_match(self::DIGIT_RUN_PATTERN, $value) === 1 || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1) {
             return false;
         }
