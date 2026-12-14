@@ -43,7 +43,7 @@ Rule: a key becomes enterable only if a P/G row of the matrix lists it as missin
 
 ### 2.3 PHI guard
 
-Token-alphabet fields can still carry an identifier (an NRIC fits the `Token` pattern). The catalog guard rejects, for every Token/Code-kind clerk value: an NRIC/FIN-shaped string (one letter, seven digits, one letter, case-insensitive) and any run of seven or more digits (phone, NRIC digits). It does NOT apply to module-derived tokens (the HMAC hex of `encounter_ref` can contain digit runs). Pick-list keys accept only listed values, so they cannot carry identity. The server-side PHI scan stays the second line of defence. Fixture `accident_ref` and `admission_token` values must pass the guard (checked by criterion 1).
+Token-alphabet fields can still carry an identifier (an NRIC fits the `Token` pattern). The catalog guard rejects, for every Token/Code-kind clerk value: an NRIC/FIN-shaped string (one letter, seven digits, one letter, case-insensitive) and any run of seven or more digits (phone, NRIC digits). It does NOT apply to module-derived tokens (the HMAC hex of `encounter_ref` can contain digit runs). Pick-list keys accept only listed values, so they cannot carry identity. The server-side PHI scan is not relied on: live probes on 2026-12-14 showed it did not refuse name-like references (see docs/CLERK_PARITY.md). Fixture `accident_ref` and `admission_token` values must pass the guard (checked by criterion 1).
 
 ### 2.4 UI (template `templates/omnisyn/toolbar.html.twig`, `public/js/omnisyn-fee-sheet.js`, `public/css/omnisyn.css`)
 
