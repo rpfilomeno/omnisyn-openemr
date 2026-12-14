@@ -1,0 +1,4478 @@
+{
+  "generated_at": "2026-12-14T12:18:39.781Z",
+  "service_date": "2026-12-14",
+  "include_degraded": true,
+  "patients": [
+    {
+      "patient_token": "SYN-P01",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P02",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P03",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P04",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P05",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P06",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P07",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P08",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P09",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P10",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P11",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P12",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P13",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P14",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P15",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    },
+    {
+      "patient_token": "SYN-P16",
+      "status": 200,
+      "created": false,
+      "network_error": null
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "S01",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 2200,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 2200,
+        "known_total_sgd": 2200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "c": 0,
+        "total": 2200,
+        "corp": 2200,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S02",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "screening"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 1600,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "b": 1,
+        "err": [
+          "ERR-03"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected BLOCKED got CLEARED",
+        "err_codes expected to contain ERR-03 got []"
+      ]
+    },
+    {
+      "id": "S03",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-17",
+        "ERR-01"
+      ],
+      "settlement": {
+        "corp": 4800,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 4800,
+        "known_total_sgd": 4800,
+        "prevented_leakage_sgd": 480
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "c": 2,
+        "err": [
+          "ERR-01",
+          "ERR-17"
+        ],
+        "total": 4800,
+        "corp": 4800,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S04",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 475,
+        "medisave": 25,
+        "cash": 0,
+        "total": 5500,
+        "known_total_sgd": 5500,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 5500,
+        "corp": 5000,
+        "ip": 475,
+        "msv": 25,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S05",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1710,
+        "medisave": 90,
+        "cash": 0,
+        "total": 6800,
+        "known_total_sgd": 6800,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "c": 0,
+        "total": 6800
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S06",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "panel_specialist"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 3705,
+        "medisave": 195,
+        "cash": 0,
+        "total": 8900,
+        "known_total_sgd": 8900,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 8900,
+        "corp": 5000,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S07",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-05"
+      ],
+      "settlement": {
+        "corp": 1100,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1100,
+        "known_total_sgd": 1100,
+        "prevented_leakage_sgd": 110
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "c": 1,
+        "err": [
+          "ERR-05"
+        ],
+        "total": 1100,
+        "msv": 0,
+        "ip": 0,
+        "corp": 1100
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S08",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P09",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-14"
+      ],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1140,
+        "medisave": 0,
+        "cash": 60,
+        "total": 6200,
+        "known_total_sgd": 6200,
+        "prevented_leakage_sgd": 620
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "b": 1,
+        "err": [
+          "ERR-14"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S21",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-17"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 2700,
+        "medisave": 3130,
+        "cash": 670,
+        "total": 6500,
+        "known_total_sgd": 6500,
+        "prevented_leakage_sgd": 650
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "c": 1,
+        "total": 6500
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S22",
+      "class": "P",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1140,
+        "medisave": 60,
+        "cash": 0,
+        "total": 6200,
+        "known_total_sgd": 6200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 6200
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "note": "the fixture runs an e-LOG request and decision first; this runner has no such call, so the pre step is not done"
+    },
+    {
+      "id": "S23",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P12",
+      "sent_body_keys": [
+        "care_setting",
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 2200
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 22000,
+        "corp": 20250,
+        "cash": 1750
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got BLOCKED",
+        "total expected 22000 got 0",
+        "corp expected 20250 got 0",
+        "cash expected 1750 got 0"
+      ]
+    },
+    {
+      "id": "S25",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "exclusion"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1530,
+        "medisave": 3210,
+        "cash": 460,
+        "total": 5200,
+        "known_total_sgd": 5200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 5200
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got CLEARED"
+      ]
+    },
+    {
+      "id": "S26",
+      "class": "P",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 3562.5,
+        "medisave": 187.5,
+        "cash": 0,
+        "total": 8750,
+        "known_total_sgd": 8750,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 8750
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "note": "the fixture runs an e-LOG request and decision first; this runner has no such call, so the pre step is not done"
+    },
+    {
+      "id": "S27",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P07",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1900,
+        "medisave": 3210,
+        "cash": 390,
+        "total": 5500,
+        "known_total_sgd": 5500,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 5500
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S28",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-17"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 630,
+        "medisave": 2160,
+        "cash": 1410,
+        "total": 4200,
+        "known_total_sgd": 4200,
+        "prevented_leakage_sgd": 420
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "c": 1,
+        "total": 4200
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S29",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P05",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "screening"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 1320,
+        "cash": 280,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "c": 0,
+        "err": [
+          "ERR-35"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got CLEARED",
+        "err_codes expected to contain ERR-35 got []"
+      ]
+    },
+    {
+      "id": "S30",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P13",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 16150,
+        "medisave": 850,
+        "cash": 0,
+        "total": 22000,
+        "known_total_sgd": 22000,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 22000,
+        "corp": 5000,
+        "ip": 16150,
+        "msv": 850,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S42",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P10",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-07"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 3210,
+        "cash": 2290,
+        "total": 5500,
+        "known_total_sgd": 5500,
+        "prevented_leakage_sgd": 550
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "c": 1,
+        "err": [
+          "ERR-07"
+        ],
+        "ip": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S09",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "cdmp_chronicity",
+        "scheme"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 135,
+        "total": 135,
+        "known_total_sgd": 135,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 135,
+        "subsidy": 80,
+        "msv": 55,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "medisave expected 55 got 0",
+        "subsidy expected 80 got 0",
+        "cash expected 0 got 135"
+      ]
+    },
+    {
+      "id": "S10",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "at_enrolled_clinic",
+        "cdmp_chronicity",
+        "scheme"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 110,
+        "total": 110,
+        "known_total_sgd": 110,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 110,
+        "subsidy": 50,
+        "msv": 51,
+        "cash": 9
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got CLEARED",
+        "medisave expected 51 got 0",
+        "subsidy expected 50 got 0",
+        "cash expected 9 got 110"
+      ]
+    },
+    {
+      "id": "S11",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P03",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "cdmp_chronicity",
+        "scheme"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 420,
+        "total": 420,
+        "known_total_sgd": 420,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 420,
+        "msv": 300,
+        "cash": 40
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got CLEARED",
+        "medisave expected 300 got 0",
+        "cash expected 40 got 420"
+      ]
+    },
+    {
+      "id": "S12",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P05",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "referral",
+        "service"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 300,
+        "cash": 280,
+        "total": 580,
+        "known_total_sgd": 580,
+        "prevented_leakage_sgd": 58
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 580
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ]
+    },
+    {
+      "id": "S13",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P02",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "referral",
+        "scan_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 85,
+        "cash": 0,
+        "total": 85,
+        "known_total_sgd": 85,
+        "prevented_leakage_sgd": 8.5
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-06"
+        ],
+        "total": 85
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "err_codes expected to contain ERR-06 got [ERR-36]"
+      ]
+    },
+    {
+      "id": "S14",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P04",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "referral"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 240,
+        "cash": 0,
+        "total": 240,
+        "known_total_sgd": 240,
+        "prevented_leakage_sgd": 24
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 240
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ]
+    },
+    {
+      "id": "S15",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P04",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "named_doctor",
+        "referral"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 21
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-36"
+        ],
+        "total": 210,
+        "subsidy": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S16",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P07",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "referral"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 21
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-36"
+        ],
+        "total": 210,
+        "subsidy": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S24",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P11",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "referral"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 240,
+        "total": 240,
+        "known_total_sgd": 240,
+        "prevented_leakage_sgd": 24
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 240
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S17",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P08",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "scheme"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 65,
+        "total": 65,
+        "known_total_sgd": 65,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-04"
+        ],
+        "total": 65
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got CLEARED",
+        "err_codes expected to contain ERR-04 got []"
+      ]
+    },
+    {
+      "id": "S19",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "days_since_accident"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 480,
+        "medisave": 0,
+        "cash": 0,
+        "total": 480,
+        "known_total_sgd": 480,
+        "prevented_leakage_sgd": 48
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 480,
+        "ip": 480,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ]
+    },
+    {
+      "id": "S20",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "days_since_accident"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 350,
+        "medisave": 0,
+        "cash": 0,
+        "total": 350,
+        "known_total_sgd": 350,
+        "prevented_leakage_sgd": 35
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-34"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "err_codes expected to contain ERR-34 got [ERR-41]"
+      ]
+    },
+    {
+      "id": "S44",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_ref",
+        "days_since_accident",
+        "service_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41",
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 180,
+        "subsidy": 0,
+        "ip": 1170,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1350,
+        "known_total_sgd": 1350,
+        "prevented_leakage_sgd": 135
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 1350,
+        "ip": 1350,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY",
+        "ip expected 1350 got 1170"
+      ]
+    },
+    {
+      "id": "S45",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_ref",
+        "days_since_accident",
+        "service_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41",
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 9820,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 1180,
+        "total": 11000,
+        "known_total_sgd": 11000,
+        "prevented_leakage_sgd": 1100
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-37"
+        ],
+        "ip": 2000,
+        "corp": 9000,
+        "cash": 0,
+        "total": 11000
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "corp expected 9000 got 9820",
+        "ip expected 2000 got 0",
+        "cash expected 0 got 1180"
+      ]
+    },
+    {
+      "id": "S46",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P05",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_ref",
+        "days_since_accident",
+        "service_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1200,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1200,
+        "known_total_sgd": 1200,
+        "prevented_leakage_sgd": 120
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 1200,
+        "ip": 1200,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ]
+    },
+    {
+      "id": "S48",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P05",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_ref",
+        "days_since_accident",
+        "service_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41",
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1800,
+        "medisave": 0,
+        "cash": 600,
+        "total": 2400,
+        "known_total_sgd": 2400,
+        "prevented_leakage_sgd": 240
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-37"
+        ],
+        "ip": 1500,
+        "cash": 900,
+        "total": 2400
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "ip expected 1500 got 1800",
+        "cash expected 900 got 600"
+      ]
+    },
+    {
+      "id": "S47",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P05",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_flag",
+        "accident_ref",
+        "days_since_accident",
+        "service_type"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-41",
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 480,
+        "total": 480,
+        "known_total_sgd": 480,
+        "prevented_leakage_sgd": 48
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-34"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "err_codes expected to contain ERR-34 got [ERR-41,ERR-37]"
+      ]
+    },
+    {
+      "id": "S18",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "STATUTORY_OVERRIDE",
+      "err_codes": [
+        "ERR-09"
+      ],
+      "settlement": {
+        "corp": 3800,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 3800,
+        "known_total_sgd": 3800,
+        "prevented_leakage_sgd": 380
+      },
+      "expected": {
+        "s": "STATUTORY_OVERRIDE",
+        "b": 0,
+        "err": [
+          "ERR-09"
+        ],
+        "total": 3800,
+        "corp": 3800,
+        "msv": 0,
+        "ip": 0,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "S31",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P14",
+      "sent_body_keys": [
+        "care_setting",
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "line_items"
+      ],
+      "status": 400,
+      "claim_status": null,
+      "err_codes": [
+        "VALIDATION"
+      ],
+      "settlement": null,
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "http expected 200 got 400",
+        "status expected ADVISORY got none"
+      ]
+    },
+    {
+      "id": "S32",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P14",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "service_class"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 2000,
+        "subsidy": 0,
+        "ip": 3040,
+        "medisave": 160,
+        "cash": 0,
+        "total": 5200,
+        "known_total_sgd": 5200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 5200,
+        "corp": 2000,
+        "ip": 3040,
+        "msv": 160,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S33",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P15",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "primary_diagnosis",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "admission_token"
+      ],
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-20"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 640,
+        "cash": 0,
+        "total": 640,
+        "known_total_sgd": 640,
+        "prevented_leakage_sgd": 64
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 640
+      },
+      "live_divergence": {
+        "expected": "CLEARED",
+        "observed": "ADVISORY (ERR-21)",
+        "date": "2026-12-14",
+        "reason": "probable cause (not proven): the API appears to compare primary_diagnosis by exact string with the admission value K80.2 gallstones, and the module sends the code only"
+      },
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ]
+    },
+    {
+      "id": "S34",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "b": 1,
+        "err": [
+          "ERR-27"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "S35",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "primary_diagnosis",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status",
+        "light_duty_days",
+        "mc_days"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 450,
+        "corp": 450,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got BLOCKED",
+        "total expected 450 got 0",
+        "corp expected 450 got 0"
+      ]
+    },
+    {
+      "id": "S36",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 500
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 5000,
+        "corp": 3500,
+        "cash": 1500
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got BLOCKED",
+        "total expected 5000 got 0",
+        "corp expected 3500 got 0",
+        "cash expected 1500 got 0"
+      ]
+    },
+    {
+      "id": "S37",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 320
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 3200,
+        "corp": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got BLOCKED",
+        "total expected 3200 got 0"
+      ]
+    },
+    {
+      "id": "S38",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 80
+      },
+      "expected": {
+        "s": "REFERRED",
+        "b": 1,
+        "err": [
+          "ERR-31"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected REFERRED got BLOCKED",
+        "err_codes expected to contain ERR-31 got [ERR-27]"
+      ]
+    },
+    {
+      "id": "S39",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 25
+      },
+      "expected": {
+        "s": "REFERRED",
+        "b": 1,
+        "err": [
+          "ERR-32"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected REFERRED got BLOCKED",
+        "err_codes expected to contain ERR-32 got [ERR-27]"
+      ]
+    },
+    {
+      "id": "S40",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 18
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 180,
+        "corp": 180,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected ADVISORY got BLOCKED",
+        "total expected 180 got 0",
+        "corp expected 180 got 0"
+      ]
+    },
+    {
+      "id": "S43",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P16",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 38
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 380,
+        "corp": 380,
+        "subsidy": 0,
+        "msv": 0,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected CLEARED got BLOCKED",
+        "total expected 380 got 0",
+        "corp expected 380 got 0"
+      ]
+    },
+    {
+      "id": "S41",
+      "class": "G",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "nric",
+        "patient_name"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "http": 422,
+        "err": [
+          "ERR-28"
+        ],
+        "stored": false
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "http expected 422 got 200",
+        "err_codes expected to contain ERR-28 got [ERR-27]"
+      ]
+    },
+    {
+      "id": "ERR-14",
+      "class": "R",
+      "is_r": true,
+      "patient_token": "SYN-P09",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-14"
+      ],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1140,
+        "medisave": 0,
+        "cash": 60,
+        "total": 6200,
+        "known_total_sgd": 6200,
+        "prevented_leakage_sgd": 620
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-14"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": []
+    },
+    {
+      "id": "ERR-15",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P04",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "named_doctor"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {},
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "ERR-18",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "approved_log_sgd"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1140,
+        "medisave": 60,
+        "cash": 0,
+        "total": 6200,
+        "known_total_sgd": 6200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "BLOCKED"
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected BLOCKED got CLEARED"
+      ]
+    },
+    {
+      "id": "ERR-03",
+      "class": "R",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [
+        "screening"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 1600,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-03"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected BLOCKED got CLEARED",
+        "err_codes expected to contain ERR-03 got []"
+      ]
+    },
+    {
+      "id": "ERR-25",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P14",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "other_payer_paid_sgd",
+        "service_class"
+      ],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 2000,
+        "subsidy": 0,
+        "ip": 3040,
+        "medisave": 160,
+        "cash": 0,
+        "total": 5200,
+        "known_total_sgd": 5200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-25"
+        ]
+      },
+      "live_divergence": {
+        "expected": "BLOCKED",
+        "observed": "REFERRED",
+        "date": "2026-12-14"
+      },
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected BLOCKED got CLEARED",
+        "err_codes expected to contain ERR-25 got []"
+      ]
+    },
+    {
+      "id": "ERR-27",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "accident_ref",
+        "accident_status"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-27"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "upgrade_candidate": true
+    },
+    {
+      "id": "ERR-28",
+      "class": "G",
+      "is_r": false,
+      "patient_token": "SYN-P06",
+      "sent_body_keys": [
+        "claim_type",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date"
+      ],
+      "keys_not_sent": [
+        "nric",
+        "patient_name"
+      ],
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "http": 422,
+        "err": [
+          "ERR-28"
+        ]
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "http expected 422 got 200",
+        "err_codes expected to contain ERR-28 got [ERR-27]"
+      ]
+    },
+    {
+      "id": "UNPRICED",
+      "class": "P",
+      "is_r": false,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 4800,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 4800,
+        "known_total_sgd": 4800,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "UNPRICED"
+      },
+      "live_divergence": {
+        "expected": "UNPRICED",
+        "observed": "CLEARED",
+        "date": "2026-12-14"
+      },
+      "diverges_from_fixture": true,
+      "mismatches": [
+        "status expected UNPRICED got CLEARED"
+      ]
+    },
+    {
+      "id": "REPLAY",
+      "class": "P",
+      "is_r": true,
+      "patient_token": "SYN-P01",
+      "sent_body_keys": [
+        "care_setting",
+        "encounter_ref",
+        "facility_id",
+        "gross_sgd",
+        "patient_token",
+        "service_date",
+        "tosp_codes"
+      ],
+      "keys_not_sent": [],
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 2200,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 2200,
+        "known_total_sgd": 2200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "total": 2200,
+        "corp": 2200,
+        "cash": 0
+      },
+      "live_divergence": null,
+      "diverges_from_fixture": false,
+      "mismatches": [],
+      "replay": {
+        "status": 200,
+        "replayed_header": true,
+        "same_claim_ref": true
+      }
+    }
+  ],
+  "claim_type_probes": [
+    {
+      "claim_type": "DAY_SURGERY",
+      "offered_by_module": true,
+      "in_contract": true,
+      "status": 200,
+      "accepted": true,
+      "code": null,
+      "reason": null
+    },
+    {
+      "claim_type": "SOC",
+      "offered_by_module": true,
+      "in_contract": false,
+      "status": 200,
+      "accepted": true,
+      "code": null,
+      "reason": null
+    }
+  ],
+  "guardrail": {
+    "id": "S41",
+    "status": 422,
+    "err_codes": [
+      "ERR-28",
+      "PHI_REFUSED"
+    ],
+    "refused_with_err_28": true
+  },
+  "findings": [
+    "claim_type SOC is accepted by the API although it is not in the reference contract enum"
+  ],
+  "failures": [],
+  "full_payload": [],
+  "module_built": [
+    {
+      "id": "S02",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-cd9b8ac5475c0c89fb50e4b2",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "2C"
+        ],
+        "care_setting": "DAY_SURGERY",
+        "gross_sgd": 1600,
+        "screening": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-03"
+      ],
+      "settlement": {
+        "corp": 1600,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 160
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "b": 1,
+        "err": [
+          "ERR-03"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S06",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-471627b0fba0e51ea1383cb2",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "4A"
+        ],
+        "care_setting": "DAY_SURGERY",
+        "gross_sgd": 8900,
+        "panel_specialist": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 3705,
+        "medisave": 195,
+        "cash": 0,
+        "total": 8900,
+        "known_total_sgd": 8900,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 8900,
+        "corp": 5000,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S23",
+      "class": "R",
+      "patient_token": "SYN-P12",
+      "body_sent": {
+        "patient_token": "SYN-P12",
+        "encounter_ref": "ENC-d7a19b63b9d3507e995ac0d7",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "3B"
+        ],
+        "claim_type": "WORK_INJURY",
+        "care_setting": "INPATIENT",
+        "gross_sgd": 22000,
+        "accident_flag": "WORKPLACE",
+        "accident_status": "CONFIRMED"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 20250,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 1750,
+        "total": 22000,
+        "known_total_sgd": 22000,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 22000,
+        "corp": 20250,
+        "cash": 1750
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S25",
+      "class": "R",
+      "patient_token": "SYN-P03",
+      "body_sent": {
+        "patient_token": "SYN-P03",
+        "encounter_ref": "ENC-4f87c07d8282905e0d27ffb8",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "4A"
+        ],
+        "care_setting": "DAY_SURGERY",
+        "gross_sgd": 5200,
+        "exclusion": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-08"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 3210,
+        "cash": 1990,
+        "total": 5200,
+        "known_total_sgd": 5200,
+        "prevented_leakage_sgd": 520
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 5200
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S29",
+      "class": "R",
+      "patient_token": "SYN-P05",
+      "body_sent": {
+        "patient_token": "SYN-P05",
+        "encounter_ref": "ENC-1c6163e88913a19c54a8fa8d",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-11-27",
+        "tosp_codes": [
+          "1C"
+        ],
+        "care_setting": "DAY_SURGERY",
+        "gross_sgd": 1600,
+        "screening": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-35"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 1320,
+        "cash": 280,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 160
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "c": 0,
+        "err": [
+          "ERR-35"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S09",
+      "class": "R",
+      "patient_token": "SYN-P03",
+      "body_sent": {
+        "patient_token": "SYN-P03",
+        "encounter_ref": "ENC-d720a4ecea1ce216ea639cb4",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "gross_sgd": 135,
+        "scheme": "CDMP",
+        "cdmp_chronicity": "COMPLEX"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 80,
+        "ip": 0,
+        "medisave": 55,
+        "cash": 0,
+        "total": 135,
+        "known_total_sgd": 135,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 135,
+        "subsidy": 80,
+        "msv": 55,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S10",
+      "class": "R",
+      "patient_token": "SYN-P03",
+      "body_sent": {
+        "patient_token": "SYN-P03",
+        "encounter_ref": "ENC-d2ba32cd9d4276eadf966253",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "gross_sgd": 110,
+        "at_enrolled_clinic": false,
+        "scheme": "CDMP",
+        "cdmp_chronicity": "SINGLE"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-12"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 50,
+        "ip": 0,
+        "medisave": 51,
+        "cash": 9,
+        "total": 110,
+        "known_total_sgd": 110,
+        "prevented_leakage_sgd": 11
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 110,
+        "subsidy": 50,
+        "msv": 51,
+        "cash": 9
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S11",
+      "class": "R",
+      "patient_token": "SYN-P03",
+      "body_sent": {
+        "patient_token": "SYN-P03",
+        "encounter_ref": "ENC-d60b8d1f96d8daf55a2b08c9",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "gross_sgd": 420,
+        "scheme": "CDMP",
+        "cdmp_chronicity": "COMPLEX"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-11"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 80,
+        "ip": 0,
+        "medisave": 300,
+        "cash": 40,
+        "total": 420,
+        "known_total_sgd": 420,
+        "prevented_leakage_sgd": 42
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 420,
+        "msv": 300,
+        "cash": 40
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S12",
+      "class": "R",
+      "patient_token": "SYN-P05",
+      "body_sent": {
+        "patient_token": "SYN-P05",
+        "encounter_ref": "ENC-eaf4cd802435f8023c285bd9",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 580,
+        "referral": "POLYCLINIC",
+        "service": "SCAN"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 362.5,
+        "ip": 0,
+        "medisave": 217.5,
+        "cash": 0,
+        "total": 580,
+        "known_total_sgd": 580,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 580
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S13",
+      "class": "R",
+      "patient_token": "SYN-P02",
+      "body_sent": {
+        "patient_token": "SYN-P02",
+        "encounter_ref": "ENC-db83958ff74da6ddcb16cb7c",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 85,
+        "referral": "POLYCLINIC",
+        "scan_type": "PLAIN_XRAY"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-06"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 34,
+        "ip": 0,
+        "medisave": 51,
+        "cash": 0,
+        "total": 85,
+        "known_total_sgd": 85,
+        "prevented_leakage_sgd": 8.5
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-06"
+        ],
+        "total": 85
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S14",
+      "class": "R",
+      "patient_token": "SYN-P04",
+      "body_sent": {
+        "patient_token": "SYN-P04",
+        "encounter_ref": "ENC-56a56080e9019de3f240a98b",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 240,
+        "referral": "POLYCLINIC"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 204,
+        "ip": 0,
+        "medisave": 36,
+        "cash": 0,
+        "total": 240,
+        "known_total_sgd": 240,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 240
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S15",
+      "class": "R",
+      "patient_token": "SYN-P04",
+      "body_sent": {
+        "patient_token": "SYN-P04",
+        "encounter_ref": "ENC-f0c18123aee2bb0d65c4f44d",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 210,
+        "named_doctor": true,
+        "referral": "POLYCLINIC"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 21
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-36"
+        ],
+        "total": 210,
+        "subsidy": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S16",
+      "class": "R",
+      "patient_token": "SYN-P07",
+      "body_sent": {
+        "patient_token": "SYN-P07",
+        "encounter_ref": "ENC-aa1413e1ed697a5fd4644dcf",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 210,
+        "referral": "PRIVATE_GP_NON_CHAS"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-36"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 21
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-36"
+        ],
+        "total": 210,
+        "subsidy": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S24",
+      "class": "R",
+      "patient_token": "SYN-P11",
+      "body_sent": {
+        "patient_token": "SYN-P11",
+        "encounter_ref": "ENC-e8adbc2b362c919217c0606f",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "SOC_OUTPATIENT",
+        "gross_sgd": 240,
+        "referral": "POLYCLINIC"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 120,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 120,
+        "total": 240,
+        "known_total_sgd": 240,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 240
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S17",
+      "class": "R",
+      "patient_token": "SYN-P08",
+      "body_sent": {
+        "patient_token": "SYN-P08",
+        "encounter_ref": "ENC-1f4236dc4fe5d695601a8fee",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "ACUTE_GP",
+        "gross_sgd": 65,
+        "scheme": "CDMP"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-04"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 65,
+        "total": 65,
+        "known_total_sgd": 65,
+        "prevented_leakage_sgd": 6.5
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-04"
+        ],
+        "total": 65
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S19",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-0a22ab18c8f383319435df81",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 480,
+        "accident_flag": "NON_WORKPLACE",
+        "days_since_accident": 1
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 480,
+        "medisave": 0,
+        "cash": 0,
+        "total": 480,
+        "known_total_sgd": 480,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 480,
+        "ip": 480,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S20",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-f1b42e69e2d3e31b2e45af2d",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 350,
+        "accident_flag": "NON_WORKPLACE",
+        "days_since_accident": 10
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-34"
+      ],
+      "settlement": {
+        "corp": 350,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 350,
+        "known_total_sgd": 350,
+        "prevented_leakage_sgd": 35
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-34"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S44",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-f81a4c7299a1d2ac9dbe2757",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 1350,
+        "accident_flag": "NON_WORKPLACE",
+        "accident_ref": "PA-ACC-P01-S44",
+        "days_since_accident": 1,
+        "service_type": "CONSULT"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1350,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1350,
+        "known_total_sgd": 1350,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 1350,
+        "ip": 1350,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S45",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-460f790b2c037ee50e2776b6",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 11000,
+        "accident_flag": "NON_WORKPLACE",
+        "accident_ref": "PA-ACC-P01-S45",
+        "days_since_accident": 1,
+        "service_type": "CONSULT"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 9000,
+        "subsidy": 0,
+        "ip": 2000,
+        "medisave": 0,
+        "cash": 0,
+        "total": 11000,
+        "known_total_sgd": 11000,
+        "prevented_leakage_sgd": 1100
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-37"
+        ],
+        "ip": 2000,
+        "corp": 9000,
+        "cash": 0,
+        "total": 11000
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S46",
+      "class": "R",
+      "patient_token": "SYN-P05",
+      "body_sent": {
+        "patient_token": "SYN-P05",
+        "encounter_ref": "ENC-c453c4cc200adde087092d79",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 1200,
+        "accident_flag": "NON_WORKPLACE",
+        "accident_ref": "PA-ACC-P05-S46",
+        "days_since_accident": 0.5,
+        "service_type": "PHYSIO"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1200,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1200,
+        "known_total_sgd": 1200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 1200,
+        "ip": 1200,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S48",
+      "class": "R",
+      "patient_token": "SYN-P05",
+      "body_sent": {
+        "patient_token": "SYN-P05",
+        "encounter_ref": "ENC-c59e28dd2c723b00dd0a204e",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 2400,
+        "accident_flag": "NON_WORKPLACE",
+        "accident_ref": "PA-ACC-P05-S48",
+        "days_since_accident": 0.5,
+        "service_type": "PHYSIO"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-37"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1500,
+        "medisave": 0,
+        "cash": 900,
+        "total": 2400,
+        "known_total_sgd": 2400,
+        "prevented_leakage_sgd": 240
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-37"
+        ],
+        "ip": 1500,
+        "cash": 900,
+        "total": 2400
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S47",
+      "class": "R",
+      "patient_token": "SYN-P05",
+      "body_sent": {
+        "patient_token": "SYN-P05",
+        "encounter_ref": "ENC-56b3e700ae894f3d502b7341",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "PERSONAL_ACCIDENT",
+        "gross_sgd": 480,
+        "accident_flag": "NON_WORKPLACE",
+        "accident_ref": "PA-ACC-P05-S47",
+        "days_since_accident": 2,
+        "service_type": "CONSULT"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-34"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 480,
+        "total": 480,
+        "known_total_sgd": 480,
+        "prevented_leakage_sgd": 48
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "err": [
+          "ERR-34"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S31",
+      "class": "R",
+      "patient_token": "SYN-P14",
+      "body_sent": {
+        "patient_token": "SYN-P14",
+        "encounter_ref": "ENC-d8c9460d1d53124d2c314a64",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "ONCOLOGY",
+        "care_setting": "OUTPATIENT",
+        "line_items": [
+          {
+            "type": "CDL_DRUG",
+            "amount": 2000
+          },
+          {
+            "type": "CDL_DRUG",
+            "amount": 800
+          },
+          {
+            "type": "SERVICE",
+            "amount": 700
+          }
+        ]
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-23",
+        "ERR-22"
+      ],
+      "settlement": {
+        "corp": 2000,
+        "subsidy": 0,
+        "ip": 1425,
+        "medisave": 0,
+        "cash": 75,
+        "total": 3500,
+        "known_total_sgd": 3500,
+        "prevented_leakage_sgd": 350
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S32",
+      "class": "R",
+      "patient_token": "SYN-P14",
+      "body_sent": {
+        "patient_token": "SYN-P14",
+        "encounter_ref": "ENC-603e2a9904775daef1a42a5a",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "COB",
+        "gross_sgd": 5200,
+        "service_class": "SPECIALIST"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 2000,
+        "subsidy": 0,
+        "ip": 3040,
+        "medisave": 160,
+        "cash": 0,
+        "total": 5200,
+        "known_total_sgd": 5200,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 5200,
+        "corp": 2000,
+        "ip": 3040,
+        "msv": 160,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S33",
+      "class": "P",
+      "patient_token": "SYN-P15",
+      "body_sent": {
+        "patient_token": "SYN-P15",
+        "encounter_ref": "ENC-abe364617f568f24580539a9",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-11-22",
+        "primary_diagnosis": "K80.2",
+        "claim_type": "PRE_POST",
+        "gross_sgd": 640,
+        "admission_token": "OMN-EP-ADM-2026-001"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-21"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 640,
+        "cash": 0,
+        "total": 640,
+        "known_total_sgd": 640,
+        "prevented_leakage_sgd": 64
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 640
+      },
+      "matches_expectation": false,
+      "mismatches": [
+        "status expected CLEARED got ADVISORY"
+      ],
+      "live_divergence": {
+        "expected": "CLEARED",
+        "observed": "ADVISORY (ERR-21)",
+        "date": "2026-12-14",
+        "reason": "probable cause (not proven): the API appears to compare primary_diagnosis by exact string with the admission value K80.2 gallstones, and the module sends the code only"
+      },
+      "label": "MODULE-DIVERGES-RECORDED",
+      "note": null
+    },
+    {
+      "id": "S34",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-477a2acb69a1145f7f32e515",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 450,
+        "accident_status": "UNCONFIRMED",
+        "accident_ref": "WICA-P06-WRIST"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "b": 1,
+        "err": [
+          "ERR-27"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S35",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-b93924dae008d6591e5c1ff4",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "primary_diagnosis": "S52.5",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 450,
+        "accident_status": "CONFIRMED",
+        "accident_ref": "WICA-P06-WRIST",
+        "mc_days": 5,
+        "light_duty_days": 7
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 450,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 450,
+        "known_total_sgd": 450,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 450,
+        "corp": 450,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S36",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-a9563124d1c9c010900b06a5",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 5000,
+        "accident_status": "CONFIRMED",
+        "accident_ref": "WICA-P06-CAP"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-29"
+      ],
+      "settlement": {
+        "corp": 3500,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 1500,
+        "total": 5000,
+        "known_total_sgd": 5000,
+        "prevented_leakage_sgd": 500
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 5000,
+        "corp": 3500,
+        "cash": 1500
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S37",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-a75809173dbab4f133c13a32",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 3200,
+        "accident_status": "CONFIRMED",
+        "accident_ref": "WICA-P06-WINDOW"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-30"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 1530,
+        "medisave": 0,
+        "cash": 1670,
+        "total": 3200,
+        "known_total_sgd": 3200,
+        "prevented_leakage_sgd": 320
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 3200,
+        "corp": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S38",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-2677161d9373fac3502097bd",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 800,
+        "accident_ref": "WICA-P06-DISPUTED"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "REFERRED",
+      "err_codes": [
+        "ERR-31"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 80
+      },
+      "expected": {
+        "s": "REFERRED",
+        "b": 1,
+        "err": [
+          "ERR-31"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S39",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-e15c301bb9283b33e90f4ebe",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 250,
+        "accident_ref": "WICA-P06-CHRONIC"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "REFERRED",
+      "err_codes": [
+        "ERR-32"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 25
+      },
+      "expected": {
+        "s": "REFERRED",
+        "b": 1,
+        "err": [
+          "ERR-32"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S40",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-8495506eb91d3378c8c851e9",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 180,
+        "accident_status": "CONFIRMED",
+        "accident_ref": "WICA-P06-LATE"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "ADVISORY",
+      "err_codes": [
+        "ERR-33"
+      ],
+      "settlement": {
+        "corp": 180,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 180,
+        "known_total_sgd": 180,
+        "prevented_leakage_sgd": 18
+      },
+      "expected": {
+        "s": "ADVISORY",
+        "b": 0,
+        "total": 180,
+        "corp": 180,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S43",
+      "class": "R",
+      "patient_token": "SYN-P16",
+      "body_sent": {
+        "patient_token": "SYN-P16",
+        "encounter_ref": "ENC-1647c0706ce31d756e8ec825",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 380,
+        "accident_ref": "WICA-P16-SCALD"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 380,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 380,
+        "known_total_sgd": 380,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "CLEARED",
+        "b": 0,
+        "total": 380,
+        "corp": 380,
+        "subsidy": 0,
+        "msv": 0,
+        "cash": 0
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "S41",
+      "class": "G",
+      "skipped": "identity control"
+    },
+    {
+      "id": "ERR-15",
+      "class": "R",
+      "patient_token": "SYN-P04",
+      "body_sent": {
+        "patient_token": "SYN-P04",
+        "encounter_ref": "ENC-9ee6e2233ece642e83116970",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "2B"
+        ],
+        "gross_sgd": 210,
+        "named_doctor": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-15"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 210,
+        "cash": 0,
+        "total": 210,
+        "known_total_sgd": 210,
+        "prevented_leakage_sgd": 21
+      },
+      "expected": {},
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "ERR-18",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-433dea14ca871b7d2ad46163",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "2B"
+        ],
+        "gross_sgd": 6200,
+        "approved_log_sgd": 4800
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-18"
+      ],
+      "settlement": {
+        "corp": 5000,
+        "subsidy": 0,
+        "ip": 1140,
+        "medisave": 60,
+        "cash": 0,
+        "total": 6200,
+        "known_total_sgd": 6200,
+        "prevented_leakage_sgd": 620
+      },
+      "expected": {
+        "s": "BLOCKED"
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "ERR-03",
+      "class": "R",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-daab75b3a6971317dc3c05b0",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "2C"
+        ],
+        "care_setting": "DAY_SURGERY",
+        "gross_sgd": 1600,
+        "screening": true
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-03"
+      ],
+      "settlement": {
+        "corp": 1600,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 1600,
+        "known_total_sgd": 1600,
+        "prevented_leakage_sgd": 160
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-03"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "ERR-25",
+      "class": "P",
+      "patient_token": "SYN-P14",
+      "body_sent": {
+        "patient_token": "SYN-P14",
+        "encounter_ref": "ENC-96761887a3f418a3452c97d0",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "COB",
+        "gross_sgd": 5200,
+        "service_class": "SPECIALIST",
+        "other_payer_paid_sgd": 5200
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "REFERRED",
+      "err_codes": [
+        "ERR-25"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 520
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-25"
+        ]
+      },
+      "matches_expectation": false,
+      "mismatches": [
+        "status expected BLOCKED got REFERRED"
+      ],
+      "live_divergence": {
+        "expected": "BLOCKED",
+        "observed": "REFERRED",
+        "date": "2026-12-14"
+      },
+      "label": "MODULE-DIVERGES-RECORDED",
+      "note": null
+    },
+    {
+      "id": "ERR-27",
+      "class": "P",
+      "patient_token": "SYN-P06",
+      "body_sent": {
+        "patient_token": "SYN-P06",
+        "encounter_ref": "ENC-e710d289ed11d014a95604be",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "claim_type": "WORK_INJURY",
+        "gross_sgd": 450,
+        "accident_status": "UNCONFIRMED",
+        "accident_ref": "WICA-P06-WRIST"
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "BLOCKED",
+      "err_codes": [
+        "ERR-27"
+      ],
+      "settlement": {
+        "corp": 0,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 0,
+        "known_total_sgd": 0,
+        "prevented_leakage_sgd": 45
+      },
+      "expected": {
+        "s": "BLOCKED",
+        "err": [
+          "ERR-27"
+        ]
+      },
+      "matches_expectation": true,
+      "mismatches": [],
+      "live_divergence": null,
+      "label": "MODULE-MATCH",
+      "note": null
+    },
+    {
+      "id": "ERR-28",
+      "class": "G",
+      "skipped": "identity control"
+    },
+    {
+      "id": "UNPRICED",
+      "class": "P",
+      "patient_token": "SYN-P01",
+      "body_sent": {
+        "patient_token": "SYN-P01",
+        "encounter_ref": "ENC-2299b9d5f1851b2852401e95",
+        "facility_id": "FAC-c8b37fd7509b9036e0dba090",
+        "service_date": "2026-12-14",
+        "tosp_codes": [
+          "7C"
+        ],
+        "gross_sgd": 4800
+      },
+      "equals_fixture": true,
+      "body_differences": [],
+      "notes_from_module": 0,
+      "status": 200,
+      "claim_status": "CLEARED",
+      "err_codes": [],
+      "settlement": {
+        "corp": 4800,
+        "subsidy": 0,
+        "ip": 0,
+        "medisave": 0,
+        "cash": 0,
+        "total": 4800,
+        "known_total_sgd": 4800,
+        "prevented_leakage_sgd": 0
+      },
+      "expected": {
+        "s": "UNPRICED"
+      },
+      "matches_expectation": false,
+      "mismatches": [
+        "status expected UNPRICED got CLEARED"
+      ],
+      "live_divergence": {
+        "expected": "UNPRICED",
+        "observed": "CLEARED",
+        "date": "2026-12-14"
+      },
+      "label": "MODULE-DIVERGES-RECORDED",
+      "note": null
+    }
+  ],
+  "summary": {
+    "r_total": 16,
+    "r_match": 16,
+    "r_diverge": [],
+    "degraded_run": 41,
+    "full_match": [],
+    "full_diverge": [],
+    "upgrade_candidates": [
+      "S06",
+      "S15",
+      "S16",
+      "S24",
+      "S32",
+      "S34",
+      "ERR-15",
+      "ERR-27"
+    ],
+    "module_match": [
+      "S02",
+      "S06",
+      "S23",
+      "S25",
+      "S29",
+      "S09",
+      "S10",
+      "S11",
+      "S12",
+      "S13",
+      "S14",
+      "S15",
+      "S16",
+      "S24",
+      "S17",
+      "S19",
+      "S20",
+      "S44",
+      "S45",
+      "S46",
+      "S48",
+      "S47",
+      "S31",
+      "S32",
+      "S34",
+      "S35",
+      "S36",
+      "S37",
+      "S38",
+      "S39",
+      "S40",
+      "S43",
+      "ERR-15",
+      "ERR-18",
+      "ERR-03",
+      "ERR-27"
+    ],
+    "module_diverge_recorded": [
+      "S33",
+      "ERR-25",
+      "UNPRICED"
+    ],
+    "module_diverge_unrecorded": [],
+    "module_body_differs": []
+  }
+}

@@ -128,6 +128,6 @@ final class ProvisionCliTest extends ProvisionDbTestCase
         $this->assertSame('', $second['stdout']);
         $after = self::dump($tables) + ['codes' => self::demoCodeRows(), 'patients' => self::fetchRows("SELECT pid, pubpid, DOB, fname, lname FROM patient_data WHERE pubpid LIKE 'SYN-P%' ORDER BY pubpid")];
         $this->assertSame($before, $after);
-        $this->assertCount(7, $after['patients']);
+        $this->assertCount(16, $after['patients']);
     }
 }

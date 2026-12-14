@@ -55,6 +55,69 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         return is_array($decoded) ? $decoded : [];
     }
 
+    protected function setUp(): void
+    {
+        // A run killed inside a fax-queue test leaves the shared database with the real table parked under another
+        // name, and possibly a stub in its place: put it back before anything else reads or backs up tables.
+        self::recoverHeldFaxTable();
+        parent::setUp();
+    }
+
+    /**
+     * Undo an interrupted fax-queue test: whatever stands in for oe_faxsms_queue is dropped and the held table is
+     * renamed back. Does nothing when no table is held.
+     */
+    private static function recoverHeldFaxTable(): void
+    {
+        QueryUtils::clearSchemaCache();
+        if (!QueryUtils::existsTable('zz_omnisyn_fax_hold')) {
+            return;
+        }
+        QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+        QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+        QueryUtils::clearSchemaCache();
+    }
+
+    #[Test]
+    public function aFaxQueueTableLeftHeldByAnInterruptedRunIsRecoveredEvenWhenAStubStandsInItsPlace(): void
+    {
+        $realExisted = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($realExisted) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_real_aside`');
+        }
+        try {
+            // The interrupted state: the held table (with a patient_id column) and a stub without one.
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `zz_omnisyn_fax_hold` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, `marker` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `account` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::sqlStatementThrowException("INSERT INTO `zz_omnisyn_fax_hold` (`patient_id`, `marker`) VALUES (NULL, 'held-null-patient'), (987654, 'held-other-patient')");
+            QueryUtils::sqlStatementThrowException("INSERT INTO `oe_faxsms_queue` (`account`) VALUES ('stub-row')");
+            QueryUtils::clearSchemaCache();
+            $this->assertTrue(QueryUtils::existsTable('zz_omnisyn_fax_hold'));
+            $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
+
+            self::recoverHeldFaxTable();
+
+            $this->assertFalse(QueryUtils::existsTable('zz_omnisyn_fax_hold'), 'the held table is no longer parked');
+            $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
+            $this->assertSame(1, self::rowCount('oe_faxsms_queue', 'patient_id IS NULL'), 'the table in place is the held one, with its patient_id column');
+            $rows = self::fetchRows('SELECT patient_id, marker FROM `oe_faxsms_queue` ORDER BY id');
+            $this->assertCount(2, $rows, 'exactly the held rows are in place');
+            $this->assertNull($rows[0]['patient_id']);
+            $this->assertSame('held-null-patient', $rows[0]['marker']);
+            $this->assertSame(987654, self::asInt($rows[1]['patient_id']));
+            $this->assertSame('held-other-patient', $rows[1]['marker']);
+            $this->assertSame([], self::fetchRows('SHOW COLUMNS FROM `oe_faxsms_queue` LIKE \'account\''), 'the stub and its rows are gone');
+        } finally {
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `zz_omnisyn_fax_hold`');
+            if ($realExisted) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_real_aside` TO `oe_faxsms_queue`');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+        $this->assertSame($realExisted, QueryUtils::existsTable('oe_faxsms_queue'), 'the real table is as it was');
+    }
+
     // ---- 11 ------------------------------------------------------------------------------------------------
 
     #[Test]
@@ -154,6 +217,33 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         return $ids;
     }
 
+    /**
+     * Rows of the newly covered tables that already belong to the demo patients, as the purger counts them.
+     *
+     * @param array<string, int> $demo pubpid => pid
+     * @return array<string, int>
+     */
+    private static function demoOwnedBaseline(array $demo): array
+    {
+        $pids = implode(', ', array_map(strval(...), array_values($demo)));
+        $rowIds = implode(', ', array_map(strval(...), array_map(self::asInt(...), QueryUtils::fetchTableColumn('SELECT id FROM patient_data WHERE pid IN (' . $pids . ')', 'id'))));
+        $contactSql = "SELECT id FROM contact WHERE foreign_table_name = 'patient_data' AND foreign_id IN (" . $pids . ')';
+        $contacts = array_map(self::asInt(...), QueryUtils::fetchTableColumn($contactSql, 'id'));
+        $in = $contacts === [] ? 'NULL' : implode(', ', array_map(strval(...), $contacts));
+        return [
+            'contact' => count($contacts),
+            'contact_telecom' => self::rowCount('contact_telecom', 'contact_id IN (' . $in . ')'),
+            'contact_address' => self::rowCount('contact_address', 'contact_id IN (' . $in . ')'),
+            'contact_relation' => self::rowCount('contact_relation', 'contact_id IN (' . $in . ") OR (target_table = 'patient_data' AND target_id IN (" . $pids . '))'),
+            'addresses' => self::rowCount('addresses', 'id IN (SELECT address_id FROM contact_address WHERE contact_id IN (' . $in . ')) AND id NOT IN (SELECT address_id FROM contact_address WHERE contact_id NOT IN (' . $in . '))'),
+            'external_encounters' => self::rowCount('external_encounters', 'ee_pid IN (' . $pids . ')'),
+            'external_procedures' => self::rowCount('external_procedures', 'ep_pid IN (' . $pids . ')'),
+            'immunization_observation' => self::rowCount('immunization_observation', 'imo_pid IN (' . $pids . ')'),
+            'person_patient_link' => self::rowCount('person_patient_link', 'patient_id IN (' . $rowIds . ')'),
+            'form_clinical_notes' => self::rowCount('form_clinical_notes', 'pid IN (' . $pids . ") OR form_id IN (SELECT form_id FROM forms WHERE formdir = 'clinical_notes' AND pid IN (" . $pids . '))'),
+        ];
+    }
+
     #[Test]
     public function theNewlyCoveredTablesAreEmptiedByTheirOwnKeysAndOtherOwnersRowsStay(): void
     {
@@ -165,6 +255,7 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         foreach (['contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'external_encounters', 'external_procedures', 'immunization_observation', 'person_patient_link', 'phone_numbers', 'form_clinical_notes'] as $table) {
             $this->assertTrue(QueryUtils::existsTable($table), $table . ' is part of the stock schema');
         }
+        $baseline = self::demoOwnedBaseline($demo);
         $mine = $this->plantContactData($pid, $patientRowId, 'demo');
         $theirs = $this->plantContactData($real, $realRowId, 'real');
         // An address shared with another contact stays, the link to it goes.
@@ -202,8 +293,8 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
         $this->assertSame(DemoResetStatus::Done, $outcome->status);
         $result = $this->resultOf($outcome);
-        foreach (['contact' => 1, 'contact_telecom' => 1, 'external_encounters' => 1, 'external_procedures' => 1, 'immunization_observation' => 1, 'person_patient_link' => 1, 'form_clinical_notes' => 3, 'addresses' => 1, 'contact_address' => 2, 'contact_relation' => 2] as $table => $count) {
-            $this->assertSame($count, $result->deletedByTable[$table] ?? null, 'rows deleted from ' . $table);
+        foreach (['contact' => 1, 'contact_telecom' => 1, 'external_encounters' => 1, 'external_procedures' => 1, 'immunization_observation' => 1, 'person_patient_link' => 1, 'form_clinical_notes' => 3, 'addresses' => 1, 'contact_address' => 2, 'contact_relation' => 2] as $table => $planted) {
+            $this->assertSame($baseline[$table] + $planted, $result->deletedByTable[$table] ?? null, 'rows deleted from ' . $table);
         }
         // Demo rows are gone by their own keys.
         $this->assertSame(0, self::rowCount('contact', 'id = ?', [$mine['contact']]));
@@ -259,6 +350,97 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         $this->assertArrayNotHasKey('external_procedures', $result->deletedByTable);
         $this->assertArrayNotHasKey('medex_outgoing', $result->deletedByTable);
         $this->assertTrue(QueryUtils::existsTable('external_procedures'), 'the table is back');
+    }
+
+    #[Test]
+    public function faxQueueRowsAssignedToADemoPatientAreRemovedAndOtherPatientsAndUnassignedRowsStay(): void
+    {
+        $demo = $this->seededDemo();
+        $real = $this->createPatient('REAL-5', 'Real', 'Five');
+        $created = !QueryUtils::existsTable('oe_faxsms_queue');
+        if ($created) {
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::clearSchemaCache();
+        }
+        $planted = [];
+        try {
+            $demoPids = implode(', ', array_map(strval(...), array_values($demo)));
+            $others = self::rowCount('oe_faxsms_queue', 'patient_id IN (' . $demoPids . ')');
+            $mine = [
+                QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$demo['SYN-P01']]),
+                QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$demo['SYN-P04']]),
+            ];
+            $realRow = QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$real]);
+            $unassigned = QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (NULL)');
+            $planted = [...$mine, $realRow, $unassigned];
+            $realBefore = self::fetchRows('SELECT * FROM oe_faxsms_queue WHERE id IN (?, ?) ORDER BY id', [$realRow, $unassigned]);
+
+            $outcome = $this->resetDemo();
+
+            $this->assertSame(DemoResetStatus::Done, $outcome->status);
+            $this->assertSame(count($mine) + $others, $this->resultOf($outcome)->deletedByTable['oe_faxsms_queue'] ?? null, 'rows deleted from oe_faxsms_queue');
+            $this->assertSame(0, self::rowCount('oe_faxsms_queue', 'id IN (' . implode(', ', $mine) . ')'), 'faxes of the demo patients are gone');
+            $this->assertSame($realBefore, self::fetchRows('SELECT * FROM oe_faxsms_queue WHERE id IN (?, ?) ORDER BY id', [$realRow, $unassigned]), 'the real patient fax and the unassigned fax are unchanged');
+            $this->assertSame(2, self::rowCount('oe_faxsms_queue', 'id IN (?, ?)', [$realRow, $unassigned]));
+        } finally {
+            if ($created) {
+                QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            } elseif ($planted !== []) {
+                QueryUtils::sqlStatementThrowException('DELETE FROM oe_faxsms_queue WHERE id IN (' . implode(', ', $planted) . ')');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+    }
+
+    #[Test]
+    public function withoutTheFaxQueueTableTheResetIsDoneAndReportsNoFaxCount(): void
+    {
+        $this->seededDemo();
+        $existed = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($existed) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_hold`');
+        }
+        QueryUtils::clearSchemaCache();
+        try {
+            $this->assertFalse(QueryUtils::existsTable('oe_faxsms_queue'), 'the optional table is genuinely absent');
+            $outcome = $this->resetDemo();
+        } finally {
+            if ($existed) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+
+        $this->assertSame(DemoResetStatus::Done, $outcome->status, 'an install without the fax module resets cleanly');
+        $this->assertArrayNotHasKey('oe_faxsms_queue', $this->resultOf($outcome)->deletedByTable);
+        $this->assertSame($existed, QueryUtils::existsTable('oe_faxsms_queue'), 'the table is as it was');
+    }
+
+    #[Test]
+    public function aFaxQueueTableWithoutAPatientIdColumnIsSkippedWithoutError(): void
+    {
+        $this->seededDemo();
+        $existed = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($existed) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_hold`');
+        }
+        QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `account` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+        QueryUtils::clearSchemaCache();
+        try {
+            $row = QueryUtils::sqlInsert("INSERT INTO oe_faxsms_queue (account) VALUES ('keep')");
+            $outcome = $this->resetDemo();
+
+            $this->assertSame(DemoResetStatus::Done, $outcome->status, 'a table without the key column is skipped, not an error');
+            $this->assertArrayNotHasKey('oe_faxsms_queue', $this->resultOf($outcome)->deletedByTable);
+            $this->assertSame(1, self::rowCount('oe_faxsms_queue', 'id = ?', [$row]), 'its rows are untouched');
+        } finally {
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            if ($existed) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+        $this->assertSame($existed, QueryUtils::existsTable('oe_faxsms_queue'), 'the table is as it was');
     }
 
     // ---- 11c: vitals details, person rows, group tables without a patient key -------------------------------
@@ -444,7 +626,7 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
         $this->assertSame(DemoResetStatus::Refused, $outcome->status);
         $this->assertSame(DemoResetRefusal::PubpidConflict, $outcome->refusal);
-        $this->assertSame($before, self::snapshot(), 'no table changed, the six other demo patients included');
+        $this->assertSame($before, self::snapshot(), 'no table changed, the other demo patients included');
         $this->assertSame(0, $this->demoResetEvents(), 'a refusal writes no audit event');
     }
 

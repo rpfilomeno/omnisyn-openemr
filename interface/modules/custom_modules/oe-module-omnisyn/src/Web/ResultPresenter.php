@@ -18,6 +18,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
+use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
 use Twig\Environment;
 
 final readonly class ResultPresenter
@@ -98,6 +99,9 @@ final readonly class ResultPresenter
         return $this->twig->render('omnisyn/toolbar.html.twig', [
             'claimTypes' => self::CLAIM_TYPES,
             'careSettings' => self::CARE_SETTINGS,
+            'groups' => ClerkFieldCatalog::groups(),
+            'lineClaimTypes' => ClerkFieldCatalog::lineItemClaimTypes(),
+            'lineTypes' => ClerkFieldCatalog::LINE_ITEM_TYPES,
         ]);
     }
 }

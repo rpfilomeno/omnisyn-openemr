@@ -78,7 +78,8 @@ final readonly class DemoSeeder
             }
             $pids[$pid] = $pubpid;
         }
-        return $report->with(Step::Demo, 'token_overrides', $this->mergeOverrides($pids));
+        $report = $report->with(Step::Demo, 'residency_map', $this->mergeResidencyMap());
+        return $this->mergeOverrides($report, $pids);
     }
 
     private function seedCodes(ProvisionReport $report): ProvisionReport
@@ -113,28 +114,58 @@ final readonly class DemoSeeder
     }
 
     /**
-     * Adds pid => pubpid where the pid has no override yet and the token is not used by another pid.
-     *
-     * @param array<int, string> $tokensByPid
+     * Adds the catalogue residency texts to the stored residency map where the text is absent; an entry already there
+     * is never replaced.
      */
-    private function mergeOverrides(array $tokensByPid): Outcome
+    private function mergeResidencyMap(): Outcome
     {
-        $overrides = $this->repository->load()->patientTokenOverrides;
+        $map = $this->repository->load()->residencyMap;
         $changed = false;
-        foreach ($tokensByPid as $pid => $token) {
-            if (array_key_exists($pid, $overrides) || in_array($token, $overrides, true) || $this->rules->overrideLine($pid . '=' . $token) === null) {
+        foreach (DemoPatients::residencyMap() as $text => $code) {
+            if (array_key_exists($text, $map)) {
                 continue;
             }
-            $overrides[$pid] = $token;
+            $map[$text] = $code;
             $changed = true;
         }
         if (!$changed) {
             return Outcome::AlreadyPresent;
         }
         $this->repository->save(
-            [SettingsRepository::KEY_TOKEN_OVERRIDES => json_encode($overrides, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT)],
+            [SettingsRepository::KEY_RESIDENCY_MAP => json_encode($map, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT)],
             null
         );
         return Outcome::Applied;
+    }
+
+    /**
+     * Adds pid => pubpid where the pid has no override yet and the token is not used by another pid. Every token that
+     * is not added gets its own Skipped report entry.
+     *
+     * @param array<int, string> $tokensByPid
+     */
+    private function mergeOverrides(ProvisionReport $report, array $tokensByPid): ProvisionReport
+    {
+        $overrides = $this->repository->load()->patientTokenOverrides;
+        $changed = false;
+        foreach ($tokensByPid as $pid => $token) {
+            if (array_key_exists($pid, $overrides) && $overrides[$pid] === $token) {
+                continue;
+            }
+            if (array_key_exists($pid, $overrides) || in_array($token, $overrides, true) || $this->rules->overrideLine($pid . '=' . $token) === null) {
+                $report = $report->with(Step::Demo, 'token_override.' . $token, Outcome::Skipped);
+                continue;
+            }
+            $overrides[$pid] = $token;
+            $changed = true;
+        }
+        if (!$changed) {
+            return $report->with(Step::Demo, 'token_overrides', Outcome::AlreadyPresent);
+        }
+        $this->repository->save(
+            [SettingsRepository::KEY_TOKEN_OVERRIDES => json_encode($overrides, JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT)],
+            null
+        );
+        return $report->with(Step::Demo, 'token_overrides', Outcome::Applied);
     }
 }

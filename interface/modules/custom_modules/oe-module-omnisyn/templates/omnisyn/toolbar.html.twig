@@ -13,15 +13,67 @@
      data-msg-checking="{{ 'OmniSyn: checking'|xla }}">
     <button type="button" class="btn btn-secondary omnisyn-check-button">{{ 'Check with OmniSyn'|xlt }}</button>
     <span class="omnisyn-optional small">
-        <select class="omnisyn-claim-type">
+        <label for="omnisyn-claim-type" class="sr-only">{{ 'Claim type'|xlt }}</label>
+        <select id="omnisyn-claim-type" class="omnisyn-claim-type">
             <option value="">{{ 'Claim type'|xlt }}</option>
             {% for value in claimTypes %}<option value="{{ value|attr }}">{{ value|text }}</option>{% endfor %}
         </select>
-        <select class="omnisyn-care-setting">
+        <label for="omnisyn-care-setting" class="sr-only">{{ 'Care setting'|xlt }}</label>
+        <select id="omnisyn-care-setting" class="omnisyn-care-setting">
             <option value="">{{ 'Care setting'|xlt }}</option>
             {% for value in careSettings %}<option value="{{ value|attr }}">{{ value|text }}</option>{% endfor %}
         </select>
-        <input type="text" class="omnisyn-gross" inputmode="decimal" placeholder="{{ 'Gross SGD'|xla }}">
+        <label for="omnisyn-gross" class="sr-only">{{ 'Gross SGD'|xlt }}</label>
+        <input type="text" id="omnisyn-gross" class="omnisyn-gross" inputmode="decimal" placeholder="{{ 'Gross SGD'|xla }}">
     </span>
+    <details class="omnisyn-more">
+        <summary>{{ 'More OmniSyn fields'|xlt }}</summary>
+        {% for group in groups %}
+        <fieldset class="omnisyn-group" data-group="{{ group.id|attr }}" data-claim-types="{{ group.claimTypes|join(' ')|attr }}">
+            <legend>{{ group.legend|xlt }}</legend>
+            {% for field in group.fields %}
+            {% set fieldId = 'omnisyn-x-' ~ field.key %}
+            <div class="omnisyn-field">
+                <label for="{{ fieldId|attr }}">{{ field.label|xlt }}</label>
+                {% if field.kind.name == 'TriState' %}
+                <select id="{{ fieldId|attr }}" data-omnisyn-key="{{ field.key|attr }}">
+                    <option value="">{{ 'Not given'|xlt }}</option>
+                    <option value="true">{{ 'Yes'|xlt }}</option>
+                    <option value="false">{{ 'No'|xlt }}</option>
+                </select>
+                {% elseif field.kind.name == 'Enum' or field.kind.name == 'PickList' %}
+                <select id="{{ fieldId|attr }}" data-omnisyn-key="{{ field.key|attr }}">
+                    <option value="">{{ 'Not given'|xlt }}</option>
+                    {% for option in field.options %}<option value="{{ option|attr }}">{{ option|text }}</option>{% endfor %}
+                </select>
+                {% else %}
+                <input type="text" id="{{ fieldId|attr }}" data-omnisyn-key="{{ field.key|attr }}"{% if field.kind.name != 'Token' %} inputmode="decimal"{% endif %} autocomplete="off">
+                {% endif %}
+            </div>
+            {% endfor %}
+        </fieldset>
+        {% endfor %}
+        <fieldset class="omnisyn-group omnisyn-lines" data-group="lines" data-claim-types="{{ lineClaimTypes|join(' ')|attr }}">
+            <legend>{{ 'Oncology line items'|xlt }}</legend>
+            <div class="omnisyn-line-rows"></div>
+            <button type="button" class="btn btn-secondary btn-sm omnisyn-add-line">{{ 'Add line item'|xlt }}</button>
+            <template class="omnisyn-line-template">
+                <div class="omnisyn-line-row">
+                    <label for="omnisyn-line-N-type">{{ 'Line type'|xlt }}</label>
+                    <select id="omnisyn-line-N-type" data-omnisyn-line="type">
+                        <option value="">{{ 'Not given'|xlt }}</option>
+                        {% for option in lineTypes %}<option value="{{ option|attr }}">{{ option|text }}</option>{% endfor %}
+                    </select>
+                    <label for="omnisyn-line-N-amount">{{ 'Line amount SGD'|xlt }}</label>
+                    <input type="text" id="omnisyn-line-N-amount" data-omnisyn-line="amount" inputmode="decimal" autocomplete="off">
+                    <label for="omnisyn-line-N-code">{{ 'Line code'|xlt }}</label>
+                    <input type="text" id="omnisyn-line-N-code" data-omnisyn-line="code" autocomplete="off">
+                    <label for="omnisyn-line-N-drug-code">{{ 'Drug code'|xlt }}</label>
+                    <input type="text" id="omnisyn-line-N-drug-code" data-omnisyn-line="drug_code" autocomplete="off">
+                    <button type="button" class="btn btn-secondary btn-sm omnisyn-remove-line">{{ 'Remove line item'|xlt }}</button>
+                </div>
+            </template>
+        </fieldset>
+    </details>
 </div>
 <div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>

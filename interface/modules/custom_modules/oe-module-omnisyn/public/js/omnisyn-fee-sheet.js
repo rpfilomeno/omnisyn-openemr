@@ -39,6 +39,80 @@
         return field ? field.value : '';
     }
 
+    // Pass-through inputs: a hidden group is disabled, so it is skipped here and nothing stale is posted.
+    function appendClerkFields(data) {
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('[data-omnisyn-key]'), function (el) {
+            if (el.disabled) {
+                return;
+            }
+            data.append('omnisyn_extra[' + el.getAttribute('data-omnisyn-key') + ']', el.value);
+        });
+        var rows = toolbarEl.querySelectorAll('.omnisyn-line-rows .omnisyn-line-row');
+        Array.prototype.forEach.call(rows, function (row, index) {
+            Array.prototype.forEach.call(row.querySelectorAll('[data-omnisyn-line]'), function (el) {
+                if (el.disabled) {
+                    return;
+                }
+                data.append('omnisyn_lines[' + index + '][' + el.getAttribute('data-omnisyn-line') + ']', el.value);
+            });
+        });
+    }
+
+    // Shows the groups for the selected claim type. DOM only: the server decides what is valid.
+    function syncGroups() {
+        var selected = toolbarEl.querySelector('.omnisyn-claim-type').value;
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('.omnisyn-group'), function (group) {
+            var types = (group.getAttribute('data-claim-types') || '').split(' ').filter(Boolean);
+            var show = types.length === 0 || (selected !== '' && types.indexOf(selected) !== -1);
+            group.hidden = !show;
+            Array.prototype.forEach.call(group.querySelectorAll('input, select, button'), function (el) {
+                el.disabled = !show;
+            });
+        });
+    }
+
+    function renumberLines() {
+        var rows = toolbarEl.querySelectorAll('.omnisyn-line-rows .omnisyn-line-row');
+        Array.prototype.forEach.call(rows, function (row, index) {
+            Array.prototype.forEach.call(row.querySelectorAll('[id^="omnisyn-line-"]'), function (el) {
+                el.id = el.id.replace(/^omnisyn-line-[0-9N]+-/, 'omnisyn-line-' + index + '-');
+            });
+            Array.prototype.forEach.call(row.querySelectorAll('label[for^="omnisyn-line-"]'), function (label) {
+                label.htmlFor = label.htmlFor.replace(/^omnisyn-line-[0-9N]+-/, 'omnisyn-line-' + index + '-');
+            });
+        });
+    }
+
+    function addLine() {
+        var template = toolbarEl.querySelector('.omnisyn-line-template');
+        var host = toolbarEl.querySelector('.omnisyn-line-rows');
+        if (!template || !host) {
+            return;
+        }
+        host.appendChild(template.content.cloneNode(true));
+        renumberLines();
+    }
+
+    function wireClerkFields() {
+        var claimType = toolbarEl.querySelector('.omnisyn-claim-type');
+        claimType.addEventListener('change', syncGroups);
+        var add = toolbarEl.querySelector('.omnisyn-add-line');
+        if (add) {
+            add.addEventListener('click', addLine);
+        }
+        var rows = toolbarEl.querySelector('.omnisyn-line-rows');
+        if (rows) {
+            rows.addEventListener('click', function (event) {
+                var button = event.target.closest ? event.target.closest('.omnisyn-remove-line') : null;
+                if (button) {
+                    button.closest('.omnisyn-line-row').remove();
+                    renumberLines();
+                }
+            });
+        }
+        syncGroups();
+    }
+
     function buildData(action) {
         var data = new FormData();
         data.append('csrf_token_form', csrfToken());
@@ -57,6 +131,7 @@
             data.append('omnisyn_claim_type', toolbarEl.querySelector('.omnisyn-claim-type').value);
             data.append('omnisyn_care_setting', toolbarEl.querySelector('.omnisyn-care-setting').value);
             data.append('omnisyn_gross_sgd', toolbarEl.querySelector('.omnisyn-gross').value);
+            appendClerkFields(data);
         }
         return data;
     }
@@ -324,6 +399,7 @@
                 pendingButton = null;
                 runCheck().then(syncContinue);
             });
+            wireClerkFields();
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
             var marker = readMarker();

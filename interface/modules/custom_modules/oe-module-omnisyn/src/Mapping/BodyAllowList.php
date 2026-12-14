@@ -97,6 +97,19 @@ final class BodyAllowList
     ];
 
     /**
+     * Keys of one line item the module may send: the contract keys minus the free text ones
+     * (drug_name, cancer_type, indication).
+     *
+     * @var list<string>
+     */
+    public const SENDABLE_LINE_ITEM = [
+        'type',
+        'amount',
+        'code',
+        'drug_code',
+    ];
+
+    /**
      * Keys of the patients PUT request body.
      *
      * @var list<string>
@@ -155,7 +168,7 @@ final class BodyAllowList
             if (!is_array($item)) {
                 throw new DisallowedFieldException('line_items[]');
             }
-            $this->assertKeys($item, self::LINE_ITEM, 'validate.line_items');
+            $this->assertKeys($item, self::SENDABLE_LINE_ITEM, 'validate.line_items');
         }
     }
 

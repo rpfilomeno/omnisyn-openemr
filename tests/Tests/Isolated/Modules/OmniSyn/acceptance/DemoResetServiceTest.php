@@ -72,7 +72,7 @@ final class DemoResetServiceTest extends TestCase
         $this->hasher = new FakePasswordHasher();
         $this->rig = new ProvisionRig($this, ['SEED_DEMO' => '1', 'DEMO_PASSWORD' => self::OVERRIDE_PASSWORD]);
         $this->rig->preloadSalt();
-        $this->world->patients = array_combine(DemoPatients::pubpids(), [11, 12, 13, 14, 15, 16, 17]);
+        $this->world->patients = array_combine(DemoPatients::pubpids(), range(11, 10 + count(DemoPatients::all())));
         $this->world->existingCodes = ['1B'];
     }
 
@@ -410,7 +410,7 @@ final class DemoResetServiceTest extends TestCase
         foreach ($forbidden as $needle) {
             $this->assertStringNotContainsString($needle, $recorded, 'the audit or log text contains ' . $needle);
         }
-        $this->assertMatchesRegularExpression('/^admin\|patients_deleted=3 rows_deleted=5 patients_created=7 /', $this->world->audits[0]);
+        $this->assertMatchesRegularExpression('/^admin\|patients_deleted=3 rows_deleted=5 patients_created=' . count(DemoPatients::all()) . ' /', $this->world->audits[0]);
         $this->assertSame([self::OVERRIDE_PASSWORD], $this->hasher->received);
     }
 

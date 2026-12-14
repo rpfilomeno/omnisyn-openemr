@@ -25,20 +25,20 @@ final readonly class SnapshotFactory
     /**
      * @param array<array-key, mixed> $bill the posted bill[] array
      */
-    public function fromPost(int $pid, int $encounter, array $bill, ?string $claimType, ?string $careSetting, int|float|null $grossSgd): ?FeeSheetSnapshot
+    public function fromPost(int $pid, int $encounter, array $bill, ?string $claimType, ?string $careSetting, int|float|null $grossSgd, ?ClerkFields $clerk = null): ?FeeSheetSnapshot
     {
-        return $this->build($pid, $encounter, $this->parser->parse($bill), $claimType, $careSetting, $grossSgd);
+        return $this->build($pid, $encounter, $this->parser->parse($bill), $claimType, $careSetting, $grossSgd, $clerk ?? new ClerkFields());
     }
 
     /**
      * @param list<FeeSheetLine> $lines
      */
-    private function build(int $pid, int $encounter, array $lines, ?string $claimType, ?string $careSetting, int|float|null $grossSgd): ?FeeSheetSnapshot
+    private function build(int $pid, int $encounter, array $lines, ?string $claimType, ?string $careSetting, int|float|null $grossSgd, ClerkFields $clerk): ?FeeSheetSnapshot
     {
         $header = $this->gateway->header($pid, $encounter);
         if ($header === null) {
             return null;
         }
-        return new FeeSheetSnapshot($pid, $encounter, $header->serviceDate, $header->facilityId, $lines, $claimType, $careSetting, $grossSgd);
+        return new FeeSheetSnapshot($pid, $encounter, $header->serviceDate, $header->facilityId, $lines, $claimType, $careSetting, $grossSgd, $clerk);
     }
 }
