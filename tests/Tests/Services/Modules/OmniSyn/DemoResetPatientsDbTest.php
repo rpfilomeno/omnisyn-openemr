@@ -55,6 +55,17 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         return is_array($decoded) ? $decoded : [];
     }
 
+    protected function setUp(): void
+    {
+        // A run killed between the rename and the finally block of the fax-queue test leaves the shared database
+        // without its fax table: put it back before anything else reads or backs up tables.
+        if (QueryUtils::existsTable('zz_omnisyn_fax_hold') && !QueryUtils::existsTable('oe_faxsms_queue')) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+            QueryUtils::clearSchemaCache();
+        }
+        parent::setUp();
+    }
+
     // ---- 11 ------------------------------------------------------------------------------------------------
 
     #[Test]

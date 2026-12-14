@@ -119,7 +119,10 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
         QueryUtils::sqlStatementThrowException("UPDATE patient_data SET pubpid = SUBSTRING(pubpid, 6) WHERE pubpid LIKE 'hold-SYN-P%'");
 
         $has = $this->columnExists();
-        // ALGORITHM=COPY rebuilds the table: an instant drop leaves the column in the table metadata, and enough add/drop cycles push patient_data over the row size limit.
+        // Observed: repeatedly adding and dropping patient_data.citizenship eventually fails with 'Row size too large'
+        // on the next drop. The suspected cause (unconfirmed) is that an instant DROP COLUMN keeps dropped-column
+        // metadata until patient_data hits the row-size limit. ALGORITHM=COPY rebuilds the table, so the schema is
+        // restored exactly.
         if ($has && !$this->hadColumn) {
             QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`, ALGORITHM=COPY');
         } elseif (!$has && $this->hadColumn) {
@@ -270,6 +273,10 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
 
     protected function dropColumn(): void
     {
+        // Observed: repeatedly adding and dropping patient_data.citizenship eventually fails with 'Row size too large'
+        // on the next drop. The suspected cause (unconfirmed) is that an instant DROP COLUMN keeps dropped-column
+        // metadata until patient_data hits the row-size limit. ALGORITHM=COPY rebuilds the table, so the schema is
+        // restored exactly.
         if ($this->columnExists()) {
             QueryUtils::sqlStatementThrowException('ALTER TABLE patient_data DROP COLUMN `' . self::FIELD . '`, ALGORITHM=COPY');
         }
