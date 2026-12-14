@@ -35,7 +35,11 @@ final class ClerkFieldCatalog
     // Identity guard 3: any run of 7 or more consecutive digits in the raw value (NRIC digits, phone).
     private const DIGIT_RUN_PATTERN = '/\d{7,}/';
     // Identity guard 2: only all-digit segments with 7 or more digits in total (phone, NRIC digits).
-    private const SEGMENT_SEPARATORS = '/[-._:]/';
+    private const SEPARATORS_PATTERN = '/[-._: ]/';
+    // Rule f: consecutive digit-only segments must total fewer than this many digits.
+    private const MAX_ADJACENT_DIGITS = 8;
+    // Rule h: longest letters-only segment (the fixtures need CHRONIC and DISPUTED).
+    private const MAX_WORD_LENGTH = 8;
     private const PHONE_MIN_DIGITS = 7;
     /** LINE_ITEM_TYPES in codes.ts. */
     public const LINE_ITEM_TYPES = ['CDL_DRUG', 'NON_CDL_DRUG', 'SERVICE'];
@@ -198,21 +202,39 @@ final class ClerkFieldCatalog
         if (strlen($value) > self::MAX_TOKEN_LENGTH || preg_match(self::TOKEN_PATTERN, $value) !== 1) {
             return false;
         }
-        if (preg_match(self::DIGIT_RUN_PATTERN, $value) === 1 || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1) {
+        // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. Rule e: the same shape with separators removed.
+        $stripped = (string) preg_replace(self::SEPARATORS_PATTERN, '', $value);
+        if (
+            preg_match(self::DIGIT_RUN_PATTERN, $value) === 1
+            || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1
+            || preg_match(self::NRIC_ANYWHERE_PATTERN, $stripped) === 1
+        ) {
             return false;
         }
-        $segments = preg_split(self::SEGMENT_SEPARATORS, $value);
-        if ($segments === false) {
+        // Rule g: at least one digit, so a bare name is refused.
+        if (preg_match('/\d/', $value) !== 1) {
             return false;
         }
-        $digits = 0;
-        foreach ($segments as $segment) {
-            if (preg_match('/^\d+$/D', $segment) !== 1) {
-                return true;
+        $allDigits = 0;
+        $adjacentDigits = 0;
+        foreach (explode('-', $value) as $segment) {
+            if (preg_match('/^\d+$/D', $segment) === 1) {
+                $allDigits += strlen($segment);
+                $adjacentDigits += strlen($segment);
+                // Rule f: consecutive digit-only segments must total fewer than 8 digits.
+                if ($adjacentDigits >= self::MAX_ADJACENT_DIGITS) {
+                    return false;
+                }
+                continue;
             }
-            $digits += strlen($segment);
+            $adjacentDigits = 0;
+            // Rule h: a letters-only segment is a word of at most 8 letters.
+            if (preg_match('/^[A-Z]+$/D', $segment) === 1 && strlen($segment) > self::MAX_WORD_LENGTH) {
+                return false;
+            }
         }
-        return $digits < self::PHONE_MIN_DIGITS;
+        // Rule b: only digit segments are a phone-like number when they total 7 or more digits.
+        return !($allDigits === strlen(str_replace('-', '', $value)) && $allDigits >= self::PHONE_MIN_DIGITS);
     }
 
     /**

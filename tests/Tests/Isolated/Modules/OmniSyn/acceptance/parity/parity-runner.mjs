@@ -138,10 +138,10 @@ export function compare(expect, status, json) {
 }
 
 /**
- * The legacy R set: class R and every payload key was already sendable before the clerk pass-through fields. Rows that are R
+ * The legacy R set: class R (or a P row whose only gap is a step outside OpenEMR, partialStep) and every payload key was already sendable before the clerk pass-through fields. Rows that are R
  * only thanks to pass-through keys (live verified) are not part of this plain pass; they are re-run by --via-module.
  */
-export const isLegacyR = (entry) => entry.class === 'R' && Object.keys(entry.payload).every((k) => SENDABLE.includes(k));
+export const isLegacyR = (entry) => (entry.class === 'R' || (entry.partialStep !== undefined && entry.partialStep !== null)) && Object.keys(entry.payload).every((k) => SENDABLE.includes(k));
 /** Everything that is not a legacy R row: the P and G rows and the R rows that need pass-through keys. */
 export const needsPassThrough = (entry) => !isLegacyR(entry);
 

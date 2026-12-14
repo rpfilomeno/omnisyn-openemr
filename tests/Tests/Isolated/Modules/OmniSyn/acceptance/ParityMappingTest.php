@@ -95,7 +95,7 @@ final class ParityMappingTest extends TestCase
     {
         foreach (ParityReference::entries() as $entry) {
             // Payloads that need a clerk pass-through key are covered by ClerkPassThroughEquivalenceTest.
-            if (($entry['class'] === 'R' || $entry['liveDivergence'] !== null) && array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) === []) {
+            if (($entry['class'] === 'R' || $entry['liveDivergence'] !== null || $entry['partialStep'] !== null) && array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) === []) {
                 yield $entry['id'] => [$entry['id'], $entry['patient'], $entry['payload']];
             }
         }
@@ -139,6 +139,12 @@ final class ParityMappingTest extends TestCase
             if ($outside === [] && $entry['liveDivergence'] !== null) {
                 $this->assertSame('P', $entry['class'], $entry['id'] . ' is sendable but diverges live, so its class is P');
                 $this->assertNotSame($entry['liveDivergence']['expected'] ?? null, $entry['liveDivergence']['observed'] ?? null, $entry['id'] . ' divergence');
+            } elseif ($outside === [] && $entry['partialStep'] !== null) {
+                $this->assertSame('P', $entry['class'], $entry['id'] . ' has a step that cannot happen in OpenEMR, so it is P, not R');
+                $reason = $entry['partialStep']['reason'] ?? null;
+                $this->assertIsString($reason, $entry['id'] . ' partialStep needs a reason');
+                $this->assertGreaterThan(30, strlen($reason), $entry['id'] . ' partialStep reason');
+                $this->assertFalse($entry['pendingLive'], $entry['id']);
             } elseif ($outside === [] && $entry['pendingLive']) {
                 $this->assertContains($entry['class'], ['P', 'G'], $entry['id'] . ' is sendable offline but not yet proven live, so it is not R (plan 2.7)');
                 $this->assertFalse($entry['liveVerified'], $entry['id'] . ' cannot be both pending and verified');
@@ -309,6 +315,11 @@ final class ParityMappingTest extends TestCase
                 $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
                 continue;
             }
+            if ($entry['partialStep'] !== null) {
+                $this->assertSame('P', $class, $id . ' has a step outside OpenEMR, so the doc class is P');
+                $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
+                continue;
+            }
             if ($entry['missing'] === []) {
                 $this->assertTrue($entry['pendingLive'], $id . ' has nothing missing and is not R, so it must be pending a live run');
                 $this->assertGreaterThan(40, strlen($rowText), $id . ' must give a reason');
@@ -358,6 +369,15 @@ final class ParityMappingTest extends TestCase
         foreach (['S02', 'S31', 'S44'] as $id) {
             $this->assertSame('R', $byId[$id]['class'], $id . ' matched live');
             $this->assertTrue($byId[$id]['liveVerified'], $id);
+        }
+        $partial = ['REPLAY', 'S22', 'S26', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-27'];
+        foreach ($partial as $id) {
+            $this->assertSame('P', $byId[$id]['class'], $id . ' has a step outside OpenEMR');
+            $this->assertNotNull($byId[$id]['partialStep'], $id);
+        }
+        foreach (['S08', 'ERR-14', 'S01'] as $id) {
+            $this->assertSame('R', $byId[$id]['class'], $id . ' stays R');
+            $this->assertNull($byId[$id]['partialStep'], $id);
         }
         foreach (['S33', 'ERR-25', 'UNPRICED'] as $id) {
             $this->assertSame('P', $byId[$id]['class'], $id);

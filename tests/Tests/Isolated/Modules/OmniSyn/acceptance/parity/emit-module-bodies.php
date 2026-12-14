@@ -46,7 +46,7 @@ if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) !== 1) {
 
 $out = [];
 foreach (ParityReference::entries() as $entry) {
-    if (($entry['class'] === 'R' && array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) === []) || in_array($entry['id'], ClerkPost::IDENTITY_IDS, true)) {
+    if ((($entry['class'] === 'R' || $entry['partialStep'] !== null) && array_diff(array_keys($entry['payload']), ParityReference::legacySendableKeys()) === []) || in_array($entry['id'], ClerkPost::IDENTITY_IDS, true)) {
         continue;
     }
     if (array_key_exists('patient_name', $entry['payload']) || array_key_exists('nric', $entry['payload'])) {

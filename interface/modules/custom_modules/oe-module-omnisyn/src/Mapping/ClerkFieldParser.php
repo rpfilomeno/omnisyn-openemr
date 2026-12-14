@@ -16,6 +16,8 @@ namespace OpenEMR\Modules\OmniSyn\Mapping;
 
 final class ClerkFieldParser
 {
+    public const NOTE_MORE_DROPPED = 'More values typed in the OmniSyn panel were not valid and were not sent.';
+
     private const MAX_NOTES = 10;
 
     /**
@@ -88,7 +90,7 @@ final class ClerkFieldParser
             return $distinct;
         }
         $kept = array_slice($distinct, 0, self::MAX_NOTES);
-        $kept[] = 'and ' . (count($distinct) - self::MAX_NOTES) . ' more';
+        $kept[] = self::NOTE_MORE_DROPPED;
         return $kept;
     }
 

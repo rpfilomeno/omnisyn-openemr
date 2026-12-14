@@ -47,7 +47,14 @@ final class ClerkPassThroughGuardTest extends TestCase
     private const REJECTED = [
         'Lim.Mei.Ling', 'TanAhKow', 'tan:wei:ming', 'john_doe_91234567', '9123-4567', '9123.4567',
         'SG-S1234567A', 'NRIC:S1234567A', 'S1234567A1', 'S12345678',
+        // rules (e) to (h)
+        '9123-4567-X', 'X-9123-4567', 'S12-34567-A', 'S123-4567A', 'S1234-567A', '91-23-45-67-A', 'TAN-9123-4567',
+        'LIMMEILING', 'TAN-AH-KOW', 'JOHN-TAN', 'TANWEIMING-LEE', 'MEILING',
+        // earlier rules
+        'A12345678', 'ACC1234567-1',
     ];
+
+    private const ACCEPTED = ['PA-ACC-P01-S44', 'WICA-P16-SCALD', 'WICA-P06-CHRONIC', 'WICA-P06-DISPUTED', 'WICA-P06-WRIST', 'OMN-EP-ADM-2026-001', 'A123456', 'ACC123456-1'];
 
     /**
      * @return list<mixed>
@@ -137,6 +144,27 @@ final class ClerkPassThroughGuardTest extends TestCase
             $this->assertSame($value, $result['body'][$target] ?? null, $target . ' ' . $value);
         }
         $this->assertSame([], $result['notes']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function shortAcceptedProvider(): iterable
+    {
+        foreach (['accident_ref', 'admission_token', 'line code', 'line drug_code'] as $target) {
+            foreach (self::ACCEPTED as $value) {
+                yield $target . ' ' . $value => [$target, $value];
+            }
+        }
+    }
+
+    #[Test]
+    #[DataProvider('shortAcceptedProvider')]
+    public function shortOpaqueReferencesAreAccepted(string $target, string $value): void
+    {
+        $this->everyReferenceValueOfTheFixtureIsAccepted($target, $value);
     }
 
     #[Test]

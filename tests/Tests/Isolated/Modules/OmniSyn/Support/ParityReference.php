@@ -54,7 +54,7 @@ final class ParityReference
     /**
      * Scenarios of the reference fixture followed by the presets that have no scenario of their own.
      *
-     * @return list<array{id: string, patient: string, payload: array<string, mixed>, expect: array<string, mixed>|null, class: string, missing: list<string>, liveDivergence: array<string, mixed>|null, pendingLive: bool, liveVerified: bool}>
+     * @return list<array{id: string, patient: string, payload: array<string, mixed>, expect: array<string, mixed>|null, class: string, missing: list<string>, liveDivergence: array<string, mixed>|null, pendingLive: bool, liveVerified: bool, partialStep: array<string, mixed>|null}>
      */
     public static function entries(): array
     {
@@ -92,6 +92,7 @@ final class ParityReference
                     'missing' => array_values(array_map(strval(...), array_filter($missing, is_string(...)))),
                     'pendingLive' => ($row['pendingLive'] ?? false) === true,
                     'liveVerified' => ($row['liveVerified'] ?? false) === true,
+                    'partialStep' => is_array($row['partialStep'] ?? null) ? array_combine(array_map(strval(...), array_keys($row['partialStep'])), array_values($row['partialStep'])) : null,
                 ];
             }
         }

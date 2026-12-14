@@ -356,8 +356,11 @@
     "request_sgd": 4800,
     "decision": "APPROVED"
    },
-   "class": "R",
-   "missing": []
+   "class": "P",
+   "missing": [],
+   "partialStep": {
+    "reason": "The e-LOG request and variance steps that come before this check are performed in OmniSyn, not in OpenEMR."
+   }
   },
   {
    "id": "S23",
@@ -427,8 +430,11 @@
     "request_sgd": 8500,
     "decision": "APPROVED"
    },
-   "class": "R",
-   "missing": []
+   "class": "P",
+   "missing": [],
+   "partialStep": {
+    "reason": "The e-LOG request and variance steps that come before this check are performed in OmniSyn, not in OpenEMR."
+   }
   },
   {
    "id": "S27",
@@ -1061,9 +1067,12 @@
     ]
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S35",
@@ -1086,9 +1095,12 @@
     "cash": 0
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S36",
@@ -1108,9 +1120,12 @@
     "cash": 1500
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S37",
@@ -1129,9 +1144,12 @@
     "corp": 0
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S38",
@@ -1150,9 +1168,12 @@
     ]
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S39",
@@ -1171,9 +1192,12 @@
     ]
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S40",
@@ -1193,9 +1217,12 @@
     "cash": 0
    },
    "pre": null,
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "S43",
@@ -1362,9 +1389,12 @@
      "ERR-27"
     ]
    },
-   "class": "R",
+   "class": "P",
    "missing": [],
-   "liveVerified": true
+   "liveVerified": true,
+   "partialStep": {
+    "reason": "The CONFIRM_ACCIDENT or ruling answer for this accident is given on OmniSyn Screen 6, by design, not in OpenEMR."
+   }
   },
   {
    "id": "ERR-28",
@@ -1426,8 +1456,11 @@
     "corp": 2200,
     "cash": 0
    },
-   "class": "R",
-   "missing": []
+   "class": "P",
+   "missing": [],
+   "partialStep": {
+    "reason": "OpenEMR has no Replay button: the same-key replay of a check cannot be done from the fee sheet."
+   }
   }
  ],
  "preset_ids": [

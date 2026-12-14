@@ -70,7 +70,12 @@ final class MappingDocTest extends TestCase
         $lines = $this->lines();
         $validate = OpenApi::topLevelKeys(OpenApi::VALIDATE);
         $noSource = array_diff($validate, self::VALIDATE_MAPPED, self::VALIDATE_CONDITIONAL, self::VALIDATE_PASSTHROUGH);
-        $this->assertGreaterThan(20, count($noSource), 'the deferred and refused validate keys');
+        foreach ([...self::VALIDATE_MAPPED, ...self::VALIDATE_CONDITIONAL, ...self::VALIDATE_PASSTHROUGH] as $sourced) {
+            $this->assertContains($sourced, $validate, $sourced . ' is a contract validate key');
+        }
+        $expectedCount = count($validate) - count(self::VALIDATE_MAPPED) - count(self::VALIDATE_CONDITIONAL) - count(self::VALIDATE_PASSTHROUGH);
+        $this->assertGreaterThan(0, $expectedCount);
+        $this->assertCount($expectedCount, $noSource, 'every contract key without a source is a deferred or refused key');
         foreach ($noSource as $key) {
             foreach (self::mentions($lines, $key) as $line) {
                 $this->assertStringContainsStringIgnoringCase('omitted', $line, '`' . $key . '` has no source and must say so');

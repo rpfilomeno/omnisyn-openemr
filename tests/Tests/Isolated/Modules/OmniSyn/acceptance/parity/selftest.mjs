@@ -193,7 +193,7 @@ function runRunner(env, args) {
 const scratch = mkdtempSync(join(tmpdir(), 'omnisyn-parity-selftest-'));
 try {
   const legacy = new Set(['patient_token', 'tosp_codes', 'service_date', 'primary_diagnosis', 'claim_type', 'care_setting', 'gross_sgd']);
-  const isLegacyR = (e) => e.class === 'R' && Object.keys(e.payload).every((k) => legacy.has(k));
+  const isLegacyR = (e) => (e.class === 'R' || (e.partialStep !== undefined && e.partialStep !== null)) && Object.keys(e.payload).every((k) => legacy.has(k));
   const rIds = entries.filter(isLegacyR).map((e) => e.id);
 
   // Good run
@@ -208,7 +208,7 @@ try {
     check('good stub: exit 0', r.code === 0, `exit ${r.code}\n${r.stdout}${r.stderr}`);
     check('good stub: 16 patient PUTs', state.requests.filter((q) => q.method === 'PUT').length === 16);
     check('good stub: every R scenario matched', parsed.summary.r_match === rIds.length && parsed.summary.r_total === rIds.length, JSON.stringify(parsed.summary));
-    check('good stub: no degraded scenario sent by default', parsed.scenarios.every((s) => s.class === 'R') && parsed.summary.degraded_run === 0);
+    check('good stub: no degraded scenario sent by default', parsed.scenarios.every((s) => s.is_r === true) && parsed.summary.degraded_run === 0);
     check('good stub: auth contract held on every call', state.authProblems.length === 0, state.authProblems.join('; '));
     const validates = state.requests.filter((q) => q.path.endsWith('claims/validate'));
     check('good stub: every validate carried an Idempotency-Key', validates.every((q) => typeof q.idem === "string" && (q.idem.startsWith("oe:ENC-") || q.idem.startsWith("oe:s41:"))));
@@ -289,7 +289,7 @@ ${expectedBody.toString()}
 const reference = JSON.parse(readFileSync(${JSON.stringify(join(HERE, 'reference.json'))}, 'utf8'));
 const out = {};
 for (const entry of [...reference.scenarios, ...reference.presets]) {
-  if ((entry.class === 'R' && Object.keys(entry.payload).every((k) => ['patient_token','tosp_codes','service_date','primary_diagnosis','claim_type','care_setting','gross_sgd'].includes(k))) || entry.id === 'S41' || entry.id === 'ERR-28') { continue; }
+  if (((entry.class === 'R' || (entry.partialStep !== undefined && entry.partialStep !== null)) && Object.keys(entry.payload).every((k) => ['patient_token','tosp_codes','service_date','primary_diagnosis','claim_type','care_setting','gross_sgd'].includes(k))) || entry.id === 'S41' || entry.id === 'ERR-28') { continue; }
   if (variant === 'missing' && entry.id === 'S09') { continue; }
   const body = { ...expectedBody(entry), encounter_ref: 'ENC-emitted', facility_id: 'FAC-emitted', service_date: '2000-01-01' };
   if (variant === 'dropkey' && entry.id === 'S02') { delete body.screening; }
