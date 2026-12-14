@@ -11,7 +11,7 @@ A key that exists in both bodies has one row per body.
 | `care_setting` | validate | Optional clerk entry on the OmniSyn panel, sent exactly as entered after enum validation; otherwise omitted. |
 | `gross_sgd` | validate | Optional clerk entry on the OmniSyn panel, sent after range validation; a number is normalised (007.50 is sent as 7.5). The module never sums fee lines. |
 | `service_date` | validate | Date part (`Y-m-d`) of the encounter row date. Omitted if it is not a valid date. |
-| `admission_token` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), passing the rules (a) to (k) of "Identity guard". Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `admission_token` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), starting with an agreed prefix and passing the rules (a) to (k) of "Identity guard". Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `primary_diagnosis` | validate | The diagnosis code (code only, no description) when the sheet holds exactly one distinct diagnosis code that matches the pattern; otherwise omitted. |
 | `facility_id` | validate | `FacilityTokenFactory`: salted HMAC of site id and the encounter facility id (same value as the token `facility` claim). |
 | `episode_token` | validate | sent as omitted |
@@ -30,7 +30,7 @@ A key that exists in both bodies has one row per body.
 | `service_class` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `SURGICAL`, `SPECIALIST`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `other_payer_paid_sgd` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: an amount from 0 to 100000000, same rule as the gross amount. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `accident_flag` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `NO`, `WORKPLACE`, `NON_WORKPLACE`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
-| `accident_ref` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), passing the rules (a) to (k) of "Identity guard". Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `accident_ref` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), starting with an agreed prefix and passing the rules (a) to (k) of "Identity guard". Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `accident_date` | validate | sent as omitted |
 | `accident_status` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `UNCONFIRMED`, `CONFIRMED`, `DISPUTED`, `DISMISSED`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `accident_confirmed` | validate | sent as omitted |
@@ -97,25 +97,31 @@ A line item entry may carry only `type`, `amount`, `code` and `drug_code`. The f
 
 ## Identity guard
 
-The reference fields (accident reference, admission reference, line item code and drug code) must pass all of these rules (a) to (k):
+Two layers apply.
+
+Layer 1, an agreed prefix allow-list, for the accident reference and the admission reference only: the value (case-sensitive) must start with `PA-ACC-`, `WICA-` or `OMN-EP-ADM-` and have at least one more character after the prefix. The list is fixed in code (`ClerkFieldCatalog::REFERENCE_PREFIXES`).
+
+Layer 2, structural rules (a) to (k), for those two references and also for line item code and drug code:
 
 - (a) No NRIC or FIN shape (S, T, F, G or M, seven digits, a letter, in any case) anywhere in the value.
 - (b) Not made only of digit segments totalling 7 or more digits.
 - (c) Upper-case letters and digits in segments of 1 to 16 characters joined by single hyphens, 64 characters at most. Mixed-case, dot, colon, underscore and space values are refused.
-- (d) No run of 7 or more consecutive digits (such as S12345678).
-- (e) The NRIC or FIN shape of rule (a) must not appear after the separators (hyphen, dot, underscore, colon, space) are removed (such as S12-34567-A). The digit-run rule (d) is not applied to that stripped copy.
+- (d) No run of 7 or more consecutive digits.
+- (e) The NRIC or FIN shape of rule (a) must not appear after the separators (hyphen, dot, underscore, colon, space) are removed. Rule (d) is not applied to that stripped copy.
 - (f) Consecutive digit-only segments must total fewer than 8 digits.
-- (g) At least one digit, so a bare name such as MEILING is refused.
+- (g) At least one digit, so a bare name is refused.
 - (h) A letters-only segment has at most 8 letters.
-- (i) At most 7 digits in all (8 or more are refused, wherever they sit).
-- (j) After everything that is not a letter or digit is removed, a value that starts with S, T, F, G or M, ends with a letter and has exactly 7 digits is refused (an NRIC with letters inserted, such as S12-X-34567-A).
-- (k) A value with 7 or more digits whose longest run of consecutive digits is 2 or less is refused (fragmented phone digits, such as 9-1-2-3-4-5-6-X).
+- (i) At most 7 digits in all.
+- (j) A value with exactly 7 digits that ends in a letter (once everything that is not a letter or digit is removed) is refused.
+- (k) A value with 7 or more digits whose longest run of consecutive digits is 2 or less is refused.
 
-Rules (i) to (k) are blunt on purpose: they catch phone numbers and NRICs with letters inserted between the digits. Rules (b) and (f) are covered by (i) for most inputs and are kept as extra checks; none of the rules proves a value is not identity.
+What rules (i) to (k) actually stop: values with 8 or more digits in all, values with exactly 7 digits ending in a letter, and 7 or more digits split into runs of at most 2. They do not stop every NRIC or phone number with letters inserted. For example a value with 6 digits and letters between them passes these rules.
 
-Residual risk: the guard is structural, not semantic. A person's name written as short upper-case segments with at least one digit (for example TAN-AH-KOW-1) still passes, because the module cannot tell a name from a reference. An agreed prefix allow-list with OmniSyn would close this.
+Line item code and drug code have no agreed prefix, so for them the guard is structural best effort only. These still pass there: any value with 7 or fewer digits that is not ruled out above, including a run of 3 or more digits (for example AB-123-4567 has 7 digits in runs of 3 and 4, and passes).
 
-False-rejection cost: a genuine reference with 8 or more digits in total (for example WICA-2024-0099 or OMN-EP-ADM-2026-0001) is refused, and so is a letters-only segment longer than 8 letters. The clerk then sees the dropped-value note and the field is not sent. The references in the demo fixtures all pass.
+Residual risk for the references: a person's name placed after an allowed prefix with at least one digit (for example PA-ACC-TAN-AH-KOW-1) still passes structurally, because the module cannot tell a name from a reference. The prefixes are fixed in code, so a site that needs another prefix cannot use it until the code changes. Follow-up proposed: make the prefix list a module setting.
+
+False-rejection cost: any accident or admission reference that does not start with an allowed prefix is refused, as is any reference (or line item code) with 8 or more digits in total (for example WICA-2024-0099 or OMN-EP-ADM-2026-0001), and any letters-only segment longer than 8 letters. The clerk then sees the dropped-value note and the field is not sent. The references in the demo fixtures all pass.
 
 ## Event body
 

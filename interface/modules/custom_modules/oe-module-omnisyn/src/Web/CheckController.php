@@ -47,7 +47,7 @@ final readonly class CheckController
         private SkippedEventOutbox $outbox,
         private CheckBudget $budget,
         private ResultPresenter $presenter,
-        private ClerkFieldParser $clerkParser = new ClerkFieldParser(),
+        private ClerkFieldParser $clerkParser,
     ) {
     }
 

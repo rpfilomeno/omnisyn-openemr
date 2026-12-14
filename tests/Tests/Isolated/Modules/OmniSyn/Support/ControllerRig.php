@@ -21,6 +21,7 @@ use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
+use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterHeader;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
@@ -137,6 +138,7 @@ final readonly class ControllerRig
             $this->outbox,
             $this->budget,
             $this->presenter,
+            new ClerkFieldParser(),
         );
     }
 

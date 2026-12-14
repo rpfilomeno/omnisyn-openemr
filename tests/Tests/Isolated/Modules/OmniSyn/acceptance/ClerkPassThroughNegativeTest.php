@@ -345,14 +345,14 @@ final class ClerkPassThroughNegativeTest extends TestCase
     public static function legitimateReferenceProvider(): iterable
     {
         foreach (self::TOKENS as $key) {
-            foreach (['PA-ACC-P01-S44', 'WICA-P06-WRIST', 'OMN-EP-ADM-2026-001', 'A123456', 'ACC123456-1'] as $typed) {
+            foreach (['PA-ACC-P01-S44', 'WICA-P06-WRIST', 'OMN-EP-ADM-2026-001', 'WICA-P06-CHRONIC', 'PA-ACC-1234'] as $typed) {
                 yield $key . ' ' . $typed => [$key, $typed];
             }
         }
     }
 
     /**
-     * A reference token with short digit runs (at most six digits in a row) is not identity and is sent as typed. A run of
+     * A reference token with an allowed prefix and short digit runs (at most six digits in a row) is not identity and is sent as typed. A run of
      * seven or more digits is refused (rule d), see identityValueProvider.
      */
     #[Test]

@@ -44,6 +44,10 @@ final class ClerkFieldCatalog
     // Rule h: longest letters-only segment (the fixtures need CHRONIC and DISPUTED).
     private const MAX_WORD_LENGTH = 8;
     private const PHONE_MIN_DIGITS = 7;
+    /** Agreed reference prefixes: the only openings accepted for accident_ref and admission_token (case-sensitive). */
+    public const REFERENCE_PREFIXES = ['PA-ACC-', 'WICA-', 'OMN-EP-ADM-'];
+    /** Keys that must start with an agreed prefix. Line item codes have no agreed prefix. */
+    private const PREFIXED_KEYS = ['accident_ref', 'admission_token'];
     /** LINE_ITEM_TYPES in codes.ts. */
     public const LINE_ITEM_TYPES = ['CDL_DRUG', 'NON_CDL_DRUG', 'SERVICE'];
     /** Keys of one line item the module sends; the free text keys of the contract are not among them. */
@@ -164,7 +168,7 @@ final class ClerkFieldCatalog
         return match ($field->kind) {
             ClerkFieldKind::TriState => is_bool($value),
             ClerkFieldKind::Enum, ClerkFieldKind::PickList => is_string($value) && in_array($value, $field->options, true),
-            ClerkFieldKind::Token => is_string($value) && self::tokenAllowed($value),
+            ClerkFieldKind::Token => is_string($value) && self::tokenAllowed($value) && self::prefixAllowed($field->key, $value),
             ClerkFieldKind::Amount, ClerkFieldKind::Number => (is_int($value) || is_float($value)) && $value >= 0 && $value <= $field->max,
             ClerkFieldKind::WholeNumber => is_int($value) && $value >= 0 && $value <= $field->max,
         };
@@ -198,6 +202,22 @@ final class ClerkFieldCatalog
     public static function amountAllowed(mixed $value): bool
     {
         return (is_int($value) || is_float($value)) && $value >= 0 && $value <= self::MAX_AMOUNT;
+    }
+
+    /**
+     * accident_ref and admission_token must start with an agreed prefix and have at least one more character.
+     */
+    private static function prefixAllowed(string $key, string $value): bool
+    {
+        if (!in_array($key, self::PREFIXED_KEYS, true)) {
+            return true;
+        }
+        foreach (self::REFERENCE_PREFIXES as $prefix) {
+            if (str_starts_with($value, $prefix) && strlen($value) > strlen($prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function tokenAllowed(string $value): bool
@@ -245,7 +265,7 @@ final class ClerkFieldCatalog
     }
 
     /**
-     * Rule i: 8 or more digits in all. Rule j: S, T, F, G or M, then 7 digits and a final letter once everything that is
+     * Rule i: 8 or more digits in all. Rule j: exactly 7 digits and a final letter once everything that is
      * not a letter or digit is removed (letters may sit between the digits). Rule k: 7 or more digits with no run of
      * more than 2 consecutive digits.
      */
@@ -259,7 +279,7 @@ final class ClerkFieldCatalog
             return true;
         }
         $alnum = (string) preg_replace('/[^A-Za-z0-9]/', '', $value);
-        if ($digits === self::NRIC_DIGITS && preg_match('/^[STFGM].*[A-Za-z]$/Di', $alnum) === 1) {
+        if ($digits === self::NRIC_DIGITS && preg_match('/[A-Za-z]$/D', $alnum) === 1) {
             return true;
         }
         return $digits >= self::PHONE_MIN_DIGITS && preg_match('/\d{3}/', $value) !== 1;

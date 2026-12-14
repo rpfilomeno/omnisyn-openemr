@@ -135,4 +135,13 @@ final class MappingDocTest extends TestCase
         $this->assertStringContainsString('line_items', $text);
         $this->assertStringContainsString('primary_diagnosis', $text);
     }
+
+    #[Test]
+    public function theDocNamesTheThreeAllowedReferencePrefixes(): void
+    {
+        $text = implode("\n", $this->lines());
+        foreach (['PA-ACC-', 'WICA-', 'OMN-EP-ADM-'] as $prefix) {
+            $this->assertStringContainsString('`' . $prefix . '`', $text, 'MAPPING.md must name the allowed prefix ' . $prefix);
+        }
+    }
 }

@@ -57,7 +57,19 @@ final class ClerkPassThroughGuardTest extends TestCase
         'A12345678', 'ACC1234567-1',
     ];
 
-    private const ACCEPTED = ['PA-ACC-P01-S44', 'WICA-P16-SCALD', 'WICA-P06-CHRONIC', 'WICA-P06-DISPUTED', 'WICA-P06-WRIST', 'OMN-EP-ADM-2026-001', 'A123456', 'ACC123456-1'];
+    /** Rejected for accident_ref and admission_token only: they must start with an allowed prefix. Line codes have no allow-list. */
+    private const REJECTED_REFS_ONLY = [
+        'AS-12X-34567-B', 'S123-X-4567', 'AB-123-4567', 'TAN-123-4567', 'ABC-123-DEF-4567', 'TAN-AH-KOW-1', 'JOHN-DOE-1',
+        'LEE-WEI-MING-7', 'MUHAMMAD-ALI-1', 'LIM-MEI-LING-2024', 'PA-ACC-', 'WICA-', 'OMN-EP-ADM-', 'pa-acc-p01-s44',
+        'XYZ-ACC-P01-S44', 'A123456', 'ACC123456-1',
+    ];
+
+    private const PREFIXES = ['PA-ACC-', 'WICA-', 'OMN-EP-ADM-'];
+
+    private const ACCEPTED = ['PA-ACC-P01-S44', 'WICA-P16-SCALD', 'WICA-P06-CHRONIC', 'WICA-P06-DISPUTED', 'WICA-P06-WRIST', 'OMN-EP-ADM-2026-001'];
+
+    /** Line item codes have no prefix allow-list, so short plain codes pass there too. */
+    private const LINE_ACCEPTED = [...self::ACCEPTED, 'A123456', 'ACC123456-1'];
 
     /**
      * @return list<mixed>
@@ -85,6 +97,11 @@ final class ClerkPassThroughGuardTest extends TestCase
     {
         foreach (['accident_ref', 'admission_token', 'line code', 'line drug_code'] as $target) {
             foreach (self::REJECTED as $sample) {
+                yield $target . ' ' . $sample => [$target, $sample];
+            }
+        }
+        foreach (['accident_ref', 'admission_token'] as $target) {
+            foreach (self::REJECTED_REFS_ONLY as $sample) {
                 yield $target . ' ' . $sample => [$target, $sample];
             }
         }
@@ -156,8 +173,13 @@ final class ClerkPassThroughGuardTest extends TestCase
      */
     public static function shortAcceptedProvider(): iterable
     {
-        foreach (['accident_ref', 'admission_token', 'line code', 'line drug_code'] as $target) {
+        foreach (['accident_ref', 'admission_token'] as $target) {
             foreach (self::ACCEPTED as $value) {
+                yield $target . ' ' . $value => [$target, $value];
+            }
+        }
+        foreach (['line code', 'line drug_code'] as $target) {
+            foreach (self::LINE_ACCEPTED as $value) {
                 yield $target . ' ' . $value => [$target, $value];
             }
         }
@@ -170,56 +192,157 @@ final class ClerkPassThroughGuardTest extends TestCase
         $this->everyReferenceValueOfTheFixtureIsAccepted($target, $value);
     }
 
+    // ---- seeded generator ---------------------------------------------------------------------------------------
+
     /**
-     * Property of every value the module lets through: at most 7 digits in total, and with 7 digits a run of at least 3 in a
-     * row (so digits cannot be scattered to smuggle a phone or NRIC number). Candidates are the rejected and accepted
-     * samples and every fixture reference; the property is checked on whichever the module accepts.
-     *
-     * @return iterable<string, array{string}>
-     *
-     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     * Does the value satisfy every structural rule and the prefix allow-list? Written here, independently of the catalog.
      */
-    public static function candidateProvider(): iterable
+    private static function satisfiesSpec(string $value): bool
     {
-        $all = [...self::REJECTED, ...self::ACCEPTED];
-        foreach (self::fixtureReferenceProvider() as [, $value]) {
-            $all[] = $value;
+        $prefixed = false;
+        foreach (self::PREFIXES as $prefix) {
+            if (str_starts_with($value, $prefix) && strlen($value) > strlen($prefix)) {
+                $prefixed = true;
+            }
         }
-        foreach (array_values(array_unique($all)) as $value) {
-            yield $value => [$value];
+        if (!$prefixed || preg_match('/^[A-Z0-9]{1,16}(-[A-Z0-9]{1,16}){0,7}$/D', $value) !== 1 || strlen($value) > 64) {
+            return false;
         }
+        $digits = preg_match_all('/\d/', $value);
+        preg_match_all('/\d+/', $value, $runs);
+        $longest = $runs[0] === [] ? 0 : max(array_map('strlen', $runs[0]));
+        if ($digits < 1 || $digits > 7 || $longest >= 7 || ($digits >= 7 && $longest <= 2)) {
+            return false;
+        }
+        if (preg_match('/[STFGM]\d{7}[A-Z]/i', $value) === 1) {
+            return false;
+        }
+        $stripped = (string) preg_replace('/[^A-Za-z0-9]/', '', $value);
+        if (preg_match('/[STFGM]\d{7}[A-Z]/i', $stripped) === 1) {
+            return false;
+        }
+        if (preg_match('/^[STFGM]/i', $stripped) === 1 && preg_match('/[A-Za-z]$/', $stripped) === 1 && preg_match_all('/\d/', $stripped) === 7) {
+            return false;
+        }
+        foreach (explode('-', $value) as $segment) {
+            if (preg_match('/^[A-Z]+$/', $segment) === 1 && strlen($segment) > 8) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Seeded NRIC-like and phone-like values with random separators, letters and prefixes. A case must be rejected when it is
+     * built from an 8 digit number (any insertion keeps 8 digits) or from an NRIC shape that was only given separators or
+     * outside letters, never letters inside it. Other cases are only held to the invariant: whatever is accepted satisfies the spec.
+     *
+     * @return list<array{string, bool, bool}> value, must be rejected, built as a valid reference
+     */
+    private static function generated(): array
+    {
+        mt_srand(20261214);
+        $letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        $pick = static fn (string $set): string => $set[mt_rand(0, strlen($set) - 1)];
+        $cases = [];
+        for ($i = 0; $i < 3000; ++$i) {
+            $nric = mt_rand(0, 1) === 1;
+            if ($nric) {
+                $core = $pick('STFGM');
+                for ($d = 0; $d < 7; ++$d) {
+                    $core .= (string) mt_rand(0, 9);
+                }
+                $core .= $pick($letters);
+            } else {
+                $core = $pick('3689');
+                for ($d = 0; $d < 7; ++$d) {
+                    $core .= (string) mt_rand(0, 9);
+                }
+            }
+            $must = true;
+            $inserts = mt_rand(0, 4);
+            for ($n = 0; $n < $inserts; ++$n) {
+                $pos = mt_rand(0, strlen($core));
+                $kind = mt_rand(0, 2);
+                $ins = $kind === 0 ? '-' : ($kind === 1 ? '.' : $pick($letters));
+                if ($nric && $kind === 2 && $pos > 0 && $pos < strlen($core)) {
+                    $must = false;
+                }
+                $core = substr($core, 0, $pos) . $ins . substr($core, $pos);
+            }
+            $junk = [...self::PREFIXES, '', $pick($letters) . $pick($letters) . '-', strtolower($pick($letters)) . '-', 'X' . $pick($letters) . $pick($letters) . '-'][mt_rand(0, 6)];
+            $cases[] = [$junk . $core, $must, false];
+        }
+        // Valid-looking references, built without the catalog: an allowed prefix and one to three short segments of one to
+        // three letters and one or two digits (at most 6 digits in all, so no digit rule can apply).
+        for ($i = 0; $i < 800; ++$i) {
+            $value = self::PREFIXES[mt_rand(0, 2)];
+            $segments = [];
+            for ($n = mt_rand(1, 3); $n > 0; --$n) {
+                $segment = '';
+                for ($l = mt_rand(1, 3); $l > 0; --$l) {
+                    $segment .= $pick($letters);
+                }
+                for ($d = mt_rand(1, 2); $d > 0; --$d) {
+                    $segment .= (string) mt_rand(0, 9);
+                }
+                $segments[] = $segment;
+            }
+            $cases[] = [$value . implode('-', $segments), false, true];
+        }
+        return $cases;
     }
 
     #[Test]
-    #[DataProvider('candidateProvider')]
-    public function everyAcceptedReferenceHasFewDigitsAndNoScatteredDigits(string $value): void
+    public function seededNricAndPhoneLikeValuesAreNeverAcceptedUnlessTheyMeetTheWholeSpec(): void
     {
-        foreach (['accident_ref', 'admission_token'] as $key) {
-            $accepted = (ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'][$key] ?? null) === $value;
-            $line = ClerkChain::run(['omnisyn_lines' => [['type' => 'SERVICE', 'amount' => '1', 'code' => $value]]])['body']['line_items'] ?? [];
-            $acceptedAsCode = in_array($value, self::leaves($line), true);
-            foreach ([$accepted, $acceptedAsCode] as $isAccepted) {
-                $this->assertSame(in_array($value, self::ACCEPTED, true) || $this->isFixtureValue($value), $isAccepted, $value . ' acceptance matches the samples');
+        $mustReject = 0;
+        $rejected = 0;
+        $accepted = 0;
+        $validBuilt = 0;
+        $validAccepted = 0;
+        foreach (self::generated() as [$value, $must, $valid]) {
+            foreach (['accident_ref', 'admission_token'] as $key) {
+                $got = ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'][$key] ?? null;
+                $isAccepted = $got === $value;
+                if ($must) {
+                    ++$mustReject;
+                    $this->assertFalse($isAccepted, $key . ' accepted ' . $value . ', which hides a phone or an NRIC');
+                }
+                if ($valid) {
+                    ++$validBuilt;
+                    $validAccepted += $isAccepted ? 1 : 0;
+                    $this->assertTrue(self::satisfiesSpec($value), 'the generator built an invalid "valid" value ' . $value);
+                    $this->assertTrue($isAccepted, $key . ' refused the well-formed reference ' . $value);
+                }
                 if (!$isAccepted) {
+                    ++$rejected;
                     continue;
                 }
-                $digits = preg_match_all('/\d/', $value);
-                preg_match_all('/\d+/', $value, $runs);
-                $longest = max(array_map('strlen', $runs[0] ?: ['']));
-                $this->assertLessThanOrEqual(7, $digits, $value);
-                $this->assertTrue($digits < 7 || $longest >= 3, $value . ' has ' . $digits . ' digits with a longest run of ' . $longest);
+                ++$accepted;
+                $this->assertTrue(self::satisfiesSpec($value), $key . ' accepted ' . $value . ', which breaks the spec');
+                $this->assertSame(0, preg_match('/[STFGM]\\d{7}[A-Z]/i', (string) preg_replace('/[-._: ]/', '', $value)), $value . ' carries an NRIC shape once separators are removed');
+                $this->assertLessThanOrEqual(7, preg_match_all('/\\d/', $value), $value . ' has 8 or more digits');
             }
         }
+        $this->assertGreaterThan(2000, $mustReject, 'enough must-reject cases');
+        $this->assertGreaterThanOrEqual(1000, $rejected, 'the generator exercises the rejecting outcome');
+        $this->assertGreaterThanOrEqual(200, $accepted, 'the generator exercises the accepting outcome');
+        $this->assertSame(1600, $validBuilt);
+        $this->assertSame($validBuilt, $validAccepted, 'every well-formed reference is accepted');
     }
 
-    private function isFixtureValue(string $value): bool
+    #[Test]
+    public function anAllowedPrefixAloneOrInAnotherCaseOrWithoutOneIsRejectedForReferencesOnly(): void
     {
-        foreach (self::fixtureReferenceProvider() as [, $fixture]) {
-            if ($fixture === $value) {
-                return true;
+        foreach (['accident_ref', 'admission_token'] as $key) {
+            foreach (['PA-ACC-', 'pa-acc-p01-s44', 'XYZ-ACC-P01-S44', 'ACC-P01-S44'] as $value) {
+                $this->assertArrayNotHasKey($key, ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'], $key . ' ' . $value);
             }
+            $this->assertSame('PA-ACC-P01-S44', ClerkChain::run(['omnisyn_extra' => [$key => 'PA-ACC-P01-S44']])['body'][$key] ?? null);
         }
-        return false;
+        $row = ClerkChain::run(['omnisyn_lines' => [['type' => 'SERVICE', 'amount' => '1', 'code' => 'XYZ-ACC-P01-S44']]]);
+        $this->assertContains('XYZ-ACC-P01-S44', self::leaves($row['body']['line_items'] ?? []), 'line codes have no prefix allow-list');
     }
 
     #[Test]
