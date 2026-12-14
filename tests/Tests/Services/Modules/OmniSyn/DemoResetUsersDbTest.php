@@ -242,6 +242,8 @@ final class DemoResetUsersDbTest extends DemoResetDbTestCase
         $instances = new \ReflectionProperty(EventAuditLogger::class, 'instances');
         $saved = $instances->getValue();
         $instances->setValue(null, []);
+        // Rows other tests left in the shared log table (a portal-unblock test logs a password hash) are not this run's.
+        $mark = self::asInt(QueryUtils::fetchSingleValue('SELECT COALESCE(MAX(id), 0) AS n FROM log', 'n'));
         try {
             $outcome = $this->resetDemo(['DEMO_PASSWORD' => self::OVERRIDE]);
         } finally {
@@ -261,12 +263,14 @@ final class DemoResetUsersDbTest extends DemoResetDbTestCase
         foreach (self::USERS as $name) {
             $hashes[] = self::asString(self::secureRow($name)['password']);
         }
-        $event = self::fetchRows("SELECT * FROM log WHERE event = 'demo-reset'");
+        $event = self::fetchRows("SELECT * FROM log WHERE event = 'demo-reset' AND id > ?", [$mark]);
         $this->assertCount(1, $event);
         $comment = self::decodedComment($event[0]['comments']);
         $this->assertStringContainsString('actor=' . self::ADMIN, $comment);
         $this->assertStringContainsString('patients_deleted=' . count(DemoPatients::all()), $comment);
-        foreach (self::fetchRows('SELECT * FROM log') as $row) {
+        $produced = self::fetchRows('SELECT * FROM log WHERE id > ?', [$mark]);
+        $this->assertNotSame([], $produced, 'the reset run wrote log rows, so the scan below examines something');
+        foreach ($produced as $row) {
             foreach ($row as $column => $value) {
                 $raw = is_scalar($value) ? (string) $value : '';
                 $decoded = base64_decode($raw, true);

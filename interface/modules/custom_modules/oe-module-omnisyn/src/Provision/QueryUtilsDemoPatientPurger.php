@@ -76,6 +76,7 @@ final class QueryUtilsDemoPatientPurger implements DemoPatientPurger
         'immunization_observation' => 'imo_pid',
         'medex_outgoing' => 'msg_pid',
         'medex_recalls' => 'r_pid',
+        'oe_faxsms_queue' => 'patient_id',
     ];
     /**
      * Child rows that carry no patient key of their own, deleted before their parent rows:

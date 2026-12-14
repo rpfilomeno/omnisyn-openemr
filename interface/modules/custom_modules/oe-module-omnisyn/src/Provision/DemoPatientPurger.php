@@ -20,6 +20,9 @@ interface DemoPatientPurger
      * Tables the reset deletes from (or, for documents, flags deleted), each bound to the matched pids. The README
      * lists exactly these. Tables whose name starts with a COVERED_TABLE_PREFIXES entry are covered through the forms
      * rows (id = forms.form_id).
+     * oe_faxsms_queue is covered by its patient_id column: a fax assigned to a demo patient holds that patient's numbers
+     * and fax image, so leaving it would keep patient-linked data behind. The purger skips the table, or the column, when
+     * the FaxSMS module or its patient-column upgrade is absent.
      */
     public const COVERED_TABLES = [
         'addresses',
@@ -68,6 +71,7 @@ interface DemoPatientPurger
         'medex_outgoing',
         'medex_recalls',
         'notification_log',
+        'oe_faxsms_queue',
         'omnisyn_outbox',
         'omnisyn_patient_sync',
         'onetime_auth',

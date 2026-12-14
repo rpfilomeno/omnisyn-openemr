@@ -261,6 +261,73 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         $this->assertTrue(QueryUtils::existsTable('external_procedures'), 'the table is back');
     }
 
+    #[Test]
+    public function faxQueueRowsAssignedToADemoPatientAreRemovedAndOtherPatientsAndUnassignedRowsStay(): void
+    {
+        $demo = $this->seededDemo();
+        $real = $this->createPatient('REAL-5', 'Real', 'Five');
+        $created = !QueryUtils::existsTable('oe_faxsms_queue');
+        if ($created) {
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::clearSchemaCache();
+        }
+        $planted = [];
+        try {
+            $demoPids = implode(', ', array_map(strval(...), array_values($demo)));
+            $others = self::rowCount('oe_faxsms_queue', 'patient_id IN (' . $demoPids . ')');
+            $mine = [
+                QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$demo['SYN-P01']]),
+                QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$demo['SYN-P04']]),
+            ];
+            $realRow = QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (?)', [$real]);
+            $unassigned = QueryUtils::sqlInsert('INSERT INTO oe_faxsms_queue (patient_id) VALUES (NULL)');
+            $planted = [...$mine, $realRow, $unassigned];
+            $realBefore = self::fetchRows('SELECT * FROM oe_faxsms_queue WHERE id IN (?, ?) ORDER BY id', [$realRow, $unassigned]);
+
+            $outcome = $this->resetDemo();
+
+            $this->assertSame(DemoResetStatus::Done, $outcome->status);
+            $this->assertSame(count($mine) + $others, $this->resultOf($outcome)->deletedByTable['oe_faxsms_queue'] ?? null, 'rows deleted from oe_faxsms_queue');
+            $this->assertSame(0, self::rowCount('oe_faxsms_queue', 'id IN (' . implode(', ', $mine) . ')'), 'faxes of the demo patients are gone');
+            $this->assertSame($realBefore, self::fetchRows('SELECT * FROM oe_faxsms_queue WHERE id IN (?, ?) ORDER BY id', [$realRow, $unassigned]), 'the real patient fax and the unassigned fax are unchanged');
+            $this->assertSame(2, self::rowCount('oe_faxsms_queue', 'id IN (?, ?)', [$realRow, $unassigned]));
+        } finally {
+            if ($created) {
+                QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            } elseif ($planted !== []) {
+                QueryUtils::sqlStatementThrowException('DELETE FROM oe_faxsms_queue WHERE id IN (' . implode(', ', $planted) . ')');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+    }
+
+    #[Test]
+    public function aFaxQueueTableWithoutAPatientIdColumnIsSkippedWithoutError(): void
+    {
+        $this->seededDemo();
+        $existed = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($existed) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_hold`');
+        }
+        QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `account` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+        QueryUtils::clearSchemaCache();
+        try {
+            $row = QueryUtils::sqlInsert("INSERT INTO oe_faxsms_queue (account) VALUES ('keep')");
+            $outcome = $this->resetDemo();
+
+            $this->assertSame(DemoResetStatus::Done, $outcome->status, 'a table without the key column is skipped, not an error');
+            $this->assertArrayNotHasKey('oe_faxsms_queue', $this->resultOf($outcome)->deletedByTable);
+            $this->assertSame(1, self::rowCount('oe_faxsms_queue', 'id = ?', [$row]), 'its rows are untouched');
+        } finally {
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            if ($existed) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+            }
+            QueryUtils::clearSchemaCache();
+        }
+        $this->assertSame($existed, QueryUtils::existsTable('oe_faxsms_queue'), 'the table is as it was');
+    }
+
     // ---- 11c: vitals details, person rows, group tables without a patient key -------------------------------
 
     private function addVitals(int $pid, int $details): int
