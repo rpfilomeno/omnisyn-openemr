@@ -56,7 +56,10 @@ use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Provision\AccessGrantingGroupStore;
+use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\DemoAccessGrant;
 use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
 use OpenEMR\Modules\OmniSyn\Provision\DemoResetMode;
 use OpenEMR\Modules\OmniSyn\Provision\DemoResetService;
@@ -218,7 +221,7 @@ final class ServiceFactory
             $patients,
             $codes,
             new EncounterRefFactory($settings->salt, $settings->siteId),
-            new DemoUserResetter($userStore, $userStore, new AuthHashPasswordHasher(), $env, $knownGroups),
+            new DemoUserResetter($userStore, new AccessGrantingGroupStore($userStore, new AclDemoAccessGroupStore()), new AuthHashPasswordHasher(), $env, $knownGroups),
             new DemoRoleMapMerger($env, new QueryUtilsSettingsStore(), $repository, $knownGroups),
             new EventAuditResetAuditor(),
             $logger,
@@ -237,6 +240,8 @@ final class ServiceFactory
         $repository = $this->settingsRepository();
         $rules = new SettingsRules();
         $knownGroups = static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...)));
+        $userStore = new QueryUtilsDemoUserStore();
+        $accessGroup = new AclDemoAccessGroupStore();
         return new Provisioner(
             $env,
             new QueryUtilsModuleRegistry(Bootstrap::MODULE_DIRECTORY, dirname(__DIR__), new BackgroundServiceSwitch()),
@@ -258,8 +263,14 @@ final class ServiceFactory
                 $this->clock,
             ),
             new DemoRoleMapMerger($env, $store, $repository, $knownGroups),
-            new DemoUserSeeder($env, new QueryUtilsDemoUserStore(), new AuthHashPasswordHasher(), $knownGroups),
+            new DemoUserSeeder(
+                $env,
+                new AccessGrantingGroupStore($userStore, $accessGroup),
+                new AuthHashPasswordHasher(),
+                $knownGroups,
+            ),
             ServiceContainer::getLogger(),
+            new DemoAccessGrant($env, $accessGroup, $userStore, $userStore),
         );
     }
 

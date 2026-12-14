@@ -353,7 +353,7 @@ final class ModuleStaticChecksTest extends TestCase
             $this->assertStringContainsString('CREATE TABLE `' . $table . '`', $sql);
         }
         $this->assertMatchesRegularExpression('/^#IfNotRow\s+background_services\s+name\s+OmniSynOutbox\s*$/m', $sql);
-        $this->assertStringContainsString("'OpenEMR\\\\Modules\\\\OmniSyn\\\\OutboxTask::run'", $sql, 'static method reference, backslashes escaped for SQL');
+        $this->assertStringContainsString("'OpenEMR\\\\Modules\\\\OmniSyn\\\\run_outbox_task'", $sql, 'namespaced function name (no ::), backslashes escaped for SQL, resolvable by function_exists() and is_callable() runners');
         $this->assertStringContainsString("'/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php'", $sql);
         $this->assertFileExists(self::moduleDir() . '/scripts/outbox_task.php');
         $this->assertFileExists(self::moduleDir() . '/src/OutboxTask.php');

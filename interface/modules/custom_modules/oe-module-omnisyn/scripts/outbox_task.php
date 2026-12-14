@@ -1,9 +1,10 @@
 <?php
 
 /**
- * Background service bootstrap: registers the module namespace so the
- * handler named in background_services.function (OutboxTask::run) can be
- * autoloaded by the background service runner.
+ * Background service bootstrap: registers the module namespace and defines the namespaced function
+ * OpenEMR\Modules\OmniSyn\run_outbox_task named in background_services.function. A function is used because the
+ * runner of a deployed image tests function_exists(), which is false for a "Class::method" string, while this
+ * repo's runner tests is_callable().
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -13,6 +14,8 @@
  */
 
 declare(strict_types=1);
+
+namespace OpenEMR\Modules\OmniSyn;
 
 use OpenEMR\Core\ModulesClassLoader;
 use OpenEMR\Core\OEGlobalsBag;
@@ -25,3 +28,10 @@ if (!class_exists(ModulesClassLoader::class) || !class_exists(OEGlobalsBag::clas
 
 $omnisynClassLoader = new ModulesClassLoader(OEGlobalsBag::getInstance()->getProjectDir());
 $omnisynClassLoader->registerNamespaceIfNotExists('OpenEMR\\Modules\\OmniSyn\\', dirname(__DIR__) . '/src');
+
+if (!function_exists(__NAMESPACE__ . '\\run_outbox_task')) {
+    function run_outbox_task(): void
+    {
+        OutboxTask::run();
+    }
+}

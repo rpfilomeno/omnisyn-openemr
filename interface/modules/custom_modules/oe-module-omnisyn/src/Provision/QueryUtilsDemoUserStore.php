@@ -18,7 +18,7 @@ use OpenEMR\Common\Acl\AclExtended;
 use OpenEMR\Common\Database\QueryUtils;
 use OpenEMR\Common\Uuid\UuidRegistry;
 
-final readonly class QueryUtilsDemoUserStore implements DemoUserStore, DemoUserRestoreStore
+final readonly class QueryUtilsDemoUserStore implements DemoUserStore, DemoUserRestoreStore, DemoUserGroupAdder
 {
     /** Same placeholder core writes into users.password; the real hash lives in users_secure. */
     private const PASSWORD_PLACEHOLDER = 'NoLongerUsed';
@@ -305,6 +305,18 @@ final readonly class QueryUtilsDemoUserStore implements DemoUserStore, DemoUserR
         if (!AclExtended::setUserAro($titles, $user->username, $user->firstName, '', $user->lastName)) {
             throw new \RuntimeException('The ACL groups could not be assigned.');
         }
+    }
+
+    public function groupTitlesOf(string $username): array
+    {
+        $titles = AclExtended::aclGetGroupTitles($username);
+        return is_array($titles) ? array_values(array_filter($titles, is_string(...))) : [];
+    }
+
+    public function addGroups(DemoUser $user, array $titles): void
+    {
+        // setUserAro replaces the whole set, so the current titles are passed along with the new ones.
+        $this->assignGroups($user, array_values(array_unique([...$this->groupTitlesOf($user->username), ...$titles])));
     }
 
     private function defaultGroupName(): string
