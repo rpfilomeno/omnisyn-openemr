@@ -32,9 +32,9 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
 
     /** @var list<string> every table the ACL layer and the fixtures write */
     private const TOUCHED = [
-        'gacl_acl', 'gacl_acl_seq', 'gacl_aco_map', 'gacl_aro', 'gacl_aro_map', 'gacl_aro_groups',
+        'gacl_acl', 'gacl_acl_seq', 'gacl_aco_map', 'gacl_aro', 'gacl_aro_seq', 'gacl_aro_map', 'gacl_aro_groups',
         'gacl_aro_groups_id_seq', 'gacl_aro_groups_map', 'gacl_axo_groups_map', 'gacl_axo_map',
-        'gacl_groups_aro_map', 'users', 'groups',
+        'gacl_groups_aro_map',
     ];
 
     /** @var array<string, list<array<string, mixed>>> */
@@ -51,12 +51,19 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
 
     protected function tearDown(): void
     {
+        // users and groups are not snapshotted: a failed restore of those would truncate shared tables.
+        QueryUtils::sqlStatementThrowException(
+            'DELETE FROM `groups` WHERE `user` IN (SELECT username FROM users WHERE lname = ?)',
+            [self::FIXTURE_LNAME]
+        );
         $this->removeFixtureUsers();
-        foreach (self::TOUCHED as $table) {
-            if (self::backupTable($table) !== $this->aclBackup[$table]) {
-                self::restoreTable($table, $this->aclBackup[$table]);
+        QueryUtils::inTransaction(function (): void {
+            foreach (self::TOUCHED as $table) {
+                if (self::backupTable($table) !== $this->aclBackup[$table]) {
+                    self::restoreTable($table, $this->aclBackup[$table]);
+                }
             }
-        }
+        });
         $this->aclBackup = [];
         parent::tearDown();
     }
@@ -149,8 +156,8 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
         $this->assertSame(['acct/bill'], $this->acos($acls[0]));
         $acl = self::fetchRows('SELECT allow, enabled FROM gacl_acl WHERE id = ?', [$acls[0]]);
         $this->assertCount(1, $acl);
-        $this->assertEquals(1, $acl[0]['allow']);
-        $this->assertEquals(1, $acl[0]['enabled']);
+        $this->assertSame(1, self::asInt($acl[0]['allow']), 'allow');
+        $this->assertSame(1, self::asInt($acl[0]['enabled']), 'enabled');
         $before = [self::backupTable('gacl_aro_groups'), self::backupTable('gacl_acl'), self::backupTable('gacl_aco_map'), self::backupTable('gacl_aro_groups_map')];
 
         $second = $store->ensureGroup();
