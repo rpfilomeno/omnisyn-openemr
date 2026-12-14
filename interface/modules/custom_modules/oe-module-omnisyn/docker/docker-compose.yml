@@ -18,7 +18,7 @@
 # WARNING: with OMNISYN_SEED_DEMO=1 this stack gets login users demo_clerk, demo_doctor and demo_billing whose default
 # password "demo" is publicly known; never use that on a stack that holds real data or is reachable from an untrusted
 # network. demo_clerk and demo_billing are in the stock Clinicians group, which grants write access to patient medical
-# data, encounter authorization/coding/notes, drugs and the gacl log (they are not fee-sheet-only); demo_clerk also joins the narrow OmniSyn Fee Sheet group (acct/bill only) so the fee-sheet code search endpoints answer, and the demo role
+# data, encounter authorization/coding/notes, drugs and the gacl log (they are not fee-sheet-only); demo_clerk also joins the narrow OmniSyn Fee Sheet group (acct/bill only) so the fee-sheet code search endpoints answer (acct/bill also opens other billing pages, such as payment deletion and front payment; that is the unavoidable footprint of acct/bill), and the demo role
 # map maps every Administrators member to CLINIC_DOCTOR when the site's stored role map is absent or empty (a deploy that already has role map entries is left alone).
 # With OMNISYN_DEMO_LOGIN_PICKER=1 (and OMNISYN_SEED_DEMO=1) the login page lists those accounts in a dropdown, and with
 # OMNISYN_DEMO_LOGIN_PICKER=prefill it also fills in the demo password, which then anyone who opens the login page can read.

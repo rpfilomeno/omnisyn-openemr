@@ -27,7 +27,7 @@ final class AclDemoAccessGroupStore implements DemoAccessGroupStore
     private const RETURN_VALUE = 'view';
     private const ACO_SECTION = 'acct';
     private const ACO_VALUE = 'bill';
-    private const ACL_NOTE = 'OmniSyn demo: fee-sheet option and search endpoints only (acct/bill)';
+    private const ACL_NOTE = 'OmniSyn demo: acct/bill only, which also opens the other pages gated on acct/bill';
 
     private ?GaclApi $gacl = null;
 
@@ -36,11 +36,13 @@ final class AclDemoAccessGroupStore implements DemoAccessGroupStore
         return $this->groupId() !== null;
     }
 
-    public function ensureGroup(): void
+    public function ensureGroup(): bool
     {
         $gacl = $this->api();
         $groupId = $this->groupId();
+        $wrote = false;
         if ($groupId === null) {
+            $wrote = true;
             $parentId = $gacl->get_root_group_id();
             $groupId = $this->asId($gacl->add_group(self::GROUP_VALUE, DemoUsers::ACCESS_GROUP, $parentId, 'ARO'));
         }
@@ -51,7 +53,7 @@ final class AclDemoAccessGroupStore implements DemoAccessGroupStore
         // two writes leaves an empty group that the next run completes).
         $existing = $gacl->search_acl(false, false, false, false, DemoUsers::ACCESS_GROUP);
         if (is_array($existing) && $existing !== []) {
-            return;
+            return $wrote;
         }
         $aclId = $gacl->add_acl(
             [self::ACO_SECTION => [self::ACO_VALUE]],
@@ -67,6 +69,7 @@ final class AclDemoAccessGroupStore implements DemoAccessGroupStore
         if (!$aclId) {
             throw new \RuntimeException('The demo fee-sheet ACL could not be created.');
         }
+        return true;
     }
 
     private function groupId(): ?int

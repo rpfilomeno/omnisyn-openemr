@@ -25,7 +25,9 @@ interface DemoAccessGroupStore
      * Creates the group if absent and makes sure it has an ACL granting exactly acct/bill. Idempotent. Never removes
      * or edits anything an admin changed.
      *
+     * @return bool true when the group or its ACL was written, false when both were already there
+     *
      * @throws \RuntimeException when the group or its ACL could not be written
      */
-    public function ensureGroup(): void;
+    public function ensureGroup(): bool;
 }

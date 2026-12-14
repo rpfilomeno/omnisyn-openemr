@@ -354,6 +354,27 @@ final class DemoFeeSheetAccessTest extends TestCase
         $this->assertSame([['op' => 'addGroups', 'username' => 'demo_clerk', 'titles' => [self::GROUP]]], $users->writes);
     }
 
+    #[Test]
+    public function ensureGroupReportsAppliedWhenOnlyTheAclWasMissingAndAlreadyPresentWhenBothExisted(): void
+    {
+        $users = $this->markedWorld();
+        $groupOnly = new FakeAccessGroupStore(true, false);
+        $bothMissing = new FakeAccessGroupStore(false);
+        $both = new FakeAccessGroupStore(true, true);
+
+        $a = $this->grant($users, $groupOnly)->ensureGroup();
+        $b = $this->grant($users, $bothMissing)->ensureGroup();
+        $c = $this->grant($users, $both)->ensureGroup();
+
+        $this->assertSame(Outcome::Applied, $a->outcome(Step::DemoUsers, 'access_group'), 'group present, ACL written');
+        $this->assertSame(Outcome::Applied, $b->outcome(Step::DemoUsers, 'access_group'));
+        $this->assertSame(Outcome::AlreadyPresent, $c->outcome(Step::DemoUsers, 'access_group'), 'nothing written');
+        $this->assertTrue($groupOnly->hasAcl);
+
+        $again = $this->grant($users, $groupOnly)->ensureGroup();
+        $this->assertSame(Outcome::AlreadyPresent, $again->outcome(Step::DemoUsers, 'access_group'), 'a second run writes nothing');
+    }
+
     // Criterion 13
 
     #[Test]

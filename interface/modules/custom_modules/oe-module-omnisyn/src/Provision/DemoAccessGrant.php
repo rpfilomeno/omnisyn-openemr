@@ -37,9 +37,8 @@ final readonly class DemoAccessGrant
             return $report;
         }
         try {
-            $existed = $this->group->groupExists();
-            $this->group->ensureGroup();
-            return $report->with(Step::DemoUsers, 'access_group', $existed ? Outcome::AlreadyPresent : Outcome::Applied);
+            $wrote = $this->group->ensureGroup();
+            return $report->with(Step::DemoUsers, 'access_group', $wrote ? Outcome::Applied : Outcome::AlreadyPresent);
         } catch (CryptoGenException | DbalException | \RuntimeException | \Random\RandomException $e) {
             return $report->withFailure(Step::DemoUsers, 'access_group', $e::class);
         }

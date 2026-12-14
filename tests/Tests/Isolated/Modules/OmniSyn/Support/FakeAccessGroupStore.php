@@ -25,8 +25,14 @@ final class FakeAccessGroupStore implements DemoAccessGroupStore
     /** Called at the start of ensureGroup(), to let a test look at the world at that moment. */
     public ?\Closure $onEnsure = null;
 
-    public function __construct(public bool $exists = false)
+    public bool $hasAcl;
+
+    /**
+     * @param ?bool $hasAcl whether the group's ACL exists; defaults to whether the group exists
+     */
+    public function __construct(public bool $exists = false, ?bool $hasAcl = null)
     {
+        $this->hasAcl = $hasAcl ?? $exists;
     }
 
     public function groupExists(): bool
@@ -35,7 +41,7 @@ final class FakeAccessGroupStore implements DemoAccessGroupStore
         return $this->exists;
     }
 
-    public function ensureGroup(): void
+    public function ensureGroup(): bool
     {
         $this->calls[] = 'ensureGroup';
         if ($this->onEnsure !== null) {
@@ -44,6 +50,9 @@ final class FakeAccessGroupStore implements DemoAccessGroupStore
         if ($this->ensureFailure !== null) {
             throw $this->ensureFailure;
         }
+        $wrote = !$this->exists || !$this->hasAcl;
         $this->exists = true;
+        $this->hasAcl = true;
+        return $wrote;
     }
 }
