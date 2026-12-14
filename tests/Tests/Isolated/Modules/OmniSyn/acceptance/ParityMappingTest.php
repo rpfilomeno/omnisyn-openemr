@@ -339,6 +339,27 @@ final class ParityMappingTest extends TestCase
     // ---- plan omnisyn-clerk-passthrough, criterion 10 ---------------------------------------------------------
 
     #[Test]
+    public function theClassCountsStatedInTheDocEqualTheCountsDerivedFromTheFixture(): void
+    {
+        $derived = ['R' => 0, 'P' => 0, 'G' => 0];
+        foreach (ParityReference::entries() as $entry) {
+            $derived[$entry['class']]++;
+        }
+        $total = array_sum($derived);
+
+        $text = (string) file_get_contents(self::docPath());
+        $this->assertSame(
+            1,
+            preg_match('/Of the (\d+) rows, (\d+) are R, (\d+) are P\b.*?and (\d+) are G\b/s', $text, $m),
+            'the doc must state the class counts as "Of the N rows, X are R, Y are P ... and Z are G"',
+        );
+        $this->assertSame($total, (int) $m[1], 'total rows stated in the doc');
+        $this->assertSame($derived['R'], (int) $m[2], 'R count stated in the doc');
+        $this->assertSame($derived['P'], (int) $m[3], 'P count stated in the doc');
+        $this->assertSame($derived['G'], (int) $m[4], 'G count stated in the doc');
+    }
+
+    #[Test]
     public function theDocIntroNamesEveryNewlySendableKey(): void
     {
         $text = (string) file_get_contents(self::docPath());

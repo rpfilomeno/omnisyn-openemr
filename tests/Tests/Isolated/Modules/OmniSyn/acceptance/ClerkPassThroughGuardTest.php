@@ -419,6 +419,44 @@ final class ClerkPassThroughGuardTest extends TestCase
         $this->assertContains($value, self::leaves($line), 'known accepted residual risk: line ' . $key . ' ' . $value);
     }
 
+    /**
+     * Values the removed rules (e) and (f) used to refuse. They stay refused through rules (i) and (j): 8 or more digits
+     * in all, or exactly 7 digits ending in a letter.
+     *
+     * @return iterable<string, array{string, string}> target, bare value
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function formerRuleRejectProvider(): iterable
+    {
+        $bare = ['S12-34567-A', '1234-5678', 'S1-234-567-D', '12-34-56-78', 'A-1234-5678'];
+        foreach (['line code', 'line drug_code'] as $target) {
+            foreach ($bare as $value) {
+                yield $target . ' ' . $value => [$target, $value];
+            }
+        }
+        foreach (['accident_ref', 'admission_token'] as $target) {
+            foreach (self::PREFIXES as $prefix) {
+                foreach ($bare as $value) {
+                    yield $target . ' ' . $prefix . $value => [$target, $prefix . $value];
+                }
+            }
+        }
+    }
+
+    #[Test]
+    #[DataProvider('formerRuleRejectProvider')]
+    public function valuesTheRemovedRulesEAndFUsedToRefuseAreStillRefused(string $target, string $value): void
+    {
+        if ($target === 'line code' || $target === 'line drug_code') {
+            $result = ClerkChain::run(['omnisyn_lines' => [['type' => 'SERVICE', 'amount' => '10', substr($target, 5) => $value]]]);
+        } else {
+            $result = ClerkChain::run(['omnisyn_extra' => [$target => $value]]);
+        }
+        $this->assertNotContains($value, self::leaves($result['body']), $target . ' = ' . $value . ' must not be sent');
+        $this->assertSame([self::NOTE], $result['notes'], $target . ' = ' . $value . ' is dropped with one note');
+    }
+
     #[Test]
     public function anAllowedPrefixAloneOrInAnotherCaseOrWithoutOneIsRejectedForReferencesOnly(): void
     {

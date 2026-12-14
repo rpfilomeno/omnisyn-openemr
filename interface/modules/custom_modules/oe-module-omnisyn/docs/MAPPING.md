@@ -113,6 +113,8 @@ Layer 2, nine structural rules, lettered (a) to (k) with (e) and (f) left out (t
 - (j) A value with exactly 7 digits that ends in a letter (once everything that is not a letter or digit is removed) is refused.
 - (k) A value with 7 or more digits whose longest run of consecutive digits is 2 or less is refused.
 
+The surviving rules are (a), (b), (c), (d), (g), (h), (i), (j) and (k); (e) and (f) were removed and their letters are intentionally not reused.
+
 Why there is no rule (e) or (f): each is subsumed by a rule that is kept. The token pattern (the shape that rule (c) states) allows only hyphen separators, so once the hyphens are stripped an NRIC shape has exactly 7 digits ending in a letter, which (j) refuses; with 8 or more digits, (i) refuses it, so (e) could never change an answer. Rule (f) would refuse adjacent digit-only segments that total 8 or more digits, and that already means 8 or more digits in all, which (i) refuses.
 
 What rules (i) to (k) actually stop: values with 8 or more digits in all, values with exactly 7 digits ending in a letter, and 7 or more digits split into runs of at most 2. They do not stop every NRIC or phone number with letters inserted. For example a value with 6 digits and letters between them passes these rules.

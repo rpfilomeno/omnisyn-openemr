@@ -218,6 +218,7 @@ final class ClerkFieldCatalog
         return false;
     }
 
+    // Surviving structural rules: (a), (b), (c), (d), (g), (h), (i), (j), (k). Rules (e) and (f) were removed; their letters are intentionally not reused.
     public static function tokenAllowed(string $value): bool
     {
         if (strlen($value) > self::MAX_TOKEN_LENGTH || preg_match(self::TOKEN_PATTERN, $value) !== 1) {
