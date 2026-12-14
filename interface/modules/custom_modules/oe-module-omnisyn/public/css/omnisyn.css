@@ -47,3 +47,31 @@
   background: #f7f7f7;
   padding: 0.25rem 0.5rem;
 }
+
+.omnisyn-more {
+  margin: 0.5rem 0;
+}
+
+.omnisyn-group {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 0.25rem 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.omnisyn-group[hidden] {
+  display: none;
+}
+
+.omnisyn-field,
+.omnisyn-line-row {
+  display: inline-block;
+  margin: 0.25rem 1rem 0.25rem 0;
+}
+
+.omnisyn-field label,
+.omnisyn-line-row label {
+  display: block;
+  margin: 0;
+  font-size: 0.85rem;
+}

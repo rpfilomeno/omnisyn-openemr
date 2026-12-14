@@ -40,6 +40,7 @@ use OpenEMR\Modules\OmniSyn\Login\DemoLoginPickerListener;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginTwigPath;
 use OpenEMR\Modules\OmniSyn\Login\QueryUtilsDemoLoginUserProvider;
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
+use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGateway;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
@@ -148,6 +149,7 @@ final class ServiceFactory
             $this->skippedOutbox(),
             new CheckBudget($this->clock, $settings->timeoutMs),
             $this->presenter(),
+            new ClerkFieldParser(),
         );
     }
 

@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\SkipReason;
+use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
@@ -27,6 +28,7 @@ use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncOutcome;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Patient\SetupIssue;
+use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -45,6 +47,7 @@ final readonly class CheckController
         private SkippedEventOutbox $outbox,
         private CheckBudget $budget,
         private ResultPresenter $presenter,
+        private ClerkFieldParser $clerkParser = new ClerkFieldParser(),
     ) {
     }
 
@@ -78,9 +81,14 @@ final readonly class CheckController
         $gross = $this->grossInput($request, $notes);
         $claimType = $this->optionalString($request, 'omnisyn_claim_type');
         $careSetting = $this->optionalString($request, 'omnisyn_care_setting');
+        $clerk = $this->clerkParser->parse(
+            $this->postedArray($request, 'omnisyn_extra', $notes),
+            $this->postedArray($request, 'omnisyn_lines', $notes),
+        );
+        $notes = array_merge($notes, $clerk->notes);
         $bill = $request->request->all('bill');
         // Every check, Save or the toolbar button, reads the lines posted from the open form.
-        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross);
+        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross, $clerk->fields);
         if ($snapshot === null) {
             return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
         }
@@ -170,6 +178,22 @@ final readonly class CheckController
     private function json(PresentedResult $result): JsonResponse
     {
         return new JsonResponse($result->toArray());
+    }
+
+    /**
+     * A posted scalar where an array belongs is treated as not given, with one dropped note.
+     *
+     * @param list<string> $notes
+     * @return array<array-key, mixed>
+     */
+    private function postedArray(Request $request, string $key, array &$notes): array
+    {
+        try {
+            return $request->request->all($key);
+        } catch (BadRequestException) {
+            $notes[] = FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED;
+            return [];
+        }
     }
 
     private function optionalString(Request $request, string $key): ?string

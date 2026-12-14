@@ -74,6 +74,39 @@
   "encounter_ref",
   "claim_type",
   "care_setting",
+  "gross_sgd",
+  "screening",
+  "exclusion",
+  "panel_specialist",
+  "named_doctor",
+  "at_enrolled_clinic",
+  "scheme",
+  "cdmp_chronicity",
+  "service_class",
+  "accident_flag",
+  "accident_status",
+  "referral",
+  "service",
+  "scan_type",
+  "service_type",
+  "accident_ref",
+  "admission_token",
+  "days_since_accident",
+  "mc_days",
+  "light_duty_days",
+  "other_payer_paid_sgd",
+  "approved_log_sgd",
+  "line_items"
+ ],
+ "legacy_sendable_keys": [
+  "patient_token",
+  "tosp_codes",
+  "service_date",
+  "primary_diagnosis",
+  "facility_id",
+  "encounter_ref",
+  "claim_type",
+  "care_setting",
   "gross_sgd"
  ],
  "unpriced_code": "7C",
@@ -132,10 +165,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "screening"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S03",
@@ -230,10 +262,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "panel_specialist"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S07",
@@ -350,11 +381,9 @@
     "cash": 1750
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "accident_flag",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S25",
@@ -374,10 +403,9 @@
     "total": 5200
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "exclusion"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S26",
@@ -465,10 +493,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "screening"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S30",
@@ -536,11 +563,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "scheme",
-    "cdmp_chronicity"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S10",
@@ -561,12 +586,9 @@
     "cash": 9
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "scheme",
-    "cdmp_chronicity",
-    "at_enrolled_clinic"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S11",
@@ -585,11 +607,9 @@
     "cash": 40
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "scheme",
-    "cdmp_chronicity"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S12",
@@ -607,11 +627,9 @@
     "total": 580
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral",
-    "service"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S13",
@@ -632,11 +650,9 @@
     "total": 85
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral",
-    "scan_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S14",
@@ -653,10 +669,9 @@
     "total": 240
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S15",
@@ -678,11 +693,9 @@
     "subsidy": 0
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral",
-    "named_doctor"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S16",
@@ -703,10 +716,9 @@
     "subsidy": 0
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S24",
@@ -723,10 +735,9 @@
     "total": 240
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "referral"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S17",
@@ -746,10 +757,9 @@
     "total": 65
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "scheme"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S19",
@@ -769,11 +779,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S20",
@@ -793,11 +801,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S44",
@@ -819,13 +825,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident",
-    "accident_ref",
-    "service_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S45",
@@ -851,13 +853,9 @@
     "total": 11000
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident",
-    "accident_ref",
-    "service_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S46",
@@ -879,13 +877,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident",
-    "accident_ref",
-    "service_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S48",
@@ -910,13 +904,9 @@
     "total": 2400
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident",
-    "accident_ref",
-    "service_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S47",
@@ -938,13 +928,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_flag",
-    "days_since_accident",
-    "accident_ref",
-    "service_type"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S18",
@@ -1004,10 +990,9 @@
     "b": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "line_items"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S32",
@@ -1028,10 +1013,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "P",
-   "missing": [
-    "service_class"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S33",
@@ -1051,9 +1035,13 @@
    },
    "pre": null,
    "class": "P",
-   "missing": [
-    "admission_token"
-   ]
+   "missing": [],
+   "liveDivergence": {
+    "expected": "CLEARED",
+    "observed": "ADVISORY (ERR-21)",
+    "date": "2026-12-14",
+    "reason": "probable cause (not proven): the API appears to compare primary_diagnosis by exact string with the admission value K80.2 gallstones, and the module sends the code only"
+   }
   },
   {
    "id": "S34",
@@ -1073,11 +1061,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S35",
@@ -1100,13 +1086,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status",
-    "mc_days",
-    "light_duty_days"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S36",
@@ -1126,11 +1108,9 @@
     "cash": 1500
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S37",
@@ -1149,11 +1129,9 @@
     "corp": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S38",
@@ -1172,10 +1150,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S39",
@@ -1194,10 +1171,9 @@
     ]
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S40",
@@ -1217,11 +1193,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S43",
@@ -1242,10 +1216,9 @@
     "cash": 0
    },
    "pre": null,
-   "class": "G",
-   "missing": [
-    "accident_ref"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "S41",
@@ -1305,10 +1278,9 @@
     "named_doctor": true
    },
    "expect": null,
-   "class": "P",
-   "missing": [
-    "named_doctor"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "ERR-18",
@@ -1324,10 +1296,9 @@
    "expect": {
     "s": "BLOCKED"
    },
-   "class": "G",
-   "missing": [
-    "approved_log_sgd"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "ERR-03",
@@ -1347,10 +1318,9 @@
      "ERR-03"
     ]
    },
-   "class": "G",
-   "missing": [
-    "screening"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "ERR-25",
@@ -1368,11 +1338,13 @@
      "ERR-25"
     ]
    },
-   "class": "G",
-   "missing": [
-    "service_class",
-    "other_payer_paid_sgd"
-   ]
+   "class": "P",
+   "missing": [],
+   "liveDivergence": {
+    "expected": "BLOCKED",
+    "observed": "REFERRED",
+    "date": "2026-12-14"
+   }
   },
   {
    "id": "ERR-27",
@@ -1390,11 +1362,9 @@
      "ERR-27"
     ]
    },
-   "class": "G",
-   "missing": [
-    "accident_ref",
-    "accident_status"
-   ]
+   "class": "R",
+   "missing": [],
+   "liveVerified": true
   },
   {
    "id": "ERR-28",

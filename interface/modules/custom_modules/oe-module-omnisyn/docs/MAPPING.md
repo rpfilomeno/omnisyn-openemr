@@ -1,6 +1,6 @@
 # OmniSyn field mapping
 
-Source of truth: `docs/omnisyn/openapi.json` v0.1.0. Every key of the claims validate body and the patient PUT body is listed below, once per body that has it. A key marked "sent as omitted" is not set at all: the module never sends `null`, `0`, an empty string or a default for a field it has no source for.
+Source of truth: `docs/omnisyn/openapi.json` v0.1.0. Every key of the claims validate body and the patient PUT body is listed below, once per body that has it. A key marked "sent as omitted" is not set at all (a clerk-entered key is omitted the same way when its entry is empty or invalid): the module never sends `null`, `0`, an empty string or a default for a field it has no source for.
 
 A key that exists in both bodies has one row per body.
 
@@ -9,56 +9,56 @@ A key that exists in both bodies has one row per body.
 | `patient_token` | validate | `PatientTokenFactory`: salted HMAC of site id and pid (or an admin pid-to-token override). The pid itself is never sent. |
 | `claim_type` | validate | Optional clerk entry on the OmniSyn panel, sent exactly as entered after enum validation; otherwise omitted. |
 | `care_setting` | validate | Optional clerk entry on the OmniSyn panel, sent exactly as entered after enum validation; otherwise omitted. |
-| `gross_sgd` | validate | Optional clerk entry on the OmniSyn panel, sent exactly as entered after range validation. The module never sums fee lines. |
+| `gross_sgd` | validate | Optional clerk entry on the OmniSyn panel, sent after range validation; a number is normalised (007.50 is sent as 7.5). The module never sums fee lines. |
 | `service_date` | validate | Date part (`Y-m-d`) of the encounter row date. Omitted if it is not a valid date. |
-| `admission_token` | validate | sent as omitted |
+| `admission_token` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), with no NRIC or FIN shape anywhere in it, no run of 7 or more consecutive digits, and not made only of digit segments totalling 7 or more digits (see "Identity guard"). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `primary_diagnosis` | validate | The diagnosis code (code only, no description) when the sheet holds exactly one distinct diagnosis code that matches the pattern; otherwise omitted. |
 | `facility_id` | validate | `FacilityTokenFactory`: salted HMAC of site id and the encounter facility id (same value as the token `facility` claim). |
 | `episode_token` | validate | sent as omitted |
 | `tosp_codes` | validate | Fee-sheet lines whose code type is named in the `tosp_code_types` setting, in line order. Omitted if the setting is empty, if a code fails the `Code` pattern (that code is dropped with a note), or if there are more than 20 (never truncated, a note is shown). |
-| `scheme` | validate | sent as omitted |
-| `cdmp_chronicity` | validate | sent as omitted |
+| `scheme` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `CDMP`, `CDL`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `cdmp_chronicity` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `SINGLE`, `COMPLEX`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `diagnosis_on_chronic_list` | validate | sent as omitted |
-| `at_enrolled_clinic` | validate | sent as omitted |
-| `line_items` | validate | sent as omitted. A per-line type (drug or service) has no OpenEMR source and the module does not copy amounts. |
+| `at_enrolled_clinic` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: yes/no choice (`true` or `false`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `line_items` | validate | Optional clerk rows (oncology only) on the OmniSyn panel: each row has a `type` (`CDL_DRUG`, `NON_CDL_DRUG`, `SERVICE`), an `amount` (0 to 100000000) and optionally a `code` and `drug_code` (reference rule, see "Identity guard"). At most 50 rows. A row that fails its rule is omitted with a note. The module never copies fee-sheet amounts or sums rows; with no rows the key is omitted. |
 | `cancer_type` | validate | sent as omitted |
 | `active_primaries` | validate | sent as omitted |
 | `active_primaries` | PUT | sent as omitted |
 | `maf_applied_sgd` | validate | sent as omitted |
 | `cdl_drawn_month` | validate | sent as omitted |
 | `cancer_services_drawn_year` | validate | sent as omitted |
-| `service_class` | validate | sent as omitted |
-| `other_payer_paid_sgd` | validate | sent as omitted |
-| `accident_flag` | validate | sent as omitted |
-| `accident_ref` | validate | sent as omitted |
+| `service_class` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `SURGICAL`, `SPECIALIST`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `other_payer_paid_sgd` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: an amount from 0 to 100000000, same rule as the gross amount. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `accident_flag` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `NO`, `WORKPLACE`, `NON_WORKPLACE`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `accident_ref` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a reference of upper-case letters and digits in segments joined by single hyphens (at most 64 characters), with no NRIC or FIN shape anywhere in it, no run of 7 or more consecutive digits, and not made only of digit segments totalling 7 or more digits (see "Identity guard"). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `accident_date` | validate | sent as omitted |
-| `accident_status` | validate | sent as omitted |
+| `accident_status` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one of `UNCONFIRMED`, `CONFIRMED`, `DISPUTED`, `DISMISSED`. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `accident_confirmed` | validate | sent as omitted |
 | `condition_type` | validate | sent as omitted |
 | `first_visit_date` | validate | sent as omitted |
-| `days_since_accident` | validate | sent as omitted |
-| `mc_days` | validate | sent as omitted |
-| `light_duty_days` | validate | sent as omitted |
+| `days_since_accident` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a number from 0 to 36500. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `mc_days` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a whole number from 0 to 366. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `light_duty_days` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: a whole number from 0 to 366. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `mom_ireport_ref` | validate | sent as omitted |
 | `employer_log_ref` | validate | sent as omitted |
-| `named_doctor` | validate | sent as omitted |
+| `named_doctor` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: yes/no choice (`true` or `false`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `valid_referral` | validate | sent as omitted |
-| `referral` | validate | sent as omitted |
-| `screening` | validate | sent as omitted |
+| `referral` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one value of a closed pick-list (the contract referral sources plus `PRIVATE_GP_NON_CHAS`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `screening` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: yes/no choice (`true` or `false`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `symptom_code` | validate | sent as omitted |
 | `procedure_intent` | validate | sent as omitted |
-| `exclusion` | validate | sent as omitted |
+| `exclusion` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: yes/no choice (`true` or `false`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `exclusion_active` | validate | sent as omitted |
 | `exclusion_active` | PUT | sent as omitted |
 | `mcaf_signed` | validate | sent as omitted |
-| `approved_log_sgd` | validate | sent as omitted |
+| `approved_log_sgd` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: an amount from 0 to 100000000, same rule as the gross amount. Sent as typed after normalising the number (007.50 is sent as 7.5), never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `payer_order` | validate | sent as omitted |
 | `use_public_scheme` | validate | sent as omitted |
-| `scan_type` | validate | sent as omitted |
-| `service` | validate | sent as omitted |
-| `service_type` | validate | sent as omitted |
+| `scan_type` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one value of a closed pick-list (`PLAIN_XRAY`, `MRI`, `CT`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `service` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one value of a closed pick-list (`SCAN`, `CONSULT`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
+| `service_type` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: one value of a closed pick-list of service types the engine recognises. Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `benefit_type` | validate | sent as omitted |
-| `panel_specialist` | validate | sent as omitted |
+| `panel_specialist` | validate | Optional clerk entry in the "More OmniSyn fields" part of the OmniSyn panel: yes/no choice (`true` or `false`). Sent as typed, never computed or defaulted; an empty entry or one that fails its rule is omitted (a failed one shows a note). |
 | `panel_provider` | validate | sent as omitted |
 | `pa_policy_id` | validate | sent as omitted |
 | `pa_policy_id` | PUT | sent as omitted |
@@ -93,7 +93,13 @@ The fee sheet posts an already billed line (`bill[n][billed]` set) as hidden `co
 
 ## Line item keys
 
-The line items array is sent as omitted, so none of its entries is ever emitted. The guard still enforces a closed key list for entries, copied from the contract.
+A line item entry may carry only `type`, `amount`, `code` and `drug_code`. The free text keys of the contract (drug name, cancer type and indication) are never sent: the guard (`BodyAllowList::SENDABLE_LINE_ITEM`) refuses a body that has them, while `BodyAllowList::LINE_ITEM` stays the full contract copy.
+
+## Identity guard
+
+The reference fields (accident reference, admission reference, line item code and drug code) must be upper-case letters and digits in segments of 1 to 16 characters joined by single hyphens, 64 characters at most. A value is refused when an NRIC or FIN shape (S, T, F, G or M, seven digits, a letter, in any case) appears anywhere in it, or when it contains a run of 7 or more consecutive digits (such as S12345678), or when it has only digit segments with 7 or more digits in all (a phone number such as 9123-4567). Mixed-case, word-like, dot, colon and underscore values are refused, so a typed name such as Lim.Mei.Ling does not pass.
+
+Residual risk: the guard is structural, not semantic. An upper-case name in hyphenated form (for example TAN-AH-KOW) still passes. The module cannot tell a name from a reference. Recommended follow-up: agree a prefix allow-list for these references with OmniSyn (for example PA-ACC-, WICA-, OMN-EP-ADM-) and accept only those. The server-side PHI scan stays the second line of defence.
 
 ## Event body
 
