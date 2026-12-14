@@ -6,7 +6,7 @@
  * Plain ESM, no dependencies. Reads OMNISYN_BASE_URL, OMNISYN_INTEGRATION_ID and OMNISYN_INTEGRATION_KEY from the
  * environment. It never prints, logs or writes the key or a minted token.
  *
- * Usage: node parity-runner.mjs [--include-degraded] [--probe-all-claim-types] [--report <file>]
+ * Usage: node parity-runner.mjs [--include-degraded [--full-payload]] [--probe-all-claim-types] [--report <file>]
  *
  * Exit codes: 0 every class R scenario matched; 1 an R mismatch, a refused patient PUT or a failed guardrail check;
  * 2 a required environment variable is missing (no network call is made).
@@ -128,10 +128,12 @@ export function compare(expect, status, json) {
 }
 
 function parseArgs(argv) {
-  const opts = { includeDegraded: false, probeAll: false, report: join(REPO_ROOT, 'tmp', 'omnisyn-parity-report.json') };
+  const opts = { includeDegraded: false, fullPayload: false, probeAll: false, report: join(REPO_ROOT, 'tmp', 'omnisyn-parity-report.json') };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--include-degraded') {
       opts.includeDegraded = true;
+    } else if (argv[i] === '--full-payload') {
+      opts.fullPayload = true;
     } else if (argv[i] === '--probe-all-claim-types') {
       opts.probeAll = true;
     } else if (argv[i] === '--report' && argv[i + 1] !== undefined) {
@@ -141,8 +143,20 @@ function parseArgs(argv) {
       throw new Error(`unknown argument ${argv[i]}`);
     }
   }
+  if (opts.fullPayload && !opts.includeDegraded) {
+    throw new Error('--full-payload is valid only together with --include-degraded');
+  }
   return opts;
 }
+
+/** The unfiltered body: every key the fixture carries, plus the three the module always adds when the fixture lacks them. */
+export function fullBody(payload, { facilityId, encounterRef, serviceDate }) {
+  return { service_date: serviceDate, ...payload, encounter_ref: encounterRef, facility_id: facilityId };
+}
+
+/** Identity-in-body scenarios are controls, never full payloads. */
+export const isIdentityControl = (entry) => entry.id === 'S41' || entry.id === 'ERR-28'
+  || entry.payload.patient_name !== undefined || entry.payload.nric !== undefined;
 
 /**
  * Runs the whole check. `env` and `out` are injected so the self-test can drive it; the CLI passes process.env.
@@ -260,6 +274,48 @@ export async function run({ env, argv, out }) {
     out(`${isR ? 'R' : entry.class}  ${entry.id.padEnd(9)} ${verdict.padEnd(9)} http=${res.status} status=${row.claim_status} err=[${row.err_codes.join(',')}]${mismatches.length > 0 ? ` :: ${mismatches.join('; ')}` : ''}`);
   }
 
+  // 2b. Opt-in: class P and G scenarios with the fixture payload unfiltered, compared with the same expectations as R rows.
+  report.full_payload = [];
+  if (opts.fullPayload) {
+    for (const entry of entries) {
+      if (entry.class !== 'P' && entry.class !== 'G') {
+        continue;
+      }
+      if (isIdentityControl(entry)) {
+        out(`FULL  ${entry.id.padEnd(9)} SKIPPED  identity payload stays a control, never sent as a full payload`);
+        report.full_payload.push({ id: entry.id, class: entry.class, skipped: 'identity control' });
+        continue;
+      }
+      const encounterRef = `ENC-${hex(12)}`;
+      const body = fullBody(entry.payload, { facilityId: facility, encounterRef, serviceDate });
+      const expect = entry.expect ?? {};
+      let preNote = null;
+      if (entry.pre) {
+        // The reference carries the e-LOG request and decision but the module and the integration contract used here
+        // define no e-LOG call, so the step cannot be executed; it is stated rather than guessed.
+        preNote = 'pre step (e-LOG request and decision) not executed: no e-LOG endpoint is defined for this runner';
+      }
+      const res = await call('POST', 'claims/validate', body, idempotencyKey(encounterRef, body));
+      const mismatches = res.status === 0 ? [`network error ${res.networkError}`] : compare(expect, res.status, res.json);
+      const row = {
+        id: entry.id,
+        class: entry.class,
+        patient_token: entry.patient,
+        sent_body_keys: Object.keys(body).sort(),
+        status: res.status,
+        claim_status: res.json?.status ?? null,
+        err_codes: codesOf(res.json),
+        settlement: res.json?.settlement ?? null,
+        expected: expect,
+        label: mismatches.length > 0 ? 'FULL-DIVERGES' : 'FULL-MATCH',
+        mismatches,
+        note: preNote,
+      };
+      report.full_payload.push(row);
+      out(`FULL  ${entry.id.padEnd(9)} ${row.label.padEnd(13)} http=${res.status} status=${row.claim_status} err=[${row.err_codes.join(',')}]${mismatches.length > 0 ? ` :: ${mismatches.join('; ')}` : ''}${preNote ? ` (${preNote})` : ''}`);
+    }
+  }
+
   // 3. Claim types: the contract values the module can send, and SOC, which the module also offers.
   const probeTypes = opts.probeAll ? [...reference.contract_claim_types, 'SOC'] : ['DAY_SURGERY', 'SOC'];
   for (const claimType of probeTypes) {
@@ -307,6 +363,8 @@ export async function run({ env, argv, out }) {
     r_match: rRows.filter((r) => !r.diverges_from_fixture).length,
     r_diverge: rRows.filter((r) => r.diverges_from_fixture).map((r) => r.id),
     degraded_run: report.scenarios.length - rRows.length,
+    full_match: report.full_payload.filter((r) => r.label === 'FULL-MATCH').map((r) => r.id),
+    full_diverge: report.full_payload.filter((r) => r.label === 'FULL-DIVERGES').map((r) => r.id),
     upgrade_candidates: report.scenarios.filter((r) => r.upgrade_candidate).map((r) => r.id),
   };
   mkdirSync(dirname(opts.report), { recursive: true });

@@ -192,6 +192,30 @@ try {
     check('degraded run: dummy key absent', !(r.stdout + r.stderr + JSON.stringify(parsed)).includes(DUMMY_KEY));
   }
 
+  // Full payload
+  {
+    const { server, state, url } = await startStub('good');
+    const env = { OMNISYN_BASE_URL: url, OMNISYN_INTEGRATION_ID: DUMMY_ID, OMNISYN_INTEGRATION_KEY: DUMMY_KEY };
+    const report = join(scratch, 'full.json');
+    const r = await runRunner(env, ['--include-degraded', '--full-payload', '--report', report]);
+    server.close();
+    const parsed = JSON.parse(readFileSync(report, 'utf8'));
+    const full = parsed.full_payload;
+    const pg = entries.filter((e) => e.class === 'P' || e.class === 'G');
+    check('full-payload: exit 0', r.code === 0, `exit ${r.code}\n${r.stdout}`);
+    check('full-payload: every row is labelled FULL-MATCH or FULL-DIVERGES (or skipped)', full.length === pg.length && full.every((f) => f.skipped !== undefined || f.label === 'FULL-MATCH' || f.label === 'FULL-DIVERGES'));
+    check('full-payload: S41 and ERR-28 are skipped, not sent as full payload', ['S41', 'ERR-28'].every((id) => full.find((f) => f.id === id)?.skipped === 'identity control'));
+    const sent = full.find((f) => f.id === 'S12');
+    check('full-payload: unfiltered keys (referral, service) were sent', sent?.sent_body_keys.includes('referral') && sent.sent_body_keys.includes('service'));
+    const s29 = state.requests.find((q) => q.body?.screening === true && q.body?.service_date === '2026-11-27');
+    check('full-payload: fixture service_date kept, encounter_ref and facility_id added', s29 !== undefined && /^ENC-/u.test(s29.body.encounter_ref) && /^FAC-/u.test(s29.body.facility_id));
+    check('full-payload: no identity key sent in a full row', full.filter((f) => f.skipped === undefined).every((f) => !f.sent_body_keys.includes('nric') && !f.sent_body_keys.includes('patient_name')));
+    check('full-payload: default degraded rows unchanged', parsed.scenarios.length === entries.length && parsed.scenarios.every((s) => s.keys_not_sent !== undefined));
+    check('full-payload: dummy key absent', !(r.stdout + r.stderr + JSON.stringify(parsed)).includes(DUMMY_KEY));
+    const alone = await runRunner(env, ['--full-payload', '--report', join(scratch, 'x.json')]);
+    check('full-payload without include-degraded is refused (nonzero, no request)', alone.code !== 0 && alone.code !== 2 && alone.stderr.includes('--full-payload is valid only together with --include-degraded'), `exit ${alone.code}`);
+  }
+
   // Missing variables: exit 2 and no request
   for (const missing of ['OMNISYN_BASE_URL', 'OMNISYN_INTEGRATION_ID', 'OMNISYN_INTEGRATION_KEY']) {
     const { server, state, url } = await startStub('good');

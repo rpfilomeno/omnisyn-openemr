@@ -12,7 +12,15 @@ Classes:
 - **P** (partial): the claim can be sent but one or two keys the scenario needs are missing, so the status or amounts may differ.
 - **G** (gap): the scenario depends on keys the module never sends, or on an action outside the fee sheet.
 
-The classes come from static analysis of the sendable keys against each reference payload, plus a live run on 2026-12-14. 17 payloads were run live as the R set on 2026-12-14; 16 matched and UNPRICED diverged, so it is now class P. P and G rows were not run live.
+The classes come from static analysis of the sendable keys against each reference payload, plus a live run on 2026-12-14. 17 payloads were run live as the R set on 2026-12-14; 16 matched and UNPRICED diverged, so it is now class P. P and G rows were run live on 2026-12-14 in two passes (module-sendable keys only, and full payloads); see "Live evidence: full payloads (2026-12-14)" below.
+
+## Live evidence: full payloads (2026-12-14)
+
+- With the module's sendable keys only, the P and G scenarios mostly diverge from the fixtures, because the missing fields change the outcome. For example, ERR-03 and S25 clear instead of block or advise, and S31 gets HTTP 400 without `line_items`.
+- Each P and G scenario's full OmniSyn fixture payload (all keys) was also sent to the live API (runner flags `--include-degraded --full-payload`; S41 and ERR-28 were never sent). 36 of 38 matched the recorded expectation (status, error codes, settlement). The OmniSyn API accepts and prices all the extra fields; the gap is only that the OpenEMR module does not send them.
+- Two still diverge. ERR-25 returns the same error code but status REFERRED instead of BLOCKED; this is probably fixture grading, not checked against the contract. UNPRICED now prices and clears on 7C, which is unrelated to missing fields.
+- Caveat: S44, S45, S46, S48 and S36 matched only after the demo database's leftover usage rows were cleared (oracle-replay draws for those accident refs and today's runs). The PA and WICA usage draws persist, so re-running without clearing them diverges again. The e-LOG pre step (S22, S26) was not exercised for P and G rows.
+- Conclusion: closing the gap needs a module change (pass-through fields in the allow-list and mapper). That is a separate decision.
 
 Not verified when this matrix was written: the PHP gates (phpstan, phpcs, rector, PHPUnit), the DB-backed seed and reset, and the fee-sheet UI.
 
