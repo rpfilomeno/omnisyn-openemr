@@ -77,6 +77,8 @@ MOD UNPRICED MODULE-DIVERGES-RECORDED http=200 status=CLEARED err=[]
 summary: R 16/16 match; findings 1; failures 0
 ```
 
+The runner prints two things in one pass. The first is the module-built pass (the MOD lines): 36 MODULE-MATCH, 3 MODULE-DIVERGES-RECORDED and 2 SKIPPED identity controls, which are the units of the headline above. The second is the runner's own plain pass over the 16 class R scenarios, whose summary line is `R 16/16 match; findings 1; failures 0`. The "findings 1" is the claim_type SOC probe: the API accepted SOC although it is not in the reference contract enum. It is a finding, not a failure. The block is a recorded result from the run on commit b82a9fc7e0 on 2026-12-14 and was not re-run when these docs were last reviewed.
+
 - Identity probes, 2026-12-14, OmniSyn demo API `POST /integration/v1/claims/validate`, synthetic values only, 7 probes (not an exhaustive test of the server PHI scan). Base body: patient SYN-P01, service_date 2026-11-22. A PERSONAL_ACCIDENT claim with accident_ref PA-ACC-P01-PHI0 (clean control) gave 200 CLEARED. The name-like or digit-heavy values PA-ACC-TAN-AH-KOW-1, PA-ACC-123-4567 and WICA-AH-KOW-2 each gave 200 CLEARED, and admission_token OMN-EP-ADM-TAN-1 gave 200 CLEARED. An ONCOLOGY claim with line drug_code JOHN-DOE-1 and another with AB-123-4567 each gave 200 ADVISORY ERR-23. No probe got a PHI refusal. The demo database stored the accident references of the 4 PERSONAL_ACCIDENT probes (the control and the three name-like or digit-heavy values), 4 rows; the probe rows were deleted afterwards.
 
 Not verified when this matrix was written: the PHP gates (phpstan, phpcs, rector, PHPUnit), the DB-backed seed and reset, and the fee-sheet UI.

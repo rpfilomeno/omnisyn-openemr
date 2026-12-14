@@ -323,7 +323,7 @@ final class ClerkPassThroughGuardTest extends TestCase
             }
         }
         ksort($made);
-        foreach (['nric_contiguous_or_separated' => 400, 'nric_letters_inside' => 250, 'phone_like' => 600] as $category => $floor) {
+        foreach (['nric_contiguous_or_separated' => 800, 'nric_letters_inside' => 550, 'phone_like' => 1300] as $category => $floor) {
             $this->assertGreaterThanOrEqual($floor, $made[$category] ?? 0, $category . ' is produced in at least ' . $floor . ' cases');
         }
         $this->assertSame(800, $made['valid'] ?? 0, 'the valid category comes from the 800 iteration loop in generated()');
