@@ -37,7 +37,7 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
     protected const KEY = 'test-key-DO-NOT-USE-0001';
 
     /** @var list<string> */
-    protected const DEMO_CODES = ['1B', '2B', '2C', '3A', '3B', '4A', '5A', '5B', 'MSP'];
+    protected const DEMO_CODES = ['1B', '1C', '2B', '2C', '3A', '3B', '4A', '5A', '5B', '7C', 'MSP'];
 
     /** @var list<string> tables restored in full after each test */
     private const SNAPSHOT_TABLES = [

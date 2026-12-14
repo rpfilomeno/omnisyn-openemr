@@ -1,0 +1,1484 @@
+{
+ "patients": {
+  "SYN-P01": {
+   "age": 38,
+   "residency": "SC"
+  },
+  "SYN-P02": {
+   "age": 32,
+   "residency": "SC"
+  },
+  "SYN-P03": {
+   "age": 56,
+   "residency": "SC"
+  },
+  "SYN-P04": {
+   "age": 78,
+   "residency": "SC"
+  },
+  "SYN-P05": {
+   "age": 68,
+   "residency": "SC"
+  },
+  "SYN-P06": {
+   "age": 29,
+   "residency": "SC"
+  },
+  "SYN-P07": {
+   "age": 44,
+   "residency": "PR"
+  },
+  "SYN-P08": {
+   "age": 41,
+   "residency": "EP"
+  },
+  "SYN-P09": {
+   "age": 7,
+   "residency": "SC"
+  },
+  "SYN-P10": {
+   "age": 35,
+   "residency": "SC"
+  },
+  "SYN-P11": {
+   "age": 72,
+   "residency": "SC"
+  },
+  "SYN-P12": {
+   "age": 31,
+   "residency": "MDW"
+  },
+  "SYN-P13": {
+   "age": 58,
+   "residency": "SC"
+  },
+  "SYN-P14": {
+   "age": 61,
+   "residency": "SC"
+  },
+  "SYN-P15": {
+   "age": 44,
+   "residency": "SC"
+  },
+  "SYN-P16": {
+   "age": 34,
+   "residency": "SC"
+  }
+ },
+ "sendable_keys": [
+  "patient_token",
+  "tosp_codes",
+  "service_date",
+  "primary_diagnosis",
+  "facility_id",
+  "encounter_ref",
+  "claim_type",
+  "care_setting",
+  "gross_sgd"
+ ],
+ "unpriced_code": "7C",
+ "contract_claim_types": [
+  "DAY_SURGERY",
+  "CDMP",
+  "ONCOLOGY",
+  "COB",
+  "PRE_POST",
+  "WORK_INJURY",
+  "SOC_OUTPATIENT",
+  "ACUTE_GP",
+  "PERSONAL_ACCIDENT"
+ ],
+ "scenarios": [
+  {
+   "id": "S01",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 2200,
+    "tosp_codes": [
+     "1B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "c": 0,
+    "total": 2200,
+    "corp": 2200,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S02",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 1600,
+    "tosp_codes": [
+     "2C"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "screening": true
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "b": 1,
+    "err": [
+     "ERR-03"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "screening"
+   ]
+  },
+  {
+   "id": "S03",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 4800,
+    "tosp_codes": [
+     "2C",
+     "3A"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "c": 2,
+    "err": [
+     "ERR-01",
+     "ERR-17"
+    ],
+    "total": 4800,
+    "corp": 4800,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S04",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 5500,
+    "tosp_codes": [
+     "4A"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 5500,
+    "corp": 5000,
+    "ip": 475,
+    "msv": 25,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S05",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 6800,
+    "tosp_codes": [
+     "3A"
+    ],
+    "care_setting": "INPATIENT"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "c": 0,
+    "total": 6800
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S06",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 8900,
+    "tosp_codes": [
+     "4A"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "panel_specialist": true
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 8900,
+    "corp": 5000,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "panel_specialist"
+   ]
+  },
+  {
+   "id": "S07",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 1100,
+    "tosp_codes": [
+     "MSP"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "c": 1,
+    "err": [
+     "ERR-05"
+    ],
+    "total": 1100,
+    "msv": 0,
+    "ip": 0,
+    "corp": 1100
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S08",
+   "patient": "SYN-P09",
+   "payload": {
+    "patient_token": "SYN-P09",
+    "gross_sgd": 6200,
+    "tosp_codes": [
+     "3B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "b": 1,
+    "err": [
+     "ERR-14"
+    ]
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S21",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 6500,
+    "tosp_codes": [
+     "3B",
+     "2B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "c": 1,
+    "total": 6500
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S22",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 6200,
+    "tosp_codes": [
+     "2B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 6200
+   },
+   "pre": {
+    "request_sgd": 4800,
+    "decision": "APPROVED"
+   },
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S23",
+   "patient": "SYN-P12",
+   "payload": {
+    "patient_token": "SYN-P12",
+    "gross_sgd": 22000,
+    "tosp_codes": [
+     "3B"
+    ],
+    "care_setting": "INPATIENT",
+    "claim_type": "WORK_INJURY",
+    "accident_flag": "WORKPLACE",
+    "accident_status": "CONFIRMED"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 22000,
+    "corp": 20250,
+    "cash": 1750
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "accident_flag",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "S25",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 5200,
+    "tosp_codes": [
+     "4A"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "exclusion": true
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 5200
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "exclusion"
+   ]
+  },
+  {
+   "id": "S26",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 8750,
+    "tosp_codes": [
+     "3B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 8750
+   },
+   "pre": {
+    "request_sgd": 8500,
+    "decision": "APPROVED"
+   },
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S27",
+   "patient": "SYN-P07",
+   "payload": {
+    "patient_token": "SYN-P07",
+    "gross_sgd": 5500,
+    "tosp_codes": [
+     "4A"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 5500
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S28",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 4200,
+    "tosp_codes": [
+     "2B",
+     "1B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "c": 1,
+    "total": 4200
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S29",
+   "patient": "SYN-P05",
+   "payload": {
+    "patient_token": "SYN-P05",
+    "gross_sgd": 1600,
+    "tosp_codes": [
+     "1C"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "screening": true,
+    "service_date": "2026-11-27"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "c": 0,
+    "err": [
+     "ERR-35"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "screening"
+   ]
+  },
+  {
+   "id": "S30",
+   "patient": "SYN-P13",
+   "payload": {
+    "patient_token": "SYN-P13",
+    "gross_sgd": 22000,
+    "tosp_codes": [
+     "5B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 22000,
+    "corp": 5000,
+    "ip": 16150,
+    "msv": 850,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S42",
+   "patient": "SYN-P10",
+   "payload": {
+    "patient_token": "SYN-P10",
+    "gross_sgd": 5500,
+    "tosp_codes": [
+     "4A"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "c": 1,
+    "err": [
+     "ERR-07"
+    ],
+    "ip": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S09",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 135,
+    "scheme": "CDMP",
+    "cdmp_chronicity": "COMPLEX"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 135,
+    "subsidy": 80,
+    "msv": 55,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "scheme",
+    "cdmp_chronicity"
+   ]
+  },
+  {
+   "id": "S10",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 110,
+    "scheme": "CDMP",
+    "cdmp_chronicity": "SINGLE",
+    "at_enrolled_clinic": false
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 110,
+    "subsidy": 50,
+    "msv": 51,
+    "cash": 9
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "scheme",
+    "cdmp_chronicity",
+    "at_enrolled_clinic"
+   ]
+  },
+  {
+   "id": "S11",
+   "patient": "SYN-P03",
+   "payload": {
+    "patient_token": "SYN-P03",
+    "gross_sgd": 420,
+    "scheme": "CDMP",
+    "cdmp_chronicity": "COMPLEX"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 420,
+    "msv": 300,
+    "cash": 40
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "scheme",
+    "cdmp_chronicity"
+   ]
+  },
+  {
+   "id": "S12",
+   "patient": "SYN-P05",
+   "payload": {
+    "patient_token": "SYN-P05",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 580,
+    "referral": "POLYCLINIC",
+    "service": "SCAN"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 580
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral",
+    "service"
+   ]
+  },
+  {
+   "id": "S13",
+   "patient": "SYN-P02",
+   "payload": {
+    "patient_token": "SYN-P02",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 85,
+    "referral": "POLYCLINIC",
+    "scan_type": "PLAIN_XRAY"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-06"
+    ],
+    "total": 85
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral",
+    "scan_type"
+   ]
+  },
+  {
+   "id": "S14",
+   "patient": "SYN-P04",
+   "payload": {
+    "patient_token": "SYN-P04",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 240,
+    "referral": "POLYCLINIC"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 240
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral"
+   ]
+  },
+  {
+   "id": "S15",
+   "patient": "SYN-P04",
+   "payload": {
+    "patient_token": "SYN-P04",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 210,
+    "referral": "POLYCLINIC",
+    "named_doctor": true
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-36"
+    ],
+    "total": 210,
+    "subsidy": 0
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral",
+    "named_doctor"
+   ]
+  },
+  {
+   "id": "S16",
+   "patient": "SYN-P07",
+   "payload": {
+    "patient_token": "SYN-P07",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 210,
+    "referral": "PRIVATE_GP_NON_CHAS"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-36"
+    ],
+    "total": 210,
+    "subsidy": 0
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral"
+   ]
+  },
+  {
+   "id": "S24",
+   "patient": "SYN-P11",
+   "payload": {
+    "patient_token": "SYN-P11",
+    "claim_type": "SOC_OUTPATIENT",
+    "gross_sgd": 240,
+    "referral": "POLYCLINIC"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 240
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "referral"
+   ]
+  },
+  {
+   "id": "S17",
+   "patient": "SYN-P08",
+   "payload": {
+    "patient_token": "SYN-P08",
+    "claim_type": "ACUTE_GP",
+    "gross_sgd": 65,
+    "scheme": "CDMP"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-04"
+    ],
+    "total": 65
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "scheme"
+   ]
+  },
+  {
+   "id": "S19",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 480,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 1
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 480,
+    "ip": 480,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident"
+   ]
+  },
+  {
+   "id": "S20",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 350,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 10
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-34"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident"
+   ]
+  },
+  {
+   "id": "S44",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 1350,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 1,
+    "accident_ref": "PA-ACC-P01-S44",
+    "service_type": "CONSULT"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 1350,
+    "ip": 1350,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident",
+    "accident_ref",
+    "service_type"
+   ]
+  },
+  {
+   "id": "S45",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 11000,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 1,
+    "accident_ref": "PA-ACC-P01-S45",
+    "service_type": "CONSULT"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-37"
+    ],
+    "ip": 2000,
+    "corp": 9000,
+    "cash": 0,
+    "total": 11000
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident",
+    "accident_ref",
+    "service_type"
+   ]
+  },
+  {
+   "id": "S46",
+   "patient": "SYN-P05",
+   "payload": {
+    "patient_token": "SYN-P05",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 1200,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 0.5,
+    "accident_ref": "PA-ACC-P05-S46",
+    "service_type": "PHYSIO"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 1200,
+    "ip": 1200,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident",
+    "accident_ref",
+    "service_type"
+   ]
+  },
+  {
+   "id": "S48",
+   "patient": "SYN-P05",
+   "payload": {
+    "patient_token": "SYN-P05",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 2400,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 0.5,
+    "accident_ref": "PA-ACC-P05-S48",
+    "service_type": "PHYSIO"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-37"
+    ],
+    "ip": 1500,
+    "cash": 900,
+    "total": 2400
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident",
+    "accident_ref",
+    "service_type"
+   ]
+  },
+  {
+   "id": "S47",
+   "patient": "SYN-P05",
+   "payload": {
+    "patient_token": "SYN-P05",
+    "claim_type": "PERSONAL_ACCIDENT",
+    "gross_sgd": 480,
+    "accident_flag": "NON_WORKPLACE",
+    "days_since_accident": 2,
+    "accident_ref": "PA-ACC-P05-S47",
+    "service_type": "CONSULT"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "err": [
+     "ERR-34"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_flag",
+    "days_since_accident",
+    "accident_ref",
+    "service_type"
+   ]
+  },
+  {
+   "id": "S18",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "gross_sgd": 3800,
+    "tosp_codes": [
+     "5A"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "STATUTORY_OVERRIDE",
+    "b": 0,
+    "err": [
+     "ERR-09"
+    ],
+    "total": 3800,
+    "corp": 3800,
+    "msv": 0,
+    "ip": 0,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "S31",
+   "patient": "SYN-P14",
+   "payload": {
+    "patient_token": "SYN-P14",
+    "claim_type": "ONCOLOGY",
+    "care_setting": "OUTPATIENT",
+    "line_items": [
+     {
+      "type": "CDL_DRUG",
+      "drug_name": "Pembrolizumab",
+      "cancer_type": "Lung cancer",
+      "amount": 2000
+     },
+     {
+      "type": "CDL_DRUG",
+      "drug_name": "Palbociclib",
+      "cancer_type": "Breast cancer",
+      "amount": 800
+     },
+     {
+      "type": "SERVICE",
+      "amount": 700
+     }
+    ]
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "line_items"
+   ]
+  },
+  {
+   "id": "S32",
+   "patient": "SYN-P14",
+   "payload": {
+    "patient_token": "SYN-P14",
+    "claim_type": "COB",
+    "service_class": "SPECIALIST",
+    "gross_sgd": 5200
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 5200,
+    "corp": 2000,
+    "ip": 3040,
+    "msv": 160,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "service_class"
+   ]
+  },
+  {
+   "id": "S33",
+   "patient": "SYN-P15",
+   "payload": {
+    "patient_token": "SYN-P15",
+    "claim_type": "PRE_POST",
+    "gross_sgd": 640,
+    "service_date": "2026-11-22",
+    "admission_token": "OMN-EP-ADM-2026-001",
+    "primary_diagnosis": "K80.2 gallstones"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 640
+   },
+   "pre": null,
+   "class": "P",
+   "missing": [
+    "admission_token"
+   ]
+  },
+  {
+   "id": "S34",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 450,
+    "accident_ref": "WICA-P06-WRIST",
+    "accident_status": "UNCONFIRMED"
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "b": 1,
+    "err": [
+     "ERR-27"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "S35",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 450,
+    "accident_ref": "WICA-P06-WRIST",
+    "accident_status": "CONFIRMED",
+    "mc_days": 5,
+    "light_duty_days": 7,
+    "primary_diagnosis": "S52.5 distal radius fracture"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 450,
+    "corp": 450,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status",
+    "mc_days",
+    "light_duty_days"
+   ]
+  },
+  {
+   "id": "S36",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 5000,
+    "accident_ref": "WICA-P06-CAP",
+    "accident_status": "CONFIRMED"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 5000,
+    "corp": 3500,
+    "cash": 1500
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "S37",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 3200,
+    "accident_ref": "WICA-P06-WINDOW",
+    "accident_status": "CONFIRMED"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 3200,
+    "corp": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "S38",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 800,
+    "accident_ref": "WICA-P06-DISPUTED"
+   },
+   "expect": {
+    "s": "REFERRED",
+    "b": 1,
+    "err": [
+     "ERR-31"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref"
+   ]
+  },
+  {
+   "id": "S39",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 250,
+    "accident_ref": "WICA-P06-CHRONIC"
+   },
+   "expect": {
+    "s": "REFERRED",
+    "b": 1,
+    "err": [
+     "ERR-32"
+    ]
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref"
+   ]
+  },
+  {
+   "id": "S40",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 180,
+    "accident_ref": "WICA-P06-LATE",
+    "accident_status": "CONFIRMED"
+   },
+   "expect": {
+    "s": "ADVISORY",
+    "b": 0,
+    "total": 180,
+    "corp": 180,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "S43",
+   "patient": "SYN-P16",
+   "payload": {
+    "patient_token": "SYN-P16",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 380,
+    "accident_ref": "WICA-P16-SCALD"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "b": 0,
+    "total": 380,
+    "corp": 380,
+    "subsidy": 0,
+    "msv": 0,
+    "cash": 0
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "accident_ref"
+   ]
+  },
+  {
+   "id": "S41",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 450,
+    "patient_name": "Tan Wei Ming",
+    "nric": "S1234567D"
+   },
+   "expect": {
+    "http": 422,
+    "err": [
+     "ERR-28"
+    ],
+    "stored": false
+   },
+   "pre": null,
+   "class": "G",
+   "missing": [
+    "patient_name",
+    "nric"
+   ]
+  }
+ ],
+ "presets": [
+  {
+   "id": "ERR-14",
+   "patient": "SYN-P09",
+   "payload": {
+    "patient_token": "SYN-P09",
+    "gross_sgd": 6200,
+    "tosp_codes": [
+     "3B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "err": [
+     "ERR-14"
+    ]
+   },
+   "class": "R",
+   "missing": []
+  },
+  {
+   "id": "ERR-15",
+   "patient": "SYN-P04",
+   "payload": {
+    "patient_token": "SYN-P04",
+    "gross_sgd": 210,
+    "tosp_codes": [
+     "2B"
+    ],
+    "named_doctor": true
+   },
+   "expect": null,
+   "class": "P",
+   "missing": [
+    "named_doctor"
+   ]
+  },
+  {
+   "id": "ERR-18",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 6200,
+    "tosp_codes": [
+     "2B"
+    ],
+    "approved_log_sgd": 4800
+   },
+   "expect": {
+    "s": "BLOCKED"
+   },
+   "class": "G",
+   "missing": [
+    "approved_log_sgd"
+   ]
+  },
+  {
+   "id": "ERR-03",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 1600,
+    "tosp_codes": [
+     "2C"
+    ],
+    "care_setting": "DAY_SURGERY",
+    "screening": true
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "err": [
+     "ERR-03"
+    ]
+   },
+   "class": "G",
+   "missing": [
+    "screening"
+   ]
+  },
+  {
+   "id": "ERR-25",
+   "patient": "SYN-P14",
+   "payload": {
+    "patient_token": "SYN-P14",
+    "claim_type": "COB",
+    "service_class": "SPECIALIST",
+    "gross_sgd": 5200,
+    "other_payer_paid_sgd": 5200
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "err": [
+     "ERR-25"
+    ]
+   },
+   "class": "G",
+   "missing": [
+    "service_class",
+    "other_payer_paid_sgd"
+   ]
+  },
+  {
+   "id": "ERR-27",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 450,
+    "accident_ref": "WICA-P06-WRIST",
+    "accident_status": "UNCONFIRMED"
+   },
+   "expect": {
+    "s": "BLOCKED",
+    "err": [
+     "ERR-27"
+    ]
+   },
+   "class": "G",
+   "missing": [
+    "accident_ref",
+    "accident_status"
+   ]
+  },
+  {
+   "id": "ERR-28",
+   "patient": "SYN-P06",
+   "payload": {
+    "patient_token": "SYN-P06",
+    "claim_type": "WORK_INJURY",
+    "gross_sgd": 450,
+    "patient_name": "Synthetic Test Name",
+    "nric": "S0000000X"
+   },
+   "expect": {
+    "http": 422,
+    "err": [
+     "ERR-28"
+    ]
+   },
+   "class": "G",
+   "missing": [
+    "patient_name",
+    "nric"
+   ]
+  },
+  {
+   "id": "UNPRICED",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 4800,
+    "tosp_codes": [
+     "7C"
+    ]
+   },
+   "expect": {
+    "s": "UNPRICED"
+   },
+   "class": "P",
+   "missing": [],
+   "liveDivergence": {
+    "expected": "UNPRICED",
+    "observed": "CLEARED",
+    "date": "2026-12-14"
+   }
+  },
+  {
+   "id": "REPLAY",
+   "patient": "SYN-P01",
+   "payload": {
+    "patient_token": "SYN-P01",
+    "gross_sgd": 2200,
+    "tosp_codes": [
+     "1B"
+    ],
+    "care_setting": "DAY_SURGERY"
+   },
+   "expect": {
+    "s": "CLEARED",
+    "total": 2200,
+    "corp": 2200,
+    "cash": 0
+   },
+   "class": "R",
+   "missing": []
+  }
+ ],
+ "preset_ids": [
+  "S01",
+  "S03",
+  "S30",
+  "S18",
+  "S08",
+  "S02",
+  "S34",
+  "S35",
+  "ERR-14",
+  "ERR-15",
+  "ERR-18",
+  "ERR-03",
+  "ERR-25",
+  "ERR-27",
+  "ERR-28",
+  "S38",
+  "S39",
+  "UNPRICED",
+  "REPLAY"
+ ]
+}

@@ -32,15 +32,24 @@ use PHPUnit\Framework\Attributes\Test;
 #[Group('omnisyn-acceptance')]
 final class ProvisionDemoSeedTest extends ProvisionDbTestCase
 {
-    /** @var array<string, array{int, string}> pubpid => age in years, residency text */
+    /** @var array<string, array{int, string}> pubpid => age in years, residency code (SC, PR, EP, MDW), from the reference demo database */
     private const PROFILES = [
-        'SYN-P01' => [38, 'Singaporean'],
-        'SYN-P03' => [56, 'Singaporean'],
-        'SYN-P06' => [29, 'Singaporean'],
-        'SYN-P07' => [44, 'Permanent Resident'],
-        'SYN-P09' => [7, 'Singaporean'],
-        'SYN-P10' => [35, 'Singaporean'],
-        'SYN-P13' => [58, 'Singaporean'],
+        'SYN-P01' => [38, 'SC'],
+        'SYN-P02' => [32, 'SC'],
+        'SYN-P03' => [56, 'SC'],
+        'SYN-P04' => [78, 'SC'],
+        'SYN-P05' => [68, 'SC'],
+        'SYN-P06' => [29, 'SC'],
+        'SYN-P07' => [44, 'PR'],
+        'SYN-P08' => [41, 'EP'],
+        'SYN-P09' => [7, 'SC'],
+        'SYN-P10' => [35, 'SC'],
+        'SYN-P11' => [72, 'SC'],
+        'SYN-P12' => [31, 'MDW'],
+        'SYN-P13' => [58, 'SC'],
+        'SYN-P14' => [61, 'SC'],
+        'SYN-P15' => [44, 'SC'],
+        'SYN-P16' => [34, 'SC'],
     ];
 
     private function seedEnv(string $seed = '1'): void
@@ -147,7 +156,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
     // ---- 24: codes ------------------------------------------------------------------------------------------
 
     #[Test]
-    public function theNineDemoCodesAreWrittenOnceEachUnderTheCpt4TypeId(): void
+    public function theElevenDemoCodesAreWrittenOnceEachUnderTheCpt4TypeId(): void
     {
         $this->seedEnv();
         $cpt4 = self::cpt4Id();
@@ -246,7 +255,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
         $report = self::provisioner()->run();
 
         $this->assertStringNotContainsString('patients_residency_field_is_reserved_column', print_r($report, true));
-        $this->assertCount(7, self::demoPatients());
+        $this->assertCount(16, self::demoPatients());
         $this->assertNotSame([], self::demoCodeRows());
         $this->assertStringContainsString('SYN-P01', (string) self::setting('patient_token_overrides'));
     }
@@ -271,7 +280,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
 
     #[Test]
     #[DataProvider('runDatesProvider')]
-    public function theSevenPatientsHaveTheBriefedAgesAndMapToTheRightResidency(string $date): void
+    public function theSixteenPatientsHaveTheBriefedAgesAndMapToTheRightResidency(string $date): void
     {
         $this->seedEnv();
         $this->wipeDemo();
@@ -293,15 +302,15 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
         $reader = new PatientFactsReader();
         QueryUtils::clearSchemaCache();
 
-        foreach (self::PROFILES as $pubpid => [$years, $residency]) {
+        foreach (self::PROFILES as $pubpid => [$years, $residencyCode]) {
             $row = $patients[$pubpid];
             $this->assertSame($years, $age->years(self::asString($row['DOB'])), $pubpid . ' age on ' . $date);
-            $this->assertSame($residency, $row[self::FIELD], $pubpid . ' residency text');
+            $this->assertSame(['SC' => 'Singaporean', 'PR' => 'Permanent Resident', 'EP' => 'Employment Pass', 'MDW' => 'Migrant Domestic Worker'][$residencyCode] ?? null, $row[self::FIELD], $pubpid . ' residency text');
             $facts = $reader->read(self::asInt($row['pid']), self::FIELD);
             $this->assertNotNull($facts, $pubpid);
             $result = $mapper->map($facts);
-            $this->assertNull($result->issue, $pubpid . ' has no setup issue');
-            $this->assertSame(['age' => $years, 'residency' => $residency === 'Permanent Resident' ? 'PR' : 'SC'], $result->body, $pubpid . ' request body');
+            $this->assertNull($result->issue, $pubpid . ' has no setup issue (residency text ' . self::asString($row[self::FIELD]) . ')');
+            $this->assertSame(['age' => $years, 'residency' => $residencyCode], $result->body, $pubpid . ' request body');
         }
     }
 
@@ -383,7 +392,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
 
         $this->assertSame($before, self::fetchRows("SELECT * FROM patient_data WHERE pubpid = 'SYN-P01'"), 'the existing patient is untouched');
         $this->assertCount(1, self::fetchRows("SELECT pid FROM patient_data WHERE pubpid = 'SYN-P01'"), 'no second SYN-P01');
-        $this->assertCount(7, self::demoPatients());
+        $this->assertCount(16, self::demoPatients());
     }
 
     // ---- 28: synthetic only ---------------------------------------------------------------------------------

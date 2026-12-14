@@ -444,7 +444,7 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
         $this->assertSame(DemoResetStatus::Refused, $outcome->status);
         $this->assertSame(DemoResetRefusal::PubpidConflict, $outcome->refusal);
-        $this->assertSame($before, self::snapshot(), 'no table changed, the six other demo patients included');
+        $this->assertSame($before, self::snapshot(), 'no table changed, the other demo patients included');
         $this->assertSame(0, $this->demoResetEvents(), 'a refusal writes no audit event');
     }
 
