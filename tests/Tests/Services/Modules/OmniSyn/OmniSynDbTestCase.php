@@ -187,14 +187,16 @@ abstract class OmniSynDbTestCase extends TestCase
 
     /**
      * The group titles a demo user is expected to hold: the given (catalogue) titles plus the access groups
-     * DemoUsers::ACCESS_GRANTS gives that username, once the access group exists. Sorted.
+     * DemoUsers::ACCESS_GRANTS gives that username. The access group must exist: a missing group fails here instead of
+     * silently dropping the grant from the expectation. Sorted.
      *
      * @param list<string> $titles
      * @return list<string>
      */
     protected static function withAccessGrants(string $username, array $titles): array
     {
-        $grants = (new AclDemoAccessGroupStore())->groupExists() ? (DemoUsers::ACCESS_GRANTS[$username] ?? []) : [];
+        self::assertTrue((new AclDemoAccessGroupStore())->groupExists(), 'provisioning created the OmniSyn Fee Sheet group');
+        $grants = DemoUsers::ACCESS_GRANTS[$username] ?? [];
         $expected = array_values(array_unique([...$titles, ...$grants]));
         sort($expected);
         return $expected;

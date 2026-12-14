@@ -60,13 +60,16 @@ final class DemoAccessGroupAclDbTest extends OmniSynDbTestCase
                 );
                 $this->removeFixtureUsers();
             } finally {
-                QueryUtils::inTransaction(function (): void {
-                    foreach (self::TOUCHED as $table) {
-                        if (!self::sameRows(self::backupTable($table), $this->aclBackup[$table])) {
-                            self::restoreTable($table, $this->aclBackup[$table]);
+                // Only restore from a complete snapshot: a setUp that failed part-way has nothing safe to restore.
+                if (count($this->aclBackup) === count(self::TOUCHED)) {
+                    QueryUtils::inTransaction(function (): void {
+                        foreach (self::TOUCHED as $table) {
+                            if (!self::sameRows(self::backupTable($table), $this->aclBackup[$table])) {
+                                self::restoreTable($table, $this->aclBackup[$table]);
+                            }
                         }
-                    }
-                });
+                    });
+                }
                 $this->aclBackup = [];
             }
         } finally {
