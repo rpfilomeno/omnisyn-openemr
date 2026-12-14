@@ -57,13 +57,56 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
     protected function setUp(): void
     {
-        // A run killed between the rename and the finally block of the fax-queue test leaves the shared database
-        // without its fax table: put it back before anything else reads or backs up tables.
-        if (QueryUtils::existsTable('zz_omnisyn_fax_hold') && !QueryUtils::existsTable('oe_faxsms_queue')) {
-            QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+        // A run killed inside a fax-queue test leaves the shared database with the real table parked under another
+        // name, and possibly a stub in its place: put it back before anything else reads or backs up tables.
+        self::recoverHeldFaxTable();
+        parent::setUp();
+    }
+
+    /**
+     * Undo an interrupted fax-queue test: whatever stands in for oe_faxsms_queue is dropped and the held table is
+     * renamed back. Does nothing when no table is held.
+     */
+    private static function recoverHeldFaxTable(): void
+    {
+        QueryUtils::clearSchemaCache();
+        if (!QueryUtils::existsTable('zz_omnisyn_fax_hold')) {
+            return;
+        }
+        QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+        QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_hold` TO `oe_faxsms_queue`');
+        QueryUtils::clearSchemaCache();
+    }
+
+    #[Test]
+    public function aFaxQueueTableLeftHeldByAnInterruptedRunIsRecoveredEvenWhenAStubStandsInItsPlace(): void
+    {
+        $realExisted = QueryUtils::existsTable('oe_faxsms_queue');
+        if ($realExisted) {
+            QueryUtils::sqlStatementThrowException('RENAME TABLE `oe_faxsms_queue` TO `zz_omnisyn_fax_real_aside`');
+        }
+        try {
+            // The interrupted state: the held table (with a patient_id column) and a stub without one.
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `zz_omnisyn_fax_hold` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `account` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::clearSchemaCache();
+            $this->assertTrue(QueryUtils::existsTable('zz_omnisyn_fax_hold'));
+            $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
+
+            self::recoverHeldFaxTable();
+
+            $this->assertFalse(QueryUtils::existsTable('zz_omnisyn_fax_hold'), 'the held table is no longer parked');
+            $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
+            $this->assertSame(0, self::rowCount('oe_faxsms_queue', 'patient_id IS NULL'), 'the table in place is the held one, with its patient_id column');
+        } finally {
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
+            QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `zz_omnisyn_fax_hold`');
+            if ($realExisted) {
+                QueryUtils::sqlStatementThrowException('RENAME TABLE `zz_omnisyn_fax_real_aside` TO `oe_faxsms_queue`');
+            }
             QueryUtils::clearSchemaCache();
         }
-        parent::setUp();
+        $this->assertSame($realExisted, QueryUtils::existsTable('oe_faxsms_queue'), 'the real table is as it was');
     }
 
     // ---- 11 ------------------------------------------------------------------------------------------------
