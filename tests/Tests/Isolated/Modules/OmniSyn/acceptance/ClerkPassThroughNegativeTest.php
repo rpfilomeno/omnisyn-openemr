@@ -437,7 +437,7 @@ final class ClerkPassThroughNegativeTest extends TestCase
     public function theSendableLineItemKeysPassTheAllowListAndTheContractListStaysWhole(): void
     {
         (new BodyAllowList())->assertValidate(['patient_token' => 'SYN-P01', 'line_items' => [['type' => 'SERVICE', 'amount' => 5, 'code' => 'C-1', 'drug_code' => 'D-1']]]);
-        $this->assertSame(['type', 'drug_name', 'drug_code', 'code', 'cancer_type', 'indication', 'amount'], BodyAllowList::LINE_ITEM, 'LINE_ITEM stays the contract copy');
+        $this->assertSame(['type', 'drug_name', 'drug_code', 'code', 'cancer_type', 'indication', 'amount'], (new \ReflectionClassConstant(BodyAllowList::class, 'LINE_ITEM'))->getValue(), 'LINE_ITEM stays the contract copy');
         foreach (['patient_name', 'nric'] as $key) {
             $this->assertNotContains($key, BodyAllowList::VALIDATE);
             $this->assertNotContains($key, BodyAllowList::PATIENT);

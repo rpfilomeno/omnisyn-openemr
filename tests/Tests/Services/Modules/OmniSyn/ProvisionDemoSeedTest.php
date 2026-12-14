@@ -32,6 +32,12 @@ use PHPUnit\Framework\Attributes\Test;
 #[Group('omnisyn-acceptance')]
 final class ProvisionDemoSeedTest extends ProvisionDbTestCase
 {
+    /** @return array<string, string> residency code => the residency text the seeder writes */
+    private static function residencyTexts(): array
+    {
+        return ['SC' => 'Singaporean', 'PR' => 'Permanent Resident', 'EP' => 'Employment Pass', 'MDW' => 'Migrant Domestic Worker'];
+    }
+
     /** @var array<string, array{int, string}> pubpid => age in years, residency code (SC, PR, EP, MDW), from the reference demo database */
     private const PROFILES = [
         'SYN-P01' => [38, 'SC'],
@@ -305,7 +311,7 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
         foreach (self::PROFILES as $pubpid => [$years, $residencyCode]) {
             $row = $patients[$pubpid];
             $this->assertSame($years, $age->years(self::asString($row['DOB'])), $pubpid . ' age on ' . $date);
-            $this->assertSame(['SC' => 'Singaporean', 'PR' => 'Permanent Resident', 'EP' => 'Employment Pass', 'MDW' => 'Migrant Domestic Worker'][$residencyCode] ?? null, $row[self::FIELD], $pubpid . ' residency text');
+            $this->assertSame(self::residencyTexts()[$residencyCode] ?? null, $row[self::FIELD], $pubpid . ' residency text');
             $facts = $reader->read(self::asInt($row['pid']), self::FIELD);
             $this->assertNotNull($facts, $pubpid);
             $result = $mapper->map($facts);

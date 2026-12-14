@@ -43,8 +43,8 @@ final class ClerkFieldParserTest extends TestCase
             'exclusion' => '',
         ], []);
         $this->assertSame([], $result->notes);
-        $this->assertSame(false, $result->fields->values['screening']);
-        $this->assertSame(true, $result->fields->values['named_doctor']);
+        $this->assertFalse($result->fields->values['screening']);
+        $this->assertTrue($result->fields->values['named_doctor']);
         $this->assertSame(2000, $result->fields->values['other_payer_paid_sgd']);
         $this->assertSame(12.5, $result->fields->values['approved_log_sgd']);
         $this->assertSame(0, $result->fields->values['mc_days']);

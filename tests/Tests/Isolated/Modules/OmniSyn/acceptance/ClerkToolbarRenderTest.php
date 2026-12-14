@@ -163,7 +163,7 @@ final class ClerkToolbarRenderTest extends TestCase
                 $union[$token] = true;
             }
         }
-        $this->assertSame(count($legends), count(array_unique($legends)), 'legends are distinct');
+        $this->assertCount(count($legends), array_unique($legends), 'legends are distinct');
         foreach (['ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'PERSONAL_ACCIDENT', 'SOC_OUTPATIENT'] as $type) {
             $this->assertArrayHasKey($type, $union, $type . ' has a group that shows for it');
         }

@@ -213,7 +213,7 @@ final class ClerkPassThroughGuardTest extends TestCase
         }
         $digits = preg_match_all('/\d/', $value);
         preg_match_all('/\d+/', $value, $runs);
-        $longest = $runs[0] === [] ? 0 : max(array_map('strlen', $runs[0]));
+        $longest = $runs[0] === [] ? 0 : max(array_map(strlen(...), $runs[0]));
         if ($digits < 1 || $digits > 7 || $longest >= 7 || ($digits >= 7 && $longest <= 2)) {
             return false;
         }

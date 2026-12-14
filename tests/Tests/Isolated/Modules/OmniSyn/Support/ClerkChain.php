@@ -18,9 +18,9 @@ declare(strict_types=1);
 namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Support;
 
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
+use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterHeader;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
-use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\FacilityTokenFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetPostParser;

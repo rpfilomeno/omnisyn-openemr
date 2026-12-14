@@ -108,7 +108,8 @@ final class ParityReference
     {
         $ids = [];
         foreach (self::rows('scenarios') as $row) {
-            $ids[] = (string) ($row['id'] ?? '');
+            $rowId = $row['id'] ?? '';
+            $ids[] = is_string($rowId) ? $rowId : '';
         }
         $presetIds = self::load()['preset_ids'] ?? [];
         if (is_array($presetIds)) {

@@ -120,7 +120,7 @@ final class ParitySeedCatalogueTest extends TestCase
         $actual = DemoPatients::CODES;
         sort($actual);
         $this->assertSame($expected, $actual);
-        $this->assertSame(count(DemoPatients::CODES), count(array_unique(DemoPatients::CODES)), 'no duplicate code');
+        $this->assertCount(count(DemoPatients::CODES), array_unique(DemoPatients::CODES), 'no duplicate code');
     }
 
     // ---- 3 ---------------------------------------------------------------------------------------------------
@@ -133,9 +133,9 @@ final class ParitySeedCatalogueTest extends TestCase
     public static function clocksProvider(): iterable
     {
         yield 'default clock' => [1_800_000_000];
-        yield 'leap day' => [(int) strtotime('2028-02-29 12:00:00 UTC')];
-        yield 'day after february' => [(int) strtotime('2027-03-01 12:00:00 UTC')];
-        yield 'new year' => [(int) strtotime('2027-01-01 00:30:00 UTC')];
+        yield 'leap day' => [(new \DateTimeImmutable('2028-02-29 12:00:00 UTC'))->getTimestamp()];
+        yield 'day after february' => [(new \DateTimeImmutable('2027-03-01 12:00:00 UTC'))->getTimestamp()];
+        yield 'new year' => [(new \DateTimeImmutable('2027-01-01 00:30:00 UTC'))->getTimestamp()];
     }
 
     #[Test]
@@ -184,7 +184,7 @@ final class ParitySeedCatalogueTest extends TestCase
 
         $this->assertSame($created, $this->store->created, 'no patient created again');
         $this->assertSame($inserted, $this->store->insertedCodes, 'no code inserted again');
-        $this->assertSame($writes, count($this->rig->store->calls), 'no settings write on the second run');
+        $this->assertCount($writes, $this->rig->store->calls, 'no settings write on the second run');
         $this->assertSame($rows, $this->rig->store->rows);
         $this->assertGreaterThanOrEqual(16 + 3, count($report->entries()));
         foreach ($report->entries() as $entry) {
@@ -231,7 +231,7 @@ final class ParitySeedCatalogueTest extends TestCase
     public function aCompleteResidencyMapIsNotWrittenAgain(): void
     {
         $this->seeder()->seed(self::FIELD);
-        $mapWrites = static fn(array $calls): int => count(array_filter($calls, static fn(array $c): bool => $c['key'] === SettingsRepository::KEY_RESIDENCY_MAP));
+        $mapWrites = static fn(array $calls): int => count(array_filter($calls, static fn(mixed $c): bool => is_array($c) && $c['key'] === SettingsRepository::KEY_RESIDENCY_MAP));
         $before = $mapWrites($this->rig->store->calls);
         $this->assertGreaterThan(0, $before, 'the first run wrote the map');
 
@@ -247,7 +247,7 @@ final class ParitySeedCatalogueTest extends TestCase
     public function everySeededPatientMapsToAnAgeAndResidencyBodyWithTheCatalogueValues(): void
     {
         $reference = ParityReference::patients();
-        $clock = new FakeClock((int) strtotime('2026-12-12 12:00:00 UTC'));
+        $clock = new FakeClock((new \DateTimeImmutable('2026-12-12 12:00:00 UTC'))->getTimestamp());
         $this->seeder($clock)->seed(self::FIELD);
         $mapper = new PatientAttributeMapper(new AgeCalculator($clock), new BodyAllowList(), self::FIELD, $this->residencyMap());
 

@@ -121,8 +121,8 @@ final class ParityMappingTest extends TestCase
     public function theFixtureCoversEveryReferenceScenarioAndPresetOnceAndTheRClassIsExactlyTheSendableOnes(): void
     {
         $ids = array_map(static fn(array $entry): string => $entry['id'], ParityReference::entries());
-        $this->assertSame(count($ids), count(array_unique($ids)), 'an id appears twice in the fixture');
-        $this->assertSame(57, count(ParityReference::allIds()), '48 scenarios and 9 presets that have no scenario of their own');
+        $this->assertCount(count($ids), array_unique($ids), 'an id appears twice in the fixture');
+        $this->assertCount(57, ParityReference::allIds(), '48 scenarios and 9 presets that have no scenario of their own');
         $this->assertEqualsCanonicalizing(ParityReference::allIds(), $ids);
 
         $sendable = ParityReference::sendableKeys();
@@ -184,8 +184,12 @@ final class ParityMappingTest extends TestCase
         sort($actualKeys);
         $this->assertSame($expectedKeys, $actualKeys, $id . ' body keys: the fixture keys plus encounter_ref, facility_id and service_date only');
         $this->assertSame($payload['service_date'] ?? self::SERVICE_DATE, $body['service_date'] ?? null, $id . ' service_date');
-        $this->assertMatchesRegularExpression('/^ENC-[0-9a-f]{24}$/', (string) ($body['encounter_ref'] ?? ''), $id);
-        $this->assertMatchesRegularExpression('/^FAC-[0-9a-f]{24}$/', (string) ($body['facility_id'] ?? ''), $id);
+        $encounterRef = $body['encounter_ref'] ?? null;
+        $facilityId = $body['facility_id'] ?? null;
+        $this->assertIsString($encounterRef, $id);
+        $this->assertIsString($facilityId, $id);
+        $this->assertMatchesRegularExpression('/^ENC-[0-9a-f]{24}$/', $encounterRef, $id);
+        $this->assertMatchesRegularExpression('/^FAC-[0-9a-f]{24}$/', $facilityId, $id);
     }
 
     // ---- 11 --------------------------------------------------------------------------------------------------
