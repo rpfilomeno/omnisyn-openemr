@@ -353,7 +353,7 @@ final class ClerkPassThroughNegativeTest extends TestCase
 
     /**
      * A reference token with an allowed prefix and short digit runs (at most six digits in a row) is not identity and is sent as typed. A run of
-     * seven or more digits is refused (rule d), see identityValueProvider.
+     * seven or more digits is refused, see identityValueProvider.
      */
     #[Test]
     #[DataProvider('legitimateReferenceProvider')]

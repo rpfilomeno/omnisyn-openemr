@@ -4,10 +4,10 @@
  * Plan omnisyn-clerk-passthrough, round 2: the token identity guard (NRIC/FIN shape anywhere, digit-only segments, strict
  * token shape), reachability of every posted key through the claim-type disclosure, and the parser's resistance to junk.
  *
- * Guard rules under test:
- *  (a) a value containing /[STFGM][0-9]{7}[A-Z]/i is rejected;
- *  (b) a value whose [-._:] separated segments are all digits, with at least 7 digits in total, is rejected;
- *  (c) a token must match ^[A-Z0-9]{1,16}(-[A-Z0-9]{1,16}){0,7}$ (case-sensitive, at most 64 characters).
+ * The guard is tested by behaviour, not by rule: an NRIC or FIN shape (also once separators are removed), a run of seven
+ * digits, adjacent digit-only segments totalling eight, eight or more digits in all, fragmented digits, names and the like
+ * are refused; short upper-case references with one of the three allowed prefixes are accepted. Reference fields only
+ * accept PA-ACC-, WICA- or OMN-EP-ADM- as prefix; line item codes have no prefix allow-list.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -47,13 +47,13 @@ final class ClerkPassThroughGuardTest extends TestCase
     private const REJECTED = [
         'Lim.Mei.Ling', 'TanAhKow', 'tan:wei:ming', 'john_doe_91234567', '9123-4567', '9123.4567',
         'SG-S1234567A', 'NRIC:S1234567A', 'S1234567A1', 'S12345678',
-        // rules (e) to (h)
+        // NRIC shape after separators, adjacent digit segments, bare names, long letter segments
         '9123-4567-X', 'X-9123-4567', 'S12-34567-A', 'S123-4567A', 'S1234-567A', '91-23-45-67-A', 'TAN-9123-4567',
         'LIMMEILING', 'TAN-AH-KOW', 'JOHN-TAN', 'TANWEIMING-LEE', 'MEILING',
-        // rules (i) to (k): digit totals and scattered digits
+        // digit totals and scattered digits
         '9123-X-4567', '9123-A-4567', '9123-AB-4567', '91-X-23-X-45-X-67', '9123-4567X', 'X9123-4567', 'S12-X-34567-A',
         'S1234-X-567A', '9-1-2-3-4-5-6-X', 'TAN-9-1-2-3-4-5-6', 'WICA-2024-0099', 'OMN-EP-ADM-2026-0001',
-        // earlier rules
+        // earlier samples
         'A12345678', 'ACC1234567-1',
     ];
 
@@ -62,6 +62,9 @@ final class ClerkPassThroughGuardTest extends TestCase
         'AS-12X-34567-B', 'S123-X-4567', 'AB-123-4567', 'TAN-123-4567', 'ABC-123-DEF-4567', 'TAN-AH-KOW-1', 'JOHN-DOE-1',
         'LEE-WEI-MING-7', 'MUHAMMAD-ALI-1', 'LIM-MEI-LING-2024', 'PA-ACC-', 'WICA-', 'OMN-EP-ADM-', 'pa-acc-p01-s44',
         'XYZ-ACC-P01-S44', 'A123456', 'ACC123456-1',
+        // behaviour at the boundaries: seven digits in a row, NRIC shape after separators, adjacent digit segments of 8
+        'PA-ACC-1234567', 'PA-ACC-S12-34567-A', 'PA-ACC-1234-5678', 'PA-ACC-91234567', 'PA-ACC-1-2-3-4-5-6-7',
+        'PA-ACC-ABCDEFGHI-1', 'WICA-ABCDEFGHI-1', 'OMN-EP-ADM-ABCDEFGHI-1',
     ];
 
     private const PREFIXES = ['PA-ACC-', 'WICA-', 'OMN-EP-ADM-'];
@@ -195,7 +198,7 @@ final class ClerkPassThroughGuardTest extends TestCase
     // ---- seeded generator ---------------------------------------------------------------------------------------
 
     /**
-     * Does the value satisfy every structural rule and the prefix allow-list? Written here, independently of the catalog.
+     * Does the value satisfy every structural requirement and the prefix allow-list? Written here, independently of the catalog.
      */
     private static function satisfiesSpec(string $value): bool
     {
@@ -237,7 +240,7 @@ final class ClerkPassThroughGuardTest extends TestCase
      * built from an 8 digit number (any insertion keeps 8 digits) or from an NRIC shape that was only given separators or
      * outside letters, never letters inside it. Other cases are only held to the invariant: whatever is accepted satisfies the spec.
      *
-     * @return list<array{string, bool, bool}> value, must be rejected, built as a valid reference
+     * @return list<array{string, bool, string}> value, must be rejected, category (phone_like, nric_contiguous_or_separated, nric_letters_inside, valid)
      */
     private static function generated(): array
     {
@@ -271,10 +274,10 @@ final class ClerkPassThroughGuardTest extends TestCase
                 $core = substr($core, 0, $pos) . $ins . substr($core, $pos);
             }
             $junk = [...self::PREFIXES, '', $pick($letters) . $pick($letters) . '-', strtolower($pick($letters)) . '-', 'X' . $pick($letters) . $pick($letters) . '-'][mt_rand(0, 6)];
-            $cases[] = [$junk . $core, $must, false];
+            $cases[] = [$junk . $core, $must, $nric ? ($must ? 'nric_contiguous_or_separated' : 'nric_letters_inside') : 'phone_like'];
         }
         // Valid-looking references, built without the catalog: an allowed prefix and one to three short segments of one to
-        // three letters and one or two digits (at most 6 digits in all, so no digit rule can apply).
+        // three letters and one or two digits (at most 6 digits in all, so no digit limit can apply).
         for ($i = 0; $i < 800; ++$i) {
             $value = self::PREFIXES[mt_rand(0, 2)];
             $segments = [];
@@ -288,7 +291,7 @@ final class ClerkPassThroughGuardTest extends TestCase
                 }
                 $segments[] = $segment;
             }
-            $cases[] = [$value . implode('-', $segments), false, true];
+            $cases[] = [$value . implode('-', $segments), false, 'valid'];
         }
         return $cases;
     }
@@ -296,40 +299,121 @@ final class ClerkPassThroughGuardTest extends TestCase
     #[Test]
     public function seededNricAndPhoneLikeValuesAreNeverAcceptedUnlessTheyMeetTheWholeSpec(): void
     {
-        $mustReject = 0;
-        $rejected = 0;
-        $accepted = 0;
-        $validBuilt = 0;
-        $validAccepted = 0;
-        foreach (self::generated() as [$value, $must, $valid]) {
+        $made = [];
+        $accepted = [];
+        foreach (self::generated() as [$value, $must, $category]) {
+            $made[$category] = ($made[$category] ?? 0) + 1;
             foreach (['accident_ref', 'admission_token'] as $key) {
                 $got = ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'][$key] ?? null;
                 $isAccepted = $got === $value;
+                $accepted[$category] = ($accepted[$category] ?? 0) + ($isAccepted ? 1 : 0);
                 if ($must) {
-                    ++$mustReject;
-                    $this->assertFalse($isAccepted, $key . ' accepted ' . $value . ', which hides a phone or an NRIC');
+                    $this->assertFalse($isAccepted, $key . ' accepted ' . $value . ' (' . $category . '), which hides a phone or an NRIC');
                 }
-                if ($valid) {
-                    ++$validBuilt;
-                    $validAccepted += $isAccepted ? 1 : 0;
+                if ($category === 'valid') {
                     $this->assertTrue(self::satisfiesSpec($value), 'the generator built an invalid "valid" value ' . $value);
                     $this->assertTrue($isAccepted, $key . ' refused the well-formed reference ' . $value);
                 }
                 if (!$isAccepted) {
-                    ++$rejected;
                     continue;
                 }
-                ++$accepted;
-                $this->assertTrue(self::satisfiesSpec($value), $key . ' accepted ' . $value . ', which breaks the spec');
+                $this->assertTrue(self::satisfiesSpec($value), $key . ' accepted ' . $value . ' (' . $category . '), which breaks the spec');
                 $this->assertSame(0, preg_match('/[STFGM]\\d{7}[A-Z]/i', (string) preg_replace('/[-._: ]/', '', $value)), $value . ' carries an NRIC shape once separators are removed');
                 $this->assertLessThanOrEqual(7, preg_match_all('/\\d/', $value), $value . ' has 8 or more digits');
             }
         }
-        $this->assertGreaterThan(2000, $mustReject, 'enough must-reject cases');
-        $this->assertGreaterThanOrEqual(1000, $rejected, 'the generator exercises the rejecting outcome');
-        $this->assertGreaterThanOrEqual(200, $accepted, 'the generator exercises the accepting outcome');
-        $this->assertSame(1600, $validBuilt);
-        $this->assertSame($validBuilt, $validAccepted, 'every well-formed reference is accepted');
+        ksort($made);
+        $this->assertSame(['nric_contiguous_or_separated' => 908, 'nric_letters_inside' => 614, 'phone_like' => 1478, 'valid' => 800], $made, 'the generator keeps producing every category in the same numbers for the fixed seed');
+        foreach (['phone_like', 'nric_contiguous_or_separated'] as $category) {
+            $this->assertGreaterThan(0, $made[$category] ?? 0, $category . ' is produced');
+            $this->assertSame(0, $accepted[$category] ?? 0, 'no ' . $category . ' value is accepted');
+        }
+        $this->assertGreaterThan(0, $made['nric_letters_inside'] ?? 0, 'nric_letters_inside is produced');
+        $this->assertSame(2 * $made['valid'], $accepted['valid'] ?? 0, 'every valid reference is accepted on both fields');
+    }
+
+    /**
+     * @return iterable<string, array{string, bool}> reference, accepted
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function boundaryProvider(): iterable
+    {
+        foreach (self::PREFIXES as $prefix) {
+            yield $prefix . 'ABCDEFGH-1 (8 letters)' => [$prefix . 'ABCDEFGH-1', true];
+            yield $prefix . 'ABCDEFGHI-1 (9 letters)' => [$prefix . 'ABCDEFGHI-1', false];
+        }
+        yield 'seven digits in runs of 3 and 4' => ['PA-ACC-123-4567', true];
+        yield 'eight digits in runs of 4 and 4' => ['PA-ACC-1234-5678', false];
+        yield 'eight digits in a row' => ['PA-ACC-91234567', false];
+        yield 'seven digits in a row' => ['PA-ACC-1234567', false];
+        yield 'seven digits one at a time' => ['PA-ACC-1-2-3-4-5-6-7', false];
+    }
+
+    #[Test]
+    #[DataProvider('boundaryProvider')]
+    public function theLetterAndDigitBoundariesOfAReference(string $value, bool $accepted): void
+    {
+        foreach (['accident_ref', 'admission_token'] as $key) {
+            $got = ClerkChain::run(['omnisyn_extra' => [$key => $value]]);
+            if ($accepted) {
+                $this->assertSame($value, $got['body'][$key] ?? null, $key . ' ' . $value);
+                $this->assertSame([], $got['notes']);
+            } else {
+                $this->assertArrayNotHasKey($key, $got['body'], $key . ' ' . $value);
+                $this->assertSame([self::NOTE], $got['notes']);
+            }
+        }
+    }
+
+    /**
+     * RESIDUAL RISK, DOCUMENTED. These name-like references are ACCEPTED today: the guard is structural and cannot tell a
+     * name from a code. They are pinned so that a change to this behaviour is noticed; they are not a statement that the
+     * values are safe. Replace this test if a vocabulary of reference segments is agreed with OmniSyn.
+     *
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function residualRiskReferenceProvider(): iterable
+    {
+        foreach (['PA-ACC-TAN-AH-KOW-1', 'WICA-AH-KOW-2', 'OMN-EP-ADM-TAN-1'] as $value) {
+            yield $value => [$value];
+        }
+    }
+
+    #[Test]
+    #[DataProvider('residualRiskReferenceProvider')]
+    public function residualRiskDocumentationNameLikeReferencesAreAcceptedToday(string $value): void
+    {
+        foreach (['accident_ref', 'admission_token'] as $key) {
+            $this->assertSame($value, ClerkChain::run(['omnisyn_extra' => [$key => $value]])['body'][$key] ?? null, 'known accepted residual risk: ' . $key . ' ' . $value);
+        }
+    }
+
+    /**
+     * RESIDUAL RISK, DOCUMENTED, for line item codes (no prefix allow-list). Accepted today; pinned for visibility, not as
+     * a safety claim. Replace if a vocabulary is agreed with OmniSyn.
+     *
+     * @return iterable<string, array{string, string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function residualRiskLineProvider(): iterable
+    {
+        foreach (['code', 'drug_code'] as $key) {
+            foreach (['JOHN-DOE-1', 'AB-123-4567'] as $value) {
+                yield $key . ' ' . $value => [$key, $value];
+            }
+        }
+    }
+
+    #[Test]
+    #[DataProvider('residualRiskLineProvider')]
+    public function residualRiskDocumentationNameLikeLineCodesAreAcceptedToday(string $key, string $value): void
+    {
+        $line = ClerkChain::run(['omnisyn_lines' => [['type' => 'SERVICE', 'amount' => '1', $key => $value]]])['body']['line_items'] ?? [];
+        $this->assertContains($value, self::leaves($line), 'known accepted residual risk: line ' . $key . ' ' . $value);
     }
 
     #[Test]

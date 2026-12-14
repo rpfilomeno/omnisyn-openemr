@@ -34,15 +34,12 @@ final class ClerkFieldCatalog
     private const NRIC_ANYWHERE_PATTERN = '/[STFGM][0-9]{7}[A-Z]/i';
     // Identity guard 3: any run of 7 or more consecutive digits in the raw value (NRIC digits, phone).
     private const DIGIT_RUN_PATTERN = '/\d{7,}/';
-    // Identity guard 2: only all-digit segments with 7 or more digits in total (phone, NRIC digits).
-    private const SEPARATORS_PATTERN = '/[-._: ]/';
     // Rule i: most digits a reference may hold in all. Rule j: digits of an NRIC.
     private const MAX_TOTAL_DIGITS = 8;
     private const NRIC_DIGITS = 7;
-    // Rule f: consecutive digit-only segments must total fewer than this many digits.
-    private const MAX_ADJACENT_DIGITS = 8;
     // Rule h: longest letters-only segment (the fixtures need CHRONIC and DISPUTED).
     private const MAX_WORD_LENGTH = 8;
+    // Rules b and k: 7 or more digits make a phone-like number.
     private const PHONE_MIN_DIGITS = 7;
     /** Agreed reference prefixes: the only openings accepted for accident_ref and admission_token (case-sensitive). */
     public const REFERENCE_PREFIXES = ['PA-ACC-', 'WICA-', 'OMN-EP-ADM-'];
@@ -225,13 +222,9 @@ final class ClerkFieldCatalog
         if (strlen($value) > self::MAX_TOKEN_LENGTH || preg_match(self::TOKEN_PATTERN, $value) !== 1) {
             return false;
         }
-        // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. Rule e: the same shape with separators removed.
-        $stripped = (string) preg_replace(self::SEPARATORS_PATTERN, '', $value);
-        if (
-            preg_match(self::DIGIT_RUN_PATTERN, $value) === 1
-            || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1
-            || preg_match(self::NRIC_ANYWHERE_PATTERN, $stripped) === 1
-        ) {
+        // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. (Former rules e and f were removed:
+        // a differential run showed they never changed an answer.)
+        if (preg_match(self::DIGIT_RUN_PATTERN, $value) === 1 || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1) {
             return false;
         }
         // Rules i, j and k: digits scattered between letters still make a phone number or an NRIC.
@@ -243,18 +236,11 @@ final class ClerkFieldCatalog
             return false;
         }
         $allDigits = 0;
-        $adjacentDigits = 0;
         foreach (explode('-', $value) as $segment) {
             if (preg_match('/^\d+$/D', $segment) === 1) {
                 $allDigits += strlen($segment);
-                $adjacentDigits += strlen($segment);
-                // Rule f: consecutive digit-only segments must total fewer than 8 digits.
-                if ($adjacentDigits >= self::MAX_ADJACENT_DIGITS) {
-                    return false;
-                }
                 continue;
             }
-            $adjacentDigits = 0;
             // Rule h: a letters-only segment is a word of at most 8 letters.
             if (preg_match('/^[A-Z]+$/D', $segment) === 1 && strlen($segment) > self::MAX_WORD_LENGTH) {
                 return false;
