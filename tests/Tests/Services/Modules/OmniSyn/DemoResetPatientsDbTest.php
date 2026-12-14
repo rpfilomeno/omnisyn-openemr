@@ -87,8 +87,10 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
         }
         try {
             // The interrupted state: the held table (with a patient_id column) and a stub without one.
-            QueryUtils::sqlStatementThrowException('CREATE TABLE `zz_omnisyn_fax_hold` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::sqlStatementThrowException('CREATE TABLE `zz_omnisyn_fax_hold` (`id` int(11) NOT NULL AUTO_INCREMENT, `patient_id` int(11) DEFAULT NULL, `marker` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
             QueryUtils::sqlStatementThrowException('CREATE TABLE `oe_faxsms_queue` (`id` int(11) NOT NULL AUTO_INCREMENT, `account` varchar(63) DEFAULT NULL, PRIMARY KEY (`id`)) ENGINE=InnoDB');
+            QueryUtils::sqlStatementThrowException("INSERT INTO `zz_omnisyn_fax_hold` (`patient_id`, `marker`) VALUES (NULL, 'held-null-patient'), (987654, 'held-other-patient')");
+            QueryUtils::sqlStatementThrowException("INSERT INTO `oe_faxsms_queue` (`account`) VALUES ('stub-row')");
             QueryUtils::clearSchemaCache();
             $this->assertTrue(QueryUtils::existsTable('zz_omnisyn_fax_hold'));
             $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
@@ -97,7 +99,14 @@ final class DemoResetPatientsDbTest extends DemoResetDbTestCase
 
             $this->assertFalse(QueryUtils::existsTable('zz_omnisyn_fax_hold'), 'the held table is no longer parked');
             $this->assertTrue(QueryUtils::existsTable('oe_faxsms_queue'));
-            $this->assertSame(0, self::rowCount('oe_faxsms_queue', 'patient_id IS NULL'), 'the table in place is the held one, with its patient_id column');
+            $this->assertSame(1, self::rowCount('oe_faxsms_queue', 'patient_id IS NULL'), 'the table in place is the held one, with its patient_id column');
+            $rows = self::fetchRows('SELECT patient_id, marker FROM `oe_faxsms_queue` ORDER BY id');
+            $this->assertCount(2, $rows, 'exactly the held rows are in place');
+            $this->assertNull($rows[0]['patient_id']);
+            $this->assertSame('held-null-patient', $rows[0]['marker']);
+            $this->assertSame(987654, self::asInt($rows[1]['patient_id']));
+            $this->assertSame('held-other-patient', $rows[1]['marker']);
+            $this->assertSame([], self::fetchRows('SHOW COLUMNS FROM `oe_faxsms_queue` LIKE \'account\''), 'the stub and its rows are gone');
         } finally {
             QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `oe_faxsms_queue`');
             QueryUtils::sqlStatementThrowException('DROP TABLE IF EXISTS `zz_omnisyn_fax_hold`');
