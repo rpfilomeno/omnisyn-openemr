@@ -43,7 +43,13 @@ Rule: a key becomes enterable only if a P/G row of the matrix lists it as missin
 
 ### 2.3 PHI guard
 
-Token-alphabet fields can still carry an identifier (an NRIC fits the `Token` pattern). The catalog guard rejects, for every Token/Code-kind clerk value: an NRIC/FIN-shaped string (one letter, seven digits, one letter, case-insensitive) and any run of seven or more digits (phone, NRIC digits). It does NOT apply to module-derived tokens (the HMAC hex of `encounter_ref` can contain digit runs). Pick-list keys accept only listed values, so they cannot carry identity. The server-side PHI scan is not relied on: live probes on 2026-12-14 showed it did not refuse name-like references (see docs/CLERK_PARITY.md). Fixture `accident_ref` and `admission_token` values must pass the guard (checked by criterion 1).
+Token-alphabet fields can still carry an identifier, so the catalog applies an identity guard to clerk-typed values only (module-derived tokens such as the HMAC hex of `encounter_ref` are not checked). The full rule text is in `docs/MAPPING.md`, section "Identity guard"; this is the summary.
+
+- Layer 1, prefix allow-list: `accident_ref` and `admission_token` only (`PREFIXED_KEYS`) must start, case-sensitively, with `PA-ACC-`, `WICA-` or `OMN-EP-ADM-` (`REFERENCE_PREFIXES`) and have at least one more character.
+- Layer 2, nine structural rules (a) to (k), with (e) and (f) removed as subsumed by (j) and (i): applied to those two keys and also to line item `code` and `drug_code`, which have no agreed prefix and so get structural rules only (best effort).
+- Pick-list keys accept only listed values, so they cannot carry identity.
+- Residual risks: a name after an allowed prefix with at least one digit (for example `PA-ACC-TAN-AH-KOW-1`) passes; values with 7 or fewer digits pass, including `PA-ACC-123-4567` for references and `AB-123-4567` for line codes; the prefix list is fixed in code (a module setting is a proposed follow-up); references such as `WICA-2024-0099` are refused (8 or more digits).
+- The server-side PHI scan is not relied on: 7 live probes on 2026-12-14 did not get a PHI refusal for name-like values (see `docs/CLERK_PARITY.md`, Live evidence). This guard is the only one. Fixture `accident_ref` and `admission_token` values must pass the guard (criterion 1).
 
 ### 2.4 UI (template `templates/omnisyn/toolbar.html.twig`, `public/js/omnisyn-fee-sheet.js`, `public/css/omnisyn.css`)
 

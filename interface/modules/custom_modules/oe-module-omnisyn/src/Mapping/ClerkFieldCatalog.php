@@ -34,7 +34,8 @@ final class ClerkFieldCatalog
     private const NRIC_ANYWHERE_PATTERN = '/[STFGM][0-9]{7}[A-Z]/i';
     // Identity guard 3: any run of 7 or more consecutive digits in the raw value (NRIC digits, phone).
     private const DIGIT_RUN_PATTERN = '/\d{7,}/';
-    // Rule i: most digits a reference may hold in all. Rule j: digits of an NRIC.
+    // Rule i: the refusing threshold, a value with this many digits or more is refused (so at most 7 are allowed).
+    // Rule j: digits of an NRIC.
     private const MAX_TOTAL_DIGITS = 8;
     private const NRIC_DIGITS = 7;
     // Rule h: longest letters-only segment (the fixtures need CHRONIC and DISPUTED).
@@ -224,7 +225,10 @@ final class ClerkFieldCatalog
         }
         // Rule d: a run of 7 or more digits. Rule a: an NRIC or FIN shape. (Former rules e and f were removed: e is
         // subsumed by j and i, and f is subsumed by i; see docs/MAPPING.md.)
-        if (preg_match(self::DIGIT_RUN_PATTERN, $value) === 1 || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1) {
+        if (
+            preg_match(self::DIGIT_RUN_PATTERN, $value) === 1
+            || preg_match(self::NRIC_ANYWHERE_PATTERN, $value) === 1
+        ) {
             return false;
         }
         // Rules i, j and k: digits scattered between letters still make a phone number or an NRIC.

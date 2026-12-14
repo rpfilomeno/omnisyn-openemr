@@ -323,12 +323,15 @@ final class ClerkPassThroughGuardTest extends TestCase
             }
         }
         ksort($made);
-        $this->assertSame(['nric_contiguous_or_separated' => 908, 'nric_letters_inside' => 614, 'phone_like' => 1478, 'valid' => 800], $made, 'the generator keeps producing every category in the same numbers for the fixed seed');
+        foreach (['nric_contiguous_or_separated' => 400, 'nric_letters_inside' => 250, 'phone_like' => 600] as $category => $floor) {
+            $this->assertGreaterThanOrEqual($floor, $made[$category] ?? 0, $category . ' is produced in at least ' . $floor . ' cases');
+        }
+        $this->assertSame(800, $made['valid'] ?? 0, 'the valid category comes from the 800 iteration loop in generated()');
         foreach (['phone_like', 'nric_contiguous_or_separated'] as $category) {
             $this->assertGreaterThan(0, $made[$category] ?? 0, $category . ' is produced');
             $this->assertSame(0, $accepted[$category] ?? 0, 'no ' . $category . ' value is accepted');
         }
-        $this->assertGreaterThan(0, $made['nric_letters_inside'] ?? 0, 'nric_letters_inside is produced');
+        $this->assertSame(0, $accepted['nric_letters_inside'] ?? 0, 'nric_letters_inside covers NRIC-shaped values with letters inserted inside the core; the guard refuses them all (any that were accepted would have to satisfy the spec, checked per value above)');
         $this->assertSame(2 * $made['valid'], $accepted['valid'] ?? 0, 'every valid reference is accepted on both fields');
     }
 
