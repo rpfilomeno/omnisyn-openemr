@@ -199,15 +199,39 @@ final class CodeListDataAcceptanceTest extends TestCase
     #[Test]
     public function theBandSetIsExactlyTheBandsOfTheDumpAndEveryProcedureNamesOne(): void
     {
-        $this->assertSame(self::fixtureList('bands'), TospBand::BANDS);
+        $vocabulary = TospBand::load(self::dataDir() . '/manifest.json');
+        $this->assertSame(self::fixtureList('bands'), $vocabulary->bands);
         $bandOf = self::fixtureList('band_of');
         $entries = self::entriesByCode();
         foreach ($bandOf as $code => $band) {
-            $this->assertSame($band, TospBand::fromShortText($entries[(string) $code]->shortText), (string) $code);
+            $this->assertSame($band, $vocabulary->fromShortText($entries[(string) $code]->shortText), (string) $code);
         }
         foreach ((new CatalogueDataset(self::dataDir()))->services() as $service) {
-            $this->assertNull(TospBand::fromShortText($service->shortText), $service->code . ' is not a TOSP code');
+            $this->assertNull($vocabulary->fromShortText($service->shortText), $service->code . ' is not a TOSP code');
         }
+    }
+
+    #[Test]
+    public function theManifestBandsAreExactlyTheBandsOfTheShortTextsInTheProcedureFileAndTheReadmeExists(): void
+    {
+        $manifest = json_decode((string) file_get_contents(self::dataDir() . '/manifest.json'), true, 8, JSON_THROW_ON_ERROR);
+        $this->assertIsArray($manifest);
+        $listed = $manifest['bands'] ?? null;
+        $this->assertIsArray($listed);
+        $found = [];
+        foreach (self::entriesByCode() as $entry) {
+            if (str_starts_with($entry->shortText, 'TOSP ')) {
+                $found[substr($entry->shortText, 5)] = true;
+            }
+        }
+        $expected = array_map(strval(...), array_keys($found));
+        sort($expected);
+        $sorted = $listed;
+        sort($sorted);
+        $this->assertSame($expected, $sorted);
+        $this->assertSame(self::fixtureList('bands'), $listed, 'and they equal the bands read from the dump');
+        $this->assertFileExists(self::dataDir() . '/README.md');
+        $this->assertNotSame('', trim((string) file_get_contents(self::dataDir() . '/README.md')));
     }
 
     #[Test]

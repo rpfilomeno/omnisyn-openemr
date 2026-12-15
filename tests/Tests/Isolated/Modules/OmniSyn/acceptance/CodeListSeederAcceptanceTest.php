@@ -21,6 +21,7 @@ require_once dirname(__DIR__) . '/Provision/Catalogue/MemoryCatalogueExtras.php'
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueSuperbill;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\DiagnosisEntry;
 use OpenEMR\Modules\OmniSyn\Provision\CodeStore;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatients;
@@ -84,8 +85,7 @@ final class CodeListSeederAcceptanceTest extends TestCase
             new InMemorySettingsRepository(),
             new SettingsRules(),
             new FakeClock(),
-            $withDataset ? self::dataset() : null,
-            $extras,
+            $withDataset && $extras !== null ? new CodeLists(self::dataset(), $extras) : null,
         );
     }
 
@@ -159,8 +159,7 @@ final class CodeListSeederAcceptanceTest extends TestCase
             $demo->rig->repository,
             new SettingsRules(),
             new FakeClock(),
-            self::dataset(),
-            $extras,
+            new CodeLists(self::dataset(), $extras),
         ));
 
         $report = $demo->rig->provisioner()->run();
@@ -435,8 +434,7 @@ final class CodeListSeederAcceptanceTest extends TestCase
             $demo->rig->repository,
             new SettingsRules(),
             new FakeClock(),
-            self::dataset(),
-            new MemoryCatalogueExtras(),
+            new CodeLists(self::dataset(), new MemoryCatalogueExtras()),
         ));
 
         $report = $demo->rig->provisioner()->run();
@@ -471,7 +469,7 @@ final class CodeListSeederAcceptanceTest extends TestCase
     }
 
     #[Test]
-    public function withoutTheExtrasOnlyTheBandCodesAreSeededEvenWithADataset(): void
+    public function withNoCodeListsOnlyTheBandCodesAreSeeded(): void
     {
         $codes = new MemoryCodeStore(self::TYPES);
 
@@ -480,6 +478,19 @@ final class CodeListSeederAcceptanceTest extends TestCase
         $this->assertCount(11, $codes->codes[1]);
         $this->assertArrayNotHasKey(2, $codes->codes);
         $this->assertSame(['codes'], self::codeItems($report));
+    }
+
+    #[Test]
+    public function theFiveArgumentConstructionStillWorksAndSeedsTheBandCodesOnly(): void
+    {
+        $codes = new MemoryCodeStore(self::TYPES);
+        $seeder = new DemoSeeder($codes, self::patients(), new InMemorySettingsRepository(), new SettingsRules(), new FakeClock());
+
+        $report = $seeder->seed(null);
+
+        $this->assertCount(11, $codes->existingCodes(1));
+        $this->assertSame(['codes'], self::codeItems($report));
+        $this->assertSame(11, (new DemoSeeder(new MemoryCodeStore(self::TYPES), self::patients(), new InMemorySettingsRepository(), new SettingsRules(), new FakeClock()))->missingCodeCount());
     }
 
     // ---- 6: code type activation ---------------------------------------------------------------------------------

@@ -63,15 +63,16 @@ final class CatalogueDataTest extends TestCase
     #[Test]
     public function theBandsTheMapperAcceptsAreExactlyTheBandsOfTheProcedureCodes(): void
     {
+        $vocabulary = TospBand::load(self::dataDir() . '/manifest.json');
         $bands = [];
         foreach ((new CatalogueDataset(self::dataDir()))->tosp() as $code) {
-            $band = TospBand::fromShortText($code->shortText);
+            $band = $vocabulary->fromShortText($code->shortText);
             $this->assertNotNull($band, 'every procedure code names a band: ' . $code->code);
             $bands[$band] = true;
         }
         $found = array_map(strval(...), array_keys($bands));
         sort($found);
-        $expected = TospBand::BANDS;
+        $expected = $vocabulary->bands;
         sort($expected);
         $this->assertSame($expected, $found);
     }
@@ -79,11 +80,19 @@ final class CatalogueDataTest extends TestCase
     #[Test]
     public function aShortTextThatIsNotExactlyTospAndABandNamesNoBand(): void
     {
-        $this->assertSame('3A', TospBand::fromShortText('TOSP 3A'));
-        $this->assertSame('MSP', TospBand::fromShortText('TOSP MSP'));
+        $vocabulary = TospBand::load(self::dataDir() . '/manifest.json');
+        $this->assertSame('3A', $vocabulary->fromShortText('TOSP 3A'));
+        $this->assertSame('MSP', $vocabulary->fromShortText('TOSP MSP'));
         foreach (['', '3A', 'TOSP 3D', 'tosp 3A', 'TOSP 3A ', ' TOSP 3A', 'TOSP  3A', 'OmniSyn demo code 3A'] as $text) {
-            $this->assertNull(TospBand::fromShortText($text), $text);
+            $this->assertNull($vocabulary->fromShortText($text), $text);
         }
+    }
+
+    #[Test]
+    public function aMissingOrBandlessManifestIsRefused(): void
+    {
+        $this->expectException(\UnexpectedValueException::class);
+        TospBand::load(self::dataDir() . '/no-such-manifest.json');
     }
 
     #[Test]

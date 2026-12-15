@@ -86,6 +86,15 @@ final readonly class CatalogueBuilder
                 $prices++;
             }
         }
+        $bands = [];
+        foreach ($tosp as $row) {
+            if (preg_match('/^TOSP ([0-9A-Z]+)$/D', (string) $row['short'], $found) !== 1) {
+                throw new \UnexpectedValueException('A procedure code has a short text that is not TOSP and a band');
+            }
+            $bands[$found[1]] = true;
+        }
+        $bands = array_map(strval(...), array_keys($bands));
+        usort($bands, strcmp(...));
         $manifest = [
             'source_file' => $sourceName,
             'source_sha256' => hash('sha256', $dump),
@@ -96,6 +105,7 @@ final readonly class CatalogueBuilder
                 'superbill' => count($superbill),
                 'prices' => $prices,
             ],
+            'bands' => $bands,
         ];
         return [
             self::FILE_TOSP => $this->lines($tosp),

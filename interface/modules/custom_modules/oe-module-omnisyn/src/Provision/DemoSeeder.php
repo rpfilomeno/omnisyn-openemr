@@ -16,9 +16,9 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Provision;
 
-use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
@@ -37,7 +37,7 @@ final readonly class DemoSeeder
     private const DIAGNOSIS_TABLE = 'icd10_dx_order_code';
 
     /**
-     * @param ?CatalogueDataset $catalogue the code lists; with null (or without $extras) only the band codes are seeded
+     * @param ?CodeLists $codeLists the code lists with their extras; with null only the band codes are seeded
      * @param ?ResetTransaction $transaction wraps the code writes; a caller that already holds the one transaction (the
      *                                       demo reset) passes one that runs the work as it is; null runs them directly
      */
@@ -47,8 +47,7 @@ final readonly class DemoSeeder
         private SettingsRepositoryInterface $repository,
         private SettingsRules $rules,
         private ClockInterface $clock,
-        private ?CatalogueDataset $catalogue = null,
-        private ?CatalogueExtras $extras = null,
+        private ?CodeLists $codeLists = null,
         private ?ResetTransaction $transaction = null,
     ) {
     }
@@ -134,12 +133,12 @@ final readonly class DemoSeeder
 
     private function writeCodes(ProvisionReport $report): ProvisionReport
     {
-        $extras = $this->catalogueExtras();
-        if ($extras !== null) {
+        $lists = $this->codeLists;
+        if ($lists !== null) {
             foreach (self::ACTIVATED_TYPES as $typeKey) {
-                $report = $report->with(Step::Demo, 'codes.activate.' . $typeKey, $this->activate($extras, $typeKey));
+                $report = $report->with(Step::Demo, 'codes.activate.' . $typeKey, $this->activate($lists->extras, $typeKey));
             }
-            $report = $report->with(Step::Demo, 'codes.superbill', $this->seedCategories($extras));
+            $report = $report->with(Step::Demo, 'codes.superbill', $this->seedCategories($lists));
         }
 
         $prices = 0;
@@ -160,26 +159,18 @@ final readonly class DemoSeeder
                 }
                 $id = $this->codes->insertEntry($entry, $typeId);
                 $added = true;
-                if ($extras !== null && $entry->fee !== null) {
-                    $extras->insertPrice($id, $entry->fee);
+                if ($lists !== null && $entry->fee !== null) {
+                    $lists->extras->insertPrice($id, $entry->fee);
                     $prices++;
                 }
             }
             $report = $report->with(Step::Demo, $name, $added ? Outcome::Applied : Outcome::AlreadyPresent);
         }
-        if ($extras === null) {
+        if ($lists === null) {
             return $report;
         }
         $report = $report->with(Step::Demo, 'codes.prices', !$anyType ? Outcome::Skipped : ($prices > 0 ? Outcome::Applied : Outcome::AlreadyPresent));
-        return $report->with(Step::Demo, 'codes.icd10', $this->seedDiagnoses($extras));
-    }
-
-    /**
-     * The extras, only when the code lists are seeded at all.
-     */
-    private function catalogueExtras(): ?CatalogueExtras
-    {
-        return $this->catalogue === null ? null : $this->extras;
+        return $report->with(Step::Demo, 'codes.icd10', $this->seedDiagnoses($lists));
     }
 
     /**
@@ -193,8 +184,8 @@ final readonly class DemoSeeder
         foreach (DemoPatients::CODES as $code) {
             $entries[] = new CodeEntry(DemoPatients::CODE_TYPE_KEY, $code, 'OmniSyn demo code ' . $code, '', null, '');
         }
-        if ($this->catalogueExtras() !== null && $this->catalogue !== null) {
-            $entries = [...$entries, ...$this->catalogue->tosp(), ...$this->catalogue->services()];
+        if ($this->codeLists !== null) {
+            $entries = [...$entries, ...$this->codeLists->dataset->tosp(), ...$this->codeLists->dataset->services()];
         }
         $byType = [];
         foreach ($entries as $entry) {
@@ -211,33 +202,30 @@ final readonly class DemoSeeder
         return $extras->activateCodeType($typeKey) ? Outcome::Applied : Outcome::AlreadyPresent;
     }
 
-    private function seedDiagnoses(CatalogueExtras $extras): Outcome
+    private function seedDiagnoses(CodeLists $lists): Outcome
     {
-        if ($this->catalogue === null || !$extras->tableExists(self::DIAGNOSIS_TABLE)) {
+        if (!$lists->extras->tableExists(self::DIAGNOSIS_TABLE)) {
             return Outcome::Skipped;
         }
         $added = false;
-        foreach ($this->catalogue->diagnoses() as $diagnosis) {
-            if ($extras->diagnosisExists($diagnosis->formattedCode)) {
+        foreach ($lists->dataset->diagnoses() as $diagnosis) {
+            if ($lists->extras->diagnosisExists($diagnosis->formattedCode)) {
                 continue;
             }
-            $extras->insertDiagnosis($diagnosis);
+            $lists->extras->insertDiagnosis($diagnosis);
             $added = true;
         }
         return $added ? Outcome::Applied : Outcome::AlreadyPresent;
     }
 
-    private function seedCategories(CatalogueExtras $extras): Outcome
+    private function seedCategories(CodeLists $lists): Outcome
     {
-        if ($this->catalogue === null) {
-            return Outcome::Skipped;
-        }
         $added = false;
-        foreach ($this->catalogue->superbill() as $option) {
-            if ($extras->superbillExists($option->optionId)) {
+        foreach ($lists->dataset->superbill() as $option) {
+            if ($lists->extras->superbillExists($option->optionId)) {
                 continue;
             }
-            $extras->insertSuperbill($option);
+            $lists->extras->insertSuperbill($option);
             $added = true;
         }
         return $added ? Outcome::Applied : Outcome::AlreadyPresent;

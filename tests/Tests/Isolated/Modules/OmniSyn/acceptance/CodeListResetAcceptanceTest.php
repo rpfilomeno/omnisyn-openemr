@@ -21,6 +21,7 @@ require_once dirname(__DIR__) . '/Provision/Catalogue/MemoryCatalogueExtras.php'
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatients;
 use OpenEMR\Modules\OmniSyn\Provision\DemoResetService;
@@ -138,8 +139,7 @@ final class CodeListResetAcceptanceTest extends TestCase
                 $this->rig->repository,
                 new SettingsRules(),
                 $this->rig->clock,
-                $withLists ? $dataset : null,
-                $withLists ? $this->extras : null,
+                $withLists ? new CodeLists($dataset, $this->extras) : null,
                 new ImmediateTransaction(),
             ),
             $world,

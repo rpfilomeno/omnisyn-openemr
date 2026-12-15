@@ -29,6 +29,7 @@ use OpenEMR\Modules\OmniSyn\Mapping\TospBandResolver;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueSuperbill;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\DiagnosisEntry;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatients;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatientStore;
@@ -86,8 +87,7 @@ final class CatalogueSeedTest extends TestCase
             new InMemorySettingsRepository(),
             new SettingsRules(),
             new FakeClock(),
-            $extras === null ? null : $this->dataset(),
-            $extras,
+            $extras === null ? null : new CodeLists($this->dataset(), $extras),
         );
     }
 

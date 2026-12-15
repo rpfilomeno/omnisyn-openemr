@@ -20,6 +20,7 @@ namespace OpenEMR\Tests\Services\Modules\OmniSyn;
 use OpenEMR\Common\Database\QueryUtils;
 use OpenEMR\Modules\OmniSyn\Mapping\QueryUtilsTospBandResolver;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\QueryUtilsCatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatients;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatientStore;
@@ -33,6 +34,7 @@ use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\CountingCodeStore;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\FakeClock;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\SpyLogger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -148,6 +150,11 @@ final class CodeListSeedDbTest extends ProvisionDbTestCase
     private static function codeRows(string $code, int $typeId): array
     {
         return self::fetchRows('SELECT * FROM codes WHERE code = ? AND code_type = ?', [$code, $typeId]);
+    }
+
+    private static function resolver(?SpyLogger $logger = null): QueryUtilsTospBandResolver
+    {
+        return new QueryUtilsTospBandResolver($logger ?? new SpyLogger(), self::moduleDir() . '/data/catalogue/manifest.json');
     }
 
     private function seedForReal(): void
@@ -515,8 +522,7 @@ final class CodeListSeedDbTest extends ProvisionDbTestCase
             $this->createStub(SettingsRepositoryInterface::class),
             new SettingsRules(),
             new FakeClock(),
-            new CatalogueDataset(self::moduleDir() . '/data/catalogue'),
-            new QueryUtilsCatalogueExtras(),
+            new CodeLists(new CatalogueDataset(self::moduleDir() . '/data/catalogue'), new QueryUtilsCatalogueExtras()),
             new QueryUtilsResetTransaction(),
         );
 
@@ -544,15 +550,15 @@ final class CodeListSeedDbTest extends ProvisionDbTestCase
         QueryUtils::sqlInsert("INSERT INTO codes (code, code_type, code_text, code_text_short, active) VALUES ('SITE-9Z', ?, 'x', 'TOSP 9Z', 1)", [$cpt4]);
         QueryUtils::sqlInsert("INSERT INTO codes (code, code_type, code_text, code_text_short, active) VALUES ('SITE-OFF', ?, 'x', 'TOSP 2B', 0)", [$cpt4]);
 
-        $bands = (new QueryUtilsTospBandResolver())->bands(
+        $bands = self::resolver()->bands(
             ['SA701B', 'OSD-2B-POLYP', 'OSD-MSP-SKIN', '1B', '99213', 'OS-WI-CONS', 'sa710b', 'SITE-3A', 'SITE-LOW', 'SITE-9Z', 'SITE-OFF', 'NOPE'],
             ['CPT4'],
         );
 
-        $this->assertSame(
-            ['SA701B' => '3A', 'OSD-2B-POLYP' => '2B', 'OSD-MSP-SKIN' => 'MSP', 'SA710B' => '1B', 'SITE-3A' => '3A'],
-            $bands,
-        );
+        $expected = ['SA701B' => '3A', 'OSD-2B-POLYP' => '2B', 'OSD-MSP-SKIN' => 'MSP', 'SA710B' => '1B', 'SITE-3A' => '3A'];
+        ksort($expected);
+        ksort($bands);
+        $this->assertSame($expected, $bands);
     }
 
     #[Test]
@@ -560,7 +566,7 @@ final class CodeListSeedDbTest extends ProvisionDbTestCase
     {
         $this->seedForReal();
 
-        $bands = (new QueryUtilsTospBandResolver())->bands(['SA701B', 'OS-WI-CONS'], ['HCPCS']);
+        $bands = self::resolver()->bands(['SA701B', 'OS-WI-CONS'], ['HCPCS']);
 
         $this->assertSame([], $bands, 'SA701B is CPT4 and OS-WI-CONS has no TOSP short text');
     }
@@ -572,8 +578,37 @@ final class CodeListSeedDbTest extends ProvisionDbTestCase
         $bandOf = self::fixture()['band_of'] ?? null;
         $this->assertIsArray($bandOf);
 
-        $resolved = (new QueryUtilsTospBandResolver())->bands(array_map(strval(...), array_keys($bandOf)), ['CPT4']);
+        $resolved = self::resolver()->bands(array_map(strval(...), array_keys($bandOf)), ['CPT4']);
 
+        ksort($bandOf);
+        ksort($resolved);
         $this->assertSame($bandOf, $resolved);
+    }
+
+    #[Test]
+    public function theBatchedResolverAnswersSeveralCodesInOneCallAndLeavesAnUnknownCodeOut(): void
+    {
+        $this->seedForReal();
+        $logger = new SpyLogger();
+
+        $bands = self::resolver($logger)->bands(['SA701B', 'SB802H', 'OSD-1C-SCRCOL', 'SA701B', 'ZZ-UNKNOWN', '99213'], ['CPT4']);
+
+        ksort($bands);
+        $this->assertSame(['OSD-1C-SCRCOL' => '1C', 'SA701B' => '3A', 'SB802H' => '5A'], $bands);
+        $this->assertArrayNotHasKey('ZZ-UNKNOWN', $bands, 'an unknown code has no band, so the mapper sends it unchanged');
+        $this->assertSame([], $logger->records, 'nothing was logged on the healthy path');
+    }
+
+    #[Test]
+    public function anUnreadableManifestGivesNoBandsAndOneErrorRecordInsteadOfAnException(): void
+    {
+        $this->seedForReal();
+        $logger = new SpyLogger();
+
+        $bands = (new QueryUtilsTospBandResolver($logger, self::moduleDir() . '/data/catalogue/no-such.json'))->bands(['SA701B'], ['CPT4']);
+
+        $this->assertSame([], $bands);
+        $this->assertCount(1, $logger->records);
+        $this->assertSame('error', $logger->records[0]['level']);
     }
 }

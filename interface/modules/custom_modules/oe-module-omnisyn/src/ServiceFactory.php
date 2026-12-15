@@ -61,6 +61,7 @@ use OpenEMR\Modules\OmniSyn\Provision\AccessGrantingGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\QueryUtilsCatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\DemoAccessGrant;
 use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
@@ -222,7 +223,7 @@ final class ServiceFactory
             new QueryUtilsDemoModuleRowStore(),
             new DemoOverrideCleaner($repository, $purger),
             // The reset already holds its one transaction, so the code lists run inside it.
-            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock, $this->catalogue(), new QueryUtilsCatalogueExtras(), new ImmediateTransaction()),
+            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock, $this->codeLists(), new ImmediateTransaction()),
             $patients,
             $codes,
             new EncounterRefFactory($settings->salt, $settings->siteId),
@@ -267,8 +268,7 @@ final class ServiceFactory
                 $repository,
                 $rules,
                 $this->clock,
-                $this->catalogue(),
-                new QueryUtilsCatalogueExtras(),
+                $this->codeLists(),
                 new QueryUtilsResetTransaction(),
             ),
             new DemoRoleMapMerger($env, $store, $repository, $knownGroups),
@@ -366,16 +366,16 @@ final class ServiceFactory
             new FacilityTokenFactory($settings->salt, $settings->siteId),
             new BodyAllowList(),
             $settings->tospCodeTypes,
-            new QueryUtilsTospBandResolver(),
+            new QueryUtilsTospBandResolver(ServiceContainer::getLogger(), dirname(__DIR__) . '/data/catalogue/manifest.json'),
         );
     }
 
     /**
      * The code lists the demo seed adds, read from the data files shipped with the module.
      */
-    private function catalogue(): CatalogueDataset
+    private function codeLists(): CodeLists
     {
-        return new CatalogueDataset(dirname(__DIR__) . '/data/catalogue');
+        return new CodeLists(new CatalogueDataset(dirname(__DIR__) . '/data/catalogue'), new QueryUtilsCatalogueExtras());
     }
 
     private function patientSync(): PatientSyncService
