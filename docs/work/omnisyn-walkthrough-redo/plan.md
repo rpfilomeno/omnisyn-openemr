@@ -106,7 +106,7 @@ Rewrite per the step list. Update: Credentials table (`OMNISYN_SEED_DEMO=1` now 
 
 ## 3. How the orchestrator drives the capture (sub-agents cannot run docker)
 
-Stack facts to confirm first, never printed: OmniSyn project `omnisyn-local` (web, API and integration `openemr-walkthrough`, credentials in the env file outside the repo, sourced into the shell, never echoed); OpenEMR project `omnisyn-walkthrough` at the HTTP port of that stack (admin/pass, demo users password `demo`, `OMNISYN_SEED_DEMO=1`, picker on).
+Stack facts to confirm first, never printed: OmniSyn project `omnisyn-local` (web, API and the integration named in OMNISYN_INTEGRATION_ID, credentials in the env file outside the repo, sourced into the shell, never echoed); OpenEMR project `omnisyn-walkthrough` at the HTTP port of that stack (admin/pass, demo users password `demo`, `OMNISYN_SEED_DEMO=1`, picker on).
 
 State 0 (fresh), run once before capture and again whenever a non-re-runnable group must be repeated:
 1. OmniSyn fresh: `down --volumes`, `up --build --detach`, `integration:create` again, key into the env file.

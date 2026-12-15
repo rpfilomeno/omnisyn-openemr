@@ -162,3 +162,36 @@ export function tableByHeader(headerCells) {
     }
     return rows;
 }
+
+export const CAPTURE = join(WALK, 'capture');
+export const CATALOGUE = join(MODULE, 'data', 'catalogue');
+
+export function json(path) {
+    return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+/** Steps of capture/scenarios.json with their README number (1-based position as two digits). */
+export function scenarioSteps() {
+    return json(join(CAPTURE, 'scenarios.json')).steps.map((s, i) => ({ ...s, n: String(i + 1).padStart(2, '0') }));
+}
+
+export function observedRecords() {
+    return json(join(CAPTURE, 'observed.json'));
+}
+
+/** Catalogue lookups keyed by code, with the texts that are acceptable as the description. */
+export function catalogue() {
+    const tosp = new Map(json(join(CATALOGUE, 'tosp.json')).map((r) => [r.code, r]));
+    const services = new Map(json(join(CATALOGUE, 'services.json')).map((r) => [r.code, r]));
+    const icd = new Map();
+    for (const r of json(join(CATALOGUE, 'icd10.json'))) {
+        icd.set(r.dx_code, r);
+        icd.set(r.formatted, r);
+    }
+    return { tosp, services, icd, manifest: json(join(CATALOGUE, 'manifest.json')) };
+}
+
+/** Lowercase, collapse whitespace, first 30 characters. */
+export function norm30(s) {
+    return String(s).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 30);
+}
