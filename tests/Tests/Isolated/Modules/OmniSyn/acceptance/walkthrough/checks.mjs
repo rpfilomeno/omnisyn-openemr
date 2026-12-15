@@ -49,7 +49,7 @@ function systemText(s) {
 /** Map step number -> divergence-table row. */
 function divergenceTable() {
     const map = new Map();
-    for (const c of tableByHeader(['Step', 'Id', 'Class', 'Expected (fixture)', 'Recorded live (2026-12-14)', 'Observed in this capture'])) {
+    for (const c of tableByHeader(['Step', 'Id', 'Class', 'Expected (walkthrough)', 'Recorded live (2026-12-14)', 'Observed in this capture'])) {
         map.set(c[0], { id: c[1], klass: c[2], expected: c[3], recorded: c[4], observed: c[5].replace(/`/g, '') });
     }
     return map;
@@ -1338,8 +1338,12 @@ export function c13_divergences_closed() {
             }
         }
     }
-    // S33 history (the probe results and the cause) may live anywhere in the README now that no divergence bullet is required
-    const b33 = readme;
+    // S33 history: the S33 step text plus the S33 history bullet in "Divergence notes" (not the whole README)
+    const s33Bullet = notes.split('\n').find((l) => /^- \*\*S33\*\*/.test(l)) ?? '';
+    if (s33Bullet === '') {
+        r.fails.push('README "Divergence notes" has no S33 history bullet');
+    }
+    const b33 = `${body('S33')}\n${s33Bullet}`;
     const probes = [
         [/K80\.2 gallstones`?[^;.\n]{0,40}CLEARED/, '`K80.2 gallstones` CLEARED'],
         [/before OmniSyn PR #27[^\n]{0,400}`ADVISORY` ERR-21 for `K80\.2` and `K80\.20`/i, '`K80.2` ADVISORY ERR-21 (before PR #27)'],
@@ -1351,7 +1355,7 @@ export function c13_divergences_closed() {
             r.fails.push(`S33 bullet lacks the probe result ${label}`);
         }
     }
-    for (const [re, label] of [[/exact string/, 'exact string'], [/(verified on|probes of|read through the OmniSyn debug simulator on) 2026-12-15|on 2026-12-15/, '2026-12-15 probe date'], [/debug simulator/, 'debug simulator'], [/upstream/i, 'upstream']]) {
+    for (const [re, label] of [[/exact string/, 'exact string'], [/(verified on|probes of|read through the OmniSyn debug simulator on|earlier on) 2026-12-15/, '2026-12-15 probe date'], [/debug simulator/, 'debug simulator'], [/upstream/i, 'upstream']]) {
         if (!re.test(b33)) {
             r.fails.push(`S33 bullet lacks "${label}"`);
         }
@@ -1397,6 +1401,62 @@ export function c13_divergences_closed() {
     return r;
 }
 
+/** Hand-written outbox/audit narrative of steps 37-39 must be backed by observed.json. */
+export function c14_outbox_audit_prose_backed() {
+    const r = res();
+    const obs = json(join(CAPTURE, 'observed.json')).observed;
+    const raw = text(join(CAPTURE, 'observed.json'));
+    const st = steps();
+    const stepOf = (id) => {
+        const o = obs.find((x) => x.id === id);
+        return st.find((x) => x.n === o?.step)?.body ?? '';
+    };
+    const audit = obs.find((x) => x.id === 'replay-audit');
+    const auditText = String(audit?.notCheckedText ?? '');
+    const encIds = [...auditText.matchAll(/ENC-([0-9a-f]+)/g)].map((m) => m[1]);
+    const times = new Set();
+    for (const m of auditText.matchAll(/T(\d\d:\d\d:\d\d)/g)) {
+        times.add(m[1]);
+    }
+    for (const id of ['replay-late-1', 'replay-late-2', 'replay-audit']) {
+        const b = stepOf(id);
+        if (b === '') {
+            r.fails.push(`README step for ${id} not found`);
+            continue;
+        }
+        for (const m of b.matchAll(/ENC-([0-9a-f]+)/g)) {
+            const pre = m[1];
+            if (!encIds.some((e) => e.startsWith(pre))) {
+                r.fails.push(`README ${id} states ENC-${pre}, not backed by observed.json notCheckedText (${encIds.map((e) => `ENC-${e.slice(0, 4)}...`)})`);
+            }
+        }
+        for (const m of b.matchAll(/\b(\d\d:\d\d:\d\d)\b/g)) {
+            if (!times.has(m[1]) && !raw.includes(m[1])) {
+                r.fails.push(`README ${id} states time ${m[1]}, not backed by observed.json (audit times ${[...times]})`);
+            }
+        }
+        for (const m of b.matchAll(/(\d+) entries/g)) {
+            if (Number(m[1]) !== audit?.notCheckedItems) {
+                r.fails.push(`README ${id} states "${m[0]}", observed.json notCheckedItems is ${audit?.notCheckedItems}`);
+            }
+        }
+    }
+    return r;
+}
+
+/** The README column that prints each scenario's expectation must not claim to be the OmniSyn fixture. */
+export function c15_expectation_column_label() {
+    const r = res();
+    const src = text(README);
+    if (/\|\s*Expected \(fixture\)\s*\|/.test(src)) {
+        r.fails.push('README still has a column labelled "Expected (fixture)"; ERR-25 and UNPRICED expectations are not the OmniSyn fixture');
+    }
+    if (!/\|\s*Expected \(walkthrough\)\s*\|/.test(src)) {
+        r.fails.push('README has no column labelled "Expected (walkthrough)"');
+    }
+    return r;
+}
+
 export const CHECKS = [
     ['1', 'checks.mjs:c1_links', c1_links],
     ['2', 'checks.mjs:c2_steps_and_screenshots', c2_steps_and_screenshots],
@@ -1410,6 +1470,8 @@ export const CHECKS = [
     ['11 (static)', 'checks.mjs:c11_capture_script_static', c11_capture_script_static],
     ['12', 'checks.mjs:c12_license_spelling_scope', c12_license_spelling_scope],
     ['div 1-4, 6-13', 'checks.mjs:c13_divergences_closed', c13_divergences_closed],
+    ['div review 2', 'checks.mjs:c14_outbox_audit_prose_backed', c14_outbox_audit_prose_backed],
+    ['div review 3', 'checks.mjs:c15_expectation_column_label', c15_expectation_column_label],
 ];
 
 void basename;

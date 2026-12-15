@@ -320,6 +320,7 @@ function statusBlock() {
     return [
         `Fee-sheet steps captured: ${rows.length}${divergent.length > 0 ? `, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}` : `. Of these ${plain.length}`}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
         `Recorded divergences reproduced: ${reproduced.join(', ') || 'none'}. Recorded divergences that answered differently: ${notReproduced.join(', ') || 'none'}.`,
+        'The "Expected (walkthrough)" column is the walkthrough\'s own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture\'s (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture\'s); for S33 and the other steps it equals the fixture.',
         'The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".',
     ].join('\n\n');
 }
@@ -330,7 +331,7 @@ function r_status(rows, id) {
 }
 
 function divergenceBlock() {
-    const lines = ['All dates below are the capture dates recorded in `capture/observed.json`.', '', '| Step | Id | Class | Expected (fixture) | Recorded live (2026-12-14) | Observed in this capture |', '|---|---|---|---|---|---|'];
+    const lines = ['All dates below are the capture dates recorded in `capture/observed.json`.', '', '| Step | Id | Class | Expected (walkthrough) | Recorded live (2026-12-14) | Observed in this capture |', '|---|---|---|---|---|---|'];
     for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1')) {
         const r = records.get(s.id);
         const recorded = s.recordedLive ? `${s.recordedLive.status}${s.recordedLive.errors.length > 0 ? ` (${s.recordedLive.errors.join(', ')})` : ''}` : 'same as expected';

@@ -60,7 +60,7 @@ The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debu
 The module needs an OmniSyn API that knows its integration id. Two options:
 
 1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36 and S44 are captured on a visit dated 2026-11-27 because of them; see their step texts).
-2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The capture ran on OmnisynSG/omnisyn-poc main at 27c1043a20 or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
+2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
    - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
@@ -140,6 +140,8 @@ Alternative: the compose file has its own token mechanism that wipes the volumes
 Fee-sheet steps captured: 25. Of these 25, 25 match the fixture and 0 differ: no status differs. No OmniSyn status returned: none.
 
 Recorded divergences reproduced: none. Recorded divergences that answered differently: none.
+
+The "Expected (walkthrough)" column is the walkthrough's own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture's (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture's); for S33 and the other steps it equals the fixture.
 
 The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
 <!-- END status -->
@@ -505,7 +507,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ## D. Edge statuses
 
-This group has no open divergence. S33 (a bare diagnosis code) matches the fixture on OmniSyn main at 27c1043a20; before OmniSyn PR #27 the live API answered `ADVISORY` ERR-21 for it (history, see "Divergence notes"). The other two steps of this group are edge statuses that the module handles as designed: ERR-25 (REFERRED, Save not blocked) and UNPRICED (a site-local code with no published cap). Group D needs the admin login, because step 19 first creates the site-local code.
+This group has no open divergence. S33 (a bare diagnosis code) matches the fixture on OmniSyn main at 27c1043a20 (commit recorded by the person running the capture, not by the script); before OmniSyn PR #27 the live API answered `ADVISORY` ERR-21 for it (history, see "Divergence notes"). The other two steps of this group are edge statuses that the module handles as designed: ERR-25 (REFERRED, Save not blocked) and UNPRICED (a site-local code with no published cap). Group D needs the admin login, because step 19 first creates the site-local code.
 
 <!-- BEGIN step:S33 -->
 ### Step 17: S33: pre and post admission (bare diagnosis code)
@@ -518,7 +520,7 @@ Expected (class P): `CLEARED`.
 
 The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the module sends the bare code. The payload differs from the fixture by design, and the check now answers as the fixture expects: `CLEARED`.
 
-History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: this capture ran on OmniSyn main at 27c1043a20, after the fix, and matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).
+History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: this capture ran on OmniSyn main at 27c1043a20 (commit recorded by the person running the capture, not by the script), after the fix, and matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).
 
 The panel prints the message, not an error code; here it shows no advisory, so the status word `CLEARED` is the evidence.
 
@@ -1007,7 +1009,7 @@ Put the original Base URL back on the settings page (the input screenshot shows 
 
 What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reason, `occurred_at`, the same Idempotency-Key, actor and facility token). It carries no patient identity and no fee-sheet lines. A same-key replay of the original check, which resends the check itself, is Not performed (module has no such call).
 
-Recorded in this capture (the outbox counts are SQL polled every 5 s and hand-recorded, not produced by the script): the event was queued at 05:43:52 (reason NETWORK_ERROR, 1 attempt, `next_attempt_at` 05:44:52). It stayed queued although `next_attempt_at` had passed, and it was delivered at 05:49:43, inside the service's interval (`recorded_at` set; the row stays in the table, marked recorded, until Reset demo deletes it). The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". Two triggers of the background service were active: a logged-in admin browser in its own browser context sitting on `main.php` (the in-app ajax poller), and the orchestrator's emulation of cron, which ran `php library/ajax/execute_background_services.php --site=default` every 5 s as the web-server user. The evidence cannot tell them apart: the delivery happened inside the service's interval with both triggers active, and the browser tick alone was NOT shown to deliver it. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
+Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
 Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
@@ -1021,7 +1023,7 @@ Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list shows two entries. `ENC-d9f9...` (occurred at 05:43:52) is the one this walkthrough produced in step 37. The other (05:29:32) is left over from an earlier group F run on the same OmniSyn stack: group F does not reset OmniSyn, and Reset demo does not clear this list.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows one entry in this capture: `ENC-8be4a026...`, NETWORK_ERROR, occurred at 2026-12-15T19:36:16Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
 Observed in the capture of 2026-12-15:
 
@@ -1038,7 +1040,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (for example "Rows deleted 39", with one contact, billing and form_encounter row) come from a repeat of group F, run after earlier group F runs on the same stacks had already reset the demo patients. They therefore do NOT reflect the 29 billing lines and other data that steps 05 to 34 created. The first group F run's Reset demo on these stacks showed 129 rows deleted (observed in that first capture, since overwritten in `observed.json`).
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 135, queued events removed 1, with 29 billing rows among them) are read from the result page and recorded in `observed.json`.
 
 Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien"
 
@@ -1122,7 +1124,7 @@ Other Screen 8 features of that file: the patient attribute editor is a gap (onl
 <!-- BEGIN divergence -->
 All dates below are the capture dates recorded in `capture/observed.json`.
 
-| Step | Id | Class | Expected (fixture) | Recorded live (2026-12-14) | Observed in this capture |
+| Step | Id | Class | Expected (walkthrough) | Recorded live (2026-12-14) | Observed in this capture |
 |---|---|---|---|---|---|
 | 05 | S01 | R | CLEARED | same as expected | `CLEARED` |
 | 06 | S02 | R | BLOCKED | same as expected | `BLOCKED`, error codes ERR-03 |
@@ -1149,7 +1151,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 32 | S22 | P | CLEARED | same as expected | `CLEARED` |
 | 33 | S26 | P | CLEARED | same as expected | `CLEARED` |
 
-- **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and in this capture earlier on 2026-12-15 on commit efa07c5; `K80.2 gallstones` and no diagnosis gave `CLEARED`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
+- **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and in this capture earlier on 2026-12-15 on commit efa07c5; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 (commit recorded by the person running the capture, not by the script) and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.
 <!-- END divergence -->
 
