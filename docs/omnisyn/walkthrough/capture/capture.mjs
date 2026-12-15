@@ -44,7 +44,7 @@ const USAGE = [
     'Usage: OPENEMR_BASE_URL=http://localhost:PORT node capture.mjs [--group A,B,...]',
     '',
     'Groups (run in this order, each on its own): H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
-    '  A setup, B core, C clerk fields, D recorded divergences, E gap by design,',
+    '  A setup, B core, C clerk fields, D edge statuses, E gap by design,',
     '  G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
     '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, C, G, F.',
     '',

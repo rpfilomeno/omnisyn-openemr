@@ -5,7 +5,7 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line at once. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KiB and together they are 14832 KiB (1 KiB = 1024 bytes).
+Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KiB and together they are 14799 KiB (1 KiB = 1024 bytes).
 <!-- END shots-summary -->
 
 The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
@@ -60,7 +60,7 @@ The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debu
 The module needs an OmniSyn API that knows its integration id. Two options:
 
 1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36 and S44 are captured on a visit dated 2026-11-27 because of them; see their step texts).
-2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack).
+2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The capture ran on OmnisynSG/omnisyn-poc main at 27c1043a20 or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
    - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
@@ -137,9 +137,9 @@ Alternative: the compose file has its own token mechanism that wipes the volumes
 ## Capture status of the last run
 
 <!-- BEGIN status -->
-Fee-sheet steps captured: 25, of which 1 is a recorded divergence of the live run. Of the other 24, 24 match the fixture and 0 differ: no status differs. No OmniSyn status returned: none.
+Fee-sheet steps captured: 25. Of these 25, 25 match the fixture and 0 differ: no status differs. No OmniSyn status returned: none.
 
-Recorded divergences reproduced: S33. Recorded divergences that answered differently: none.
+Recorded divergences reproduced: none. Recorded divergences that answered differently: none.
 
 The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
 <!-- END status -->
@@ -503,26 +503,26 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![output](screenshots/16-s44-accident-reference-output.png)
 <!-- END step:S44 -->
 
-## D. Edge statuses and the recorded divergence
+## D. Edge statuses
 
-One scenario, S33, where the live OmniSyn API answered differently from the reference fixture on 2026-12-14 and again in this capture (see "Divergence notes"): its cause is proven and lies in OmniSyn, so it is recorded, not fixed here. The other two steps of this group are edge statuses that the module handles as designed: ERR-25 (REFERRED, Save not blocked) and UNPRICED (a site-local code with no published cap). Group D needs the admin login, because step 19 first creates the site-local code.
+This group has no open divergence. S33 (a bare diagnosis code) matches the fixture on OmniSyn main at 27c1043a20; before OmniSyn PR #27 the live API answered `ADVISORY` ERR-21 for it (history, see "Divergence notes"). The other two steps of this group are edge statuses that the module handles as designed: ERR-25 (REFERRED, Save not blocked) and UNPRICED (a site-local code with no published cap). Group D needs the admin login, because step 19 first creates the site-local code.
 
 <!-- BEGIN step:S33 -->
-### Step 17: S33: pre and post admission (recorded divergence)
+### Step 17: S33: pre and post admission (bare diagnosis code)
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
 Patient `SYN-P15`. Fee-sheet lines: ICD10 `K80.20`, a diagnosis; HCPCS `OS-POSTOP`, an OmniSyn service line. Panel: Claim type `PRE_POST`, Gross SGD `640`. "More OmniSyn fields": Admission reference = `OMN-EP-ADM-2026-001`. Press **Check with OmniSyn**.
 
-Expected (class P): `CLEARED`. **Recorded live divergence:** the OmniSyn fixture expects `CLEARED`; the live API answered `ADVISORY` (ERR-21) on 2026-12-14 (see "Divergence notes").
+Expected (class P): `CLEARED`.
 
-Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The error code ERR-21 named in this section comes from the 2026-12-14 live run and the probe, not from the panel text of this capture (the panel prints the message, no code).
+The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the module sends the bare code. The payload differs from the fixture by design, and the check now answers as the fixture expects: `CLEARED`.
 
-The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the payload differs from the fixture by design. The answer is recorded, whatever it is.
+History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: this capture ran on OmniSyn main at 27c1043a20, after the fix, and matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).
 
-The cause is proven, see "Divergence notes": OmniSyn compares the diagnosis by exact string. The module is not changed and is not claimed wrong; the fix is upstream in OmniSyn, tracked upstream in OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26).
+The panel prints the message, not an error code; here it shows no advisory, so the status word `CLEARED` is the evidence.
 
-Observed in the capture of 2026-12-15: `ADVISORY`.
+Observed in the capture of 2026-12-15: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -573,7 +573,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-**Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists. **What happened in the committed run:** `capture/observed.json` records the code as `existing`. The code was created by the capture's admin step during an earlier attempt of group D on the same fresh stack (that attempt then stopped on an empty alert from the Codes screen, a fault since fixed), so the committed run found it already present. The creation is not screenshotted. To see the code: Administration > Practice > Codes, filter on type CPT4, code `SITE-LOCAL-1`, fee 4800 in the standard price level. The creation steps are: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then "Add as New". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`).
+**Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists. **What happened in the committed run:** `capture/observed.json` records the code as `created`: the capture created `SITE-LOCAL-1` itself as admin in this run (fee 4800). The creation is not screenshotted. A re-run on the same stack finds the code existing and records `existing`. To see the code: Administration > Practice > Codes, filter on type CPT4, code `SITE-LOCAL-1`, fee 4800 in the standard price level. The creation steps are: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then "Add as New". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`).
 
 Patient `SYN-P01`. Fee-sheet line: CPT4 `SITE-LOCAL-1`, a site-local code that is not an MOH TOSP code (no band). Panel: Gross SGD `4800`. Press **Check with OmniSyn**.
 
@@ -655,7 +655,7 @@ In the OmniSyn web app (back-office), open Screen 6, the human work queue. Find 
 
 Observed in the capture of 2026-12-15:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261215-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
+- Accident `WICA-P06-WRIST`: task `HITL-20261216-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
 
 ![input](screenshots/22-s34-confirm-accident-answer-input.png)
 
@@ -828,8 +828,8 @@ In the OmniSyn web app (back-office), open Screen 6. Find the tasks of the accid
 
 Observed in the capture of 2026-12-15:
 
-- Accident `WICA-P06-DISPUTED`: task `HITL-20261215-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
-- Accident `WICA-P06-CHRONIC`: task `HITL-20261215-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-DISPUTED`: task `HITL-20261216-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-CHRONIC`: task `HITL-20261216-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/29-mom-and-medical-rulings-input.png)
 
@@ -869,7 +869,7 @@ In the OmniSyn web app (back-office), open Screen 6. Find the adjuster review ta
 
 Observed in the capture of 2026-12-15:
 
-- Accident `WICA-P06-LATE`: task `HITL-20261215-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-LATE`: task `HITL-20261216-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/31-adjuster-review-late-input.png)
 
@@ -1026,7 +1026,7 @@ In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail.
 Observed in the capture of 2026-12-15:
 
 - Chain status: Chain intact.
-- "Checks that did not run" is listed with 2 entries (integration id hidden): the original "not checked" entries, not the late delivery.
+- "Checks that did not run" is listed with 1 entries (integration id hidden): the original "not checked" entries, not the late delivery.
 
 ![input](screenshots/39-audit-evidence-input.png)
 
@@ -1040,7 +1040,7 @@ Observed in the capture of 2026-12-15:
 
 Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (for example "Rows deleted 39", with one contact, billing and form_encounter row) come from a repeat of group F, run after earlier group F runs on the same stacks had already reset the demo patients. They therefore do NOT reflect the 29 billing lines and other data that steps 05 to 34 created. The first group F run's Reset demo on these stacks showed 129 rows deleted (observed in that first capture, since overwritten in `observed.json`).
 
-Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
+Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -1136,7 +1136,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 14 | S25 | R | ADVISORY | same as expected | `ADVISORY` |
 | 15 | S31 | R | ADVISORY | same as expected | `ADVISORY` |
 | 16 | S44 | R | CLEARED | same as expected | `CLEARED` |
-| 17 | S33 | P | CLEARED | ADVISORY (ERR-21) | `ADVISORY` |
+| 17 | S33 | P | CLEARED | same as expected | `CLEARED` |
 | 18 | ERR-25 | P | REFERRED | same as expected | `REFERRED` |
 | 19 | UNPRICED | P | UNPRICED | same as expected | `UNPRICED` |
 | 21 | S34 | P | BLOCKED | same as expected | `BLOCKED`, error codes ERR-27 |
@@ -1149,7 +1149,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 32 | S22 | P | CLEARED | same as expected | `CLEARED` |
 | 33 | S26 | P | CLEARED | same as expected | `CLEARED` |
 
-- **S33** (step 17): fixture `CLEARED`, recorded live `ADVISORY`. Cause proven: the OmniSyn engine compares `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match": the input is compared with the admission value for inequality) against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design. Probe results, verified on 2026-12-15 against a local OmniSyn stack through the debug simulator (service_date 2026-11-22; the date does not matter): `K80.2 gallstones` CLEARED; `K80.2` ADVISORY ERR-21; `K80.20` ADVISORY ERR-21; no diagnosis CLEARED. The fix is upstream in OmniSyn (a code-aware comparison), tracked upstream in OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26). The module is not changed and is not claimed wrong; this is the one divergence that stays open. **Observed here: `ADVISORY`.** The recorded divergence reproduced.
+- **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and in this capture earlier on 2026-12-15 on commit efa07c5; `K80.2 gallstones` and no diagnosis gave `CLEARED`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.
 <!-- END divergence -->
 
@@ -1182,7 +1182,7 @@ The capture reads the status word on the panel (`data-omnisyn-status`) for every
 
 ### What was not verified
 
-The usage rows behind S36 and S44 (the reason their visit is dated 2026-11-27), the probe values of S33, S36 and S44 (read through the OmniSyn debug simulator on 2026-12-15), the outbox counts and the delivery time of steps 37 and 38 came from manual, read-only probes (the debug simulator) and queries of the local OmniSyn and OpenEMR databases. This folder does not reproduce them; the screenshots and `observed.json` do not contain them. A reader can repeat them (counts and non-secret columns only; run `psql` as the compose database user of the OmniSyn stack, and `mysql` on the OpenEMR database):
+The usage rows behind S36 and S44 (the reason their visit is dated 2026-11-27), the probe values of S33 (taken on the build before OmniSyn PR #27), S36 and S44 (read through the OmniSyn debug simulator on 2026-12-15), the outbox counts and the delivery time of steps 37 and 38 came from manual, read-only probes (the debug simulator) and queries of the local OmniSyn and OpenEMR databases. This folder does not reproduce them; the screenshots and `observed.json` do not contain them. A reader can repeat them (counts and non-secret columns only; run `psql` as the compose database user of the OmniSyn stack, and `mysql` on the OpenEMR database):
 
 ```sql
 -- OmniSyn database: S36, the usage rows of the cap
@@ -1219,12 +1219,12 @@ node render-readme.mjs --prune-stale     # fills the observed values of this REA
 node render-readme.mjs --check           # verifies links, images and coverage
 ```
 
-- Groups: H the two dated visits (S44 step 16 and S36 step 24 by their place in this README; run first, before A), A setup (steps 01 to 04), B core (05 to 08), C clerk fields (09 to 16), D recorded divergences (17 to 19), E gap (20), G class P extras (21 to 34), F admin (35 to 40). Re-runnable on the same stack state: A, B, D (step 19 creates its site-local code only when it is missing), E. Not re-runnable without fresh volumes: H (S44, S36), C, G (accident references, decided tasks) and F (base URL, reset).
+- Groups: H the two dated visits (S44 step 16 and S36 step 24 by their place in this README; run first, before A), A setup (steps 01 to 04), B core (05 to 08), C clerk fields (09 to 16), D edge statuses (17 to 19), E gap (20), G class P extras (21 to 34), F admin (35 to 40). Re-runnable on the same stack state: A, B, D (step 19 creates its site-local code only when it is missing), E. Not re-runnable without fresh volumes: H (S44, S36), C, G (accident references, decided tasks) and F (base URL, reset).
 - Group letters changed in this revision: S44 and S36 moved from groups C and G to group H (the dated visits). Anything keyed on the group letter of those two steps must follow `capture/scenarios.json`. Group D needs `OPENEMR_ADMIN_PASSWORD` (with `OPENEMR_ADMIN_USER`) as well as group F, because step 19 creates its site-local code as admin.
 - `node capture.mjs --check` validates `scenarios.json` against the seeded catalogue with no network call.
 - Without `OPENEMR_BASE_URL` the script prints its usage and exits 2 before any network call. It also exits 2 for an unknown group, for group G or F without `OMNISYN_WEB_URL` and `OMNISYN_WEB_USER`, and for group F without the admin login.
 - Every group merges its records into `capture/observed.json` by step id, so a run of one group never drops another group's records. A step that fails stops the run with the step id and a non-zero exit code; the other groups are untouched.
-- Exit codes: 0 every step matched, 1 a step differed or failed, 2 missing configuration. The script exits 1 when the observed status of a non-divergent step differs from the expected one (S36 and S44 are checked strictly, on a visit dated 2026-11-27); for the recorded divergence S33 it records the observed status instead. It also exits 1 when the panel text of step 18 does not contain the ERR-25 message "Another payer has already settled this bill in full", when the Date of Service of a dated visit cannot be set or does not show after the save, and when the site-local code of step 19 cannot be created. It also exits 1 when the description or fee shown on the fee sheet for a code is not the seeded one, when a code is not found, and when a task of group G is not found.
+- Exit codes: 0 every step matched, 1 a step differed or failed, 2 missing configuration. The script exits 1 when the observed status of a non-divergent step differs from the expected one (S36 and S44 are checked strictly, on a visit dated 2026-11-27); a step marked divergent in `scenarios.json` (none now) would record the observed status instead. It also exits 1 when the panel text of step 18 does not contain the ERR-25 message "Another payer has already settled this bill in full", when the Date of Service of a dated visit cannot be set or does not show after the save, and when the site-local code of step 19 cannot be created. It also exits 1 when the description or fee shown on the fee sheet for a code is not the seeded one, when a code is not found, and when a task of group G is not found.
 - The outbox row counts of steps 37 and 38 are read with SQL by whoever runs the capture (counts only) and recorded with `node record-outbox.mjs --step replay-late-1 --waiting 1` (also `--delivered`, `--failed`); run `render-readme.mjs` again afterwards.
 - Verification: the acceptance checker validates this README text against `capture/observed.json` and the recorded oracles and validates the PNG structure; the image content (what each screenshot shows) is verified by reviewers opening the images, not by an automated check.
 - The scenario facts are in `capture/scenarios.json`; the record of the last run is `capture/observed.json` (statuses, error codes, panel text, code lines, task references, counts; no secret).

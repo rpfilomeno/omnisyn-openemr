@@ -318,7 +318,7 @@ function statusBlock() {
         ? `${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. The cause of each difference is in "Divergence notes".`
         : 'no status differs.';
     return [
-        `Fee-sheet steps captured: ${rows.length}, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
+        `Fee-sheet steps captured: ${rows.length}${divergent.length > 0 ? `, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}` : `. Of these ${plain.length}`}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
         `Recorded divergences reproduced: ${reproduced.join(', ') || 'none'}. Recorded divergences that answered differently: ${notReproduced.join(', ') || 'none'}.`,
         'The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".',
     ].join('\n\n');
@@ -338,6 +338,11 @@ function divergenceBlock() {
         lines.push(`| ${s.n} | ${s.id} | ${s.klass} | ${s.expected.status}${expectedAmounts(s.expected.amounts)} | ${recorded} | ${observed} |`);
     }
     lines.push('');
+    for (const s of steps.filter((x) => !x.divergent && texts[x.slug] && texts[x.slug].divergence)) {
+        const r = records.get(s.id);
+        const observed = r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured';
+        lines.push(`- **${s.id}** (step ${s.n}, history): fixture ${tick(s.expected.status)}. ${texts[s.slug].divergence} **Observed here: ${observed}.**`);
+    }
     for (const s of steps.filter((x) => x.divergent)) {
         const r = records.get(s.id);
         const observed = r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured';

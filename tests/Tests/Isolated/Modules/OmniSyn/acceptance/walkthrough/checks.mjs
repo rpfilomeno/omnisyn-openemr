@@ -23,8 +23,8 @@ const VERSION = '2026-12-redo';
 const SITE_LOCAL = 'SITE-LOCAL-1';
 const SITE_LOCAL_TEXT = 'Site-local procedure (not in the MOH TOSP list)';
 const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
-// The one documented divergence (OmniSyn engine compares primary_diagnosis by exact string; fixed upstream).
-const DIVERGENT = new Set(['S33']);
+// No step diverges any more: S33 matches since OmniSyn PR #27 (issue #26) made the diagnosis match code-aware.
+const DIVERGENT = new Set();
 const AS_OF = '2026-11-27';
 const DATED_STEPS = new Set(['S36', 'S44']);
 const CLASS_P = ['REPLAY', 'S22', 'S26', 'S33', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-25', 'ERR-27', 'UNPRICED'];
@@ -541,12 +541,15 @@ export function c5_observed_vs_readme() {
             if (s.kind === 'fee' && (!d || d.id !== s.id || !d.observed.startsWith(o.observedStatus))) {
                 r.fails.push(`step ${s.n} (${s.id}): Divergence table row "${d?.id} ${d?.observed}" does not show observed ${o.observedStatus}`);
             }
-            if (s.expected && !s.divergent && s.id !== 'replay-late-1') {
+            if (s.divergent || s.recordedLive) {
+                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent/recordedLive; no step may diverge`);
+            }
+            if (s.expected && s.id !== 'replay-late-1') {
                 if (o.matchesExpectation !== true) {
                     r.fails.push(`${s.id} (step ${s.n}): non-divergent step with matchesExpectation=${o.matchesExpectation}; expected ${JSON.stringify(s.expected)}, observed ${o.observedStatus} ${JSON.stringify(o.observedErrors)} ${JSON.stringify(o.observedAmounts)}`);
                 }
                 if (o.observedStatus !== s.expected.status) {
-                    r.fails.push(`${s.id} (step ${s.n}): observed status ${o.observedStatus} != expected ${s.expected.status}; S33 is the only documented divergence`);
+                    r.fails.push(`${s.id} (step ${s.n}): observed status ${o.observedStatus} != expected ${s.expected.status}; no step may diverge`);
                 }
                 // The panel prints error codes only for BLOCKED answers (and S36/S44); for ADVISORY/REFERRED/UNPRICED it prints the
                 // engine's message text, so those steps are checked by status (above) plus a distinctive message text.
@@ -572,7 +575,7 @@ export function c5_observed_vs_readme() {
                         r.fails.push(`${s.id}: table expected "${d.expected}" does not start with ${s.expected.status}`);
                     }
                     if (d.recorded !== 'same as expected') {
-                        r.fails.push(`${s.id}: table recorded "${d.recorded}", only S33 may differ from "same as expected"`);
+                        r.fails.push(`${s.id}: table recorded "${d.recorded}", every row must read "same as expected"`);
                     }
                 }
             }
@@ -610,11 +613,8 @@ export function c5_observed_vs_readme() {
     }
     // any other observed/expected mismatch must be disclosed, with values
     for (const o of obs.observed) {
-        if (o.matchesExpectation === false && !DIVERGENT.has(o.id)) {
-            const bullet = notes.split('\n').find((l) => l.startsWith(`- **${o.id}**`));
-            if (!bullet) {
-                r.fails.push(`${o.id}: matchesExpectation=false and no "- **${o.id}**" bullet in Divergence notes`);
-            }
+        if (o.matchesExpectation === false) {
+            r.fails.push(`${o.id}: observed.json matchesExpectation=false; no divergence is allowed (observed ${o.observedStatus}, fixture ${o.expected?.status})`);
         }
     }
     r.notes.push(`${obs.observed.length} observed records vs ${scen.length} steps`);
@@ -1100,10 +1100,10 @@ export function c13_divergences_closed() {
     const covRows = tableByHeader(['Id', 'Patient', 'Class', 'Coverage']);
     const covRow = (id) => covRows.find((c) => c[0] === id)?.[3] ?? '';
 
-    // criterion 1: S33 is the only divergent step
-    const divergent = steps_.filter((x) => x.divergent).map((x) => x.id);
-    if (divergent.join() !== 'S33') {
-        r.fails.push(`steps with divergent:true are [${divergent}], plan says S33 only`);
+    // criterion 1: no scenario is divergent
+    const divergent = steps_.filter((x) => 'divergent' in x || 'recordedLive' in x).map((x) => x.id);
+    if (divergent.length) {
+        r.fails.push(`steps with a divergent or recordedLive marker are [${divergent}], plan says none`);
     }
     for (const x of steps_) {
         if ('localDivergence' in x || 'rerunSensitive' in x) {
@@ -1111,8 +1111,8 @@ export function c13_divergences_closed() {
         }
     }
     const s33 = byId('S33');
-    if (JSON.stringify(s33?.recordedLive) !== JSON.stringify({ status: 'ADVISORY', errors: ['ERR-21'] }) || s33?.expected?.status !== 'CLEARED') {
-        r.fails.push(`S33: expected/recordedLive are ${JSON.stringify(s33?.expected)} / ${JSON.stringify(s33?.recordedLive)}, plan keeps CLEARED / ADVISORY ERR-21`);
+    if (s33?.expected?.status !== 'CLEARED' || JSON.stringify(s33?.expected?.errors) !== '[]') {
+        r.fails.push(`S33: expected is ${JSON.stringify(s33?.expected)}, plan keeps CLEARED with no errors`);
     }
 
     // criterion 2: encounter dates
@@ -1218,18 +1218,30 @@ export function c13_divergences_closed() {
             r.fails.push(`observed.json ${id}: encounterDate is ${JSON.stringify(obs.get(id)?.encounterDate)}, expected ${AS_OF} (waiting for the recapture if the record is old)`);
         }
     }
-    const want6 = { S44: 'CLEARED', S36: 'ADVISORY', 'ERR-25': 'REFERRED', UNPRICED: 'UNPRICED', S33: 'ADVISORY' };
+    const want6 = { S44: 'CLEARED', S36: 'ADVISORY', 'ERR-25': 'REFERRED', UNPRICED: 'UNPRICED', S33: 'CLEARED' };
     for (const [id, status] of Object.entries(want6)) {
         const o = obs.get(id);
         if (o?.observedStatus !== status) {
             r.fails.push(`observed.json ${id}: observedStatus ${o?.observedStatus}, expected ${status}`);
         }
-        if (id !== 'S33' && o?.matchesExpectation !== true) {
+        if (o?.matchesExpectation !== true) {
             r.fails.push(`observed.json ${id}: matchesExpectation ${o?.matchesExpectation}, expected true`);
         }
     }
-    if (obs.get('S33')?.expected?.status !== 'CLEARED') {
+    const o33 = obs.get('S33');
+    if (o33?.expected?.status !== 'CLEARED') {
         r.fails.push('observed.json S33: fixture is not CLEARED');
+    }
+    if (JSON.stringify(o33?.observedErrors ?? []) !== JSON.stringify(o33?.expected?.errors ?? [])) {
+        r.fails.push(`observed.json S33: observed errors ${JSON.stringify(o33?.observedErrors)} != fixture ${JSON.stringify(o33?.expected?.errors)}`);
+    }
+    for (const k of Object.keys(byId('S33')?.expected?.amounts ?? {})) {
+        if (o33?.observedAmounts?.[k] !== byId('S33').expected.amounts[k]) {
+            r.fails.push(`observed.json S33: observed ${k} ${o33?.observedAmounts?.[k]} != fixture ${byId('S33').expected.amounts[k]}`);
+        }
+    }
+    if (obs.get('UNPRICED')?.siteLocalCode !== 'created') {
+        r.fails.push(`observed.json UNPRICED: siteLocalCode is ${JSON.stringify(obs.get('UNPRICED')?.siteLocalCode)}, expected "created"`);
     }
     for (const [id, texts] of Object.entries(PANEL_TEXT)) {
         for (const t of texts) {
@@ -1239,9 +1251,9 @@ export function c13_divergences_closed() {
         }
     }
     const feeIds = new Set(steps_.filter((x) => x.kind === 'fee' && x.expected).map((x) => x.id));
-    const notMatching = [...obs.values()].filter((o) => feeIds.has(o.id) && o.matchesExpectation !== true && o.id !== 'S33').map((o) => o.id);
+    const notMatching = [...obs.values()].filter((o) => feeIds.has(o.id) && o.matchesExpectation !== true).map((o) => o.id);
     if (notMatching.length) {
-        r.fails.push(`observed.json: matchesExpectation is not true for [${notMatching}]; only S33 may differ`);
+        r.fails.push(`observed.json: matchesExpectation is not true for [${notMatching}]; no step may differ`);
     }
 
     // criterion 7: divergence table and notes
@@ -1251,13 +1263,13 @@ export function c13_divergences_closed() {
         const d = div.get(x.n);
         if (!d || d.id !== x.id) {
             r.fails.push(`divergence table has no row for step ${x.n} ${x.id}`);
-        } else if (d.recorded !== 'same as expected' && x.id !== 'S33') {
+        } else if (d.recorded !== 'same as expected') {
             r.fails.push(`divergence table row ${x.id}: recorded "${d.recorded}"`);
         }
     }
     const s33row = div.get(byId('S33')?.n);
-    if (!s33row || s33row.recorded === 'same as expected') {
-        r.fails.push('divergence table row S33 does not show a recorded value different from "same as expected"');
+    if (!s33row || s33row.recorded !== 'same as expected' || !s33row.observed.startsWith('CLEARED')) {
+        r.fails.push(`divergence table row S33 is ${JSON.stringify(s33row)}, expected recorded "same as expected" and observed CLEARED`);
     }
     const bullets = notes.split('\n').filter((l) => l.startsWith('- **'));
     for (const id of ['S36', 'S44', 'ERR-25', 'UNPRICED']) {
@@ -1265,18 +1277,45 @@ export function c13_divergences_closed() {
             r.fails.push(`Divergence notes still has a bullet for ${id}`);
         }
     }
-    const b33 = bullets.find((l) => l.startsWith('- **S33**')) ?? '';
-    if (!b33) {
-        r.fails.push('Divergence notes has no S33 bullet');
+    // no divergence remains: the README says so and names the upstream fix
+    if (!/Recorded divergences reproduced: none\./.test(readme)) {
+        r.fails.push('README lacks "Recorded divergences reproduced: none."');
     }
-    if (!readme.includes('Recorded divergences reproduced: S33. Recorded divergences that answered differently: none.')) {
-        r.fails.push('README lacks "Recorded divergences reproduced: S33. Recorded divergences that answered differently: none."');
+    if (/Recorded divergences that answered differently: S33/.test(readme) || /\bremaining divergence\b.*S33/i.test(readme)) {
+        r.fails.push('README still lists S33 as a divergence that answered differently');
     }
-    if (!/of which 1 is a recorded divergence/.test(readme) || /of which [23] are recorded divergences/.test(readme)) {
-        r.fails.push('README fee-sheet summary does not say "of which 1 is a recorded divergence"');
+    if (!/Recorded divergences that answered differently: none\./.test(readme) || !/no open divergence/i.test(readme)) {
+        r.fails.push('README does not state that no recorded divergence remains');
     }
-    if (!/^## D\. Edge statuses and the recorded divergence$/m.test(readme)) {
-        r.fails.push('README group D heading is not "D. Edge statuses and the recorded divergence"');
+    if (!/of which (0|none) (is|are) (a )?recorded divergences?/i.test(readme) && /of which [1-9] (is|are) (a )?recorded divergences?/.test(readme)) {
+        r.fails.push('README fee-sheet summary still counts a recorded divergence');
+    }
+    if (/^## D\. Edge statuses and the recorded divergence$/m.test(readme)) {
+        r.fails.push('README group D heading still names "the recorded divergence"');
+    }
+    if (!/PR #27|pull\/27/.test(readme) || !/issue #26|issues\/26|omnisyn-poc#26/.test(readme)) {
+        r.fails.push('README does not name OmniSyn PR #27 and issue #26 as the reason S33 now matches');
+    }
+    if (!/27c1043/.test(readme)) {
+        r.fails.push('README does not pin the OmniSyn commit 27c1043');
+    }
+    if (!/Observed here: `CLEARED`/.test(notes) || !/matches the fixture/.test(body('S33'))) {
+        r.fails.push('README S33 does not say it now observes CLEARED and matches the fixture');
+    }
+    if (!/Closed: matches since OmniSyn PR #27/.test(parityLine('S33')) || !/27c1043/.test(parityLine('S33')) || !/issues\/26/.test(parityLine('S33'))) {
+        r.fails.push('CLERK_PARITY.md S33 row does not say closed since PR #27 with issue #26 and commit 27c1043');
+    }
+    if (!/S33 \(closed\)/.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md'))) || !/No divergence is open/.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md')))) {
+        r.fails.push('CLERK_PARITY.md status section lacks "S33 (closed)" or "No divergence is open"');
+    }
+    {
+        const b = body('S33');
+        if (!/PR #27|pull\/27/.test(b + notes) || !/CLEARED/.test(b)) {
+            r.fails.push('README S33 step text or Divergence notes lacks PR #27 and CLEARED');
+        }
+        if (/recorded divergence\)/i.test(st.find((x) => x.n === byId('S33')?.n)?.title ?? '')) {
+            r.fails.push('README S33 step title still says recorded divergence');
+        }
     }
 
     // criterion 8: dated steps explained in the README
@@ -1299,10 +1338,12 @@ export function c13_divergences_closed() {
             }
         }
     }
+    // S33 history (the probe results and the cause) may live anywhere in the README now that no divergence bullet is required
+    const b33 = readme;
     const probes = [
         [/K80\.2 gallstones`?[^;.\n]{0,40}CLEARED/, '`K80.2 gallstones` CLEARED'],
-        [/`K80\.2`[^;.\n]{0,40}ADVISORY[^;.\n]{0,20}ERR-21/, '`K80.2` ADVISORY ERR-21'],
-        [/`K80\.20`[^;.\n]{0,40}ADVISORY[^;.\n]{0,20}ERR-21/, '`K80.20` ADVISORY ERR-21'],
+        [/before OmniSyn PR #27[^\n]{0,400}`ADVISORY` ERR-21 for `K80\.2` and `K80\.20`/i, '`K80.2` ADVISORY ERR-21 (before PR #27)'],
+        [/ADVISORY` ERR-21 for `K80\.2` and `K80\.20`/, '`K80.20` ADVISORY ERR-21 (history)'],
         [/(no diagnosis|none|without a diagnosis)[^;.\n]{0,40}CLEARED/i, 'no diagnosis CLEARED'],
     ];
     for (const [re, label] of probes) {
@@ -1310,7 +1351,7 @@ export function c13_divergences_closed() {
             r.fails.push(`S33 bullet lacks the probe result ${label}`);
         }
     }
-    for (const [re, label] of [[/exact string/, 'exact string'], [/verified on 2026-12-15/, 'verified on 2026-12-15'], [/debug simulator/, 'debug simulator'], [/upstream/i, 'upstream']]) {
+    for (const [re, label] of [[/exact string/, 'exact string'], [/(verified on|probes of|read through the OmniSyn debug simulator on) 2026-12-15|on 2026-12-15/, '2026-12-15 probe date'], [/debug simulator/, 'debug simulator'], [/upstream/i, 'upstream']]) {
         if (!re.test(b33)) {
             r.fails.push(`S33 bullet lacks "${label}"`);
         }

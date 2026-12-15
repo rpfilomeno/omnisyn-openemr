@@ -501,7 +501,7 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 10,
+      "seconds": 9,
       "matchesExpectation": true,
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
@@ -562,9 +562,9 @@
           "ERR-21"
         ]
       },
-      "observedStatus": "ADVISORY",
+      "observedStatus": "CLEARED",
       "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY The visit is coded K80.20 but the admission was K80.2 gallstones. A related-diagnosis test fails, so the shield window does not extend to this visit. I have reviewed this advisory OmniSyn corrections This visit is for a different condition than the admission it is linked to, so it does not inherit the benefit window. If the conditions are related, ask the doctor to document the link and re-code. Corporate 0 Subsidy 0 Insurance 0 MediSave 640 Cash 0 Total 640 Known total 640 Prevented leakage 64 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-239d/180d,post=233d/365d + POL-AIA-01(window test failed - not applied) Refresh",
+      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-239d/180d,post=233d/365d + POL-AIA-01(window OK) Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -590,8 +590,8 @@
       ],
       "codesNotFound": [],
       "seconds": 7,
-      "matchesExpectation": false,
-      "divergenceConfirmed": true,
+      "matchesExpectation": true,
+      "divergenceConfirmed": false,
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     },
@@ -630,7 +630,7 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 6,
+      "seconds": 5,
       "matchesExpectation": true,
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
@@ -671,7 +671,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "siteLocalCode": "existing",
+      "siteLocalCode": "created",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     },
@@ -724,7 +724,7 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 6,
+      "seconds": 5,
       "matchesExpectation": true,
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
@@ -740,13 +740,13 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-WRIST",
-          "taskRef": "HITL-20261215-0001",
+          "taskRef": "HITL-20261216-0001",
           "taskType": "CONFIRM_ACCIDENT",
           "patient": "SYN-P06",
           "accidentStatus": "UNCONFIRMED",
           "answer": "Yes - work accident",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261215-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
       "capturedOn": "2026-12-15",
@@ -1068,7 +1068,7 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 6,
+      "seconds": 5,
       "matchesExpectation": true,
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
@@ -1123,23 +1123,23 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-DISPUTED",
-          "taskRef": "HITL-20261215-0002",
+          "taskRef": "HITL-20261216-0002",
           "taskType": "MOM_RULING",
           "patient": "SYN-P06",
           "accidentStatus": "DISPUTED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261215-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         },
         {
           "accidentRef": "WICA-P06-CHRONIC",
-          "taskRef": "HITL-20261215-0003",
+          "taskRef": "HITL-20261216-0003",
           "taskType": "MEDICAL_OFFICER",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261215-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
       "capturedOn": "2026-12-15",
@@ -1196,13 +1196,13 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-LATE",
-          "taskRef": "HITL-20261215-0004",
+          "taskRef": "HITL-20261216-0004",
           "taskType": "ADJUSTER_REVIEW",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261215-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
       "capturedOn": "2026-12-15",
@@ -1395,8 +1395,8 @@
       "scenario": "REPLAY",
       "chain": "Chain intact",
       "notCheckedListed": true,
-      "notCheckedItems": 2,
-      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-d52ca9d645a2f0ad2a84a667: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T06:58:22.839Z) ENC-f44817b5d54da9adbc69f1f5: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T06:50:36.495Z)",
+      "notCheckedItems": 1,
+      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-8be4a026424c5e5c8913595a: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T19:36:16.100Z)",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     },
@@ -1406,7 +1406,7 @@
       "group": "F",
       "slug": "reset-demo",
       "system": "openemr-admin",
-      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b",
+      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     }
