@@ -36,6 +36,9 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
     protected const INTEGRATION_ID = 'synthetic-integration-0001';
     protected const KEY = 'test-key-DO-NOT-USE-0001';
 
+    /** @var list<string> the superbill categories the code lists add */
+    protected const SUPERBILL_OPTIONS = ['omn_tosp', 'omn_svc'];
+
     /** @var list<string> */
     protected const DEMO_CODES = ['1B', '1C', '2B', '2C', '3A', '3B', '4A', '5A', '5B', '7C', 'MSP'];
 
@@ -57,6 +60,15 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
 
     /** @var list<array<string, mixed>> */
     private array $codesBackup = [];
+
+    /** @var list<array<string, mixed>> prices of the codes in $codesBackup */
+    private array $pricesBackup = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $diagnosisBackup = [];
+
+    /** @var list<array<string, mixed>> */
+    private array $superbillBackup = [];
 
     /** @var array<string, string|false> */
     private array $envBackup = [];
@@ -83,7 +95,14 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
         foreach (self::SNAPSHOT_TABLES as $table) {
             $this->tableBackup[$table] = self::backupTable($table);
         }
-        $this->codesBackup = self::fetchRows('SELECT * FROM codes WHERE code IN (' . $this->codePlaceholders() . ')', self::DEMO_CODES);
+        // The code lists of the demo seed are written by a SEED_DEMO=1 run: the rows a test finds before it runs are
+        // saved by identity (code string, diagnosis code, option id) and put back, everything else it adds is removed.
+        $this->codesBackup = self::fetchRows('SELECT * FROM codes WHERE code IN (' . $this->codePlaceholders() . ')', $this->seededCodes());
+        $this->pricesBackup = self::pricesOf($this->codesBackup);
+        $this->diagnosisBackup = QueryUtils::existsTable('icd10_dx_order_code')
+            ? self::fetchRows('SELECT * FROM icd10_dx_order_code WHERE formatted_dx_code IN (' . $this->diagnosisPlaceholders() . ')', self::catalogueDiagnosisCodes())
+            : [];
+        $this->superbillBackup = self::fetchRows("SELECT * FROM list_options WHERE list_id = 'superbill' AND option_id IN (" . $this->superbillPlaceholders() . ')', self::SUPERBILL_OPTIONS);
         $this->pidsBefore = array_map(self::asInt(...), QueryUtils::fetchTableColumn('SELECT pid FROM patient_data', 'pid'));
         $this->hadColumn = $this->columnExists();
         // Demo patients that already exist (a provisioned dev stack) are parked under another pubpid for the test.
@@ -106,14 +125,16 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
             self::restoreTable($table, $rows);
         }
         $this->tableBackup = [];
-        QueryUtils::sqlStatementThrowException('DELETE FROM codes WHERE code IN (' . $this->codePlaceholders() . ')', self::DEMO_CODES);
-        foreach ($this->codesBackup as $row) {
-            $columns = array_map(static fn (int|string $name): string => '`' . $name . '`', array_keys($row));
-            QueryUtils::sqlStatementThrowException(
-                'INSERT INTO codes (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')',
-                array_values($row)
-            );
+        $this->removeSeededCodeLists();
+        self::insertRows('codes', $this->codesBackup);
+        self::insertRows('prices', $this->pricesBackup);
+        if (QueryUtils::existsTable('icd10_dx_order_code')) {
+            self::insertRows('icd10_dx_order_code', $this->diagnosisBackup);
         }
+        self::insertRows('list_options', $this->superbillBackup);
+        $this->pricesBackup = [];
+        $this->diagnosisBackup = [];
+        $this->superbillBackup = [];
         $this->codesBackup = [];
         $this->deletePatientsCreatedSince();
         QueryUtils::sqlStatementThrowException("UPDATE patient_data SET pubpid = SUBSTRING(pubpid, 6) WHERE pubpid LIKE 'hold-SYN-P%'");
@@ -136,7 +157,114 @@ abstract class ProvisionDbTestCase extends OmniSynDbTestCase
 
     private function codePlaceholders(): string
     {
-        return implode(', ', array_fill(0, count(self::DEMO_CODES), '?'));
+        return implode(', ', array_fill(0, count($this->seededCodes()), '?'));
+    }
+
+    private function diagnosisPlaceholders(): string
+    {
+        return implode(', ', array_fill(0, count(self::catalogueDiagnosisCodes()), '?'));
+    }
+
+    private function superbillPlaceholders(): string
+    {
+        return implode(', ', array_fill(0, count(self::SUPERBILL_OPTIONS), '?'));
+    }
+
+    /**
+     * Removes every row a SEED_DEMO=1 run writes for the code lists: the band codes, the catalogue codes, the prices of
+     * all of them, the catalogue diagnoses and the two superbill options.
+     */
+    protected function removeSeededCodeLists(): void
+    {
+        $ids = array_map(
+            self::asInt(...),
+            QueryUtils::fetchTableColumn('SELECT id FROM codes WHERE code IN (' . $this->codePlaceholders() . ')', 'id', $this->seededCodes())
+        );
+        foreach (array_chunk($ids, 500) as $chunk) {
+            QueryUtils::sqlStatementThrowException('DELETE FROM prices WHERE pr_id IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')', array_map(strval(...), $chunk));
+        }
+        QueryUtils::sqlStatementThrowException('DELETE FROM codes WHERE code IN (' . $this->codePlaceholders() . ')', $this->seededCodes());
+        if (QueryUtils::existsTable('icd10_dx_order_code')) {
+            QueryUtils::sqlStatementThrowException('DELETE FROM icd10_dx_order_code WHERE formatted_dx_code IN (' . $this->diagnosisPlaceholders() . ')', self::catalogueDiagnosisCodes());
+        }
+        QueryUtils::sqlStatementThrowException("DELETE FROM list_options WHERE list_id = 'superbill' AND option_id IN (" . $this->superbillPlaceholders() . ')', self::SUPERBILL_OPTIONS);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $codes
+     * @return list<array<string, mixed>> the prices of these code rows
+     */
+    private static function pricesOf(array $codes): array
+    {
+        $ids = array_map(static fn (array $row): string => self::asString($row['id']), $codes);
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $out = [...$out, ...self::fetchRows('SELECT * FROM prices WHERE pr_id IN (' . implode(', ', array_fill(0, count($chunk), '?')) . ')', $chunk)];
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     */
+    private static function insertRows(string $table, array $rows): void
+    {
+        foreach ($rows as $row) {
+            $columns = array_map(static fn (int|string $name): string => '`' . $name . '`', array_keys($row));
+            QueryUtils::sqlStatementThrowException(
+                'INSERT INTO `' . $table . '` (' . implode(', ', $columns) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')',
+                array_values($row)
+            );
+        }
+    }
+
+    /**
+     * @return list<string> the band codes and every code of the shipped code lists
+     */
+    protected function seededCodes(): array
+    {
+        return [...self::DEMO_CODES, ...self::catalogueCodes()];
+    }
+
+    /**
+     * @return list<string> every code of the shipped procedure and service lists
+     */
+    protected static function catalogueCodes(): array
+    {
+        $codes = [];
+        foreach (['tosp.json', 'services.json'] as $file) {
+            foreach (self::catalogueRows($file) as $row) {
+                $codes[] = self::asString($row['code'] ?? null);
+            }
+        }
+        return $codes;
+    }
+
+    /**
+     * @return list<string> the formatted code of every shipped diagnosis
+     */
+    protected static function catalogueDiagnosisCodes(): array
+    {
+        return array_map(static fn (array $row): string => self::asString($row['formatted'] ?? null), self::catalogueRows('icd10.json'));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected static function catalogueRows(string $file): array
+    {
+        $decoded = json_decode((string) file_get_contents(self::moduleDir() . '/data/catalogue/' . $file), true, 8, JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+        $rows = [];
+        foreach ($decoded as $row) {
+            self::assertIsArray($row);
+            $typed = [];
+            foreach ($row as $key => $value) {
+                $typed[(string) $key] = $value;
+            }
+            $rows[] = $typed;
+        }
+        return $rows;
     }
 
     private function deletePatientsCreatedSince(): void

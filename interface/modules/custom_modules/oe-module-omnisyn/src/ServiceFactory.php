@@ -48,6 +48,7 @@ use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetPostParser;
 use OpenEMR\Modules\OmniSyn\Mapping\PatientAttributeMapper;
 use OpenEMR\Modules\OmniSyn\Mapping\PatientTokenFactory;
+use OpenEMR\Modules\OmniSyn\Mapping\QueryUtilsTospBandResolver;
 use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
 use OpenEMR\Modules\OmniSyn\Outbox\OutboxRepository;
 use OpenEMR\Modules\OmniSyn\Outbox\OutboxRunner;
@@ -59,6 +60,9 @@ use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Provision\AccessGrantingGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\QueryUtilsCatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\DemoAccessGrant;
 use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
 use OpenEMR\Modules\OmniSyn\Provision\DemoResetMode;
@@ -69,6 +73,7 @@ use OpenEMR\Modules\OmniSyn\Provision\DemoUserResetter;
 use OpenEMR\Modules\OmniSyn\Provision\DemoUserSeeder;
 use OpenEMR\Modules\OmniSyn\Provision\EnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\EventAuditResetAuditor;
+use OpenEMR\Modules\OmniSyn\Provision\ImmediateTransaction;
 use OpenEMR\Modules\OmniSyn\Provision\PatientServiceDemoStore;
 use OpenEMR\Modules\OmniSyn\Provision\ProcessEnvReader;
 use OpenEMR\Modules\OmniSyn\Provision\Provisioner;
@@ -217,7 +222,8 @@ final class ServiceFactory
             $purger,
             new QueryUtilsDemoModuleRowStore(),
             new DemoOverrideCleaner($repository, $purger),
-            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock),
+            // The reset already holds its one transaction, so the code lists run inside it.
+            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock, $this->codeLists(), new ImmediateTransaction()),
             $patients,
             $codes,
             new EncounterRefFactory($settings->salt, $settings->siteId),
@@ -242,6 +248,7 @@ final class ServiceFactory
         $knownGroups = static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...)));
         $userStore = new QueryUtilsDemoUserStore();
         $accessGroup = new AclDemoAccessGroupStore();
+        $codes = new QueryUtilsCodeStore();
         return new Provisioner(
             $env,
             new QueryUtilsModuleRegistry(Bootstrap::MODULE_DIRECTORY, dirname(__DIR__), new BackgroundServiceSwitch()),
@@ -256,11 +263,13 @@ final class ServiceFactory
             ),
             new ResidencyLayoutProvisioner(new QueryUtilsLayoutStore(), $rules),
             new DemoSeeder(
-                new QueryUtilsCodeStore(),
+                $codes,
                 new PatientServiceDemoStore(static fn(): PatientService => new PatientService()),
                 $repository,
                 $rules,
                 $this->clock,
+                $this->codeLists(),
+                new QueryUtilsResetTransaction(),
             ),
             new DemoRoleMapMerger($env, $store, $repository, $knownGroups),
             new DemoUserSeeder(
@@ -357,7 +366,16 @@ final class ServiceFactory
             new FacilityTokenFactory($settings->salt, $settings->siteId),
             new BodyAllowList(),
             $settings->tospCodeTypes,
+            new QueryUtilsTospBandResolver(ServiceContainer::getLogger(), dirname(__DIR__) . '/data/catalogue/manifest.json'),
         );
+    }
+
+    /**
+     * The code lists the demo seed adds, read from the data files shipped with the module.
+     */
+    private function codeLists(): CodeLists
+    {
+        return new CodeLists(new CatalogueDataset(dirname(__DIR__) . '/data/catalogue'), new QueryUtilsCatalogueExtras());
     }
 
     private function patientSync(): PatientSyncService

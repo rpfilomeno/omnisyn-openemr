@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OmniSyn\Provision;
 
 use OpenEMR\Common\Database\QueryUtils;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
 
 final readonly class QueryUtilsCodeStore implements CodeStore
 {
@@ -44,14 +45,36 @@ final readonly class QueryUtilsCodeStore implements CodeStore
         return is_numeric($count) && (int) $count > 0;
     }
 
-    public function insert(string $code, int $typeId, string $text): void
+    public function existingCodes(int $typeId): array
     {
-        QueryUtils::sqlStatementThrowException(
+        $existing = [];
+        $codes = QueryUtils::fetchTableColumn(
             <<<'SQL'
-            INSERT INTO codes (code, code_type, code_text, active)
-            VALUES (?, ?, ?, 1)
+            SELECT code FROM codes
+            WHERE code_type = ?
             SQL,
-            [$code, $typeId, $text]
+            'code',
+            [$typeId]
+        );
+        foreach ($codes as $code) {
+            if (is_string($code)) {
+                $existing[strtolower($code)] = true;
+            }
+        }
+        return $existing;
+    }
+
+    public function insertEntry(CodeEntry $entry, int $typeId): int
+    {
+        return QueryUtils::sqlInsert(
+            <<<'SQL'
+            INSERT INTO codes (
+                code, code_type, code_text, code_text_short, modifier, units, fee, superbill, related_code, taxrates,
+                active, reportable, financial_reporting
+            )
+            VALUES (?, ?, ?, ?, '', 1, ?, ?, '', '', 1, 1, 1)
+            SQL,
+            [$entry->code, $typeId, $entry->text, $entry->shortText, $entry->fee, $entry->superbill]
         );
     }
 }

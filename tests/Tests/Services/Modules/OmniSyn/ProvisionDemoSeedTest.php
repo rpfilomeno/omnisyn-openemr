@@ -209,7 +209,8 @@ final class ProvisionDemoSeedTest extends ProvisionDbTestCase
 
         $report = self::provisioner()->run();
 
-        $this->assertSame($codes, self::codeCount(), 'no code rows written');
+        // Only the HCPCS service codes are written: the CPT4 band and procedure codes need the missing type.
+        $this->assertSame($codes + count(self::catalogueRows('services.json')), self::codeCount(), 'no CPT4 code rows written');
         $this->assertStringContainsString('Skipped', print_r($report, true), 'the report names the skip');
     }
 

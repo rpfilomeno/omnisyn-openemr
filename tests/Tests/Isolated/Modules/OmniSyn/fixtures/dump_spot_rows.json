@@ -1,0 +1,1095 @@
+{
+ "codes": [
+  {
+   "code": "SB802H",
+   "type": "CPT4",
+   "text": "[5A] HAND, COMPLEX INJURIES, DEBRIDEMENT WITH REPAIR/RECONSTRUCTION (1-2 TENDONS INVOLVED OR 1-2 FRACTURES)",
+   "short": "TOSP 5A",
+   "fee": "3800.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SB808K",
+   "type": "CPT4",
+   "text": "[4A] KNEE, VARIOUS LESIONS, MENISCECTOMY WITH/WITHOUT ARTHROSCOPY",
+   "short": "TOSP 4A",
+   "fee": "8900.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SD838H",
+   "type": "CPT4",
+   "text": "[5B] HEART, PERCUTANEOUS ABLATION OF ARRHYTHMIA CIRCUITS OR FOCI OR ISOLATION PROCEDURE INVOLVING 1 OR MORE ATRIAL CHAMBERS AND REQUIRING COMPLEX ELECTROPHYSIOLOGICAL TECHNIQUES, WITH/WITHOUT 3D MAPPING PE",
+   "short": "TOSP 5B",
+   "fee": "22000.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF819A",
+   "type": "CPT4",
+   "text": "[3B] ABDOMINAL WALL, INGUINAL/FEMORAL HERNIA, UNILATERAL HERNIORRHAPHY",
+   "short": "TOSP 3B",
+   "fee": "4000.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF849A",
+   "type": "CPT4",
+   "text": "[3B] APPENDIX, VARIOUS LESIONS, APPENDICECTOMY WITHOUT DRAINAGE",
+   "short": "TOSP 3B",
+   "fee": "22000.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF702C",
+   "type": "CPT4",
+   "text": "[2C] COLON, COLONOSCOPY, FIBREOPTIC WITH/WITHOUT BIOPSY",
+   "short": "TOSP 2C",
+   "fee": "1200.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF703C",
+   "type": "CPT4",
+   "text": "[2C] COLON, COLONOSCOPY (SCREENING), FIBREOPTIC WITH/WITHOUT BIOPSY",
+   "short": "TOSP 2C",
+   "fee": "1600.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF715C",
+   "type": "CPT4",
+   "text": "[3A] COLON, COLONOSCOPY, HAEMOSTASIS",
+   "short": "TOSP 3A",
+   "fee": "3600.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF801G",
+   "type": "CPT4",
+   "text": "[4A] GALLBLADDER, VARIOUS LESIONS, CHOLECYSTECTOMY (PARTIAL/TOTAL)",
+   "short": "TOSP 4A",
+   "fee": "5200.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SF701I",
+   "type": "CPT4",
+   "text": "[1B] INTESTINE/STOMACH, UPPER GI ENDOSCOPY WITH/WITHOUT BIOPSY",
+   "short": "TOSP 1B",
+   "fee": "2200.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SK717N",
+   "type": "CPT4",
+   "text": "[3A] NERVE (UPPER LIMB), CARPAL TUNNEL SYNDROME, RELEASE, UNILATERAL, (WITH ENDONEUROLYSIS)",
+   "short": "TOSP 3A",
+   "fee": "6800.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SL808L",
+   "type": "CPT4",
+   "text": "[4A] LENS, CATARACT, EXTRACTION WITH INTRA-OCULAR LENS IMPLANT (UNILATERAL LEFT)",
+   "short": "TOSP 4A",
+   "fee": "5500.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "SM705T",
+   "type": "CPT4",
+   "text": "[3B] TONSILS, VARIOUS LESIONS, REMOVAL WITH/WITHOUT ADENOIDECTOMY",
+   "short": "TOSP 3B",
+   "fee": "6200.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OSD-MSP-SKIN",
+   "type": "CPT4",
+   "text": "[MSP] SKIN, SUPERFICIAL LUMP, SIMPLE EXCISION (MINOR SURGICAL PROCEDURE, NON-CLAIMABLE) - OMNISYN DEMO CODE",
+   "short": "TOSP MSP",
+   "fee": "1100.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OSD-2B-POLYP",
+   "type": "CPT4",
+   "text": "[2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B)",
+   "short": "TOSP 2B",
+   "fee": "6200.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OSD-2B-UMBH",
+   "type": "CPT4",
+   "text": "[2B] ABDOMINAL WALL, UMBILICAL HERNIA, REPAIR - OMNISYN DEMO CODE (WORKBOOK BAND 2B)",
+   "short": "TOSP 2B",
+   "fee": "2500.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OSD-3B-KNEESCOPE",
+   "type": "CPT4",
+   "text": "[3B] KNEE, ARTHROSCOPY, DIAGNOSTIC/THERAPEUTIC - OMNISYN DEMO CODE (WORKBOOK BAND 3B)",
+   "short": "TOSP 3B",
+   "fee": "8750.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OSD-1C-SCRCOL",
+   "type": "CPT4",
+   "text": "[1C] COLON, COLONOSCOPY (SCREENING) - OMNISYN DEMO CODE (WORKBOOK BAND 1C)",
+   "short": "TOSP 1C",
+   "fee": "1600.00",
+   "superbill": "omn_tosp"
+  },
+  {
+   "code": "OS-CDMP-CX",
+   "type": "HCPCS",
+   "text": "Chronic disease consultation - complex / multiple conditions (CDMP)",
+   "short": "scheme=CDMP, cdmp_chronicity=COMPLEX",
+   "fee": "135.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-CDMP-SG",
+   "type": "HCPCS",
+   "text": "Chronic disease consultation - single condition (CDMP)",
+   "short": "scheme=CDMP, cdmp_chronicity=SINGLE",
+   "fee": "110.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-LAB-CHR",
+   "type": "HCPCS",
+   "text": "Chronic disease monitoring labs (HbA1c, lipids, renal panel)",
+   "short": "scheme=CDMP (adds to the CDMP bill)",
+   "fee": "285.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-SCAN-MRI",
+   "type": "HCPCS",
+   "text": "Outpatient MRI - MediSave outpatient scan bucket",
+   "short": "service=SCAN",
+   "fee": "580.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-SCAN-CT",
+   "type": "HCPCS",
+   "text": "Outpatient CT - MediSave outpatient scan bucket",
+   "short": "service=SCAN",
+   "fee": "450.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-XR-PLAIN",
+   "type": "HCPCS",
+   "text": "Plain X-ray - excluded from the outpatient scan bucket",
+   "short": "scan_type=PLAIN_XRAY",
+   "fee": "85.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-SOC-NEW",
+   "type": "HCPCS",
+   "text": "Public specialist outpatient clinic (SOC) - first consultation",
+   "short": "claim_type=SOC_OUTPATIENT",
+   "fee": "210.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-SOC-FU",
+   "type": "HCPCS",
+   "text": "Public SOC - follow-up consultation with medication",
+   "short": "claim_type=SOC_OUTPATIENT",
+   "fee": "240.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-GP-ACUTE",
+   "type": "HCPCS",
+   "text": "Acute GP consultation with medication",
+   "short": "claim_type=ACUTE_GP",
+   "fee": "65.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ACC-CONS",
+   "type": "HCPCS",
+   "text": "Accident consultation (A&E / GP / specialist)",
+   "short": "service_type=CONSULT",
+   "fee": "480.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ACC-XR",
+   "type": "HCPCS",
+   "text": "Accident X-ray / imaging",
+   "short": "service_type=XRAY",
+   "fee": "120.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ACC-PHYS",
+   "type": "HCPCS",
+   "text": "Accident physiotherapy",
+   "short": "service_type=PHYSIO",
+   "fee": "240.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ACC-TCM",
+   "type": "HCPCS",
+   "text": "Accident treatment by licensed TCM practitioner",
+   "short": "service_type=TCM",
+   "fee": "120.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ACC-PROC",
+   "type": "HCPCS",
+   "text": "Accident treatment procedure (non-TOSP, medical benefit)",
+   "short": "service_type=CONSULT (medical sub-limit)",
+   "fee": "9000.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ONC-PEMB",
+   "type": "HCPCS",
+   "text": "Pembrolizumab - Cancer Drug List drug line",
+   "short": "line_items: CDL_DRUG, drug_name=Pembrolizumab",
+   "fee": "2000.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ONC-PALB",
+   "type": "HCPCS",
+   "text": "Palbociclib - Cancer Drug List drug line",
+   "short": "line_items: CDL_DRUG, drug_name=Palbociclib",
+   "fee": "800.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-ONC-SVC",
+   "type": "HCPCS",
+   "text": "Cancer services (drug administration, consult, monitoring)",
+   "short": "line_items: SERVICE",
+   "fee": "700.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-SPEC-CI",
+   "type": "HCPCS",
+   "text": "Specialist consultation with imaging",
+   "short": "claim_type=COB, service_class=SPECIALIST",
+   "fee": "5200.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-POSTOP",
+   "type": "HCPCS",
+   "text": "Post-hospitalisation follow-up consultation with imaging",
+   "short": "claim_type=PRE_POST",
+   "fee": "640.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-WI-CONS",
+   "type": "HCPCS",
+   "text": "Work-injury consultation (incl. dressing)",
+   "short": "claim_type=WORK_INJURY",
+   "fee": "250.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-WI-XR",
+   "type": "HCPCS",
+   "text": "Work-injury X-ray",
+   "short": "claim_type=WORK_INJURY (no scan_type)",
+   "fee": "200.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-WI-PHYS",
+   "type": "HCPCS",
+   "text": "Work-injury physiotherapy",
+   "short": "claim_type=WORK_INJURY",
+   "fee": "300.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "OS-WI-PROC",
+   "type": "HCPCS",
+   "text": "Work-injury follow-up procedure (fixation / implant removal), billed as a service",
+   "short": "claim_type=WORK_INJURY (no tosp_codes on payload)",
+   "fee": "5000.00",
+   "superbill": "omn_svc"
+  },
+  {
+   "code": "SA701B",
+   "type": "CPT4",
+   "text": "[3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL)",
+   "short": "TOSP 3A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SA710B",
+   "type": "CPT4",
+   "text": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
+   "short": "TOSP 1B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SA701R",
+   "type": "CPT4",
+   "text": "[4B] RADIOTHERAPY, INTERSTITIAL BRACHYTHERAPY (WITH/WITHOUT OPEN SURGERY)",
+   "short": "TOSP 4B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SA823S",
+   "type": "CPT4",
+   "text": "[2B] SKIN AND SUBCUTANEOUS TISSUE, DEFECT, FREE GRAFTS (SPLIT SKIN GRAFT /CULTURED EPITHELIAL AUTOGRAFTS 1/2 TO LESS THAN 2%)",
+   "short": "TOSP 2B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SA879S",
+   "type": "CPT4",
+   "text": "[2A] SKIN, VARIOUS LESIONS, ABRASIVE THERAPY (LIMITED)",
+   "short": "TOSP 2A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB803B",
+   "type": "CPT4",
+   "text": "[3B] BONE (LOWER LIMB), DEFECT/NON UNION, IMPLANTATION OF BONE STIMULATOR",
+   "short": "TOSP 3B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB802E",
+   "type": "CPT4",
+   "text": "[2B] ELBOW, TENNIS ELBOW, RELEASE",
+   "short": "TOSP 2B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB824F",
+   "type": "CPT4",
+   "text": "[2C] FINGER, TRAUMA, TERMINALISATION (SINGLE)",
+   "short": "TOSP 2C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB808H",
+   "type": "CPT4",
+   "text": "[3B] HAND, DEFORMITIES, OSTEOTOMY",
+   "short": "TOSP 3B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB716J",
+   "type": "CPT4",
+   "text": "[5A] JOINTS (UPPER LIMB), VASCULAR INJURY, MAJOR VASCULAR RECONSTRUCTION/ANASTOMOSIS/GRAFT",
+   "short": "TOSP 5A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB717K",
+   "type": "CPT4",
+   "text": "[6C] KNEE, VARIOUS LESIONS, REVISION TOTAL JOINT REPLACEMENT",
+   "short": "TOSP 6C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB812M",
+   "type": "CPT4",
+   "text": "[5C] MANDIBLE OR MAXILLA, TUMOUR, MARGINAL RESECTION",
+   "short": "TOSP 5C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB800P",
+   "type": "CPT4",
+   "text": "[3B] PATELLA, FRACTURE, OPEN REDUCTION AND INTERNAL FIXATION",
+   "short": "TOSP 3B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB814S",
+   "type": "CPT4",
+   "text": "[6B] SPINE, SYRINGOMYELIA, LAMINECTOMY AND DRAINAGE",
+   "short": "TOSP 6B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SB704U",
+   "type": "CPT4",
+   "text": "[4B] UPPER LIMB/LOWER LIMB, UPPER LIMB FRACTURES, MINIMALLY INVASIVE FIXATION",
+   "short": "TOSP 4B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SC801L",
+   "type": "CPT4",
+   "text": "[5A] LUNG, VARIOUS LESIONS, REPEAT/MULTIPLE/COMPLEX RESECTIONS",
+   "short": "TOSP 5A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SD708A",
+   "type": "CPT4",
+   "text": "[2A] ARTERIOVENOUS FISTULA, LIGATION OF SIDE BRANCH",
+   "short": "TOSP 2A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SD818A",
+   "type": "CPT4",
+   "text": "[4A] ARTERY, DEFECT, ARTERIAL PATCH GRAFT",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SD813H",
+   "type": "CPT4",
+   "text": "[7C] HEART, CORONARY ARTERY BYPASS GRAFT AND VALVE SURGERY",
+   "short": "TOSP 7C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SD710V",
+   "type": "CPT4",
+   "text": "[4A] VEIN, STENOSIS/OCCLUSION, PERCUTANEOUS TRANSLUMINAL ANGIOPLASTY (PTA), DIFFICULT",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SE715L",
+   "type": "CPT4",
+   "text": "[6B] LYMPH NODE (CERVICAL), RADICAL WITH FLAP RECONSTRUCTION",
+   "short": "TOSP 6B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF801A",
+   "type": "CPT4",
+   "text": "[3B] ABDOMINAL CAVITY, ADHESIONS (LIMITED), LYSIS AS PRIMARY PROCEDURE WHERE TIME TAKEN IS LESS THAN 2HOURS",
+   "short": "TOSP 3B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF711B",
+   "type": "CPT4",
+   "text": "[3A] BILE DUCT, ENDOSCOPIC RETROGRADE CHOLANGIOPANCREATOGRAPHY (ERCP)",
+   "short": "TOSP 3A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF809E",
+   "type": "CPT4",
+   "text": "[7B] OESOPHAGUS, TUMOUR, TOTAL ESOPHAGECTOMY",
+   "short": "TOSP 7B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF807L",
+   "type": "CPT4",
+   "text": "[6B] LIVER, TRAUMA, MAJOR REPAIR LACERATION",
+   "short": "TOSP 6B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF817M",
+   "type": "CPT4",
+   "text": "[1B] MOUTH, MUCOUS CYST/RANULA OF FLOOR OF MOUTH, MARSUPIALISATION /BIOPSY",
+   "short": "TOSP 1B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF807R",
+   "type": "CPT4",
+   "text": "[6B] RECTUM, VARIOUS LESIONS, ABDOMINO-PERINEAL PULL THROUGH RESECTION WITH COLO-ANAL ANASTOMOSIS",
+   "short": "TOSP 6B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SF818T",
+   "type": "CPT4",
+   "text": "[3A] TOOTH (MULTIPLE-ROOTED OR MORE THAN 1 TOOTH), VARIOUS LESIONS, PERI-RADICULAR SURGERY",
+   "short": "TOSP 3A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SG711K",
+   "type": "CPT4",
+   "text": "[2B] KIDNEY, HYDRONEPHROSIS, PERCUTANEOUS NEPHROSTOMY AND DRAINAGE CATHETER INSERTION (PCN AND DRAINAGE)",
+   "short": "TOSP 2B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SG805U",
+   "type": "CPT4",
+   "text": "[5C] URETER, VARIOUS LESIONS, INTESTINAL CONDUIT",
+   "short": "TOSP 5C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SH818P",
+   "type": "CPT4",
+   "text": "[2C] PENIS, TRAUMA, REPAIR OF LACERATION/FRACTURE INVOLVING CAVERNOUS TISSUE",
+   "short": "TOSP 2C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SI806C",
+   "type": "CPT4",
+   "text": "[1B] CERVIX, POLYP, EXCISION/EROSION (SIMPLE) WITH BIOPSY",
+   "short": "TOSP 1B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SI700U",
+   "type": "CPT4",
+   "text": "[1C] UTERUS/CERVIX, HYSTEROSCOPY, DIAGNOSTIC (WITH GENERAL ANAESTHESIA)",
+   "short": "TOSP 1C",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SI834U",
+   "type": "CPT4",
+   "text": "[4A] UTERUS, PREGNANCY, UNCOMPLICATED CAESAREAN SECTION",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SI821V",
+   "type": "CPT4",
+   "text": "[2B] VULVA, ATRESIA/ABSENCE, DETACHMENT OF SKIN PEDICLE AFTER VAGINOPLASTY",
+   "short": "TOSP 2B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SK716A",
+   "type": "CPT4",
+   "text": "[7B] ARTERY-CAROTID, ANEURYSM-REPAIR/GRAFTING",
+   "short": "TOSP 7B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SK712N",
+   "type": "CPT4",
+   "text": "[4A] NERVE (OROFACIAL), INJURY, MICROSURGICAL REPAIR (SINGLE)",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SK726S",
+   "type": "CPT4",
+   "text": "[6B] SPINAL CORD, TUMOURS, LAMINECTOMY AND EXCISION (EXTRADURAL)",
+   "short": "TOSP 6B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SL700E",
+   "type": "CPT4",
+   "text": "[4A] EYE, GLAUCOMA, FILTERING AND ALLIED OPERATIONS (INCLUDING TRABECULECTOMY / SCLERECTOMY) WITH ANTI-METABOLITES",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SL835E",
+   "type": "CPT4",
+   "text": "[5B] EYELIDS, PTOSIS, CORRECTION WITH FASCIA LATA GRAFT (BILATERAL)",
+   "short": "TOSP 5B",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SL708O",
+   "type": "CPT4",
+   "text": "[4A] ORBITAL/SCLERAL, EVISCERATION WITH IMPLANT & SCLERAL BALL",
+   "short": "TOSP 4A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SM811E",
+   "type": "CPT4",
+   "text": "[3A] EAR, EXOSTOSIS OBTURANS, EXCISION BIOPSY",
+   "short": "TOSP 3A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SM700N",
+   "type": "CPT4",
+   "text": "[1A] NOSE, NASOENDOSCOPY/ NASOPHARYNGOLARYNGOSCOPY (DIAGNOSTIC, SINGLE, DURING A 90-DAY PERIOD)",
+   "short": "TOSP 1A",
+   "fee": null,
+   "superbill": ""
+  },
+  {
+   "code": "SM700T",
+   "type": "CPT4",
+   "text": "[3B] THROAT, HYOID SUSPENSION",
+   "short": "TOSP 3B",
+   "fee": null,
+   "superbill": ""
+  }
+ ],
+ "diagnoses": [
+  {
+   "dx": "C3490",
+   "formatted": "C34.90",
+   "short": "Malignant neoplasm of unsp part of unsp bronchus or lung",
+   "long": "Malignant neoplasm of unspecified part of unspecified bronchus or lung"
+  },
+  {
+   "dx": "C50919",
+   "formatted": "C50.919",
+   "short": "Malignant neoplasm of unsp site of unspecified female breast",
+   "long": "Malignant neoplasm of unspecified site of unspecified female breast"
+  },
+  {
+   "dx": "E041",
+   "formatted": "E04.1",
+   "short": "Nontoxic single thyroid nodule",
+   "long": "Nontoxic single thyroid nodule"
+  },
+  {
+   "dx": "E1165",
+   "formatted": "E11.65",
+   "short": "Type 2 diabetes mellitus with hyperglycemia",
+   "long": "Type 2 diabetes mellitus with hyperglycemia"
+  },
+  {
+   "dx": "E119",
+   "formatted": "E11.9",
+   "short": "Type 2 diabetes mellitus without complications",
+   "long": "Type 2 diabetes mellitus without complications"
+  },
+  {
+   "dx": "E785",
+   "formatted": "E78.5",
+   "short": "Hyperlipidemia, unspecified",
+   "long": "Hyperlipidemia, unspecified"
+  },
+  {
+   "dx": "G5601",
+   "formatted": "G56.01",
+   "short": "Carpal tunnel syndrome, right upper limb",
+   "long": "Carpal tunnel syndrome, right upper limb"
+  },
+  {
+   "dx": "H2512",
+   "formatted": "H25.12",
+   "short": "Age-related nuclear cataract, left eye",
+   "long": "Age-related nuclear cataract, left eye"
+  },
+  {
+   "dx": "H269",
+   "formatted": "H26.9",
+   "short": "Unspecified cataract",
+   "long": "Unspecified cataract"
+  },
+  {
+   "dx": "I10",
+   "formatted": "I10",
+   "short": "Essential (primary) hypertension",
+   "long": "Essential (primary) hypertension"
+  },
+  {
+   "dx": "I480",
+   "formatted": "I48.0",
+   "short": "Paroxysmal atrial fibrillation",
+   "long": "Paroxysmal atrial fibrillation"
+  },
+  {
+   "dx": "J069",
+   "formatted": "J06.9",
+   "short": "Acute upper respiratory infection, unspecified",
+   "long": "Acute upper respiratory infection, unspecified"
+  },
+  {
+   "dx": "J3501",
+   "formatted": "J35.01",
+   "short": "Chronic tonsillitis",
+   "long": "Chronic tonsillitis"
+  },
+  {
+   "dx": "J449",
+   "formatted": "J44.9",
+   "short": "Chronic obstructive pulmonary disease, unspecified",
+   "long": "Chronic obstructive pulmonary disease, unspecified"
+  },
+  {
+   "dx": "J45909",
+   "formatted": "J45.909",
+   "short": "Unspecified asthma, uncomplicated",
+   "long": "Unspecified asthma, uncomplicated"
+  },
+  {
+   "dx": "K3580",
+   "formatted": "K35.80",
+   "short": "Unspecified acute appendicitis",
+   "long": "Unspecified acute appendicitis"
+  },
+  {
+   "dx": "K4090",
+   "formatted": "K40.90",
+   "short": "Unil inguinal hernia, w/o obst or gangr, not spcf as recur",
+   "long": "Unilateral inguinal hernia, without obstruction or gangrene, not specified as recurrent"
+  },
+  {
+   "dx": "K429",
+   "formatted": "K42.9",
+   "short": "Umbilical hernia without obstruction or gangrene",
+   "long": "Umbilical hernia without obstruction or gangrene"
+  },
+  {
+   "dx": "K5730",
+   "formatted": "K57.30",
+   "short": "Dvrtclos of lg int w/o perforation or abscess w/o bleeding",
+   "long": "Diverticulosis of large intestine without perforation or abscess without bleeding"
+  },
+  {
+   "dx": "K625",
+   "formatted": "K62.5",
+   "short": "Hemorrhage of anus and rectum",
+   "long": "Hemorrhage of anus and rectum"
+  },
+  {
+   "dx": "K635",
+   "formatted": "K63.5",
+   "short": "Polyp of colon",
+   "long": "Polyp of colon"
+  },
+  {
+   "dx": "K8020",
+   "formatted": "K80.20",
+   "short": "Calculus of gallbladder w/o cholecystitis w/o obstruction",
+   "long": "Calculus of gallbladder without cholecystitis without obstruction"
+  },
+  {
+   "dx": "K921",
+   "formatted": "K92.1",
+   "short": "Melena",
+   "long": "Melena"
+  },
+  {
+   "dx": "L720",
+   "formatted": "L72.0",
+   "short": "Epidermal cyst",
+   "long": "Epidermal cyst"
+  },
+  {
+   "dx": "M170",
+   "formatted": "M17.0",
+   "short": "Bilateral primary osteoarthritis of knee",
+   "long": "Bilateral primary osteoarthritis of knee"
+  },
+  {
+   "dx": "M23221",
+   "formatted": "M23.221",
+   "short": "Derang of post horn of medial mensc d/t old tear/inj, r knee",
+   "long": "Derangement of posterior horn of medial meniscus due to old tear or injury, right knee"
+  },
+  {
+   "dx": "M25561",
+   "formatted": "M25.561",
+   "short": "Pain in right knee",
+   "long": "Pain in right knee"
+  },
+  {
+   "dx": "M47816",
+   "formatted": "M47.816",
+   "short": "Spondylosis w/o myelopathy or radiculopathy, lumbar region",
+   "long": "Spondylosis without myelopathy or radiculopathy, lumbar region"
+  },
+  {
+   "dx": "R059",
+   "formatted": "R05.9",
+   "short": "Cough, unspecified",
+   "long": "Cough, unspecified"
+  },
+  {
+   "dx": "R1013",
+   "formatted": "R10.13",
+   "short": "Epigastric pain",
+   "long": "Epigastric pain"
+  },
+  {
+   "dx": "R194",
+   "formatted": "R19.4",
+   "short": "Change in bowel habit",
+   "long": "Change in bowel habit"
+  },
+  {
+   "dx": "S39012A",
+   "formatted": "S39.012A",
+   "short": "Strain of muscle, fascia and tendon of lower back, init",
+   "long": "Strain of muscle, fascia and tendon of lower back, initial encounter"
+  },
+  {
+   "dx": "S52501A",
+   "formatted": "S52.501A",
+   "short": "Unsp fracture of the lower end of right radius, init",
+   "long": "Unspecified fracture of the lower end of right radius, initial encounter for closed fracture"
+  },
+  {
+   "dx": "S52501D",
+   "formatted": "S52.501D",
+   "short": "Unsp fx the lower end r rad, subs for clos fx w routn heal",
+   "long": "Unspecified fracture of the lower end of right radius, subsequent encounter for closed fracture with routine healing"
+  },
+  {
+   "dx": "S66120A",
+   "formatted": "S66.120A",
+   "short": "Lacerat flexor musc/fasc/tend r idx fngr at wrs/hnd lv, init",
+   "long": "Laceration of flexor muscle, fascia and tendon of right index finger at wrist and hand level, initial encounter"
+  },
+  {
+   "dx": "S8261XA",
+   "formatted": "S82.61XA",
+   "short": "Disp fx of lateral malleolus of right fibula, init",
+   "long": "Displaced fracture of lateral malleolus of right fibula, initial encounter for closed fracture"
+  },
+  {
+   "dx": "S83511A",
+   "formatted": "S83.511A",
+   "short": "Sprain of anterior cruciate ligament of right knee, init",
+   "long": "Sprain of anterior cruciate ligament of right knee, initial encounter"
+  },
+  {
+   "dx": "S8391XA",
+   "formatted": "S83.91XA",
+   "short": "Sprain of unspecified site of right knee, initial encounter",
+   "long": "Sprain of unspecified site of right knee, initial encounter"
+  },
+  {
+   "dx": "S93401A",
+   "formatted": "S93.401A",
+   "short": "Sprain of unspecified ligament of right ankle, init encntr",
+   "long": "Sprain of unspecified ligament of right ankle, initial encounter"
+  },
+  {
+   "dx": "S93402A",
+   "formatted": "S93.402A",
+   "short": "Sprain of unspecified ligament of left ankle, init encntr",
+   "long": "Sprain of unspecified ligament of left ankle, initial encounter"
+  },
+  {
+   "dx": "T22211A",
+   "formatted": "T22.211A",
+   "short": "Burn of second degree of right forearm, initial encounter",
+   "long": "Burn of second degree of right forearm, initial encounter"
+  },
+  {
+   "dx": "W1830XA",
+   "formatted": "W18.30XA",
+   "short": "Fall on same level, unspecified, initial encounter",
+   "long": "Fall on same level, unspecified, initial encounter"
+  },
+  {
+   "dx": "W19XXXA",
+   "formatted": "W19.XXXA",
+   "short": "Unspecified fall, initial encounter",
+   "long": "Unspecified fall, initial encounter"
+  },
+  {
+   "dx": "W260XXA",
+   "formatted": "W26.0XXA",
+   "short": "Contact with knife, initial encounter",
+   "long": "Contact with knife, initial encounter"
+  },
+  {
+   "dx": "X12XXXA",
+   "formatted": "X12.XXXA",
+   "short": "Contact with other hot fluids, initial encounter",
+   "long": "Contact with other hot fluids, initial encounter"
+  },
+  {
+   "dx": "Y92009",
+   "formatted": "Y92.009",
+   "short": "Unsp place in unsp non-institut (private) residence as place",
+   "long": "Unspecified place in unspecified non-institutional (private) residence as the place of occurrence of the external cause"
+  },
+  {
+   "dx": "Y9367",
+   "formatted": "Y93.67",
+   "short": "Activity, basketball",
+   "long": "Activity, basketball"
+  },
+  {
+   "dx": "Y990",
+   "formatted": "Y99.0",
+   "short": "Civilian activity done for income or pay",
+   "long": "Civilian activity done for income or pay"
+  },
+  {
+   "dx": "Z1211",
+   "formatted": "Z12.11",
+   "short": "Encounter for screening for malignant neoplasm of colon",
+   "long": "Encounter for screening for malignant neoplasm of colon"
+  },
+  {
+   "dx": "Z472",
+   "formatted": "Z47.2",
+   "short": "Encounter for removal of internal fixation device",
+   "long": "Encounter for removal of internal fixation device"
+  }
+ ],
+ "counts": {
+  "cpt4": 2120,
+  "hcpcs": 23,
+  "icd10": 50,
+  "prices": 41,
+  "superbill": 2
+ },
+ "sha256": "a1da5b7a30a0e2701bd01496b2a31cac84924bb319450df0cf35121afbac67e7",
+ "bands": [
+  "1A",
+  "1B",
+  "1C",
+  "2A",
+  "2B",
+  "2C",
+  "3A",
+  "3B",
+  "3C",
+  "4A",
+  "4B",
+  "4C",
+  "5A",
+  "5B",
+  "5C",
+  "6A",
+  "6B",
+  "6C",
+  "7A",
+  "7B",
+  "7C",
+  "MSP"
+ ],
+ "band_of": {
+  "SA701B": "3A",
+  "SA710B": "1B",
+  "SA701R": "4B",
+  "SA823S": "2B",
+  "SA879S": "2A",
+  "SB803B": "3B",
+  "SB802E": "2B",
+  "SB824F": "2C",
+  "SB802H": "5A",
+  "SB808H": "3B",
+  "SB716J": "5A",
+  "SB717K": "6C",
+  "SB808K": "4A",
+  "SB812M": "5C",
+  "SB800P": "3B",
+  "SB814S": "6B",
+  "SB704U": "4B",
+  "SC801L": "5A",
+  "SD708A": "2A",
+  "SD818A": "4A",
+  "SD813H": "7C",
+  "SD838H": "5B",
+  "SD710V": "4A",
+  "SE715L": "6B",
+  "SF801A": "3B",
+  "SF819A": "3B",
+  "SF849A": "3B",
+  "SF711B": "3A",
+  "SF702C": "2C",
+  "SF703C": "2C",
+  "SF715C": "3A",
+  "SF809E": "7B",
+  "SF801G": "4A",
+  "SF701I": "1B",
+  "SF807L": "6B",
+  "SF817M": "1B",
+  "SF807R": "6B",
+  "SF818T": "3A",
+  "SG711K": "2B",
+  "SG805U": "5C",
+  "SH818P": "2C",
+  "SI806C": "1B",
+  "SI700U": "1C",
+  "SI834U": "4A",
+  "SI821V": "2B",
+  "SK716A": "7B",
+  "SK712N": "4A",
+  "SK717N": "3A",
+  "SK726S": "6B",
+  "SL700E": "4A",
+  "SL835E": "5B",
+  "SL808L": "4A",
+  "SL708O": "4A",
+  "SM811E": "3A",
+  "SM700N": "1A",
+  "SM700T": "3B",
+  "SM705T": "3B",
+  "OSD-MSP-SKIN": "MSP",
+  "OSD-2B-POLYP": "2B",
+  "OSD-2B-UMBH": "2B",
+  "OSD-3B-KNEESCOPE": "3B",
+  "OSD-1C-SCRCOL": "1C"
+ },
+ "band_codes": [
+  "1B",
+  "1C",
+  "2B",
+  "2C",
+  "3A",
+  "3B",
+  "4A",
+  "5A",
+  "5B",
+  "7C",
+  "MSP"
+ ]
+}

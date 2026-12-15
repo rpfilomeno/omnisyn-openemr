@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Support;
 
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
 use OpenEMR\Modules\OmniSyn\Provision\CodeStore;
 use OpenEMR\Modules\OmniSyn\Provision\DemoModuleRowStore;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatientStore;
@@ -115,11 +116,21 @@ final class ResetWorld implements ResetLock, ResetTransaction, ResetAuditor, Dem
         return in_array($code, $this->existingCodes, true);
     }
 
-    public function insert(string $code, int $typeId, string $text): void
+    public function existingCodes(int $typeId): array
     {
-        $this->log->add('codes.insert:' . $code);
-        $this->insertedCodes[] = $code;
-        $this->existingCodes[] = $code;
+        $existing = [];
+        foreach ($this->existingCodes as $code) {
+            $existing[strtolower($code)] = true;
+        }
+        return $existing;
+    }
+
+    public function insertEntry(CodeEntry $entry, int $typeId): int
+    {
+        $this->log->add('codes.insert:' . $entry->code);
+        $this->insertedCodes[] = $entry->code;
+        $this->existingCodes[] = $entry->code;
+        return count($this->insertedCodes);
     }
 
     public function removeOutbox(array $encounterRefs): int

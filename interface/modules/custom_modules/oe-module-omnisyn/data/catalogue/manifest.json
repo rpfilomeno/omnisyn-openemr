@@ -1,0 +1,35 @@
+{
+    "source_file": "OmniSyn_OpenEMR_Codes.sql",
+    "source_sha256": "a1da5b7a30a0e2701bd01496b2a31cac84924bb319450df0cf35121afbac67e7",
+    "counts": {
+        "tosp": 2120,
+        "services": 23,
+        "icd10": 50,
+        "superbill": 2,
+        "prices": 41
+    },
+    "bands": [
+        "1A",
+        "1B",
+        "1C",
+        "2A",
+        "2B",
+        "2C",
+        "3A",
+        "3B",
+        "3C",
+        "4A",
+        "4B",
+        "4C",
+        "5A",
+        "5B",
+        "5C",
+        "6A",
+        "6B",
+        "6C",
+        "7A",
+        "7B",
+        "7C",
+        "MSP"
+    ]
+}

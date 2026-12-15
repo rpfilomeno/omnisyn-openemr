@@ -14,6 +14,8 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Provision;
 
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
+
 interface CodeStore
 {
     /**
@@ -23,5 +25,15 @@ interface CodeStore
 
     public function exists(string $code, int $typeId): bool;
 
-    public function insert(string $code, int $typeId, string $text): void;
+    /**
+     * The codes of one code type that already exist, so existence is one read per type and not one per code.
+     *
+     * @return array<string, true> lower case code => true (a code compares case-insensitively in the database)
+     */
+    public function existingCodes(int $typeId): array;
+
+    /**
+     * Inserts one active code and returns its id (the price row of the code needs it).
+     */
+    public function insertEntry(CodeEntry $entry, int $typeId): int;
 }
