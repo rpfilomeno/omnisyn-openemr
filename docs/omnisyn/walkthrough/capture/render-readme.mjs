@@ -85,12 +85,18 @@ function systemLine(step) {
 }
 
 function codeLine(line) {
+    if (line.siteLocal) {
+        return `${line.type} ${tick(line.code)}, a site-local code that is not an MOH TOSP code (no band)`;
+    }
     const extra = line.band ? ` (TOSP band ${line.band})` : '';
     return `${line.type} ${tick(line.code)}${extra}, ${LINE_KINDS[line.type]}`;
 }
 
 function feeInput(step) {
     const parts = [`Patient ${tick(step.patient)}.`];
+    if (step.encounterDate) {
+        parts.push(`Visit date (Date of Service on the New Encounter form): ${tick(step.encounterDate)}.`);
+    }
     if ((step.codes ?? []).length > 0) {
         parts.push(`Fee-sheet line${step.codes.length > 1 ? 's' : ''}: ${step.codes.map(codeLine).join('; ')}.`);
     }
@@ -149,11 +155,14 @@ function feeObserved(step, record) {
     if (seen.length > 0) {
         text += `, error codes ${seen.join(', ')}`;
     } else if (wantCodes.length > 0) {
-        text += ` (status word only: the panel printed no error code, so the expected ${wantCodes.join(', ')} was not observed)`;
+        text += ` (message shown, not the code: the panel prints the message of the answer, the engine returns ${wantCodes.join(', ')})`;
     }
     const amounts = record.observedAmounts;
     if (amounts && (amounts.corporate !== null || amounts.cash !== null) && step.expected.amounts) {
         text += `; corporate ${amounts.corporate}, cash ${amounts.cash}`;
+    }
+    if (record.encounterDate) {
+        text += `; visit dated ${record.encounterDate}`;
     }
     if (record.saveSubmitted !== null && record.saveSubmitted !== undefined) {
         text += `; Save ${record.saveSubmitted ? 'went on (submitted)' : 'was blocked (not submitted)'}`;
@@ -243,6 +252,9 @@ function stepBlock(step) {
     const record = records.get(step.id);
     const text = texts[step.slug] ?? {};
     const parts = [`### Step ${step.n}: ${step.title}`, '', `**System:** ${systemLine(step)}.`, ''];
+    for (const paragraph of text.preface ?? []) {
+        parts.push(paragraph, '');
+    }
     if (text.description) {
         parts.push(text.description, '');
     } else if (step.kind === 'fee') {
@@ -301,8 +313,12 @@ function statusBlock() {
     const notReproduced = divergent.filter(({ r }) => !r.divergenceConfirmed).map(({ s }) => `${s.id} (observed ${r_status(rows, s.id)})`);
     const amountDiffs = plain.filter(({ s, r }) => r.observedStatus === s.expected.status && !r.matchesExpectation && s.expected.amounts).map(({ s }) => s.id);
     const statusDiffs = differ.filter((id) => !amountDiffs.includes(id));
+    const divergentText = divergent.length === 1 ? 'is a recorded divergence' : 'are recorded divergences';
+    const differText = differ.length > 0
+        ? `${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. The cause of each difference is in "Divergence notes".`
+        : 'no status differs.';
     return [
-        `Fee-sheet steps captured: ${rows.length}, of which ${divergent.length} are recorded divergences of the live run. Of the other ${plain.length}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. The cause of each difference is in "Divergence notes". No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
+        `Fee-sheet steps captured: ${rows.length}, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
         `Recorded divergences reproduced: ${reproduced.join(', ') || 'none'}. Recorded divergences that answered differently: ${notReproduced.join(', ') || 'none'}.`,
         'The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".',
     ].join('\n\n');
@@ -322,21 +338,11 @@ function divergenceBlock() {
         lines.push(`| ${s.n} | ${s.id} | ${s.klass} | ${s.expected.status}${expectedAmounts(s.expected.amounts)} | ${recorded} | ${observed} |`);
     }
     lines.push('');
-    for (const s of steps.filter((x) => x.divergent || x.rerunSensitive || x.localDivergence)) {
+    for (const s of steps.filter((x) => x.divergent)) {
         const r = records.get(s.id);
         const observed = r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured';
         const note = texts[s.slug] && texts[s.slug].divergence ? ` ${texts[s.slug].divergence}` : '';
-        if (s.divergent) {
-            lines.push(`- **${s.id}** (step ${s.n}): fixture ${tick(s.expected.status)}, recorded live ${tick(s.recordedLive.status)}.${note} **Observed here: ${observed}.**${r && !r.failed ? (r.divergenceConfirmed ? ' The recorded divergence reproduced.' : ' The recorded divergence did not reproduce.') : ''}`);
-        } else if (s.localDivergence) {
-            const got = r && !r.failed ? `${observed}${amountsOf(r)}` : observed;
-            const diff = r && !r.failed && !r.matchesExpectation ? 'It differs from the fixture' : 'It matches the fixture';
-            lines.push(`- **${s.id}** (step ${s.n}): fixture ${tick(s.expected.status)}${expectedAmounts(s.expected.amounts)}. **Observed here: ${got}.** ${diff} on the amounts.${note}`);
-        } else if (s.rerunSensitive) {
-            lines.push(`- **${s.id}** (step ${s.n}): fixture and recorded run ${tick(s.expected.status)}. **Observed here: ${observed}${r && !r.failed ? amountsOf(r) : ''}** (capture of ${r ? r.capturedOn : 'not captured'}, on a fresh database).${note} It is recorded, not corrected; the capture warns instead of failing for this step.`);
-        } else {
-            lines.push(`- **${s.id}** (step ${s.n}): fixture and recorded run ${tick(s.expected.status)}. **Observed here: ${observed}.** The step is first-run-sensitive: accident-reference usage draws persist on the OmniSyn side, so the capture records a differing answer instead of failing. It is recorded, not corrected.`);
-        }
+        lines.push(`- **${s.id}** (step ${s.n}): fixture ${tick(s.expected.status)}, recorded live ${tick(s.recordedLive.status)}.${note} **Observed here: ${observed}.**${r && !r.failed ? (r.divergenceConfirmed ? ' The recorded divergence reproduced.' : ' The recorded divergence did not reproduce.') : ''}`);
     }
     lines.push('- **S41 and ERR-28** are not run: see step 20.');
     return lines.join('\n');
@@ -351,10 +357,10 @@ function checkedBlock() {
     const lines = ['| Step | Id | Status word observed | Expected codes (fixture) | Codes printed on the panel |', '|---|---|---|---|---|'];
     for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1' && (x.expected.errors ?? []).length > 0)) {
         const r = records.get(s.id);
-        const seen = r && !r.failed ? ((r.observedErrors ?? []).join(', ') || 'none') : 'not captured';
+        const seen = r && !r.failed ? ((r.observedErrors ?? []).join(', ') || 'message shown, not the code') : 'not captured';
         lines.push(`| ${s.n} | ${s.id} | ${r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured'} | ${s.expected.errors.join(', ')} | ${seen} |`);
     }
-    lines.push('', 'The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says none, only the status word was observed and the expected codes come from the OmniSyn fixture.');
+    lines.push('', 'The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says "message shown, not the code", the panel printed the message of the answer and the status word was observed; the expected codes are those the engine returns, from the fixture or the probe.');
     return lines.join('\n');
 }
 

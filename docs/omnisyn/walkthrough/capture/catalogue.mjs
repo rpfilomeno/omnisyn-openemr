@@ -28,16 +28,26 @@ export function normalise(text) {
 
 const stripDots = (code) => String(code).replace(/\./g, '').toUpperCase();
 
-export function loadCatalogue() {
+/**
+ * The seeded catalogue. siteLocalCode (scenarios.json) is a code that the capture creates by hand as admin and
+ * that is deliberately not in the catalogue; it is kept apart so it is never mistaken for an MOH code.
+ */
+export function loadCatalogue(siteLocalCode = null) {
     const manifest = read('manifest.json');
     const tosp = new Map(read('tosp.json').map((row) => [row.code, row]));
     const services = new Map(read('services.json').map((row) => [row.code, row]));
     const icd10 = new Map(read('icd10.json').map((row) => [stripDots(row.formatted), row]));
-    return { manifest, tosp, services, icd10 };
+    const siteLocal = new Map(siteLocalCode ? [[`${siteLocalCode.type}:${siteLocalCode.code}`, siteLocalCode]] : []);
+    return { manifest, tosp, services, icd10, siteLocal };
 }
 
 /** The catalogue entry of a fee-sheet line, with the descriptions and fee the fee sheet may show for it. */
 export function entryFor(catalogue, type, code) {
+    const local = catalogue.siteLocal ? catalogue.siteLocal.get(`${type}:${code}`) : undefined;
+    if (local !== undefined) {
+        // The short text of a site-local code stays empty: the module then sends the code itself, not a TOSP band.
+        return { texts: [local.text], fee: local.fee, short: '' };
+    }
     if (type === 'CPT4') {
         const row = catalogue.tosp.get(code);
         return row ? { texts: [row.text], fee: row.fee, short: row.short } : null;
@@ -53,12 +63,37 @@ export function entryFor(catalogue, type, code) {
     return null;
 }
 
+/** A site-local line must be the declared siteLocalCode, absent from the MOH catalogue, and carry no band. */
+function checkSiteLocalLine(catalogue, step, line) {
+    const problems = [];
+    const declared = catalogue.siteLocal.get(`${line.type}:${line.code}`);
+    if (declared === undefined) {
+        problems.push(`${step.id}: site-local code ${line.type} ${line.code} is not the siteLocalCode of scenarios.json`);
+        return problems;
+    }
+    if (catalogue.tosp.has(line.code) || catalogue.services.has(line.code)) {
+        problems.push(`${step.id}: site-local code ${line.code} exists in the MOH catalogue, so it is not site-local`);
+    }
+    if (line.band !== undefined) {
+        problems.push(`${step.id}: site-local code ${line.code} must not carry a band`);
+    }
+    const gross = step.panel ? step.panel.gross : undefined;
+    if (gross !== undefined && String(gross) !== String(declared.fee)) {
+        problems.push(`${step.id}: the panel gross ${gross} differs from the fee ${declared.fee} of the site-local code`);
+    }
+    return problems;
+}
+
 /** Offline check of scenarios.json against the catalogue. Returns a list of problems (empty when fine). */
 export function checkScenarioCodes(catalogue, steps) {
     const problems = [];
     const bands = new Set(catalogue.manifest.bands);
     for (const step of steps) {
         for (const line of step.codes ?? []) {
+            if (line.siteLocal === true) {
+                problems.push(...checkSiteLocalLine(catalogue, step, line));
+                continue;
+            }
             const entry = entryFor(catalogue, line.type, line.code);
             if (entry === null) {
                 problems.push(`${step.id}: code ${line.type} ${line.code} is not in the catalogue`);

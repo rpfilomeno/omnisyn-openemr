@@ -36,24 +36,31 @@
     },
     "s44-accident-reference": {
       "notes": [
-        "The accident reference `PA-ACC-P01-S44` already has a draw on the OmniSyn side when this step runs (see \"Divergence notes\" for the established cause)."
-      ],
-      "divergence": "Cause established in the OmniSyn database: `ops.pa_usage` holds a `PA-SOMPO-01` MEDICAL draw of 1350.00 for `PA-ACC-P01-S44`, created within about 3 s of the seed, so OmniSyn's own boot-time scenario run already drew the sub-limit. The panel text reads \"Only S$650.00 of the medical sub-limit (S$2000) remains on PA-SOMPO-01 ... PA_SUB:MEDICAL=2000|drawn=1350|left=650\". It is the same mechanism as S36 (the 3,500 \"cap exhausted\" row created in the same second as its seed): both differences come from the OmniSyn seed's own scenario run, not from the module."
+        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S44 would answer ADVISORY with ERR-37 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\"."
+      ]
     },
     "s33-diagnosis-divergence": {
       "notes": [
-        "The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the payload differs from the fixture by design. The answer is recorded, whatever it is."
+        "The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the payload differs from the fixture by design. The answer is recorded, whatever it is.",
+        "The cause is proven, see \"Divergence notes\": OmniSyn compares the diagnosis by exact string. The module is not changed and is not claimed wrong; the fix is upstream in OmniSyn, tracked upstream in OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26)."
       ],
-      "divergence": "OmniSyn may compare `primary_diagnosis` by exact string with the admission value `K80.2 gallstones` while the module sends the code only (probable cause on the recorded run, not proven)."
+      "divergence": "Cause proven: the OmniSyn engine compares `primary_diagnosis` by exact string (`prepost.ts`, \"(c) diagnosis match\": the input is compared with the admission value for inequality) against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design. Probe results, verified on 2026-12-15 against a local OmniSyn stack through the debug simulator (service_date 2026-11-22; the date does not matter): `K80.2 gallstones` CLEARED; `K80.2` ADVISORY ERR-21; `K80.20` ADVISORY ERR-21; no diagnosis CLEARED. The fix is upstream in OmniSyn (a code-aware comparison), tracked upstream in OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26). The module is not changed and is not claimed wrong; this is the one divergence that stays open."
     },
-    "err25-cob-divergence": {
-      "divergence": "On the recorded run the engine returned the same error code with the status REFERRED (probably fixture grading)."
-    },
-    "unpriced-divergence": {
+    "err25-cob-referred": {
       "notes": [
-        "The code `SA724S` is a TOSP code of the band `7C`."
+        "Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).",
+        "The OmniSyn engine returns `REFERRED` with ERR-25 on purpose when the other payer paid at least the gross amount (OmniSyn `packages/engine/src/cob.ts`, `status: \"REFERRED\"`); this is its designed behaviour. The fixture grade `BLOCKED` is out of date and the module follows the engine. The module blocks a Save only for `BLOCKED` (the module README, \"Blocks the Save only when the returned `status` is exactly `BLOCKED`\"; `ResultPresenter.php`), so the Save is not blocked here by design, although the error text says \"Do not submit\".",
+        "The engine returns ERR-25; the panel shows its message (\"Another payer has already settled this bill in full ...\"), not the code, for REFERRED and ADVISORY answers. The capture fails if that message is not in the panel text. The status word REFERRED is the evidence here."
+      ]
+    },
+    "unpriced-site-local": {
+      "preface": [
+        "**Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then \"Add as New\". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`)."
       ],
-      "divergence": "On the recorded run the live pricing rules priced the band `7C` and answered CLEARED (corporate 4800), not UNPRICED."
+      "notes": [
+        "The `SITE-LOCAL-1` line shows the description and fee that the admin typed, not a catalogue entry. Save is not blocked for UNPRICED (the module README: only `BLOCKED` blocks); this step presses Check only.",
+        "The panel banner reads \"NOT PRICED\" and its message \"no published TOSP cap for SITE-LOCAL-1 ... Missing codes: SITE-LOCAL-1\". The panel does not print the code ERR-05; the engine returns it, and the status word plus the message are the evidence."
+      ]
     },
     "s41-no-identity-fields": {
       "description": "Gap by design. S41 and ERR-28 send a patient name and an NRIC to OmniSyn and expect the engine to refuse them. The module cannot send them: `BodyAllowList` and the PHI guard make identity in a payload impossible from OpenEMR, and no panel input exists for them. The input screenshot shows the fee sheet of `SYN-P06` with the toolbar; the output screenshot shows the panel with the claim type `SOC_OUTPATIENT`, which opens the most groups (general, specialist outpatient, accident): there is no name or NRIC field. Nothing is sent, so no status exists. The recorded result of the raw payload, outside the module, is HTTP 422 with ERR-28 and PHI_REFUSED (see `CLERK_PARITY.md`, \"Live evidence\"). Not run from the fee sheet."
@@ -74,9 +81,9 @@
     },
     "s36-cap-spill": {
       "notes": [
-        "The `OS-WI-PROC` line only shows the description; the gross comes from the panel."
-      ],
-      "divergence": "The recorded live run of 2026-12-14 matched the fixture. On the local OmniSyn stack the cause was checked in its database: the seeded usage of `WICA-P06-CAP` holds 49,500 (\"prior treatment over 6 months\") plus a second 3,500 WICA row (note \"cap exhausted\") created in the same second as the seed, so the cap shows \"S$53000 already drawn, S$0.00 remained\" when S36 runs and the full 5,000 spills out of the work-injury cover. The fixture assumes 49,500 drawn and 3,500 left. This row exists because OmniSyn's own boot-time scenario run drew the cap, so S36 and S44 are both caused by the OmniSyn seed's own scenario run, not by the module."
+        "The `OS-WI-PROC` line only shows the description; the gross comes from the panel.",
+        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S36 would give corporate 0, insurance 3150 and cash 1850 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\"."
+      ]
     },
     "accident-records-registry": {
       "description": "In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card \"Accident records\" lists the accidents of the patient with status, cap, amount drawn and days elapsed. The output screenshot is scrolled to that card, but its crop does not show the records `WICA-P06-CAP` and `WICA-P06-WINDOW` (the accidents of steps 24 and 25); the records the page lists, with their counts, are in the text transcription below, which was read from the page, not in the picture. Read only: nothing is changed."

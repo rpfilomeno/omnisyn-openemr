@@ -36,7 +36,7 @@
     "S33": "Captured, step 17",
     "S34": "Performed with the OmniSyn back-office, steps 21-22",
     "S35": "Captured, step 23 (it relies on the confirm-accident answer of step 22)",
-    "S36": "Performed with the OmniSyn back-office, steps 24 and 26",
+    "S36": "Performed with the OmniSyn back-office, steps 24 and 26 (now matches the fixture)",
     "S37": "Performed with the OmniSyn back-office, steps 25 and 26",
     "S38": "Performed with the OmniSyn back-office, steps 27 and 29",
     "S39": "Performed with the OmniSyn back-office, steps 28 and 29",
@@ -44,7 +44,7 @@
     "S41": "Gap by design, step 20",
     "S42": "Same mechanism as S01 (step 05), not captured",
     "S43": "Same mechanism as S44 (step 16), not captured",
-    "S44": "Captured, step 16",
+    "S44": "Captured, step 16 (now matches the fixture)",
     "S45": "Same mechanism as S44 (step 16), not captured",
     "S46": "Same mechanism as S44 (step 16), not captured",
     "S47": "Same mechanism as S44 (step 16), not captured",
@@ -53,10 +53,10 @@
     "ERR-14": "Same mechanism as S08 (step 09), not captured",
     "ERR-15": "Captured, step 10",
     "ERR-18": "Captured, step 11",
-    "ERR-25": "Captured, step 18",
+    "ERR-25": "Captured, step 18 (REFERRED, Save not blocked)",
     "ERR-27": "Performed with the OmniSyn back-office, steps 21-22",
     "ERR-28": "Gap by design, step 20",
     "REPLAY": "Partly performed, steps 37-39, a same-key replay is Not performed (module has no such call): the late delivery by the module outbox retry under the stored key is performed and evidenced by the settings-page count and hand-recorded SQL counts, not by an OmniSyn screen",
-    "UNPRICED": "Captured, step 19"
+    "UNPRICED": "Captured, step 19 (UNPRICED, message shown, not the code)"
   }
 }
