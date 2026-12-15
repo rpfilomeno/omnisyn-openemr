@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import {
-    REPO, WALK, README, SHOTS, EVIDENCE, OWN_DIR, text, walk, cells, parityRows, steps, section, pngInfo,
+    REPO, WALK, README, SHOTS, EVIDENCE, OWN_DIR, text, walk, cells, parityRows, steps, section, pngInfo, tableByHeader,
 } from './lib.mjs';
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
@@ -27,11 +27,7 @@ function res() {
 /** Map step number -> {id, klass, expected, recorded, observed} from the "Divergence notes" table. */
 function divergenceTable() {
     const map = new Map();
-    for (const line of section(/^## Divergence notes/).split('\n')) {
-        if (!/^\| \d\d \|/.test(line)) {
-            continue;
-        }
-        const c = cells(line);
+    for (const c of tableByHeader(['Step', 'Id', 'Class', 'Expected', 'Recorded live (2026-12-14)', 'Observed in this capture'])) {
         map.set(c[0], { id: c[1], klass: c[2], expected: c[3], recorded: c[4], observed: c[5].replace(/`/g, '') });
     }
     return map;
@@ -210,10 +206,10 @@ export function c4_expected_status() {
         }
         // Observed: step text, table and observed.json must agree.
         const obsStep = /^Observed in the capture of [\d-]+: `([A-Z_]+)`/m.exec(s.body)?.[1];
-        const obsTable = /^([A-Z_]+)/.exec(d.observed)?.[1];
+        const observedTable = /^([A-Z_]+)/.exec(d.observed)?.[1];
         const rec = obsById.get(id);
-        if (!obsStep || obsStep !== obsTable || (rec && rec.observedStatus !== obsStep)) {
-            r.fails.push(`${id}: observed status disagrees: step ${obsStep}, table ${obsTable}, observed.json ${rec?.observedStatus}`);
+        if (!obsStep || obsStep !== observedTable || (rec && rec.observedStatus !== obsStep)) {
+            r.fails.push(`${id}: observed status disagrees: step ${obsStep}, table ${observedTable}, observed.json ${rec?.observedStatus}`);
         }
         if (obsStep && status && obsStep !== status && !DIVERGENT.has(id)) {
             if (!new RegExp(`\\*\\*${id}\\*\\* \\(step ${s.n}\\)[^\\n]*Observed here: \`${obsStep}\``).test(notes)) {
@@ -237,21 +233,7 @@ export function c4_expected_status() {
 export function c5_coverage() {
     const r = res();
     const parity = parityRows();
-    const rows = [];
-    let inTable = false;
-    for (const line of text(README).split('\n')) {
-        if (/^## Coverage of CLERK_PARITY/.test(line)) {
-            inTable = true;
-            continue;
-        }
-        if (inTable && /^## /.test(line)) {
-            break;
-        }
-        if (inTable && /^\| (S\d\d|ERR-\d\d|REPLAY|UNPRICED) \|/.test(line)) {
-            const c = cells(line);
-            rows.push({ id: c[0], patient: c[1], klass: c[2], cov: c[3] });
-        }
-    }
+    const rows = tableByHeader(['Id', 'Patient', 'Class', 'Coverage']).map((x) => ({ id: x[0], patient: x[1], klass: x[2], cov: x[3] }));
     if (parity.length !== 57) {
         r.fails.push(`CLERK_PARITY.md has ${parity.length} rows, plan says 57`);
     }
@@ -481,12 +463,19 @@ export function c12_scope() {
             r.fails.push(`node_modules is not ignored: ${p}`);
         }
     }
-    const diff = execFileSync('git', ['-C', REPO, 'diff', '-U0', '--', 'interface/modules/custom_modules/oe-module-omnisyn/README.md'], { encoding: 'utf8' });
+    const base = execFileSync('git', ['-C', REPO, 'merge-base', 'HEAD', 'master'], { encoding: 'utf8' }).trim();
+    const committed = execFileSync('git', ['-C', REPO, 'diff', '--name-only', base, 'HEAD'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    for (const p of committed) {
+        if (!allowed.some((a) => p === a || p.startsWith(a))) {
+            r.fails.push(`committed path outside allowed set: ${p}`);
+        }
+    }
+    const diff = execFileSync('git', ['-C', REPO, 'diff', '-U0', base, '--', 'interface/modules/custom_modules/oe-module-omnisyn/README.md'], { encoding: 'utf8' });
     const changed = diff.split('\n').filter((l) => /^[+-][^+-]/.test(l));
     if (changed.length !== 2 || !changed[1].includes('docs/omnisyn/walkthrough/README.md')) {
         r.fails.push(`module README diff is not a single-line pointer change (${changed.length} changed lines)`);
     }
-    if (!/Demo scenarios/.test(execFileSync('git', ['-C', REPO, 'diff', '-U12', '--', 'interface/modules/custom_modules/oe-module-omnisyn/README.md'], { encoding: 'utf8' }))) {
+    if (!/Demo scenarios/.test(execFileSync('git', ['-C', REPO, 'diff', '-U12', base, '--', 'interface/modules/custom_modules/oe-module-omnisyn/README.md'], { encoding: 'utf8' }))) {
         r.fails.push('module README change is not inside the "Demo scenarios" section');
     }
     r.notes.push(`${lines.length} status lines checked`);
@@ -539,6 +528,41 @@ export function c9s_capture_static() {
     return r;
 }
 
+// ---------------------------------------------------------------- error codes observed (run last)
+export function c4b_error_codes_observed() {
+    const r = res();
+    const observed = new Map(JSON.parse(readFileSync(join(WALK, 'capture', 'observed.json'), 'utf8')).observed.map((o) => [o.id, o]));
+    const div = divergenceTable();
+    const src = text(README);
+    const heading = /^#{2,3} .*(what was and was not checked|not observed).*$/im.exec(src);
+    let disclosure = '';
+    if (heading) {
+        const rest = src.slice(heading.index + heading[0].length);
+        disclosure = rest.split(/^#{2,3} /m)[0];
+    } else {
+        r.notes.push('README has no heading matching "what was and was not checked" or "not observed"');
+    }
+    for (const s of steps()) {
+        const exp = /^Expected \(class [RPG]\): (.*)$/m.exec(s.body);
+        const id = div.get(s.n)?.id;
+        if (!exp || !id) {
+            continue;
+        }
+        const codes = [...exp[1].replace(/Recorded live divergence[\s\S]*$/, '').matchAll(/ERR-\d\d/g)].map((x) => x[0]);
+        const got = observed.get(id)?.observedErrors ?? [];
+        for (const code of codes) {
+            if (got.includes(code)) {
+                continue;
+            }
+            const disclosed = heading && (new RegExp(`\\b${id}\\b`).test(disclosure) || new RegExp(`step ${s.n}\\b`, 'i').test(disclosure)) && disclosure.includes(code);
+            if (!disclosed) {
+                r.fails.push(`step ${s.n} ${id}: expected ${code} is not in observed.json observedErrors [${got}] and is not named under the "not observed" disclosure${heading ? '' : ' (disclosure section missing)'}`);
+            }
+        }
+    }
+    return r;
+}
+
 export const CHECKS = [
     ['1', 'checks.mjs:c1_links', c1_links],
     ['2', 'checks.mjs:c2_screenshots', c2_screenshots],
@@ -550,4 +574,5 @@ export const CHECKS = [
     ['11', 'checks.mjs:c11_license_and_spelling', c11_license_and_spelling],
     ['12', 'checks.mjs:c12_scope', c12_scope],
     ['9 (static part)', 'checks.mjs:c9s_capture_static', c9s_capture_static],
+    ['4 (error codes)', 'checks.mjs:c4b_error_codes_observed', c4b_error_codes_observed],
 ];

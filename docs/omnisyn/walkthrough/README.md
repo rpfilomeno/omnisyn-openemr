@@ -107,7 +107,7 @@ Alternative: the compose file has its own token mechanism that wipes the volumes
 
 ## Capture status of the last run
 
-Fee-sheet scenarios of groups B and C that ran: 13. Observed status equal to the expected one: 12. Check skipped, no OmniSyn status returned: 0. Differences from the expected status: S44. The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
+Fee-sheet scenarios of groups B and C that ran: 13. Observed status equal to the expected one: 12. Check skipped, no OmniSyn status returned: 0. Unexpected differences from the expected status: S44. Recorded divergences reproduced: ERR-25, UNPRICED. S33 did not reproduce (observed CLEARED, the fixture value). The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
 
 
 ## A. Setup
@@ -158,7 +158,9 @@ Notes for all steps of groups B to D:
 - **Birthday popup.** The seeded patients have today's date as birthday, so a "Happy Birthday" popup covers the dashboard, and the `+` New Encounter button, when you first open a patient. Close it before you continue (steps 02 and 03).
 - **Badge text.** A `CLEARED` answer shows the badge "OmniSyn: OK"; every other status shows "OmniSyn: <STATUS>".
 - **Leftover lines.** A code added on the fee sheet is stored at once. If you run a step again on the same visit, the earlier line is still there: tick its Delete box and press Save to remove it, or (preferred) start from fresh volumes (see "Every re-run (fresh volumes)"). Add each code through "Search for Additional Codes", where step 05 first does it.
-- **Rendering provider.** Every code search reloads the fee sheet and the Rendering provider goes back to "-- Please Select --". Select it again after adding codes if you press Save (Save needs it; the check does not). The screenshots of steps with `Check with OmniSyn` and a code line (05, 07, 09, 10, 11, 12, 15, 20) were taken with the provider unselected; the steps with Save (06, 08 and the fail-open step) show it selected.
+- **Rendering provider.** Save needs a rendering provider and the check does not (steps 05, 09, 10, 11, 13 to 16, 18 and 19 ran the check with the provider unselected). The page reloads after a code search and the dropdown can show "-- Please Select --" again, so select it again when you press Save. What the screenshots show, per step (read from every input and output picture; the input and the output picture of a step show the same state):
+  - **"* Doctor, Demo" selected:** steps 06, 07, 08, 12, 17, 20, 21 and 24.
+  - **"-- Please Select --" (unselected):** steps 05, 09, 10, 11, 13, 14, 15, 16, 18 and 19.
 - **Steps without a code line.** Steps whose scenario has no procedure code (08, 13, 14, 16, 17, 19, 21) send only panel fields, so the fee-sheet code table is empty in their screenshots by design. Step 18 also tries to add an ICD10 diagnosis, which this stack cannot find.
 
 ### Step 05: S01: cleared with no corrections
@@ -193,7 +195,7 @@ Patient `SYN-P01`. Fee-sheet lines: CPT4 `2C`, CPT4 `3A`. Panel: Care setting `D
 
 Expected (class R): `ADVISORY`, error codes ERR-01, ERR-17.
 
-Observed in the capture of 2026-12-15: `ADVISORY`.
+Observed in the capture of 2026-12-15: `ADVISORY` (status word only: the panel printed no error code, so the expected ERR-01, ERR-17 was not observed).
 
 ![input](screenshots/07-s03-unbundling-advisory-input.png)
 
@@ -205,7 +207,7 @@ Patient `SYN-P06`. Panel: Claim type `WORK_INJURY`, Gross SGD `800`. "More OmniS
 
 Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked: the page goes on to save.
 
-Observed in the capture of 2026-12-15: `REFERRED`.
+Observed in the capture of 2026-12-15: `REFERRED` (status word only: the panel printed no error code, so the expected ERR-31 was not observed).
 
 Pressing Save is not blocked: the check runs, shows the badge and the page then goes on to save and leaves for the encounter Summary within a moment. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit; it records that the Save was submitted). A reader sees the badge for a longer time by pressing Check first.
 
@@ -219,7 +221,7 @@ Patient `SYN-P06`. Fee-sheet line: CPT4 `5A`. Panel: Care setting `DAY_SURGERY`,
 
 Expected (class R): `STATUTORY_OVERRIDE`, error codes ERR-09.
 
-Observed in the capture of 2026-12-15: `STATUTORY_OVERRIDE`.
+Observed in the capture of 2026-12-15: `STATUTORY_OVERRIDE` (status word only: the panel printed no error code, so the expected ERR-09 was not observed).
 
 ![input](screenshots/09-s18-statutory-override-input.png)
 
@@ -271,7 +273,7 @@ Patient `SYN-P03`. Panel: Gross SGD `110`. "More OmniSyn fields": Scheme = `CDMP
 
 Expected (class R): `ADVISORY`, error codes ERR-12.
 
-Observed in the capture of 2026-12-15: `ADVISORY`.
+Observed in the capture of 2026-12-15: `ADVISORY` (status word only: the panel printed no error code, so the expected ERR-12 was not observed).
 
 ![input](screenshots/13-s10-cdmp-input.png)
 
@@ -295,7 +297,7 @@ Patient `SYN-P03`. Fee-sheet line: CPT4 `4A`. Panel: Care setting `DAY_SURGERY`,
 
 Expected (class R): `ADVISORY`, error codes ERR-08.
 
-Observed in the capture of 2026-12-15: `ADVISORY`.
+Observed in the capture of 2026-12-15: `ADVISORY` (status word only: the panel printed no error code, so the expected ERR-08 was not observed).
 
 ![input](screenshots/15-s25-exclusion-input.png)
 
@@ -307,7 +309,7 @@ Patient `SYN-P14`. Panel: Claim type `ONCOLOGY`, Care setting `OUTPATIENT`. "Onc
 
 Expected (class R): `ADVISORY`, error codes ERR-23, ERR-22.
 
-Observed in the capture of 2026-12-15: `ADVISORY`.
+Observed in the capture of 2026-12-15: `ADVISORY` (status word only: the panel printed no error code, so the expected ERR-23, ERR-22 was not observed).
 
 The advisory text of this step is incomplete on purpose of the module: the drug name and cancer type are never sent (see the R-row limits in `CLERK_PARITY.md`), so OmniSyn cannot name the drug (the text reads "... is not on the Cancer Drug List" without a drug).
 
@@ -349,7 +351,7 @@ Patient `SYN-P14`. Panel: Claim type `COB`, Gross SGD `5200`. "More OmniSyn fiel
 
 Expected (class P): `BLOCKED`, error codes ERR-25. **Recorded live divergence:** the OmniSyn fixture expects `BLOCKED`; the live API answered `REFERRED` (ERR-25) on 2026-12-14 (see "Divergence notes").
 
-Observed in the capture of 2026-12-15: `REFERRED`.
+Observed in the capture of 2026-12-15: `REFERRED` (status word only: the panel printed no error code, so the expected ERR-25 was not observed).
 
 ![input](screenshots/19-err25-cob-divergence-input.png)
 
@@ -403,6 +405,8 @@ The input screenshot shows the same settings view as the output of step 22, scro
 
 ### Step 24: Fail open: OmniSyn unreachable
 
+This step was captured as `admin`, not as a demo user (the top menu in its screenshots shows Modules and Admin): changing the Base URL is admin-only setup, and the fee sheet of the step is opened in a second browser session so that the settings session stays valid.
+
 Fail open means a Save is never held up when OmniSyn cannot be reached. To show it on a throwaway stack: on the settings page set the Base URL to a closed local port (`http://localhost:1`, accepted because http is allowed for localhost), leave the key field empty and press Save. Then open a fee sheet, add a code, fill the panel and press **Save**. The OmniSyn check cannot reach the server, the page shows the badge "OmniSyn: not checked" with a reason, and the Save goes on. Finally put the original Base URL back on the settings page. The capture script does exactly this and restores the stored base URL in a `finally` block; if the script is killed, restore the URL by hand. The input screenshot is the filled fee sheet, the output screenshot is the page after Save (the capture stops the page from leaving so the badge stays visible; the script records that the Save was submitted). After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
 ![input](screenshots/24-fail-open-input.png)
@@ -418,6 +422,8 @@ Last step, because it deletes the demo patients with everything recorded for the
 ![output](screenshots/25-reset-demo-output.png)
 
 ## Coverage of CLERK_PARITY.md
+
+**Not captured.** Two behaviours that the module [README](../../../interface/modules/custom_modules/oe-module-omnisyn/README.md) describes were not captured and are not shown by any screenshot here: (1) role refusal: a user with no mapped role (including a superuser) gets no request and no event; (2) the "Reset demo" refusal (HTTP 409) while logged in as a demo user: step 25 was run as `admin` only. Step 21 (S41 and ERR-28) is a gap by design and has no OmniSyn result.
 
 [`CLERK_PARITY.md`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) has 57 scenario rows (41 R reproducible, 14 P partial, 2 G gap). One representative per mechanism is captured; the rest are mapped here. Every id appears once, with the class of that file.
 
@@ -513,6 +519,26 @@ All dates below are the capture date 2026-12-15 unless another date is given.
 - **UNPRICED** (step 20): fixture `UNPRICED`, recorded live `CLEARED` (corp 4800): code `7C` now prices. **Observed here: `CLEARED` with corporate 4800, as recorded.**
 - **S44** (step 17): fixture and recorded run `CLEARED`. **Observed here: `ADVISORY`** (the panel says only part of the medical sub-limit of the personal accident policy remains and the rest falls outside the benefit). This is a non-divergent step that differs from its expectation on its first run: the local OmniSyn history for `SYN-P01` is not the shared demo's, so the policy balances differ. It is recorded, not corrected; the capture script prints a warning, not a failure, for this step because accident-reference usage draws persist on the OmniSyn side and change the answer on any re-run.
 - **S41 and ERR-28** are not run: see step 21.
+
+### What was and was not checked
+
+The checker of the capture script read the status word on the panel (`data-omnisyn-status`) for every step. Error codes were verified only where the panel prints them. In the screenshots the only place a code is printed is the item line of the blocking dialog of the four `BLOCKED` steps (06, 10, 11, 12). For every other step the panel shows corrections text and amounts but no `ERR-` code, so `observedErrors` is empty in `capture/observed.json` for them and only the status word was observed. The expected codes below come from the OmniSyn fixture and were not observed:
+
+| Step | Id | Status word observed | Expected codes (fixture, not observed) |
+|---|---|---|---|
+| 06 | S02 | `BLOCKED` | ERR-03, observed in the dialog |
+| 07 | S03 | `ADVISORY` | ERR-01, ERR-17 |
+| 08 | S38 | `REFERRED` | ERR-31 |
+| 09 | S18 | `STATUTORY_OVERRIDE` | ERR-09 |
+| 10 | S08 | `BLOCKED` | ERR-14, observed in the dialog |
+| 11 | ERR-15 | `BLOCKED` | ERR-15, observed in the dialog |
+| 12 | ERR-18 | `BLOCKED` | ERR-18, observed in the dialog |
+| 13 | S10 | `ADVISORY` | ERR-12 |
+| 15 | S25 | `ADVISORY` | ERR-08 |
+| 16 | S31 | `ADVISORY` | ERR-23, ERR-22 |
+| 19 | ERR-25 | `REFERRED` | ERR-25 (the claim line shows the rule name `OTHER_PAYER_ALREADY_PAID`, not the code) |
+
+Steps 05, 14, 17, 18, 20: the fixture expects no error code, and none was printed. Steps 01 to 04, 21, 22, 23 and 25 have no OmniSyn status; step 24 shows the badge "not checked" with NETWORK_ERROR.
 - Each scenario sends one check, with a pause between checks. On the shared demo API the usage is shared and persists; on a local OmniSyn stack it stays local.
 
 ## Cleanup
@@ -538,5 +564,6 @@ node capture.mjs
 - Without `OPENEMR_ADMIN_USER` and `OPENEMR_ADMIN_PASSWORD`, group F (steps 22 to 25) is skipped and listed as not captured.
 - `CAPTURE_ONLY=fee` runs groups A to E only, `CAPTURE_ONLY=admin` runs group F only.
 - Exit codes: 0 every step matched, 1 a step differed or failed, 2 missing configuration. The script exits 1 when the observed status of a non-divergent step differs from the expected one; for the three recorded divergences it records the observed status instead.
+- Verification: the acceptance checker validates this README text against `capture/observed.json` and the recorded oracles and validates the PNG structure; the image content (what each screenshot shows) was verified by reviewers opening the images, not by an automated check.
 - The scenario facts are in `capture/scenarios.json`; the record of the last run is `capture/observed.json` (statuses, error codes and the panel text, no secret).
 - A full run takes about 25 minutes and needs fresh volumes (see "Every re-run (fresh volumes)" above), so that the first visit shows the New Encounter form (step 03) and no earlier run's lines or accident-reference usage remain.

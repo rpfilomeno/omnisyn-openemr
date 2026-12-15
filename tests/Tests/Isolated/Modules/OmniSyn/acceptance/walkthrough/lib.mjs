@@ -144,3 +144,21 @@ function crc32(buf) {
 }
 
 export { existsSync };
+
+/** Rows of the README table whose header row has exactly these cells; fails loudly if the table is missing. */
+export function tableByHeader(headerCells) {
+    const lines = text(README).split('\n');
+    const at = lines.findIndex((l) => /^\|/.test(l) && cells(l).join('|') === headerCells.join('|'));
+    if (at < 0) {
+        throw new Error(`README has no table with header "| ${headerCells.join(' | ')} |"`);
+    }
+    const rows = [];
+    for (let i = at + 2; i < lines.length && /^\|/.test(lines[i]); i++) {
+        const c = cells(lines[i]);
+        if (c.length !== headerCells.length) {
+            throw new Error(`table "${headerCells[0]}...": row has ${c.length} cells, header has ${headerCells.length}: ${lines[i].slice(0, 60)}`);
+        }
+        rows.push(c);
+    }
+    return rows;
+}
