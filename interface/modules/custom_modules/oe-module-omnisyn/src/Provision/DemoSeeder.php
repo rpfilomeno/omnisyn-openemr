@@ -1,7 +1,9 @@
 <?php
 
 /**
- * Provisioning step 5: synthetic demo billing codes, patients and token overrides.
+ * Provisioning step 5: synthetic demo billing codes (the band codes and, when a dataset is given, the code lists: TOSP,
+ * service and diagnosis codes, prices, fee-sheet categories), patients and token overrides. The one place that decides
+ * which codes are seeded; Provisioner and the demo reset both call it.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -14,6 +16,9 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Provision;
 
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueExtras;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
@@ -27,12 +32,24 @@ final readonly class DemoSeeder
         'active', 'inactive_reason', 'inactive_date',
     ];
 
+    /** Code types the code lists need switched on to be visible in the fee sheet. */
+    private const ACTIVATED_TYPES = ['CPT4', 'HCPCS', 'ICD10'];
+    private const DIAGNOSIS_TABLE = 'icd10_dx_order_code';
+
+    /**
+     * @param ?CatalogueDataset $catalogue the code lists; with null (or without $extras) only the band codes are seeded
+     * @param ?ResetTransaction $transaction wraps the code writes; a caller that already holds the one transaction (the
+     *                                       demo reset) passes one that runs the work as it is; null runs them directly
+     */
     public function __construct(
         private CodeStore $codes,
         private DemoPatientStore $patients,
         private SettingsRepositoryInterface $repository,
         private SettingsRules $rules,
         private ClockInterface $clock,
+        private ?CatalogueDataset $catalogue = null,
+        private ?CatalogueExtras $extras = null,
+        private ?ResetTransaction $transaction = null,
     ) {
     }
 
@@ -82,21 +99,148 @@ final readonly class DemoSeeder
         return $this->mergeOverrides($report, $pids);
     }
 
-    private function seedCodes(ProvisionReport $report): ProvisionReport
+    /**
+     * How many code rows a seed run would add now: the number of entries (band codes, plus the code list codes when
+     * there is a dataset) that do not exist yet under a code type the site has. Read only.
+     */
+    public function missingCodeCount(): int
     {
-        $typeId = $this->codes->typeId(DemoPatients::CODE_TYPE_KEY);
-        if ($typeId === null) {
-            return $report->with(Step::Demo, 'codes', Outcome::Skipped);
-        }
-        $added = false;
-        foreach (DemoPatients::CODES as $code) {
-            if ($this->codes->exists($code, $typeId)) {
+        $missing = 0;
+        foreach ($this->entriesByType() as $typeKey => $entries) {
+            $typeId = $this->codes->typeId($typeKey);
+            if ($typeId === null) {
                 continue;
             }
-            $this->codes->insert($code, $typeId, 'OmniSyn demo code ' . $code);
+            $existing = $this->codes->existingCodes($typeId);
+            foreach ($entries as $entry) {
+                if (!isset($existing[strtolower($entry->code)])) {
+                    $missing++;
+                }
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * The single insert-if-missing path for every code: an existing row is never changed or deleted.
+     */
+    private function seedCodes(ProvisionReport $report): ProvisionReport
+    {
+        if ($this->transaction === null) {
+            return $this->writeCodes($report);
+        }
+        return $this->transaction->run(fn(): ProvisionReport => $this->writeCodes($report));
+    }
+
+    private function writeCodes(ProvisionReport $report): ProvisionReport
+    {
+        $extras = $this->catalogueExtras();
+        if ($extras !== null) {
+            foreach (self::ACTIVATED_TYPES as $typeKey) {
+                $report = $report->with(Step::Demo, 'codes.activate.' . $typeKey, $this->activate($extras, $typeKey));
+            }
+            $report = $report->with(Step::Demo, 'codes.superbill', $this->seedCategories($extras));
+        }
+
+        $prices = 0;
+        $anyType = false;
+        foreach ($this->entriesByType() as $typeKey => $entries) {
+            $name = $typeKey === DemoPatients::CODE_TYPE_KEY ? 'codes' : 'codes.' . strtolower($typeKey);
+            $typeId = $this->codes->typeId($typeKey);
+            if ($typeId === null) {
+                $report = $report->with(Step::Demo, $name, Outcome::Skipped);
+                continue;
+            }
+            $anyType = true;
+            $existing = $this->codes->existingCodes($typeId);
+            $added = false;
+            foreach ($entries as $entry) {
+                if (isset($existing[strtolower($entry->code)])) {
+                    continue;
+                }
+                $id = $this->codes->insertEntry($entry, $typeId);
+                $added = true;
+                if ($extras !== null && $entry->fee !== null) {
+                    $extras->insertPrice($id, $entry->fee);
+                    $prices++;
+                }
+            }
+            $report = $report->with(Step::Demo, $name, $added ? Outcome::Applied : Outcome::AlreadyPresent);
+        }
+        if ($extras === null) {
+            return $report;
+        }
+        $report = $report->with(Step::Demo, 'codes.prices', !$anyType ? Outcome::Skipped : ($prices > 0 ? Outcome::Applied : Outcome::AlreadyPresent));
+        return $report->with(Step::Demo, 'codes.icd10', $this->seedDiagnoses($extras));
+    }
+
+    /**
+     * The extras, only when the code lists are seeded at all.
+     */
+    private function catalogueExtras(): ?CatalogueExtras
+    {
+        return $this->catalogue === null ? null : $this->extras;
+    }
+
+    /**
+     * Band codes first, then the code list codes, grouped by code type in first-seen order.
+     *
+     * @return array<string, list<CodeEntry>>
+     */
+    private function entriesByType(): array
+    {
+        $entries = [];
+        foreach (DemoPatients::CODES as $code) {
+            $entries[] = new CodeEntry(DemoPatients::CODE_TYPE_KEY, $code, 'OmniSyn demo code ' . $code, '', null, '');
+        }
+        if ($this->catalogueExtras() !== null && $this->catalogue !== null) {
+            $entries = [...$entries, ...$this->catalogue->tosp(), ...$this->catalogue->services()];
+        }
+        $byType = [];
+        foreach ($entries as $entry) {
+            $byType[$entry->typeKey][] = $entry;
+        }
+        return $byType;
+    }
+
+    private function activate(CatalogueExtras $extras, string $typeKey): Outcome
+    {
+        if ($this->codes->typeId($typeKey) === null) {
+            return Outcome::Skipped;
+        }
+        return $extras->activateCodeType($typeKey) ? Outcome::Applied : Outcome::AlreadyPresent;
+    }
+
+    private function seedDiagnoses(CatalogueExtras $extras): Outcome
+    {
+        if ($this->catalogue === null || !$extras->tableExists(self::DIAGNOSIS_TABLE)) {
+            return Outcome::Skipped;
+        }
+        $added = false;
+        foreach ($this->catalogue->diagnoses() as $diagnosis) {
+            if ($extras->diagnosisExists($diagnosis->formattedCode)) {
+                continue;
+            }
+            $extras->insertDiagnosis($diagnosis);
             $added = true;
         }
-        return $report->with(Step::Demo, 'codes', $added ? Outcome::Applied : Outcome::AlreadyPresent);
+        return $added ? Outcome::Applied : Outcome::AlreadyPresent;
+    }
+
+    private function seedCategories(CatalogueExtras $extras): Outcome
+    {
+        if ($this->catalogue === null) {
+            return Outcome::Skipped;
+        }
+        $added = false;
+        foreach ($this->catalogue->superbill() as $option) {
+            if ($extras->superbillExists($option->optionId)) {
+                continue;
+            }
+            $extras->insertSuperbill($option);
+            $added = true;
+        }
+        return $added ? Outcome::Applied : Outcome::AlreadyPresent;
     }
 
     /**

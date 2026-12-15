@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Support;
 
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
 use OpenEMR\Modules\OmniSyn\Provision\CodeStore;
 use OpenEMR\Modules\OmniSyn\Provision\DemoPatientStore;
 
@@ -55,9 +56,19 @@ final class RecordingDemoStore implements DemoPatientStore, CodeStore
         return in_array($code, $this->codes, true);
     }
 
-    public function insert(string $code, int $typeId, string $text): void
+    public function existingCodes(int $typeId): array
     {
-        $this->codes[] = $code;
-        $this->insertedCodes[] = $code;
+        $existing = [];
+        foreach ($this->codes as $code) {
+            $existing[strtolower($code)] = true;
+        }
+        return $existing;
+    }
+
+    public function insertEntry(CodeEntry $entry, int $typeId): int
+    {
+        $this->codes[] = $entry->code;
+        $this->insertedCodes[] = $entry->code;
+        return count($this->insertedCodes);
     }
 }

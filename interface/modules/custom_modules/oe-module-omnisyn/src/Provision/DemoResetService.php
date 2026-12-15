@@ -127,7 +127,7 @@ final readonly class DemoResetService implements DemoResetRunner
         $sync = $this->moduleRows->removePatientSync($pids);
         $overridesRemoved = $this->overrides->clean($pids);
 
-        $codesMissing = $this->missingCodes();
+        $codesMissing = $this->seeder->missingCodeCount();
         $report = $this->seeder->seed($this->residencyField);
         $created = 0;
         foreach (DemoPatients::all() as $patient) {
@@ -161,21 +161,6 @@ final readonly class DemoResetService implements DemoResetRunner
             ),
             $restored,
         ];
-    }
-
-    private function missingCodes(): int
-    {
-        $typeId = $this->codes->typeId(DemoPatients::CODE_TYPE_KEY);
-        if ($typeId === null) {
-            return 0;
-        }
-        $missing = 0;
-        foreach (DemoPatients::CODES as $code) {
-            if (!$this->codes->exists($code, $typeId)) {
-                $missing++;
-            }
-        }
-        return $missing;
     }
 
     /**

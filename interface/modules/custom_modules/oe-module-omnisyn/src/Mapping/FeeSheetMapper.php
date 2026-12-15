@@ -37,6 +37,7 @@ final readonly class FeeSheetMapper
         private FacilityTokenFactory $facilities,
         private BodyAllowList $allowList,
         private array $tospCodeTypes,
+        private ?TospBandResolver $bands = null,
     ) {
     }
 
@@ -130,7 +131,24 @@ final readonly class FeeSheetMapper
             $notes[] = self::NOTE_TOO_MANY_CODES;
             return [];
         }
-        return $codes;
+        return $this->asBands($codes, $types);
+    }
+
+    /**
+     * The engine prices bands, so a seeded procedure code is sent as its band. A code the resolver does not know a
+     * band for (a band code itself, or a site's own code) is sent as it is.
+     *
+     * @param list<string> $codes
+     * @param list<string> $types upper case code type keys that hold TOSP codes
+     * @return list<string>
+     */
+    private function asBands(array $codes, array $types): array
+    {
+        if ($this->bands === null || $codes === []) {
+            return $codes;
+        }
+        $bands = $this->bands->bands($codes, $types);
+        return array_map(static fn(string $code): string => $bands[strtoupper($code)] ?? $code, $codes);
     }
 
     private function primaryDiagnosis(FeeSheetSnapshot $snapshot): ?string

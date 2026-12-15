@@ -1,0 +1,4 @@
+[
+    {"option_id":"omn_svc","title":"OmniSyn - outpatient service codes","seq":91},
+    {"option_id":"omn_tosp","title":"OmniSyn - surgical (TOSP) scenario codes","seq":90}
+]
