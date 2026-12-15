@@ -40,7 +40,7 @@
         "Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture)."
       ]
     },
-    "s33-diagnosis-divergence": {
+    "s33-diagnosis-code-match": {
       "notes": [
         "The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the module sends the bare code. The payload differs from the fixture by design, and the check now answers as the fixture expects: `CLEARED`.",
         "History, see \"Divergence notes\": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: this capture ran on OmniSyn main at 27c1043a20 (commit recorded by the person running the capture, not by the script), after the fix, and matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).",

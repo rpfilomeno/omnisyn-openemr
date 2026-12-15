@@ -81,7 +81,7 @@
       "extra": { "accident_flag": "NON_WORKPLACE", "days_since_accident": "1", "accident_ref": "PA-ACC-P01-S44", "service_type": "CONSULT" },
       "expected": { "status": "CLEARED", "errors": [] } },
 
-    { "kind": "fee", "id": "S33", "group": "D", "slug": "s33-diagnosis-divergence", "system": "openemr-clerk", "title": "S33: pre and post admission (bare diagnosis code)",
+    { "kind": "fee", "id": "S33", "group": "D", "slug": "s33-diagnosis-code-match", "system": "openemr-clerk", "title": "S33: pre and post admission (bare diagnosis code)",
       "patient": "SYN-P15", "klass": "P", "payload": "services",
       "codes": [{ "type": "ICD10", "code": "K80.20" }, { "type": "HCPCS", "code": "OS-POSTOP" }],
       "panel": { "claimType": "PRE_POST", "gross": "640" },
