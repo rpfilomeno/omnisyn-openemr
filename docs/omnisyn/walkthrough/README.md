@@ -51,7 +51,7 @@ Every action a clerk or a plugin takes is done in OpenEMR through the module (th
 | Screen 6, Human-in-the-Loop Work Queue | steps 22, 29, 31 | the answers a person gives to held claims (confirm accident, MOM ruling, medical officer, adjuster review) |
 | Screen 2, External Registries | step 26 | read only: the accident records of `SYN-P06` |
 | Screen 7, e-LOG Payer Desk | step 34 | read only: the e-LOG history |
-| Screen 3, Governance and Audit Trail | step 39 | read only: the audit trail after the late delivery |
+| Screen 3, Governance and Audit Trail | step 39 | read only: the audit trail; shows only the skipped check, not the delivery |
 
 The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debug tools and are never used here; the OmniSyn integrations pages are never opened or captured. The capture script keeps an allow-list of OmniSyn web paths (`/login`, `/registries`, `/audit`, `/queue`, `/elog`); any other path makes it stop before it navigates.
 
@@ -989,11 +989,11 @@ Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "
 <!-- END step:replay-late-2 -->
 
 <!-- BEGIN step:replay-audit -->
-### Step 39: REPLAY: the audit trail after the late delivery (OmniSyn Screen 3)
+### Step 39: REPLAY: the audit trail, only the skipped check (OmniSyn Screen 3)
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list shows two entries. `ENC-d9f9...` (occurred at 05:43:52) is the one this walkthrough produced in step 37. The other (05:29:32) is left over from an earlier group F run on the same OmniSyn stack: group F does not reset OmniSyn, and Reset demo does not clear this list.
 
 Observed in the capture of 2026-12-15:
 
@@ -1010,7 +1010,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (for example "Rows deleted 39", with one contact, billing and form_encounter row) come from a repeat of group F, run after earlier group F runs on the same stacks had already reset the demo patients. They therefore do NOT reflect the 29 billing lines and other data that steps 05 to 34 created. The first group F run's Reset demo on these stacks showed 129 rows deleted (observed in that first capture, since overwritten in `observed.json`).
 
 Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
 
@@ -1154,6 +1154,21 @@ The capture reads the status word on the panel (`data-omnisyn-status`) for every
 - The capture masks every secret value it knows, including the short default admin password `pass`; that word is therefore also replaced where it appears in ordinary prose in a few screenshots (steps 22 and 39 show masks in the middle of a sentence). The screenshots were not edited.
 - Each scenario sends one check, with a pause between checks. On the shared demo API the usage is shared and persists; on a local OmniSyn stack it stays local.
 - Steps 01 to 04, 20, 35, 36, 38 and 40 have no OmniSyn status; the back-office steps (22, 26, 29, 31, 34 and 39) read OmniSyn screens, not a status.
+
+### What was not verified
+
+The causes of the S36 and S44 differences, the outbox counts and the delivery time of steps 37 and 38 came from manual, read-only queries of the local OmniSyn and OpenEMR databases. This folder does not reproduce them; the screenshots and `observed.json` do not contain them. A reader can repeat them (counts and non-secret columns only; run `psql` as the compose database user of the OmniSyn stack, and `mysql` on the OpenEMR database):
+
+```sql
+-- OmniSyn database: S36, the usage rows of the cap
+select accident_ref, paid_by, amount_sgd, note, created_at from ops.wica_usage where accident_ref = 'WICA-P06-CAP' order by usage_id;
+-- OmniSyn database: S44, the personal accident draws
+select accident_ref, policy_id, amount_sgd, created_at from ops.pa_usage where accident_ref = 'PA-ACC-P01-S44' order by usage_id;
+-- OpenEMR database: the outbox of steps 37 and 38
+select id, reason, attempts, next_attempt_at, recorded_at, created_at from omnisyn_outbox order by id;
+```
+
+After the delivery the outbox row stays in the table, marked recorded (`recorded_at` set), until Reset demo deletes it; the settings page counts only unrecorded rows.
 
 ## Cleanup
 

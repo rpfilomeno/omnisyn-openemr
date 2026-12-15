@@ -177,7 +177,7 @@
       "expected": { "status": "skipped", "errors": [], "saveBlocked": false } },
     { "kind": "admin", "id": "replay-late-2", "group": "F", "slug": "replay-late-delivery-2", "system": "openemr-admin", "title": "REPLAY part 2: base URL restored, the queued check is delivered late",
       "scenario": "REPLAY" },
-    { "kind": "backoffice", "id": "replay-audit", "group": "F", "slug": "audit-evidence", "system": "omnisyn-backoffice", "screen": 3, "title": "REPLAY: the audit trail after the late delivery (OmniSyn Screen 3)",
+    { "kind": "backoffice", "id": "replay-audit", "group": "F", "slug": "audit-evidence", "system": "omnisyn-backoffice", "screen": 3, "title": "REPLAY: the audit trail, only the skipped check (OmniSyn Screen 3)",
       "scenario": "REPLAY", "patient": "SYN-P01" },
     { "kind": "admin", "id": "reset-demo", "group": "F", "slug": "reset-demo", "system": "openemr-admin", "title": "Reset demo" }
   ]
