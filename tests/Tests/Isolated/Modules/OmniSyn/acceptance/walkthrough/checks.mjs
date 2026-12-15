@@ -1,6 +1,6 @@
 /**
  * Value-checking acceptance checks for the redone OmniSyn walkthrough (plan docs/work/omnisyn-walkthrough-redo/plan.md,
- * criteria 1 to 12). Each check returns { fails: string[], notes: string[] }. Secret values are read from the process
+ * criteria 1 to 12; plus docs/work/omnisyn-walkthrough-divergences/plan.md, criteria 1 to 13 in c13). Each check returns { fails: string[], notes: string[] }. Secret values are read from the process
  * environment only and are never printed.
  *
  * @package   OpenEMR
@@ -20,11 +20,13 @@ import {
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
 const VERSION = '2026-12-redo';
+const SITE_LOCAL = 'SITE-LOCAL-1';
+const SITE_LOCAL_TEXT = 'Site-local procedure (not in the MOH TOSP list)';
 const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
-const DIVERGENT = new Set(['S33', 'ERR-25', 'UNPRICED']);
-const FIRST_RUN = new Set(['S44']);
-// Status matches, amounts differ: allowed only with a disclosed bullet (fixture, observed, cause) and a table row.
-const AMOUNT_DIVERGENT = new Set(['S36']);
+// No step diverges any more: S33 matches since OmniSyn PR #27 (issue #26) made the diagnosis match code-aware.
+const DIVERGENT = new Set();
+const AS_OF = '2026-11-27';
+const DATED_STEPS = new Set(['S36', 'S44']);
 const CLASS_P = ['REPLAY', 'S22', 'S26', 'S33', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-25', 'ERR-27', 'UNPRICED'];
 const TASK_TYPES = new Set(['CONFIRM_ACCIDENT', 'MOM_RULING', 'MEDICAL_OFFICER', 'ADJUSTER_REVIEW']);
 const NOT_PERFORMED = 'Not performed (module has no such call)';
@@ -47,7 +49,7 @@ function systemText(s) {
 /** Map step number -> divergence-table row. */
 function divergenceTable() {
     const map = new Map();
-    for (const c of tableByHeader(['Step', 'Id', 'Class', 'Expected (fixture)', 'Recorded live (2026-12-14)', 'Observed in this capture'])) {
+    for (const c of tableByHeader(['Step', 'Id', 'Class', 'Expected (walkthrough)', 'Recorded live (2026-12-14)', 'Observed in this capture'])) {
         map.set(c[0], { id: c[1], klass: c[2], expected: c[3], recorded: c[4], observed: c[5].replace(/`/g, '') });
     }
     return map;
@@ -150,8 +152,14 @@ export function c2_steps_and_screenshots() {
         r.fails.push(`${pngs.length} PNGs, plan says 80`);
     }
     for (const s of scen) {
-        if (groupOfStep.get(s.n) !== s.group) {
+        // Group H (S44, S36) is captured first but stays under its narrative section C or G, so step numbers do not move.
+        const placed = groupOfStep.get(s.n);
+        const hOk = s.group === 'H' && ['S44', 'S36'].includes(s.id) && (placed === 'C' || placed === 'G');
+        if (placed !== s.group && !hOk) {
             r.fails.push(`step ${s.n}: README under group ${groupOfStep.get(s.n)}, scenarios.json says ${s.group}`);
+        }
+        if (s.group === 'H' && !/Group H \(S44, S36\)[\s\S]*must be captured first/.test(text(README))) {
+            r.fails.push(`step ${s.n}: README prose does not say group H is captured first`);
         }
         const rs = st.find((x) => x.n === s.n);
         if (!rs) {
@@ -454,6 +462,12 @@ export function c4_coverage() {
 }
 
 // ---------------------------------------------------------------- criterion 5
+/** Message texts the panel prints for answers whose error codes it does not show. */
+const PANEL_TEXT = {
+    'ERR-25': ['Another payer has already settled this bill in full'],
+    UNPRICED: ['no published TOSP cap', 'SITE-LOCAL-1'],
+};
+
 export function c5_observed_vs_readme() {
     const r = res();
     const obs = observedRecords();
@@ -491,7 +505,9 @@ export function c5_observed_vs_readme() {
             if (JSON.stringify(o.expected?.status) !== JSON.stringify(s.expected.status)) {
                 r.fails.push(`${s.id}: observed.json expected ${o.expected?.status} != scenarios.json ${s.expected.status}`);
             }
-            const b = s.klass ? built.get(s.id) : undefined;
+            // ERR-25 (evidence fixture says BLOCKED, the walkthrough expects REFERRED by design) and UNPRICED (evidence is for
+            // code 7C) are deliberately not compared with the 2026-12-14 evidence.
+            const b = s.klass && !['ERR-25', 'UNPRICED'].includes(s.id) ? built.get(s.id) : undefined;
             if (b?.expected?.s) {
                 if (s.expected.status !== b.expected.s) {
                     r.fails.push(`${s.id}: scenarios.json expected ${s.expected.status}, evidence fixture ${b.expected.s}`);
@@ -525,18 +541,48 @@ export function c5_observed_vs_readme() {
             if (s.kind === 'fee' && (!d || d.id !== s.id || !d.observed.startsWith(o.observedStatus))) {
                 r.fails.push(`step ${s.n} (${s.id}): Divergence table row "${d?.id} ${d?.observed}" does not show observed ${o.observedStatus}`);
             }
-            if (s.expected && !FIRST_RUN.has(s.id) && !AMOUNT_DIVERGENT.has(s.id) && !s.divergent && s.id !== 'replay-late-1') {
+            if (s.divergent || s.recordedLive) {
+                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent/recordedLive; no step may diverge`);
+            }
+            if (s.expected && s.id !== 'replay-late-1') {
                 if (o.matchesExpectation !== true) {
                     r.fails.push(`${s.id} (step ${s.n}): non-divergent step with matchesExpectation=${o.matchesExpectation}; expected ${JSON.stringify(s.expected)}, observed ${o.observedStatus} ${JSON.stringify(o.observedErrors)} ${JSON.stringify(o.observedAmounts)}`);
                 }
                 if (o.observedStatus !== s.expected.status) {
-                    r.fails.push(`${s.id} (step ${s.n}): observed status ${o.observedStatus} != expected ${s.expected.status}; this is not one of the documented divergences (S33, ERR-25, UNPRICED, S44)`);
+                    r.fails.push(`${s.id} (step ${s.n}): observed status ${o.observedStatus} != expected ${s.expected.status}; no step may diverge`);
+                }
+                // The panel prints error codes only for BLOCKED answers (and S36/S44); for ADVISORY/REFERRED/UNPRICED it prints the
+                // engine's message text, so those steps are checked by status (above) plus a distinctive message text.
+                if (['S36', 'S44'].includes(s.id) && [...s.expected.errors].sort().join() !== [...(o.observedErrors ?? [])].sort().join()) {
+                    r.fails.push(`${s.id} (step ${s.n}): observed error codes [${o.observedErrors}] != expected [${s.expected.errors}]`);
+                }
+                if (o.observedStatus === 'BLOCKED' && [...s.expected.errors].sort().join() !== [...(o.observedErrors ?? [])].sort().join()) {
+                    r.fails.push(`${s.id} (step ${s.n}): BLOCKED answer, observed error codes [${o.observedErrors}] != expected [${s.expected.errors}]`);
+                }
+                for (const t of PANEL_TEXT[s.id] ?? []) {
+                    if (!String(o.observedText ?? '').includes(t)) {
+                        r.fails.push(`${s.id} (step ${s.n}): observedText lacks the distinctive message text "${t}"`);
+                    }
+                }
+                for (const k of Object.keys(s.expected.amounts ?? {})) {
+                    if (o.observedAmounts?.[k] !== s.expected.amounts[k]) {
+                        r.fails.push(`${s.id} (step ${s.n}): observed ${k} ${o.observedAmounts?.[k]} != expected ${s.expected.amounts[k]}`);
+                    }
+                }
+                // README divergence table: fixture column, and "same as expected" in the recorded column
+                if (s.kind === 'fee' && d) {
+                    if (!d.expected.startsWith(s.expected.status)) {
+                        r.fails.push(`${s.id}: table expected "${d.expected}" does not start with ${s.expected.status}`);
+                    }
+                    if (d.recorded !== 'same as expected') {
+                        r.fails.push(`${s.id}: table recorded "${d.recorded}", every row must read "same as expected"`);
+                    }
                 }
             }
         }
     }
     // documented divergences: fixture, recorded and observed value in the README table and notes
-    for (const id of [...DIVERGENT, ...FIRST_RUN]) {
+    for (const id of DIVERGENT) {
         const s = scen.find((x) => x.id === id);
         const o = obs.observed.find((x) => x.id === id);
         const d = [...div.values()].find((x) => x.id === id);
@@ -565,47 +611,10 @@ export function c5_observed_vs_readme() {
             }
         }
     }
-    for (const id of AMOUNT_DIVERGENT) {
-        const s = scen.find((x) => x.id === id);
-        const o = obs.observed.find((x) => x.id === id);
-        const d = [...div.values()].find((x) => x.id === id);
-        if (!s || !o) {
-            r.fails.push(`${id}: missing from scenarios.json or observed.json`);
-            continue;
-        }
-        if (o.observedStatus !== s.expected.status) {
-            r.fails.push(`${id}: amount-only divergence allowed, but the status ${o.observedStatus} != expected ${s.expected.status}`);
-        }
-        if (o.matchesExpectation !== false && JSON.stringify(o.observedAmounts) !== JSON.stringify(s.expected.amounts)) {
-            r.fails.push(`${id}: observed.json matchesExpectation=${o.matchesExpectation} but amounts ${JSON.stringify(o.observedAmounts)} differ from ${JSON.stringify(s.expected.amounts)}`);
-        }
-        if (!d) {
-            r.fails.push(`${id}: no row in the Divergence table`);
-        }
-        const bullet = notes.split('\n').find((l) => l.startsWith(`- **${id}**`));
-        if (!bullet) {
-            r.fails.push(`${id}: amounts differ (observed ${JSON.stringify(o.observedAmounts)} vs fixture ${JSON.stringify(s.expected.amounts)}) and there is no "- **${id}**" bullet in Divergence notes`);
-        } else {
-            const nums = (a) => Object.values(a ?? {}).filter((v) => v !== null).map(String);
-            const missing = [...nums(s.expected.amounts), ...nums(o.observedAmounts)].filter((n) => !new RegExp(`(^|[^\\d])${Number(n).toLocaleString('en-US')}([^\\d]|$)|(^|[^\\d])${n}([^\\d]|$)`).test(bullet));
-            if (missing.length) {
-                r.fails.push(`${id}: bullet lacks the fixture or observed amounts [${missing}]`);
-            }
-            if (!/fixture/i.test(bullet) || !/observed/i.test(bullet)) {
-                r.fails.push(`${id}: bullet does not name both the fixture and the observed value`);
-            }
-            if (!/(because|cause|history|seeded|since|due to)/i.test(bullet)) {
-                r.fails.push(`${id}: bullet gives no cause`);
-            }
-        }
-    }
     // any other observed/expected mismatch must be disclosed, with values
     for (const o of obs.observed) {
-        if (o.matchesExpectation === false && !DIVERGENT.has(o.id) && !FIRST_RUN.has(o.id) && !AMOUNT_DIVERGENT.has(o.id)) {
-            const bullet = notes.split('\n').find((l) => l.startsWith(`- **${o.id}**`));
-            if (!bullet) {
-                r.fails.push(`${o.id}: matchesExpectation=false and no "- **${o.id}**" bullet in Divergence notes`);
-            }
+        if (o.matchesExpectation === false) {
+            r.fails.push(`${o.id}: observed.json matchesExpectation=false; no divergence is allowed (observed ${o.observedStatus}, fixture ${o.expected?.status})`);
         }
     }
     r.notes.push(`${obs.observed.length} observed records vs ${scen.length} steps`);
@@ -620,6 +629,7 @@ export function c6_c7_code_descriptions_and_payload() {
     const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
     const st = steps();
     const bands = new Set(cat.manifest.bands);
+    const site = json(join(CAPTURE, 'scenarios.json')).siteLocalCode;
     let lineCount = 0;
     for (const s of scen) {
         if (!s.codes) {
@@ -627,10 +637,11 @@ export function c6_c7_code_descriptions_and_payload() {
         }
         const types = s.codes.map((c) => c.type);
         const hasBand = s.codes.some((c) => c.band);
+        const onlySiteLocal = s.codes.every((c) => c.siteLocal === true);
         const entryOf = (c) => (c.type === 'CPT4' ? cat.tosp.get(c.code) : c.type === 'HCPCS' ? cat.services.get(c.code) : c.type === 'ICD10' ? cat.icd.get(c.code) : null);
         // criterion 7: payload classes
         if (s.payload === 'bands') {
-            if (!hasBand) {
+            if (!hasBand && !onlySiteLocal) {
                 r.fails.push(`${s.id}: payload bands but no CPT4 line with a band`);
             }
         } else if (s.payload === 'services') {
@@ -651,6 +662,12 @@ export function c6_c7_code_descriptions_and_payload() {
             r.fails.push(`${s.id}: payload "${s.payload}" is not bands or services`);
         }
         for (const c of s.codes) {
+            if (c.siteLocal === true) {
+                if (c.type !== 'CPT4' || c.band || cat.tosp.has(c.code) || cat.services.has(c.code)) {
+                    r.fails.push(`${s.id}: site-local ${c.type} ${c.code} must be CPT4, carry no band and be absent from tosp.json and services.json`);
+                }
+                continue;
+            }
             const e = entryOf(c);
             if (!e) {
                 r.fails.push(`${s.id}: ${c.type} ${c.code} is not in the catalogue`);
@@ -710,6 +727,16 @@ export function c6_c7_code_descriptions_and_payload() {
             }
             if (/OmniSyn demo code/.test(l.description)) {
                 r.fails.push(`${where}: description is the old placeholder "${l.description}"`);
+            }
+            const isSite = s.codes.some((c) => c.siteLocal === true && c.code === l.code);
+            if (isSite) {
+                if (!site || l.description?.trim().slice(0, 30).toLowerCase() !== String(site.text).slice(0, 30).toLowerCase()) {
+                    r.fails.push(`${where}: description "${l.description}" != siteLocalCode.text "${site?.text}"`);
+                }
+                if (site && Number(l.fee) !== Number(site.fee)) {
+                    r.fails.push(`${where}: fee shown ${l.fee} != siteLocalCode.fee ${site.fee}`);
+                }
+                continue;
             }
             const e = entryOf(l);
             if (!e) {
@@ -829,7 +856,9 @@ export function c9_secrets() {
     for (const n of names) {
         const v = process.env[n];
         if (v && v.length >= 4) {
-            secrets.push({ label: `env:${n}`, value: v });
+            // Under 8 characters the value is a common word (the default admin password is "pass"): whole words only.
+            const esc = v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            secrets.push({ label: `env:${n}`, value: v, re: v.length >= 8 ? null : new RegExp(`(?<![\\w])${esc}(?![\\w])`) });
         } else {
             r.notes.push(`env ${n} not set: value NOT scanned, pattern scan only`);
         }
@@ -841,7 +870,7 @@ export function c9_secrets() {
         const body = buf.toString('latin1');
         const rel = relative(REPO, f);
         for (const s of secrets) {
-            if (body.includes(Buffer.from(s.value, 'utf8').toString('latin1'))) {
+            if (s.re ? s.re.test(body) : body.includes(Buffer.from(s.value, 'utf8').toString('latin1'))) {
                 r.fails.push(`${rel}: contains the value of ${s.label} (value not shown)`);
             }
         }
@@ -1024,6 +1053,10 @@ export function c12_license_spelling_scope() {
     const allowed = [
         'docs/omnisyn/walkthrough/',
         'docs/work/omnisyn-walkthrough-redo/',
+        'docs/work/omnisyn-walkthrough-divergences/',
+        'interface/modules/custom_modules/oe-module-omnisyn/README.md',
+        'interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md',
+        'interface/modules/custom_modules/oe-module-omnisyn/docs/MAPPING.md',
         'tests/Tests/Isolated/Modules/OmniSyn/acceptance/walkthrough/',
     ];
     const lines = out.split('\n').filter(Boolean);
@@ -1043,6 +1076,435 @@ export function c12_license_spelling_scope() {
     return r;
 }
 
+// ---------------------------------------------------------------- divergence-closing plan, criteria 1 to 4, 6 to 11
+const MODULE_DIR = join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn');
+
+/** Text files of docs/omnisyn and the module docs that must not keep the old "unproven" wording (history evidence excluded). */
+function wordingFiles() {
+    const files = walk(join(REPO, 'docs', 'omnisyn')).filter((f) => /\.(md|json|mjs)$/.test(f) && !/(^|\/)(package-lock\.json|observed\.json)$/.test(f));
+    files.push(join(MODULE_DIR, 'README.md'));
+    files.push(...walk(join(MODULE_DIR, 'docs')).filter((f) => f.endsWith('.md')));
+    return files;
+}
+
+export function c13_divergences_closed() {
+    const r = res();
+    const sc = json(join(CAPTURE, 'scenarios.json'));
+    const steps_ = scenarioSteps();
+    const st = steps();
+    const readme = text(README);
+    const notes = section(/^## Divergence notes/);
+    const byId = (id) => steps_.find((x) => x.id === id);
+    const body = (id) => st.find((x) => x.n === byId(id)?.n)?.body ?? '';
+    const parityLine = (id) => text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md')).split('\n').find((l) => l.startsWith(`| ${id} |`)) ?? '';
+    const covRows = tableByHeader(['Id', 'Patient', 'Class', 'Coverage']);
+    const covRow = (id) => covRows.find((c) => c[0] === id)?.[3] ?? '';
+
+    // criterion 1: no scenario is divergent
+    const divergent = steps_.filter((x) => 'divergent' in x || 'recordedLive' in x).map((x) => x.id);
+    if (divergent.length) {
+        r.fails.push(`steps with a divergent or recordedLive marker are [${divergent}], plan says none`);
+    }
+    for (const x of steps_) {
+        if ('localDivergence' in x || 'rerunSensitive' in x) {
+            r.fails.push(`${x.id}: still carries localDivergence or rerunSensitive`);
+        }
+    }
+    const s33 = byId('S33');
+    if (s33?.expected?.status !== 'CLEARED' || JSON.stringify(s33?.expected?.errors) !== '[]') {
+        r.fails.push(`S33: expected is ${JSON.stringify(s33?.expected)}, plan keeps CLEARED with no errors`);
+    }
+
+    // criterion 2: encounter dates
+    if (sc.omnisynAsOfDate !== AS_OF) {
+        r.fails.push(`scenarios.json omnisynAsOfDate is ${JSON.stringify(sc.omnisynAsOfDate)}, expected ${AS_OF}`);
+    }
+    for (const x of steps_) {
+        const want = DATED_STEPS.has(x.id) ? AS_OF : undefined;
+        if (x.encounterDate !== want) {
+            r.fails.push(`${x.id}: encounterDate is ${JSON.stringify(x.encounterDate)}, expected ${JSON.stringify(want)}`);
+        }
+    }
+
+    // criterion 3: ERR-25
+    const e25 = byId('ERR-25');
+    if (e25?.expected?.status !== 'REFERRED' || JSON.stringify(e25?.expected?.errors) !== '["ERR-25"]' || e25?.expected?.saveBlocked !== false) {
+        r.fails.push(`ERR-25 expected is ${JSON.stringify(e25?.expected)}, plan says {"status":"REFERRED","errors":["ERR-25"],"saveBlocked":false}`);
+    }
+    if (e25 && ('recordedLive' in e25 || 'divergent' in e25)) {
+        r.fails.push('ERR-25 still has recordedLive or divergent');
+    }
+    if (e25?.slug !== 'err25-cob-referred' || e25?.title !== 'ERR-25: other payer paid in full') {
+        r.fails.push(`ERR-25 slug/title are "${e25?.slug}" / "${e25?.title}", plan says err25-cob-referred / "ERR-25: other payer paid in full"`);
+    }
+    const b25 = body('ERR-25');
+    if (!/Save is not blocked/i.test(b25) || !/REFERRED/.test(b25) || !/ERR-25/.test(b25)) {
+        r.fails.push('README ERR-25 step text does not say "Save is not blocked" with REFERRED and ERR-25');
+    }
+    if (/Expected[^\n]*BLOCKED/.test(b25.replace(/Do not submit/g, '')) && !/not blocked|stale/i.test(b25)) {
+        r.fails.push('README ERR-25 step still expects BLOCKED');
+    }
+    if (/recorded (live )?divergence/i.test(b25) || /\(recorded divergence\)/i.test(st.find((x) => x.n === e25?.n)?.title ?? '')) {
+        r.fails.push('README ERR-25 step still calls itself a recorded divergence');
+    }
+    if (!/REFERRED/.test(covRow('ERR-25'))) {
+        r.fails.push(`README coverage row for ERR-25 does not say REFERRED: "${covRow('ERR-25')}"`);
+    }
+    if (!/REFERRED/.test(parityLine('ERR-25')) || !/ERR-25/.test(parityLine('ERR-25'))) {
+        r.fails.push('CLERK_PARITY.md ERR-25 row does not say REFERRED with ERR-25');
+    }
+    if (/Save is not blocked|not block/i.test(parityLine('ERR-25')) === false) {
+        r.fails.push('CLERK_PARITY.md ERR-25 row does not say the module does not block on REFERRED');
+    }
+
+    // criterion 4 and 11: UNPRICED with a site-local code
+    const un = byId('UNPRICED');
+    const cat = catalogue();
+    if (!un) {
+        r.fails.push('UNPRICED step missing');
+    } else {
+        if (un.slug !== 'unpriced-site-local' || un.patient !== 'SYN-P01' || un.payload !== 'bands') {
+            r.fails.push(`UNPRICED slug/patient/payload are ${un.slug}/${un.patient}/${un.payload}, plan says unpriced-site-local/SYN-P01/bands`);
+        }
+        if (un.title !== 'UNPRICED: a site-local code with no published cap') {
+            r.fails.push(`UNPRICED title is "${un.title}"`);
+        }
+        if (JSON.stringify(un.codes) !== JSON.stringify([{ type: 'CPT4', code: SITE_LOCAL, siteLocal: true }])) {
+            r.fails.push(`UNPRICED codes are ${JSON.stringify(un.codes)}, plan says one CPT4 ${SITE_LOCAL} siteLocal without band`);
+        }
+        if (un.expected?.status !== 'UNPRICED' || JSON.stringify(un.expected?.errors) !== '["ERR-05"]') {
+            r.fails.push(`UNPRICED expected is ${JSON.stringify(un.expected)}, plan says UNPRICED + ERR-05`);
+        }
+        if ('divergent' in un || 'recordedLive' in un) {
+            r.fails.push('UNPRICED still has divergent or recordedLive');
+        }
+        const usesOld = JSON.stringify(un.codes).match(/"(7C|SA724S)"/);
+        if (usesOld) {
+            r.fails.push(`UNPRICED still uses ${usesOld[1]}`);
+        }
+    }
+    for (const x of steps_) {
+        for (const c of x.codes ?? []) {
+            if (c.code === 'SA724S' && x.id === 'UNPRICED') {
+                r.fails.push('UNPRICED uses SA724S');
+            }
+        }
+    }
+    const sl = sc.siteLocalCode;
+    if (!sl || sl.type !== 'CPT4' || sl.code !== SITE_LOCAL || sl.text !== SITE_LOCAL_TEXT || String(sl.fee) !== String(un?.panel?.gross)) {
+        r.fails.push(`siteLocalCode is ${JSON.stringify(sl)}, plan says CPT4 ${SITE_LOCAL} "${SITE_LOCAL_TEXT}" with fee equal to the step's panel.gross (${un?.panel?.gross})`);
+    }
+    if (cat.tosp.has(SITE_LOCAL) || cat.services.has(SITE_LOCAL)) {
+        r.fails.push(`${SITE_LOCAL} is in tosp.json or services.json`);
+    }
+    const bu = body('UNPRICED');
+    if (!bu.includes(SITE_LOCAL) || !bu.includes('Administration > Practice > Codes') || !bu.includes(SITE_LOCAL_TEXT)) {
+        r.fails.push(`README UNPRICED step lacks ${SITE_LOCAL}, "Administration > Practice > Codes" or "${SITE_LOCAL_TEXT}"`);
+    }
+    if (!bu.includes('ERR-05')) {
+        r.fails.push('README UNPRICED step does not mention ERR-05');
+    }
+    if (!/^Captured, step 19/.test(covRow('UNPRICED'))) {
+        r.fails.push(`README coverage row for UNPRICED is "${covRow('UNPRICED')}", expected "Captured, step 19"`);
+    }
+    if (!/ERR-05/.test(parityLine('UNPRICED')) || !/site-local/i.test(parityLine('UNPRICED'))) {
+        r.fails.push('CLERK_PARITY.md UNPRICED row does not mention ERR-05 and a site-local code');
+    }
+
+    // criterion 6 (file part): observed records of the five ids
+    const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
+    for (const id of DATED_STEPS) {
+        if (obs.get(id)?.encounterDate !== AS_OF) {
+            r.fails.push(`observed.json ${id}: encounterDate is ${JSON.stringify(obs.get(id)?.encounterDate)}, expected ${AS_OF} (waiting for the recapture if the record is old)`);
+        }
+    }
+    const want6 = { S44: 'CLEARED', S36: 'ADVISORY', 'ERR-25': 'REFERRED', UNPRICED: 'UNPRICED', S33: 'CLEARED' };
+    for (const [id, status] of Object.entries(want6)) {
+        const o = obs.get(id);
+        if (o?.observedStatus !== status) {
+            r.fails.push(`observed.json ${id}: observedStatus ${o?.observedStatus}, expected ${status}`);
+        }
+        if (o?.matchesExpectation !== true) {
+            r.fails.push(`observed.json ${id}: matchesExpectation ${o?.matchesExpectation}, expected true`);
+        }
+    }
+    const o33 = obs.get('S33');
+    if (o33?.expected?.status !== 'CLEARED') {
+        r.fails.push('observed.json S33: fixture is not CLEARED');
+    }
+    if (JSON.stringify(o33?.observedErrors ?? []) !== JSON.stringify(o33?.expected?.errors ?? [])) {
+        r.fails.push(`observed.json S33: observed errors ${JSON.stringify(o33?.observedErrors)} != fixture ${JSON.stringify(o33?.expected?.errors)}`);
+    }
+    for (const k of Object.keys(byId('S33')?.expected?.amounts ?? {})) {
+        if (o33?.observedAmounts?.[k] !== byId('S33').expected.amounts[k]) {
+            r.fails.push(`observed.json S33: observed ${k} ${o33?.observedAmounts?.[k]} != fixture ${byId('S33').expected.amounts[k]}`);
+        }
+    }
+    if (obs.get('UNPRICED')?.siteLocalCode !== 'created') {
+        r.fails.push(`observed.json UNPRICED: siteLocalCode is ${JSON.stringify(obs.get('UNPRICED')?.siteLocalCode)}, expected "created"`);
+    }
+    for (const [id, texts] of Object.entries(PANEL_TEXT)) {
+        for (const t of texts) {
+            if (!String(obs.get(id)?.observedText ?? '').includes(t)) {
+                r.fails.push(`observed.json ${id}: observedText lacks the message text "${t}" (the panel prints no error code for this status)`);
+            }
+        }
+    }
+    const feeIds = new Set(steps_.filter((x) => x.kind === 'fee' && x.expected).map((x) => x.id));
+    const notMatching = [...obs.values()].filter((o) => feeIds.has(o.id) && o.matchesExpectation !== true).map((o) => o.id);
+    if (notMatching.length) {
+        r.fails.push(`observed.json: matchesExpectation is not true for [${notMatching}]; no step may differ`);
+    }
+
+    // criterion 7: divergence table and notes
+    const div = divergenceTable();
+    const fee = steps_.filter((x) => x.kind === 'fee');
+    for (const x of fee) {
+        const d = div.get(x.n);
+        if (!d || d.id !== x.id) {
+            r.fails.push(`divergence table has no row for step ${x.n} ${x.id}`);
+        } else if (d.recorded !== 'same as expected') {
+            r.fails.push(`divergence table row ${x.id}: recorded "${d.recorded}"`);
+        }
+    }
+    const s33row = div.get(byId('S33')?.n);
+    if (!s33row || s33row.recorded !== 'same as expected' || !s33row.observed.startsWith('CLEARED')) {
+        r.fails.push(`divergence table row S33 is ${JSON.stringify(s33row)}, expected recorded "same as expected" and observed CLEARED`);
+    }
+    const bullets = notes.split('\n').filter((l) => l.startsWith('- **'));
+    for (const id of ['S36', 'S44', 'ERR-25', 'UNPRICED']) {
+        if (bullets.some((l) => l.startsWith(`- **${id}**`))) {
+            r.fails.push(`Divergence notes still has a bullet for ${id}`);
+        }
+    }
+    // no divergence remains: the README says so and names the upstream fix
+    if (!/Recorded divergences reproduced: none\./.test(readme)) {
+        r.fails.push('README lacks "Recorded divergences reproduced: none."');
+    }
+    if (/Recorded divergences that answered differently: S33/.test(readme) || /\bremaining divergence\b.*S33/i.test(readme)) {
+        r.fails.push('README still lists S33 as a divergence that answered differently');
+    }
+    if (!/Recorded divergences that answered differently: none\./.test(readme) || !/no open divergence/i.test(readme)) {
+        r.fails.push('README does not state that no recorded divergence remains');
+    }
+    if (!/of which (0|none) (is|are) (a )?recorded divergences?/i.test(readme) && /of which [1-9] (is|are) (a )?recorded divergences?/.test(readme)) {
+        r.fails.push('README fee-sheet summary still counts a recorded divergence');
+    }
+    if (/^## D\. Edge statuses and the recorded divergence$/m.test(readme)) {
+        r.fails.push('README group D heading still names "the recorded divergence"');
+    }
+    if (!/PR #27|pull\/27/.test(readme) || !/issue #26|issues\/26|omnisyn-poc#26/.test(readme)) {
+        r.fails.push('README does not name OmniSyn PR #27 and issue #26 as the reason S33 now matches');
+    }
+    if (!/27c1043/.test(readme)) {
+        r.fails.push('README does not pin the OmniSyn commit 27c1043');
+    }
+    if (!/Observed here: `CLEARED`/.test(notes) || !/matches the fixture/.test(body('S33'))) {
+        r.fails.push('README S33 does not say it now observes CLEARED and matches the fixture');
+    }
+    if (!/Closed: matches since OmniSyn PR #27/.test(parityLine('S33')) || !/27c1043/.test(parityLine('S33')) || !/issues\/26/.test(parityLine('S33'))) {
+        r.fails.push('CLERK_PARITY.md S33 row does not say closed since PR #27 with issue #26 and commit 27c1043');
+    }
+    if (!/S33 \(closed\)/.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md'))) || !/No divergence is open/.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md')))) {
+        r.fails.push('CLERK_PARITY.md status section lacks "S33 (closed)" or "No divergence is open"');
+    }
+    {
+        const b = body('S33');
+        if (!/PR #27|pull\/27/.test(b + notes) || !/CLEARED/.test(b)) {
+            r.fails.push('README S33 step text or Divergence notes lacks PR #27 and CLEARED');
+        }
+        if (/recorded divergence\)/i.test(st.find((x) => x.n === byId('S33')?.n)?.title ?? '')) {
+            r.fails.push('README S33 step title still says recorded divergence');
+        }
+    }
+
+    // criterion 8: dated steps explained in the README
+    for (const id of DATED_STEPS) {
+        const b = body(id);
+        if (!b.includes(AS_OF) || !/service_date/.test(b) || !/as-of date/i.test(b)) {
+            r.fails.push(`README ${id} step text lacks ${AS_OF}, service_date or "as-of date"`);
+        }
+        if (!/Visit date|Date of Service/i.test(b)) {
+            r.fails.push(`README ${id} step text does not say the visit date / Date of Service`);
+        }
+    }
+
+    // criterion 9: the old wording is gone, the S33 cause is stated
+    for (const f of wordingFiles()) {
+        const t = text(f);
+        for (const [i, line] of t.split('\n').entries()) {
+            if (/probable cause|not proven|probably fixture grading|accepted as recorded, not fixed/i.test(line)) {
+                r.fails.push(`${relative(REPO, f)}:${i + 1}: old wording "${line.trim().slice(0, 80)}"`);
+            }
+        }
+    }
+    // S33 history: the S33 step text plus the S33 history bullet in "Divergence notes" (not the whole README)
+    const s33Bullet = notes.split('\n').find((l) => /^- \*\*S33\*\*/.test(l)) ?? '';
+    if (s33Bullet === '') {
+        r.fails.push('README "Divergence notes" has no S33 history bullet');
+    }
+    const b33 = `${body('S33')}\n${s33Bullet}`;
+    const probes = [
+        [/K80\.2 gallstones`?[^;.\n]{0,40}CLEARED/, '`K80.2 gallstones` CLEARED'],
+        [/before OmniSyn PR #27[^\n]{0,400}`ADVISORY` ERR-21 for `K80\.2` and `K80\.20`/i, '`K80.2` ADVISORY ERR-21 (before PR #27)'],
+        [/ADVISORY` ERR-21 for `K80\.2` and `K80\.20`/, '`K80.20` ADVISORY ERR-21 (history)'],
+        [/(no diagnosis|none|without a diagnosis)[^;.\n]{0,40}CLEARED/i, 'no diagnosis CLEARED'],
+    ];
+    for (const [re, label] of probes) {
+        if (!re.test(b33)) {
+            r.fails.push(`S33 bullet lacks the probe result ${label}`);
+        }
+    }
+    for (const [re, label] of [[/exact string/, 'exact string'], [/(verified on|probes of|read through the OmniSyn debug simulator on|earlier on) 2026-12-15/, '2026-12-15 probe date'], [/debug simulator/, 'debug simulator'], [/upstream/i, 'upstream']]) {
+        if (!re.test(b33)) {
+            r.fails.push(`S33 bullet lacks "${label}"`);
+        }
+        if (!re.test(text(join(CAPTURE, 'readme-text.json')))) {
+            r.fails.push(`readme-text.json lacks "${label}" for S33`);
+        }
+        if (!re.test(parityLine('S33')) && !re.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md')))) {
+            r.fails.push(`CLERK_PARITY.md lacks "${label}" for S33`);
+        }
+    }
+    if (!/exact string/.test(parityLine('S33')) || !/upstream/i.test(parityLine('S33'))) {
+        r.fails.push('CLERK_PARITY.md S33 row lacks "exact string" or "upstream"');
+    }
+
+    // criterion 10: S36 and S44 rows carry the date
+    for (const id of DATED_STEPS) {
+        if (!parityLine(id).includes(AS_OF)) {
+            r.fails.push(`CLERK_PARITY.md ${id} row does not mention ${AS_OF}`);
+        }
+    }
+    const rows = parityRows();
+    if (rows.length !== 57) {
+        r.fails.push(`CLERK_PARITY.md has ${rows.length} rows, expected 57`);
+    }
+    if (!/Status after the 2026-12-15 walkthrough/.test(text(join(MODULE_DIR, 'docs', 'CLERK_PARITY.md')))) {
+        r.fails.push('CLERK_PARITY.md has no "Status after the 2026-12-15 walkthrough" bullet');
+    }
+
+    // criterion 12 and 13: render is idempotent over the committed files; scripts parse
+    for (const f of ['capture.mjs', 'render-readme.mjs']) {
+        try {
+            execFileSync(process.execPath, ['--check', join(CAPTURE, f)], { stdio: 'pipe' });
+        } catch (e) {
+            r.fails.push(`node --check ${f}: ${String(e.stderr ?? e.message).slice(0, 300)}`);
+        }
+    }
+    try {
+        execFileSync(process.execPath, [join(CAPTURE, 'render-readme.mjs'), '--check'], { stdio: 'pipe', cwd: CAPTURE });
+    } catch (e) {
+        r.fails.push(`render-readme.mjs --check: ${String(e.stderr ?? e.message).slice(0, 500)}`);
+    }
+    r.notes.push('docs/evidence (a recorded run kept as history) is excluded from the old-wording scan');
+    return r;
+}
+
+/** Hand-written outbox/audit narrative of steps 37-39 must be backed by observed.json. */
+export function c14_outbox_audit_prose_backed() {
+    const r = res();
+    const obs = json(join(CAPTURE, 'observed.json')).observed;
+    const raw = text(join(CAPTURE, 'observed.json'));
+    const st = steps();
+    const stepOf = (id) => {
+        const o = obs.find((x) => x.id === id);
+        return st.find((x) => x.n === o?.step)?.body ?? '';
+    };
+    const audit = obs.find((x) => x.id === 'replay-audit');
+    const auditText = String(audit?.notCheckedText ?? '');
+    const encIds = [...auditText.matchAll(/ENC-([0-9a-f]+)/g)].map((m) => m[1]);
+    const times = new Set();
+    for (const m of auditText.matchAll(/T(\d\d:\d\d:\d\d)/g)) {
+        times.add(m[1]);
+    }
+    for (const id of ['replay-late-1', 'replay-late-2', 'replay-audit']) {
+        const b = stepOf(id);
+        if (b === '') {
+            r.fails.push(`README step for ${id} not found`);
+            continue;
+        }
+        for (const m of b.matchAll(/ENC-([0-9a-f]+)/g)) {
+            const pre = m[1];
+            if (!encIds.some((e) => e.startsWith(pre))) {
+                r.fails.push(`README ${id} states ENC-${pre}, not backed by observed.json notCheckedText (${encIds.map((e) => `ENC-${e.slice(0, 4)}...`)})`);
+            }
+        }
+        for (const m of b.matchAll(/\b(\d\d:\d\d:\d\d)\b/g)) {
+            if (!times.has(m[1])) {
+                r.fails.push(`README ${id} states time ${m[1]}, not an audit entry time in observed.json notCheckedText (audit times ${[...times]})`);
+            }
+        }
+        for (const m of b.matchAll(/(\d+) entries/g)) {
+            if (Number(m[1]) !== audit?.notCheckedItems) {
+                r.fails.push(`README ${id} states "${m[0]}", observed.json notCheckedItems is ${audit?.notCheckedItems}`);
+            }
+        }
+    }
+    if (times.size === 0) {
+        r.fails.push('observed.json replay-audit notCheckedText has no audit entry time to back the README times');
+    }
+
+    // step 40 (reset-demo): README numbers equal the observed result-page record
+    const reset = obs.find((x) => x.id === 'reset-demo');
+    const resetText = String(reset?.text ?? '');
+    const resetBody = stepOf('reset-demo');
+    if (resetBody === '' || resetText === '') {
+        r.fails.push('README step or observed.json record for reset-demo not found');
+    } else {
+        const seen = (label) => {
+            const m = resetText.match(new RegExp(`${label}\\s+(\\d+)`));
+            return m === null ? null : Number(m[1]);
+        };
+        const observedCounts = {
+            patients: seen('Demo patients deleted'),
+            rows: seen('Rows deleted'),
+            events: seen('Queued events removed'),
+            billing: seen('billing'),
+        };
+        for (const [k, v] of Object.entries(observedCounts)) {
+            if (v === null) {
+                r.fails.push(`observed.json reset-demo text has no number for ${k}`);
+            }
+        }
+        const stated = [
+            ['patients', /demo patients deleted (\d+)/],
+            ['rows', /rows deleted (\d+)/],
+            ['events', /queued events removed (\d+)/],
+            ['billing', /with (\d+) billing rows/],
+        ];
+        for (const [k, re] of stated) {
+            const m = resetBody.match(re);
+            if (m === null) {
+                r.fails.push(`README step 40 does not state the ${k} count in the expected phrasing ${re}`);
+            } else if (Number(m[1]) !== observedCounts[k]) {
+                r.fails.push(`README step 40 states ${k} ${m[1]}, observed.json reset-demo shows ${observedCounts[k]}`);
+            }
+        }
+    }
+
+    // every HITL task id in the README must appear in observed.json
+    for (const id of new Set(text(README).match(/HITL-\d+(?:-\d+)*/g) ?? [])) {
+        if (!raw.includes(id)) {
+            r.fails.push(`README names ${id}, which does not appear in observed.json`);
+        }
+    }
+    return r;
+}
+
+/** The README column that prints each scenario's expectation must not claim to be the OmniSyn fixture. */
+export function c15_expectation_column_label() {
+    const r = res();
+    const src = text(README);
+    if (/\|\s*Expected \(fixture\)\s*\|/.test(src)) {
+        r.fails.push('README still has a column labelled "Expected (fixture)"; ERR-25 and UNPRICED expectations are not the OmniSyn fixture');
+    }
+    if (!/\|\s*Expected \(walkthrough\)\s*\|/.test(src)) {
+        r.fails.push('README has no column labelled "Expected (walkthrough)"');
+    }
+    return r;
+}
+
 export const CHECKS = [
     ['1', 'checks.mjs:c1_links', c1_links],
     ['2', 'checks.mjs:c2_steps_and_screenshots', c2_steps_and_screenshots],
@@ -1055,6 +1517,9 @@ export const CHECKS = [
     ['10', 'checks.mjs:c10_fresh_volume_text', c10_fresh_volume_text],
     ['11 (static)', 'checks.mjs:c11_capture_script_static', c11_capture_script_static],
     ['12', 'checks.mjs:c12_license_spelling_scope', c12_license_spelling_scope],
+    ['div 1-4, 6-13', 'checks.mjs:c13_divergences_closed', c13_divergences_closed],
+    ['div review 2', 'checks.mjs:c14_outbox_audit_prose_backed', c14_outbox_audit_prose_backed],
+    ['div review 3', 'checks.mjs:c15_expectation_column_label', c15_expectation_column_label],
 ];
 
 void basename;

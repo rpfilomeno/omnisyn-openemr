@@ -29,17 +29,24 @@ const VIEWPORT = { width: 1366, height: 900 };
 const CLOSED_PORT_URL = 'http://localhost:1';
 const RESET_PHRASE = 'RESET DEMO';
 const DEFAULT_OUTBOX_WAIT_S = 90;
-const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
+// The order the groups run in. H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
+// step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
+// numbers and screenshot names do not change), so the file order check below skips H.
+const GROUP_ORDER = ['H', 'A', 'B', 'C', 'D', 'E', 'G', 'F'];
+const FILE_ORDER = GROUP_ORDER.filter((g) => g !== 'H');
 const BACKOFFICE_GROUPS = ['G', 'F'];
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
 const BACKOFFICE_SCREENS = [2, 3, 6, 7];
+const CODES_PATH = '/interface/patient_file/encounter/superbill_custom_full.php';
+const PRICE_LEVEL_OPTION = 'standard';
 
 const USAGE = [
     'Usage: OPENEMR_BASE_URL=http://localhost:PORT node capture.mjs [--group A,B,...]',
     '',
-    'Groups (run in this order, each on its own): A setup, B core, C clerk fields, D recorded divergences,',
-    '  E gap by design, G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
-    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: C, G, F.',
+    'Groups (run in this order, each on its own): H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
+    '  A setup, B core, C clerk fields, D edge statuses, E gap by design,',
+    '  G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
+    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, C, G, F.',
     '',
     'Options:',
     '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups)',
@@ -48,8 +55,8 @@ const USAGE = [
     'Environment (values are read from the process environment, never printed or stored):',
     '  OPENEMR_BASE_URL         required, base URL of the throwaway OpenEMR stack',
     '  OPENEMR_DEMO_PASSWORD    optional, password of the demo accounts (default: the documented demo password)',
-    '  OPENEMR_ADMIN_USER       required for group F, admin login',
-    '  OPENEMR_ADMIN_PASSWORD   required for group F, admin password',
+    '  OPENEMR_ADMIN_USER       required for groups D and F, admin login (D creates the site-local code of step 19, F is the admin group)',
+    '  OPENEMR_ADMIN_PASSWORD   required for groups D and F, admin password',
     '  OMNISYN_WEB_URL          required for groups G and F, base URL of the OmniSyn web app',
     '  OMNISYN_WEB_USER         required for groups G and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
     '  OMNISYN_WEB_PASSWORD     needed for groups G and F only when the login page has no demo dropdown',
@@ -112,12 +119,18 @@ function validateConfig() {
         if (step.system === 'omnisyn-backoffice' && !BACKOFFICE_SCREENS.includes(step.screen)) {
             problems.push(`${step.id}: screen ${step.screen} is not one of ${BACKOFFICE_SCREENS.join(', ')}`);
         }
+        if (step.encounterDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(step.encounterDate)) {
+            problems.push(`${step.id}: encounterDate ${step.encounterDate} is not a YYYY-MM-DD date`);
+        }
+        if ((step.codes ?? []).some((line) => line.siteLocal === true) && !config.siteLocalCode) {
+            problems.push(`${step.id}: a site-local code is used but scenarios.json has no siteLocalCode`);
+        }
     }
-    const order = steps.map((s) => GROUP_ORDER.indexOf(s.group));
+    const order = steps.filter((s) => s.group !== 'H').map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
-        problems.push('the steps are not in group order A, B, C, D, E, G, F');
+        problems.push('the steps (leaving out group H) are not in group order A, B, C, D, E, G, F');
     }
-    return [...problems, ...checkScenarioCodes(loadCatalogue(), steps)];
+    return [...problems, ...checkScenarioCodes(loadCatalogue(config.siteLocalCode ?? null), steps)];
 }
 
 if (argv.includes('--check')) {
@@ -146,8 +159,8 @@ if (needsBackoffice && webUrl === '') {
 if (needsBackoffice && (process.env.OMNISYN_WEB_USER ?? '') === '') {
     fail2('OMNISYN_WEB_USER is not set, and group G or F was requested.');
 }
-if (groups.has('F') && (adminUser === '' || adminPassword === '')) {
-    fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group F was requested.');
+if ((groups.has('F') || groups.has('D')) && (adminUser === '' || adminPassword === '')) {
+    fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group D or F was requested (D creates the site-local code of step 19 as admin).');
 }
 const configProblems = validateConfig();
 if (configProblems.length > 0) {
@@ -155,7 +168,7 @@ if (configProblems.length > 0) {
 }
 
 const { chromium } = await import('playwright-core');
-const catalogue = loadCatalogue();
+const catalogue = loadCatalogue(config.siteLocalCode ?? null);
 mkdirSync(SHOTS, { recursive: true });
 
 const problems = [];
@@ -283,21 +296,105 @@ async function openPatient(page, token, setupSteps) {
 }
 
 /**
+ * Splits the value of the Date of Service field into its date token, the rest (time) and the order of its parts.
+ * The field follows the site's date_display_format: YYYY-MM-DD, MM/DD/YYYY or DD/MM/YYYY. The field is filled with
+ * today's date, so a day-first and a month-first value are told apart by comparing it with the browser's date.
+ */
+function parseDisplayDate(value, today) {
+    const iso = /^(\d{4})-(\d{2})-(\d{2})(.*)$/.exec(value);
+    if (iso) {
+        return { order: 'ymd', rest: iso[4] };
+    }
+    const slash = /^(\d{2})\/(\d{2})\/(\d{4})(.*)$/.exec(value);
+    if (!slash) {
+        return null;
+    }
+    const first = Number.parseInt(slash[1], 10);
+    const second = Number.parseInt(slash[2], 10);
+    if (first > 12) {
+        return { order: 'dmy', rest: slash[4] };
+    }
+    if (second > 12) {
+        return { order: 'mdy', rest: slash[4] };
+    }
+    if (first === today.month && second === today.day) {
+        return { order: 'mdy', rest: slash[4] };
+    }
+    if (first === today.day && second === today.month) {
+        return { order: 'dmy', rest: slash[4] };
+    }
+    return null;
+}
+
+function formatDisplayDate(order, isoDate) {
+    const [year, month, day] = isoDate.split('-');
+    if (order === 'ymd') {
+        return isoDate;
+    }
+    return order === 'mdy' ? `${month}/${day}/${year}` : `${day}/${month}/${year}`;
+}
+
+/**
+ * Sets the Date of Service of the New Encounter form (#form_date) to isoDate and keeps the time part and the
+ * display format of the field. Returns the date token as the field shows it. Throws when the field cannot be set.
+ */
+async function setEncounterDate(page, form, isoDate) {
+    const field = await form.$('#form_date');
+    if (field === null) {
+        throw new Error('the New Encounter form has no Date of Service field (#form_date), the visit date cannot be set');
+    }
+    const current = await form.inputValue('#form_date');
+    const now = new Date();
+    const parsed = parseDisplayDate(current, { month: now.getMonth() + 1, day: now.getDate() });
+    if (parsed === null) {
+        throw new Error('the Date of Service field shows a value whose date format is not recognised (the format is not printed here to keep the log short)');
+    }
+    const token = formatDisplayDate(parsed.order, isoDate);
+    await form.fill('#form_date', `${token}${parsed.rest}`);
+    // Close an open date picker popup: Escape, then a click on the label of the field, then read the value back.
+    await page.keyboard.press('Escape');
+    await form.click('label[for=form_date]');
+    await page.waitForTimeout(500);
+    const after = await form.inputValue('#form_date');
+    if (!after.startsWith(token)) {
+        throw new Error(`the Date of Service field did not keep the value ${token} (it shows another date after the picker closed)`);
+    }
+    return token;
+}
+
+/** The encounter page must show the visit date: either as the field showed it or as an ISO date. */
+async function assertEncounterDateShown(page, frame, token, isoDate) {
+    for (const part of [frame, ...page.frames()]) {
+        const text = await part.evaluate(() => document.body.innerText).catch(() => '');
+        if (text.includes(token) || text.includes(isoDate)) {
+            return;
+        }
+    }
+    throw new Error(`the saved encounter does not show the visit date ${isoDate}`);
+}
+
+/**
  * Opens the visit of the patient. The first visit of a patient shows the New Encounter form. OpenEMR opens the
  * existing visit instead when the patient already has one today, so the form is waited for only briefly.
+ * With encounterDate the form's Date of Service is set first (S36, S44) and the form must show: a dated step
+ * never runs on an existing visit. dated receives the date token and the verified date.
  */
-async function newEncounter(page, setupSteps) {
+async function newEncounter(page, setupSteps, encounterDate = null, dated = null) {
     const encounterStep = setupSteps ? setupSteps.encounter : null;
     await dismissModals(page);
     await page.locator('a[title="New Encounter"]').click();
     const end = Date.now() + NEW_ENCOUNTER_WAIT_MS;
     let formShown = false;
+    let token = null;
     while (Date.now() < end) {
         const form = page.frames().find((f) => f.url().includes('newpatient'));
         if (form && (await form.$('#saveEncounter').catch(() => null))) {
             formShown = true;
             await form.selectOption('select[name=pc_catid]', { label: 'Office Visit' });
             await form.fill('textarea[name=reason]', 'OmniSyn walkthrough');
+            if (encounterDate !== null) {
+                token = await setEncounterDate(page, form, encounterDate);
+            }
             if (encounterStep) {
                 await shot(page, encounterStep, 'input');
             }
@@ -306,11 +403,18 @@ async function newEncounter(page, setupSteps) {
         }
         await page.waitForTimeout(300);
     }
-    if (encounterStep && !formShown) {
+    if ((encounterStep || encounterDate !== null) && !formShown) {
         throw new Error('the New Encounter form did not open: the patient already has a visit today, start from a fresh stack');
     }
     const frame = await frameBy(page, 'forms.php');
     await page.waitForTimeout(2500);
+    if (encounterDate !== null) {
+        await assertEncounterDateShown(page, frame, token, encounterDate);
+        if (dated !== null) {
+            dated.token = token;
+            dated.date = encounterDate;
+        }
+    }
     if (encounterStep) {
         await shot(page, encounterStep, 'output');
     }
@@ -598,16 +702,14 @@ function judge(step, result, lineProblems) {
         result.divergenceConfirmed = result.observedStatus === step.recordedLive.status;
         return;
     }
-    if (step.localDivergence) {
-        // A difference caused by the seeded history of the local OmniSyn stack: recorded, not a failure.
-        return;
-    }
     if (!result.matchesExpectation) {
-        if (step.rerunSensitive) {
-            log(`WARNING ${step.id}: differs; the usage draw of an accident reference persists, so a re-run can differ`);
-            return;
-        }
         problems.push(`${step.id}: expected ${want.status}${amountsText(wantAmounts)}, observed ${result.observedStatus ?? 'no answer'}${result.observedAmounts ? amountsText(result.observedAmounts) : ''}`);
+    }
+    if (typeof step.requireTextShown === 'string') {
+        // The panel prints the message of REFERRED and ADVISORY answers, not the error code.
+        if (!(result.observedText ?? '').includes(step.requireTextShown)) {
+            problems.push(`${step.id}: the panel text does not contain "${step.requireTextShown}"`);
+        }
     }
 }
 
@@ -635,17 +737,99 @@ async function runGapStep(page, step) {
     return { klass: step.klass, patient: step.patient, identityInputs: identity, inputCount: names.length };
 }
 
+/**
+ * The value of the option of a code type select whose label starts with the code type: the Codes screen labels are
+ * "CPT4 Procedure/Service", "ICD10 Diagnosis" and so on, not the bare type.
+ */
+async function codeTypeOption(page, selector, type) {
+    const options = await page.$$eval(`${selector} option`, (els) => els.map((e) => ({ value: e.value, label: e.textContent.trim() })));
+    const match = options.find((o) => o.label === type || o.label.startsWith(`${type} `));
+    if (!match) {
+        throw new Error(`the Codes screen has no code type option starting with ${type}; its options are ${options.map((o) => o.label).join(', ')}`);
+    }
+    return { value: match.value };
+}
+
+/**
+ * Creates the site-local code of scenarios.json (siteLocalCode) as admin through Administration > Practice > Codes,
+ * unless it exists. The capture does this before the step that uses it; it is a preparation and not screenshotted.
+ * Returns 'created' or 'existing'. Every failure names the step and stops the capture.
+ */
+async function ensureSiteLocalCode(browser, step) {
+    const wanted = config.siteLocalCode;
+    const context = await browser.newContext({ viewport: VIEWPORT });
+    const page = await context.newPage();
+    const alerts = [];
+    page.on('dialog', (dialog) => {
+        alerts.push(dialog.message());
+        dialog.accept().catch(() => {});
+    });
+    const listed = async () => {
+        await page.goto(`${baseUrl}${CODES_PATH}`);
+        await page.waitForSelector('select[name="filter[]"]', { timeout: 30000 });
+        await page.selectOption('select[name="filter[]"]', await codeTypeOption(page, 'select[name="filter[]"]', wanted.type));
+        await page.fill('input[name=search]', wanted.code);
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('input[name=go]')]);
+        const codes = await page.$$eval('tr', (rows) => rows.map((row) => {
+            const cell = row.querySelector('td');
+            return cell ? cell.innerText.trim() : '';
+        }));
+        return codes.includes(wanted.code);
+    };
+    try {
+        await loginAdmin(page);
+        if (await listed()) {
+            log(`${step.id}: site-local code ${wanted.code} exists`);
+            return 'existing';
+        }
+        await page.goto(`${baseUrl}${CODES_PATH}`);
+        await page.waitForSelector('#code_type', { timeout: 30000 });
+        await page.selectOption('#code_type', await codeTypeOption(page, '#code_type', wanted.type));
+        await page.fill('input[name=code]', wanted.code);
+        await page.fill('input[name=code_text]', wanted.text);
+        await page.check('input[name=active]');
+        const levels = await page.$$eval('input[name^="fee["]', (inputs) => inputs.map((input) => input.name));
+        const levelName = `fee[${PRICE_LEVEL_OPTION}]`;
+        if (levels.length === 0) {
+            throw new Error('the Codes form shows no price level input (fee[...])');
+        }
+        if (!levels.includes(levelName)) {
+            throw new Error(`the Codes form has no standard price level input; its price levels are ${levels.join(', ')}`);
+        }
+        await page.fill(`input[name="${levelName}"]`, String(wanted.fee));
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.evaluate(() => submitAdd())]);
+        await page.waitForTimeout(1000);
+        // The verdict is whether the code is listed; an alert (often with an empty message) does not fail the step.
+        if (!(await listed())) {
+            const messages = alerts.map((message) => message.trim()).filter((message) => message !== '');
+            throw new Error(`the code ${wanted.code} is not listed after Add as New; alerts: ${messages.length > 0 ? messages.join(' | ') : '(none)'}`);
+        }
+        log(`${step.id}: site-local code ${wanted.code} created as admin`);
+        return 'created';
+    } finally {
+        await context.close();
+    }
+}
+
 /** One fresh browser session per step: a clean fee sheet, because a code added on the fee sheet is stored at once. */
 async function runInSession(browser, step) {
+    const prepared = {};
+    if ((step.codes ?? []).some((line) => line.siteLocal === true)) {
+        prepared.siteLocalCode = await ensureSiteLocalCode(browser, step);
+    }
     const context = await browser.newContext({ viewport: VIEWPORT });
     const page = await context.newPage();
     try {
         await login(page, null);
         await openPatient(page, step.patient, null);
-        const encounterFrame = await newEncounter(page, null);
+        const dated = {};
+        const encounterFrame = await newEncounter(page, null, step.encounterDate ?? null, dated);
         await openFeeSheet(page, encounterFrame, null);
         const fields = step.kind === 'gap' ? await runGapStep(page, step) : await runFeeStep(page, step);
-        record(step, fields);
+        if (step.encounterDate !== undefined) {
+            fields.encounterDate = dated.date;
+        }
+        record(step, { ...fields, ...prepared });
     } finally {
         await context.close();
     }
