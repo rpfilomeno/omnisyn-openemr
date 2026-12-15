@@ -548,7 +548,7 @@
       "id": "S33",
       "step": "17",
       "group": "D",
-      "slug": "s33-diagnosis-divergence",
+      "slug": "s33-diagnosis-code-match",
       "system": "openemr-clerk",
       "klass": "P",
       "patient": "SYN-P15",

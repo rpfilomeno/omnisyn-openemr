@@ -533,9 +533,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | HCPCS | `OS-POSTOP` | Post-hospitalisation follow-up consultation with imaging | 640 |
 | ICD10 | `K80.20` | Calculus of gallbladder without cholecystitis without obstruction | not shown |
 
-![input](screenshots/17-s33-diagnosis-divergence-input.png)
+![input](screenshots/17-s33-diagnosis-code-match-input.png)
 
-![output](screenshots/17-s33-diagnosis-divergence-output.png)
+![output](screenshots/17-s33-diagnosis-code-match-output.png)
 <!-- END step:S33 -->
 
 <!-- BEGIN step:ERR-25 -->
