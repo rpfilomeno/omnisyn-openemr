@@ -1,0 +1,367 @@
+{
+  "captured_on": "2026-12-15",
+  "observed": [
+    {
+      "id": "S01",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "CLEARED",
+        "errors": []
+      },
+      "recordedLive": null,
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: OK Corporate 2200 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 2200 Known total 2200 Prevented leakage 0 Claim CLM-310 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1B=420.00 + Table 5B CORP-MNC-01 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S02",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "BLOCKED",
+        "errors": [
+          "ERR-03"
+        ],
+        "saveBlocked": true
+      },
+      "recordedLive": null,
+      "observedStatus": "BLOCKED",
+      "observedErrors": [
+        "ERR-03"
+      ],
+      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back Corporate 1600 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 1600 Known total 1600 Prevented leakage 160 Claim CLM-311 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "saveSubmitted": false,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S03",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "ADVISORY",
+        "errors": [
+          "ERR-01",
+          "ERR-17"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "ADVISORY",
+      "observedErrors": [],
+      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. Corporate 4800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 4800 Known total 4800 Prevented leakage 480 Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 7,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S38",
+      "klass": "P",
+      "patient": "SYN-P06",
+      "expected": {
+        "status": "REFERRED",
+        "errors": [
+          "ERR-31"
+        ],
+        "saveBlocked": false
+      },
+      "recordedLive": null,
+      "observedStatus": "REFERRED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: REFERRED Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Revie",
+      "saveSubmitted": true,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S18",
+      "klass": "R",
+      "patient": "SYN-P06",
+      "expected": {
+        "status": "STATUTORY_OVERRIDE",
+        "errors": [
+          "ERR-09"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "STATUTORY_OVERRIDE",
+      "observedErrors": [],
+      "observedText": "OmniSyn: STATUTORY_OVERRIDE The accident box was left blank, but CORP-WICA-06 is a work-injury plan (Table 5B / MOM-WICA). This is a routing error: the claim was headed for MediSave when the employer is liable. Every other payer has been locked out. Confirm the accident date with the patient File the employer iReport within 10 days File the employer iReport within 10 days of the accident date. The injury date, diagnosis, MC days and light-duty days are already on this claim. Submit iReport to MOM Attach the employer Letter of Guarantee OmniSyn corrections This is a workplace injury. The law requires it to be billed to the employer's work-injury insurer. Obtain the MOM iReport reference. Do n",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S08",
+      "klass": "R",
+      "patient": "SYN-P09",
+      "expected": {
+        "status": "BLOCKED",
+        "errors": [
+          "ERR-14"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "BLOCKED",
+      "observedErrors": [
+        "ERR-14"
+      ],
+      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Capture the parent's signature on the MediSave authorisation and verify the birth certificate or parent NRIC. ERR-14 Consent Priority 8 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 0 Cash 60 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "ERR-15",
+      "klass": "R",
+      "patient": "SYN-P04",
+      "expected": {
+        "status": "BLOCKED",
+        "errors": [
+          "ERR-15"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "BLOCKED",
+      "observedErrors": [
+        "ERR-15"
+      ],
+      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Get the patient's written financial consent to the private rate before the consultation, or rebook without a named doctor and with a valid referral. ERR-15 Subsidy Priority 9 Go back Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Claim CLM-316 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-MSL-04-ded=210-coins=0 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "ERR-18",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "BLOCKED",
+        "errors": [
+          "ERR-18"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "BLOCKED",
+      "observedErrors": [
+        "ERR-18"
+      ],
+      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Capture a revised financial consent, or attach the doctor's note explaining the intra-operative change, before submitting. ERR-18 Pre-approval Priority 10 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 60 Cash 0 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-317 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S10",
+      "klass": "R",
+      "patient": "SYN-P03",
+      "expected": {
+        "status": "ADVISORY",
+        "errors": [
+          "ERR-12"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "ADVISORY",
+      "observedErrors": [],
+      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The 15% chronic co-payment was waived, but this clinic is not the patient's enrolled Healthier SG clinic. Collect the co-payment, or tell the patient they can enrol at this clinic for future visits. Corporate 0 Subsidy 50 Insurance 0 MediSave 51 Cash 9 Total 110 Known total 110 Prevented leakage 11 Claim CLM-318 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-SINGLE-50 + CDMP-SINGLE-cap=500 + EnrolledClinic=false Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S12",
+      "klass": "R",
+      "patient": "SYN-P05",
+      "expected": {
+        "status": "CLEARED",
+        "errors": []
+      },
+      "recordedLive": null,
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: OK Corporate 0 Subsidy 362.5 Insurance 0 MediSave 217.5 Cash 0 Total 580 Known total 580 Prevented leakage 0 Claim CLM-319 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$2,300 < PCHI <= $3,600=50% + Merdeka_Generation:+25% + MSV:217.5 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S25",
+      "klass": "R",
+      "patient": "SYN-P03",
+      "expected": {
+        "status": "ADVISORY",
+        "errors": [
+          "ERR-08"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "ADVISORY",
+      "observedErrors": [],
+      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections This condition is excluded under the patient's shield rider as pre-existing. Nothing to do. MediShield Life still applies. Corporate 0 Subsidy 0 Insurance 0 MediSave 3210 Cash 1990 Total 5200 Known total 5200 Prevented leakage 520 Claim CLM-320 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-PRU-03-ded=3500-coins=170 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S31",
+      "klass": "R",
+      "patient": "SYN-P14",
+      "expected": {
+        "status": "ADVISORY",
+        "errors": [
+          "ERR-23",
+          "ERR-22"
+        ]
+      },
+      "recordedLive": null,
+      "observedStatus": "ADVISORY",
+      "observedErrors": [],
+      "observedText": "OmniSyn: ADVISORY is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. I have reviewed this advisory OmniSyn corrections This medicine is not on the Cancer Drug List, so it is not MediSave or MediShield claimable. Tell the patient before treatment if the rider does not cover it. Corporate 2000 Subsidy 0 Insurance 1425 MediSave 75 Cash 0 Total 3500 Known total 3500 Prevented leakage 350 Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + INDICATION_MISS:|no cancer type given + INDICATION_",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": true
+    },
+    {
+      "id": "S44",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "CLEARED",
+        "errors": []
+      },
+      "recordedLive": null,
+      "observedStatus": "ADVISORY",
+      "observedErrors": [],
+      "observedText": "OmniSyn: ADVISORY Only S$650.00 of the medical sub-limit (S$2000) remains on PA-SOMPO-01. S$700.00 falls outside this benefit, even though S$3650.00 of the overall per-accident limit remains. S$700.00 of the shortfall is met by the secondary PA policy PA-MSIG-01 (MSIG), leaving S$0.00. I have reviewed this advisory OmniSyn corrections The accident policy's limit, or the sub-limit for this benefit, is exhausted, so the policy cannot meet the whole bill. Nothing to correct. Tell the patient what is not covered before treatment — the shortfall is theirs. Corporate 700 Subsidy 0 Insurance 650 MediSave 0 Cash 0 Total 1350 Known total 1350 Prevented leakage 135 Claim CLM-322 2026-11-27 RULE_AS_OF=",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": false
+    },
+    {
+      "id": "S33",
+      "klass": "P",
+      "patient": "SYN-P15",
+      "expected": {
+        "status": "CLEARED",
+        "errors": []
+      },
+      "recordedLive": {
+        "status": "ADVISORY",
+        "errors": [
+          "ERR-21"
+        ]
+      },
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-239d/180d,post=233d/365d + POL-AIA-01(window OK) Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [
+        "ICD10 K80.2"
+      ],
+      "seconds": 24,
+      "matchesExpectation": true,
+      "divergenceConfirmed": false
+    },
+    {
+      "id": "ERR-25",
+      "klass": "P",
+      "patient": "SYN-P14",
+      "expected": {
+        "status": "BLOCKED",
+        "errors": [
+          "ERR-25"
+        ]
+      },
+      "recordedLive": {
+        "status": "REFERRED",
+        "errors": [
+          "ERR-25"
+        ]
+      },
+      "observedStatus": "REFERRED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: REFERRED Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 3,
+      "matchesExpectation": false,
+      "divergenceConfirmed": true
+    },
+    {
+      "id": "UNPRICED",
+      "klass": "P",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "UNPRICED",
+        "errors": []
+      },
+      "recordedLive": {
+        "status": "CLEARED",
+        "errors": []
+      },
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "observedText": "OmniSyn: OK Corporate 4800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 4800 Known total 4800 Prevented leakage 0 Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-7C=5290.00 + Table 5B CORP-MNC-01 Refresh",
+      "saveSubmitted": null,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": false,
+      "divergenceConfirmed": true
+    },
+    {
+      "id": "S41",
+      "klass": "G",
+      "patient": "SYN-P06",
+      "identityInputs": [],
+      "inputCount": 24
+    },
+    {
+      "id": "settings",
+      "keyFieldEmpty": true
+    },
+    {
+      "id": "test-connection",
+      "text": "Connected to OmniSyn",
+      "ok": true
+    },
+    {
+      "id": "fail-open",
+      "klass": "R",
+      "patient": "SYN-P01",
+      "expected": {
+        "status": "skipped",
+        "errors": [],
+        "saveBlocked": false
+      },
+      "recordedLive": null,
+      "observedStatus": "skipped",
+      "observedErrors": [],
+      "observedText": "OmniSyn: not checked NETWORK_ERROR Billing can continue. The check will be recorded when OmniSyn is reachable.",
+      "saveSubmitted": true,
+      "codesNotFound": [],
+      "seconds": 5,
+      "matchesExpectation": true
+    },
+    {
+      "id": "reset-demo",
+      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 102 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 11 clinical_rules_log 18 patien"
+    }
+  ]
+}

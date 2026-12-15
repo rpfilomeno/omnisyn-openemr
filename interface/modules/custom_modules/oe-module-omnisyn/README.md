@@ -245,7 +245,7 @@ An optional test is skipped unless all three variables are set in the shell: `OM
 
 ## Demo scenarios
 
-The scenario-by-scenario comparison with the OmniSyn clerk screens (reproducible, partial, gap) is in `docs/CLERK_PARITY.md`.
+The scenario-by-scenario comparison with the OmniSyn clerk screens (reproducible, partial, gap) is in `docs/CLERK_PARITY.md`. A step-by-step walkthrough with input and output screenshots for the main scenarios is in `docs/omnisyn/walkthrough/README.md` at the repository root (`../../../../docs/omnisyn/walkthrough/README.md`).
 
 Rows are filled only by running the demo API. Anything not run says so. The first row comes from `OmniSynIntegrationTest` run against the demo host with synthetic data; the other rows come from the same test class and `OmniSynFailOpenLiveTest`. The fail-open row covers the client outcome only, not the badge in a browser.
 
