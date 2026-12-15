@@ -865,6 +865,17 @@ async function pressTestConnection(page) {
     return { text: scrub(text), ok };
 }
 
+/** The number the settings page prints after "Events waiting to be recorded", read from the freshly loaded page. */
+async function readEventsWaiting(page) {
+    await page.waitForFunction(() => /Events waiting to be recorded\D*\d+/.test(document.body.innerText), null, { timeout: 30000 });
+    const text = await page.evaluate(() => document.body.innerText);
+    const hit = /Events waiting to be recorded\D*(\d+)/.exec(text);
+    if (hit === null) {
+        throw new Error('the settings page does not show "Events waiting to be recorded"');
+    }
+    return Number.parseInt(hit[1], 10);
+}
+
 async function runGroupF(browser, adminSteps) {
     const byId = Object.fromEntries(adminSteps.map((s) => [s.id, s]));
     const context = await browser.newContext({ viewport: { width: VIEWPORT.width, height: 1000 } });
@@ -930,6 +941,10 @@ async function runGroupF(browser, adminSteps) {
             const encounterFrame = await newEncounter(feePage, null);
             await openFeeSheet(feePage, encounterFrame, null);
             const fields = await runFeeStep(feePage, { ...current, action: 'save', slug: current.slug });
+            await page.goto(settingsUrl);
+            await page.waitForSelector('#base_url', { timeout: 60000 });
+            fields.pageEventsWaiting = await readEventsWaiting(page);
+            log(`replay-late-1: the settings page shows ${fields.pageEventsWaiting} events waiting`);
             record(current, { ...fields, outboxCountsRecordedBy: 'record-outbox.mjs (orchestrator SQL, counts only)' });
         } finally {
             await feeContext.close();
@@ -947,9 +962,14 @@ async function runGroupF(browser, adminSteps) {
         const waitSeconds = Number.parseInt(process.env.CAPTURE_OUTBOX_WAIT_S ?? '', 10) || DEFAULT_OUTBOX_WAIT_S;
         log(`replay-late-2: waiting ${waitSeconds}s for the outbox retry (the main page in its own browser context drives the background service)`);
         await page.waitForTimeout(waitSeconds * 1000);
+        // The settings page was loaded before the wait: reload it so the counter and the screenshot are current.
+        await page.goto(settingsUrl);
+        await page.waitForSelector('#base_url', { timeout: 60000 });
+        const pageEventsWaiting = await readEventsWaiting(page);
+        log(`replay-late-2: the settings page shows ${pageEventsWaiting} events waiting after the wait`);
         const retried = await pressTestConnection(page);
         await maskedShot(page, current, 'output');
-        record(current, { waitedSeconds: waitSeconds, text: retried.text, ok: retried.ok, outboxCountsRecordedBy: 'record-outbox.mjs (orchestrator SQL, counts only)' });
+        record(current, { waitedSeconds: waitSeconds, pageEventsWaiting, text: retried.text, ok: retried.ok, outboxCountsRecordedBy: 'record-outbox.mjs (orchestrator SQL, counts only)' });
         if (!retried.ok) {
             problems.push('replay-late-2: the connection did not work again after the base URL was restored');
         }

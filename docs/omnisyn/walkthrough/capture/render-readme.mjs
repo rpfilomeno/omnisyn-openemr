@@ -186,8 +186,8 @@ function backofficeObserved(step, record) {
     } else {
         lines.push(`- Chain status: ${record.chain || 'not shown'}.`);
         lines.push(record.notCheckedListed
-            ? `- "Checks that did not run" is listed with ${record.notCheckedItems} entries (integration id hidden).`
-            : '- "Checks that did not run" is not visible in the UI for this capture, so the recorded SQL state of step 38 stands.');
+            ? `- "Checks that did not run" is listed with ${record.notCheckedItems} entries (integration id hidden): the original "not checked" entries, not the late delivery.`
+            : '- "Checks that did not run" is not visible in the UI for this capture.');
     }
     return `Observed in the capture of ${record.capturedOn}:\n\n${lines.join('\n')}`;
 }
@@ -209,11 +209,12 @@ function adminObserved(step, record) {
 }
 
 function outboxText(record) {
+    const page = record.pageEventsWaiting !== undefined ? ` The settings page showed "Events waiting to be recorded: ${record.pageEventsWaiting}" (page reloaded before the reading).` : '';
     if (!record.outbox) {
-        return ' Outbox row counts: not recorded yet.';
+        return `${page} Outbox row counts: not recorded yet.`;
     }
     const parts = Object.entries(record.outbox).map(([key, value]) => `${key} ${value}`);
-    return ` Outbox rows (SQL, counts only): ${parts.join(', ')}.`;
+    return `${page} Outbox rows (SQL, counts only): ${parts.join(', ')}.`;
 }
 
 function observedText(step, record) {
@@ -276,7 +277,7 @@ function shotsSummary() {
     const last = dates.at(-1);
     const when = !first ? 'No capture of this redo has been recorded yet' : first === last ? `Screenshots were captured on ${first}` : `Screenshots were captured between ${first} and ${last}`;
     const kb = (bytes) => Math.round(bytes / 1024);
-    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KB.`;
+    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes).`;
 }
 
 function seedCounts() {
@@ -298,8 +299,10 @@ function statusBlock() {
     const divergent = rows.filter(({ s }) => s.divergent);
     const reproduced = divergent.filter(({ r }) => r.divergenceConfirmed).map(({ s }) => s.id);
     const notReproduced = divergent.filter(({ r }) => !r.divergenceConfirmed).map(({ s }) => `${s.id} (observed ${r_status(rows, s.id)})`);
+    const amountDiffs = plain.filter(({ s, r }) => r.observedStatus === s.expected.status && !r.matchesExpectation && s.expected.amounts).map(({ s }) => s.id);
+    const statusDiffs = differ.filter((id) => !amountDiffs.includes(id));
     return [
-        `Fee-sheet steps captured: ${rows.length}. Non-divergent steps: ${plain.length}, with the observed status equal to the expected one: ${matched.length}. Differing from the expected status: ${differ.join(', ') || 'none'}. No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
+        `Fee-sheet steps captured: ${rows.length}, of which ${divergent.length} are recorded divergences of the live run. Of the other ${plain.length}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. The cause of each difference is in "Divergence notes". No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
         `Recorded divergences reproduced: ${reproduced.join(', ') || 'none'}. Recorded divergences that answered differently: ${notReproduced.join(', ') || 'none'}.`,
         'The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".',
     ].join('\n\n');
@@ -330,7 +333,7 @@ function divergenceBlock() {
             const diff = r && !r.failed && !r.matchesExpectation ? 'It differs from the fixture' : 'It matches the fixture';
             lines.push(`- **${s.id}** (step ${s.n}): fixture ${tick(s.expected.status)}${expectedAmounts(s.expected.amounts)}. **Observed here: ${got}.** ${diff} on the amounts.${note}`);
         } else if (s.rerunSensitive) {
-            lines.push(`- **${s.id}** (step ${s.n}): fixture and recorded run ${tick(s.expected.status)}. **Observed here: ${observed}${r && !r.failed ? amountsOf(r) : ''}.** ${r && !r.failed && r.matchesExpectation ? 'It matches the fixture.' : 'It differs on a fresh database too (capture of ' + (r ? r.capturedOn : 'not captured') + '); the cause is not established.'} It is recorded, not corrected; the capture warns instead of failing for this step.${note}`);
+            lines.push(`- **${s.id}** (step ${s.n}): fixture and recorded run ${tick(s.expected.status)}. **Observed here: ${observed}${r && !r.failed ? amountsOf(r) : ''}** (capture of ${r ? r.capturedOn : 'not captured'}, on a fresh database).${note} It is recorded, not corrected; the capture warns instead of failing for this step.`);
         } else {
             lines.push(`- **${s.id}** (step ${s.n}): fixture and recorded run ${tick(s.expected.status)}. **Observed here: ${observed}.** The step is first-run-sensitive: accident-reference usage draws persist on the OmniSyn side, so the capture records a differing answer instead of failing. It is recorded, not corrected.`);
         }
@@ -425,7 +428,7 @@ function check(text) {
                 problems.push(`${name} is not a valid PNG`);
             }
             if (bytes.length > MAX_PNG_BYTES) {
-                problems.push(`${name} is larger than 400 KB`);
+                problems.push(`${name} is larger than 400 KiB`);
             }
         }
     }

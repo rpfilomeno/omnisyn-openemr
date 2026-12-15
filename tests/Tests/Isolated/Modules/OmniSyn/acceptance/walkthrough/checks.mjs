@@ -203,22 +203,22 @@ export function c2_steps_and_screenshots() {
     const sizes = pngs.map((f) => statSync(join(SHOTS, f)).size);
     const max = Math.max(...sizes);
     const total = sizes.reduce((a, b) => a + b, 0);
-    const claim = /There are (\d+) PNG files \((\d+) steps, an input and an output each\); the largest is (\d+) KB and together they are (\d+) KB/.exec(readme);
+    const claim = /There are (\d+) PNG files \((\d+) steps, an input and an output each\); the largest is (\d+) KiB and together they are (\d+) KiB \(1 KiB = 1024 bytes\)/.exec(readme);
     if (!claim) {
-        r.fails.push('README does not state "There are N PNG files (M steps, an input and an output each); the largest is X KB and together they are Y KB"');
+        r.fails.push('README does not state "There are N PNG files (M steps, an input and an output each); the largest is X KiB and together they are Y KiB (1 KiB = 1024 bytes)"');
     } else {
-        const ok = (c, bytes) => [1024, 1000].some((u) => [Math.round, Math.floor, Math.ceil].some((fn) => fn(bytes / u) === c));
+        const kib = (bytes) => Math.round(bytes / 1024);
         if (Number(claim[1]) !== pngs.length) {
             r.fails.push(`README says ${claim[1]} PNGs, found ${pngs.length}`);
         }
         if (Number(claim[2]) !== st.length) {
             r.fails.push(`README says ${claim[2]} steps, found ${st.length}`);
         }
-        if (!ok(Number(claim[3]), max)) {
-            r.fails.push(`README max ${claim[3]} KB, computed ${max} bytes`);
+        if (Number(claim[3]) !== kib(max)) {
+            r.fails.push(`README max ${claim[3]} KiB, computed ${kib(max)} KiB (${max} bytes)`);
         }
-        if (!ok(Number(claim[4]), total)) {
-            r.fails.push(`README total ${claim[4]} KB, computed ${total} bytes`);
+        if (Number(claim[4]) !== kib(total)) {
+            r.fails.push(`README total ${claim[4]} KiB, computed ${kib(total)} KiB (${total} bytes)`);
         }
     }
     r.notes.push(`${st.length} README steps, ${scen.length} scenarios.json steps, ${pngs.length} PNGs, max ${max} bytes, total ${total} bytes`);

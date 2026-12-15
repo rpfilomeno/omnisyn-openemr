@@ -5,7 +5,7 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line at once. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KB and together they are 14854 KB.
+Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KiB and together they are 14857 KiB (1 KiB = 1024 bytes).
 <!-- END shots-summary -->
 
 The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
@@ -63,7 +63,7 @@ The module needs an OmniSyn API that knows its integration id. Two options:
 2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack).
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
-   - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge: join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:8090,bind=127.0.0.1,fork TCP:<omnisyn api container>:8090`, and set the module's base URL to `http://localhost:8090`.
+   - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
    - Provision the OpenEMR stack with that base URL, the integration id and the key (`OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`), or enter them on the settings page.
 
 ### Fresh start with a local OmniSyn stack
@@ -80,9 +80,10 @@ sudo -n docker compose -p <name> up --build --detach
 # 3. OpenEMR: fresh volumes with the NEW key (provisioning never overwrites an already stored key,
 #    so the OpenEMR volumes must be fresh too): follow "Every re-run (fresh volumes)" below
 # 4. the bridge, because the OpenEMR container was created again
+export BRIDGE_PORT=8090        # the port the OmniSyn API listens on inside the compose network
 sudo -n docker network connect <omnisyn network> <openemr container>
 sudo -n docker rm -f <old socat sidecar>
-sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:8090,bind=127.0.0.1,fork TCP:<omnisyn api container>:8090
+sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT
 ```
 
 The old socat sidecar belongs to the removed container's network namespace, so it is removed before the new one starts. A local stack starts with a fresh database seeded with synthetic history, so some statuses can differ from the 2026-12-14 shared-demo evidence; this README records what was observed.
@@ -123,9 +124,10 @@ export OMNISYN_SEED_DEMO=1 OMNISYN_DEMO_LOGIN_PICKER=1
 sudo -n --preserve-env HTTP_PORT=3102 HTTPS_PORT=3103 docker compose -p omnisyn-walkthrough up --detach
 sudo -n docker compose -p omnisyn-walkthrough wait omnisyn-provision          # exit 0 = provisioned
 # the OpenEMR container was created again: join it to the OmniSyn network and recreate the bridge
+export BRIDGE_PORT=8090        # the port the OmniSyn API listens on inside the compose network
 sudo -n docker network connect <omnisyn network> <openemr container>
 sudo -n docker rm -f <old socat sidecar>
-sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:8090,bind=127.0.0.1,fork TCP:<omnisyn api container>:8090
+sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT
 ```
 
 If you use a local OmniSyn stack, do "Fresh start with a local OmniSyn stack" first: its key changes when it is reset, and provisioning never overwrites an already stored key. Again, `OMNISYN_SEED_DEMO=1` seeds the code lists on this start; no manual load follows.
@@ -135,7 +137,7 @@ Alternative: the compose file has its own token mechanism that wipes the volumes
 ## Capture status of the last run
 
 <!-- BEGIN status -->
-Fee-sheet steps captured: 25. Non-divergent steps: 22, with the observed status equal to the expected one: 20. Differing from the expected status: S44, S36. No OmniSyn status returned: none.
+Fee-sheet steps captured: 25, of which 3 are recorded divergences of the live run. Of the other 22, 20 match the fixture and 2 differ: the status differs for S44; S36 matches on the status and differs on the amounts. The cause of each difference is in "Divergence notes". No OmniSyn status returned: none.
 
 Recorded divergences reproduced: S33, ERR-25, UNPRICED. Recorded divergences that answered differently: none.
 
@@ -484,7 +486,7 @@ Patient `SYN-P01`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line.
 
 Expected (class R): `CLEARED`.
 
-Accident-reference usage is drawn on the OmniSyn side; the answer of this step on the capture stack is listed under "Divergence notes".
+The accident reference `PA-ACC-P01-S44` already has a draw on the OmniSyn side when this step runs (see "Divergence notes" for the established cause).
 
 Observed in the capture of 2026-12-15: `ADVISORY`.
 
@@ -713,7 +715,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OmniSyn back-office, Screen 2 (External Registries).
 
-In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card "Accident records" lists the accidents of the patient with status, cap, amount drawn and days elapsed: the accidents of steps 24 and 25 (`WICA-P06-CAP`, `WICA-P06-WINDOW`) are visible there. Read only: nothing is changed.
+In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card "Accident records" lists the accidents of the patient with status, cap, amount drawn and days elapsed. The output screenshot is scrolled to that card, but its crop does not show the records `WICA-P06-CAP` and `WICA-P06-WINDOW` (the accidents of steps 24 and 25); the records the page lists, with their counts, are in the text transcription below, which was read from the page, not in the picture. Read only: nothing is changed.
 
 Observed in the capture of 2026-12-15:
 
@@ -951,11 +953,11 @@ Observed in the capture of 2026-12-15: Test connection succeeded: "Connected to 
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Captured as `admin`, because changing the Base URL is admin-only setup; the fee sheet is opened in a second browser session so that the settings session stays valid. On the settings page set the Base URL to a closed local port (`http://localhost:1`, accepted because http is allowed for localhost), leave the key field empty and press Save. Then open a fee sheet for `SYN-P01`, add the CPT4 line `SA710B` (band 1B), fill the panel (care setting `DAY_SURGERY`, gross `2200`) and press **Save**. The OmniSyn check cannot reach the server: the page shows the badge "OmniSyn: not checked" with a reason, the Save goes on (fail open) and the module queues the skipped check in its outbox. The input screenshot is the filled fee sheet, the output screenshot is the page after Save (the capture stops the page from leaving so the badge stays visible).
+Captured as `admin`, because changing the Base URL is admin-only setup; the fee sheet is opened in a second browser session so that the settings session stays valid. On the settings page set the Base URL to a closed local port (`http://localhost:1`, accepted because http is allowed for localhost), leave the key field empty and press Save. Then open a fee sheet for `SYN-P01`, add the CPT4 line `SA710B` (band 1B), fill the panel (care setting `DAY_SURGERY`, gross `2200`) and press **Save**. The OmniSyn check cannot reach the server: the page shows the badge "OmniSyn: not checked" with a reason, the Save goes on (fail open) and the module queues a CHECK_SKIPPED event in its outbox (the settings page counts it under "Events waiting to be recorded"). The input screenshot is the filled fee sheet, the output screenshot is the page after Save (the capture stops the page from leaving so the badge stays visible).
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-15: `skipped`; Save went on (submitted). The badge status word `skipped` stands for "not checked". Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-15: `skipped`; Save went on (submitted). The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -973,9 +975,13 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Put the original Base URL back on the settings page (the input screenshot shows the saved settings, Base URL hidden). The module's outbox retry is a background service of OpenEMR (every 5 minutes, driven by the logged-in browser): it delivers the skipped check later, under the stored integration key. The capture waits for the retry, then presses Test connection (the output screenshot shows its result). The outbox row counts come from the orchestrator's SQL (counts and state only, no key) and are recorded below. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures. A same-key replay, which resends the same check, is Not performed (module has no such call).
+Put the original Base URL back on the settings page (the input screenshot shows the saved settings, Base URL hidden). The queued event is sent later by the module's outbox retry, a background service of OpenEMR (`OmniSynOutbox`, `execute_interval` 5 minutes). The service runs only when that interval is due, so a row stays queued after its own `next_attempt_at` has passed. The capture waits 400 s, reloads the settings page (the output screenshot is taken from the reloaded page) and presses Test connection.
 
-Observed in the capture of 2026-12-15: after 300 s, Test connection succeeded: "Connected to OmniSyn". Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
+What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reason, `occurred_at`, the same Idempotency-Key, actor and facility token). It carries no patient identity and no fee-sheet lines. A same-key replay of the original check, which resends the check itself, is Not performed (module has no such call).
+
+Recorded in this capture (the outbox counts are SQL polled every 5 s and hand-recorded, not produced by the script): the event was queued at 05:43:52 (reason NETWORK_ERROR, 1 attempt, `next_attempt_at` 05:44:52). It stayed queued although `next_attempt_at` had passed, and it was delivered at 05:49:43, inside the service's interval (`recorded_at` set; the row stays in the table, marked recorded, until Reset demo deletes it). The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". Two triggers of the background service were active: a logged-in admin browser in its own browser context sitting on `main.php` (the in-app ajax poller), and the orchestrator's emulation of cron, which ran `php library/ajax/execute_background_services.php --site=default` every 5 s as the web-server user. The evidence cannot tell them apart: the delivery happened inside the service's interval with both triggers active, and the browser tick alone was NOT shown to deliver it. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
+
+Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
 ![input](screenshots/38-replay-late-delivery-2-input.png)
 
@@ -987,12 +993,12 @@ Observed in the capture of 2026-12-15: after 300 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. If the late delivery of steps 37 and 38 is not visible in the UI, the step says so and the recorded SQL state stands.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen.
 
 Observed in the capture of 2026-12-15:
 
 - Chain status: Chain intact.
-- "Checks that did not run" is listed with 1 entries (integration id hidden).
+- "Checks that did not run" is listed with 2 entries (integration id hidden): the original "not checked" entries, not the late delivery.
 
 ![input](screenshots/39-audit-evidence-input.png)
 
@@ -1004,9 +1010,9 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting.
 
-Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 129 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien"
+Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -1077,7 +1083,7 @@ Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo pati
 | ERR-25 | SYN-P14 | P | Captured, step 18 |
 | ERR-27 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 21-22 |
 | ERR-28 | SYN-P06 | G | Gap by design, step 20 |
-| REPLAY | SYN-P01 | P | Partly performed, steps 37-39, a same-key replay is Not performed (module has no such call): the late delivery by the module outbox retry under the stored key is performed |
+| REPLAY | SYN-P01 | P | Partly performed, steps 37-39, a same-key replay is Not performed (module has no such call): the late delivery by the module outbox retry under the stored key is performed and evidenced by the settings-page count and hand-recorded SQL counts, not by an OmniSyn screen |
 | UNPRICED | SYN-P01 | P | Captured, step 19 |
 <!-- END coverage -->
 
@@ -1115,11 +1121,11 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 32 | S22 | P | CLEARED | same as expected | `CLEARED` |
 | 33 | S26 | P | CLEARED | same as expected | `CLEARED` |
 
-- **S44** (step 16): fixture and recorded run `CLEARED`. **Observed here: `ADVISORY`, corporate 700, cash 0.** It differs on a fresh database too (capture of 2026-12-15); the cause is not established. It is recorded, not corrected; the capture warns instead of failing for this step.
+- **S44** (step 16): fixture and recorded run `CLEARED`. **Observed here: `ADVISORY`, corporate 700, cash 0** (capture of 2026-12-15, on a fresh database). Cause established in the OmniSyn database: `ops.pa_usage` holds a `PA-SOMPO-01` MEDICAL draw of 1350.00 for `PA-ACC-P01-S44`, created within about 3 s of the seed, so OmniSyn's own boot-time scenario run already drew the sub-limit. The panel text reads "Only S$650.00 of the medical sub-limit (S$2000) remains on PA-SOMPO-01 ... PA_SUB:MEDICAL=2000|drawn=1350|left=650". It is the same mechanism as S36 (the 3,500 "cap exhausted" row created in the same second as its seed): both differences come from the OmniSyn seed's own scenario run, not from the module. It is recorded, not corrected; the capture warns instead of failing for this step.
 - **S33** (step 17): fixture `CLEARED`, recorded live `ADVISORY`. OmniSyn may compare `primary_diagnosis` by exact string with the admission value `K80.2 gallstones` while the module sends the code only (probable cause on the recorded run, not proven). **Observed here: `ADVISORY`.** The recorded divergence reproduced.
 - **ERR-25** (step 18): fixture `BLOCKED`, recorded live `REFERRED`. On the recorded run the engine returned the same error code with the status REFERRED (probably fixture grading). **Observed here: `REFERRED`.** The recorded divergence reproduced.
 - **UNPRICED** (step 19): fixture `UNPRICED`, recorded live `CLEARED`. On the recorded run the live pricing rules priced the band `7C` and answered CLEARED (corporate 4800), not UNPRICED. **Observed here: `CLEARED`.** The recorded divergence reproduced.
-- **S36** (step 24): fixture `ADVISORY` (corporate 3500, cash 1500). **Observed here: `ADVISORY`, corporate 0, cash 1850.** It differs from the fixture on the amounts. The recorded live run of 2026-12-14 matched the fixture. On the local OmniSyn stack the cause was checked in its database: the seeded usage of `WICA-P06-CAP` holds 49,500 ("prior treatment over 6 months") plus a second 3,500 WICA row (note "cap exhausted") created in the same second as the seed, so the cap shows "S$53000 already drawn, S$0.00 remained" when S36 runs and the full 5,000 spills out of the work-injury cover. The fixture assumes 49,500 drawn and 3,500 left. This is a difference of OmniSyn's seeded demo history, not of the module.
+- **S36** (step 24): fixture `ADVISORY` (corporate 3500, cash 1500). **Observed here: `ADVISORY`, corporate 0, cash 1850.** It differs from the fixture on the amounts. The recorded live run of 2026-12-14 matched the fixture. On the local OmniSyn stack the cause was checked in its database: the seeded usage of `WICA-P06-CAP` holds 49,500 ("prior treatment over 6 months") plus a second 3,500 WICA row (note "cap exhausted") created in the same second as the seed, so the cap shows "S$53000 already drawn, S$0.00 remained" when S36 runs and the full 5,000 spills out of the work-injury cover. The fixture assumes 49,500 drawn and 3,500 left. This row exists because OmniSyn's own boot-time scenario run drew the cap, so S36 and S44 are both caused by the OmniSyn seed's own scenario run, not by the module.
 - **S41 and ERR-28** are not run: see step 20.
 <!-- END divergence -->
 
@@ -1145,6 +1151,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says none, only the status word was observed and the expected codes come from the OmniSyn fixture.
 <!-- END checked -->
 
+- The capture masks every secret value it knows, including the short default admin password `pass`; that word is therefore also replaced where it appears in ordinary prose in a few screenshots (steps 22 and 39 show masks in the middle of a sentence). The screenshots were not edited.
 - Each scenario sends one check, with a pause between checks. On the shared demo API the usage is shared and persists; on a local OmniSyn stack it stays local.
 - Steps 01 to 04, 20, 35, 36, 38 and 40 have no OmniSyn status; the back-office steps (22, 26, 29, 31, 34 and 39) read OmniSyn screens, not a status.
 

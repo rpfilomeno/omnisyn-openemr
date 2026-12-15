@@ -1359,6 +1359,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
+      "pageEventsWaiting": 1,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo",
@@ -1375,7 +1376,8 @@
       "slug": "replay-late-delivery-2",
       "system": "openemr-admin",
       "scenario": "REPLAY",
-      "waitedSeconds": 300,
+      "waitedSeconds": 400,
+      "pageEventsWaiting": 0,
       "text": "Connected to OmniSyn",
       "ok": true,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
@@ -1397,8 +1399,8 @@
       "scenario": "REPLAY",
       "chain": "Chain intact",
       "notCheckedListed": true,
-      "notCheckedItems": 1,
-      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-4d5220380f81528e204bb9d8: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T05:29:32.550Z)",
+      "notCheckedItems": 2,
+      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-d9f93a67d835f49292d6af20: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T05:43:52.945Z) ENC-4d5220380f81528e204bb9d8: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T05:29:32.550Z)",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     },
@@ -1408,7 +1410,7 @@
       "group": "F",
       "slug": "reset-demo",
       "system": "openemr-admin",
-      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 129 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien",
+      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b",
       "capturedOn": "2026-12-15",
       "version": "2026-12-redo"
     }
