@@ -165,7 +165,7 @@ function feeObserved(step, record) {
         text += `; visit dated ${record.encounterDate}`;
     }
     if (record.saveSubmitted !== null && record.saveSubmitted !== undefined) {
-        text += `; Save ${record.saveSubmitted ? 'went on (submitted)' : 'was blocked (not submitted)'}`;
+        text += record.saveSubmitted ? '; the Save button was pressed and the submit was not blocked' : '; Save was blocked (not submitted)';
     }
     return `${text}.`;
 }

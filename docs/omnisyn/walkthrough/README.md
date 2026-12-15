@@ -488,6 +488,8 @@ Expected (class R): `CLEARED`.
 
 The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S44 would answer ADVISORY with ERR-37 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are "earlier".
 
+Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; this is the only reason S44 shows no difference.
+
 Observed in the capture of 2026-12-15: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
@@ -513,6 +515,8 @@ One scenario, S33, where the live OmniSyn API answered differently from the refe
 Patient `SYN-P15`. Fee-sheet lines: ICD10 `K80.20`, a diagnosis; HCPCS `OS-POSTOP`, an OmniSyn service line. Panel: Claim type `PRE_POST`, Gross SGD `640`. "More OmniSyn fields": Admission reference = `OMN-EP-ADM-2026-001`. Press **Check with OmniSyn**.
 
 Expected (class P): `CLEARED`. **Recorded live divergence:** the OmniSyn fixture expects `CLEARED`; the live API answered `ADVISORY` (ERR-21) on 2026-12-14 (see "Divergence notes").
+
+Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The error code ERR-21 named in this section comes from the 2026-12-14 live run and the probe, not from the panel text of this capture (the panel prints the message, no code).
 
 The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the payload differs from the fixture by design. The answer is recorded, whatever it is.
 
@@ -541,13 +545,17 @@ Patient `SYN-P14`. Fee-sheet line: HCPCS `OS-SPEC-CI`, an OmniSyn service line. 
 
 Expected (class P): `REFERRED`, error codes ERR-25. Save is not blocked.
 
+Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The "Expected" error code ERR-25 above is therefore not an observed value; the observed evidence is the status word and the message text.
+
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
 The OmniSyn engine returns `REFERRED` with ERR-25 on purpose when the other payer paid at least the gross amount (OmniSyn `packages/engine/src/cob.ts`, `status: "REFERRED"`); this is its designed behaviour. The fixture grade `BLOCKED` is out of date and the module follows the engine. The module blocks a Save only for `BLOCKED` (the module README, "Blocks the Save only when the returned `status` is exactly `BLOCKED`"; `ResultPresenter.php`), so the Save is not blocked here by design, although the error text says "Do not submit".
 
 The engine returns ERR-25; the panel shows its message ("Another payer has already settled this bill in full ..."), not the code, for REFERRED and ADVISORY answers. The capture fails if that message is not in the panel text. The status word REFERRED is the evidence here.
 
-Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-25); Save went on (submitted).
+Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date). The module sends only the encounter date as `service_date` (`docs/MAPPING.md`); the panel's claim date followed OmniSyn's as-of date in every observed record, so for undated steps the two dates differ and do not signal a fault.
+
+Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-25); the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -565,15 +573,19 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-**Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then "Add as New". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`).
+**Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists. **What happened in the committed run:** `capture/observed.json` records the code as `existing`. The code was created by the capture's admin step during an earlier attempt of group D on the same fresh stack (that attempt then stopped on an empty alert from the Codes screen, a fault since fixed), so the committed run found it already present. The creation is not screenshotted. To see the code: Administration > Practice > Codes, filter on type CPT4, code `SITE-LOCAL-1`, fee 4800 in the standard price level. The creation steps are: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then "Add as New". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`).
 
 Patient `SYN-P01`. Fee-sheet line: CPT4 `SITE-LOCAL-1`, a site-local code that is not an MOH TOSP code (no band). Panel: Gross SGD `4800`. Press **Check with OmniSyn**.
 
 Expected (class P): `UNPRICED`, error codes ERR-05.
 
+Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The "Expected" error code ERR-05 above is therefore not an observed value; the observed evidence is the status word and the message text.
+
 The `SITE-LOCAL-1` line shows the description and fee that the admin typed, not a catalogue entry. Save is not blocked for UNPRICED (the module README: only `BLOCKED` blocks); this step presses Check only.
 
 The panel banner reads "NOT PRICED" and its message "no published TOSP cap for SITE-LOCAL-1 ... Missing codes: SITE-LOCAL-1". The panel does not print the code ERR-05; the engine returns it, and the status word plus the message are the evidence.
+
+Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date), not the visit date. The two dates differ for every undated step.
 
 Observed in the capture of 2026-12-15: `UNPRICED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-05).
 
@@ -689,6 +701,8 @@ The `OS-WI-PROC` line only shows the description; the gross comes from the panel
 
 The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S36 would give corporate 0, insurance 3150 and cash 1850 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are "earlier".
 
+Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; this is the only reason S36 shows no difference.
+
 Observed in the capture of 2026-12-15: `ADVISORY`; corporate 3500, cash 1500; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
@@ -768,7 +782,7 @@ Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked: the page goes on to save and leaves for the encounter Summary within a moment. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
-Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-31); Save went on (submitted).
+Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-31); the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -971,7 +985,7 @@ Captured as `admin`, because changing the Base URL is admin-only setup; the fee 
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-15: `skipped`; Save went on (submitted). The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-15: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1206,6 +1220,7 @@ node render-readme.mjs --check           # verifies links, images and coverage
 ```
 
 - Groups: H the two dated visits (S44 step 16 and S36 step 24 by their place in this README; run first, before A), A setup (steps 01 to 04), B core (05 to 08), C clerk fields (09 to 16), D recorded divergences (17 to 19), E gap (20), G class P extras (21 to 34), F admin (35 to 40). Re-runnable on the same stack state: A, B, D (step 19 creates its site-local code only when it is missing), E. Not re-runnable without fresh volumes: H (S44, S36), C, G (accident references, decided tasks) and F (base URL, reset).
+- Group letters changed in this revision: S44 and S36 moved from groups C and G to group H (the dated visits). Anything keyed on the group letter of those two steps must follow `capture/scenarios.json`. Group D needs `OPENEMR_ADMIN_PASSWORD` (with `OPENEMR_ADMIN_USER`) as well as group F, because step 19 creates its site-local code as admin.
 - `node capture.mjs --check` validates `scenarios.json` against the seeded catalogue with no network call.
 - Without `OPENEMR_BASE_URL` the script prints its usage and exits 2 before any network call. It also exits 2 for an unknown group, for group G or F without `OMNISYN_WEB_URL` and `OMNISYN_WEB_USER`, and for group F without the admin login.
 - Every group merges its records into `capture/observed.json` by step id, so a run of one group never drops another group's records. A step that fails stops the run with the step id and a non-zero exit code; the other groups are untouched.
