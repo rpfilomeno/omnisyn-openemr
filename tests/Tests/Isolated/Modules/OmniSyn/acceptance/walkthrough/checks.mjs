@@ -1431,14 +1431,62 @@ export function c14_outbox_audit_prose_backed() {
             }
         }
         for (const m of b.matchAll(/\b(\d\d:\d\d:\d\d)\b/g)) {
-            if (!times.has(m[1]) && !raw.includes(m[1])) {
-                r.fails.push(`README ${id} states time ${m[1]}, not backed by observed.json (audit times ${[...times]})`);
+            if (!times.has(m[1])) {
+                r.fails.push(`README ${id} states time ${m[1]}, not an audit entry time in observed.json notCheckedText (audit times ${[...times]})`);
             }
         }
         for (const m of b.matchAll(/(\d+) entries/g)) {
             if (Number(m[1]) !== audit?.notCheckedItems) {
                 r.fails.push(`README ${id} states "${m[0]}", observed.json notCheckedItems is ${audit?.notCheckedItems}`);
             }
+        }
+    }
+    if (times.size === 0) {
+        r.fails.push('observed.json replay-audit notCheckedText has no audit entry time to back the README times');
+    }
+
+    // step 40 (reset-demo): README numbers equal the observed result-page record
+    const reset = obs.find((x) => x.id === 'reset-demo');
+    const resetText = String(reset?.text ?? '');
+    const resetBody = stepOf('reset-demo');
+    if (resetBody === '' || resetText === '') {
+        r.fails.push('README step or observed.json record for reset-demo not found');
+    } else {
+        const seen = (label) => {
+            const m = resetText.match(new RegExp(`${label}\\s+(\\d+)`));
+            return m === null ? null : Number(m[1]);
+        };
+        const observedCounts = {
+            patients: seen('Demo patients deleted'),
+            rows: seen('Rows deleted'),
+            events: seen('Queued events removed'),
+            billing: seen('billing'),
+        };
+        for (const [k, v] of Object.entries(observedCounts)) {
+            if (v === null) {
+                r.fails.push(`observed.json reset-demo text has no number for ${k}`);
+            }
+        }
+        const stated = [
+            ['patients', /demo patients deleted (\d+)/],
+            ['rows', /rows deleted (\d+)/],
+            ['events', /queued events removed (\d+)/],
+            ['billing', /with (\d+) billing rows/],
+        ];
+        for (const [k, re] of stated) {
+            const m = resetBody.match(re);
+            if (m === null) {
+                r.fails.push(`README step 40 does not state the ${k} count in the expected phrasing ${re}`);
+            } else if (Number(m[1]) !== observedCounts[k]) {
+                r.fails.push(`README step 40 states ${k} ${m[1]}, observed.json reset-demo shows ${observedCounts[k]}`);
+            }
+        }
+    }
+
+    // every HITL task id in the README must appear in observed.json
+    for (const id of new Set(text(README).match(/HITL-\d+(?:-\d+)*/g) ?? [])) {
+        if (!raw.includes(id)) {
+            r.fails.push(`README names ${id}, which does not appear in observed.json`);
         }
     }
     return r;
