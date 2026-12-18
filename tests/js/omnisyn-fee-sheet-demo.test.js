@@ -608,4 +608,214 @@ describe('omnisyn fee sheet demo scenario', () => {
             }
         });
     });
+
+    describe('early consumption at load (consumePendingDemo)', () => {
+        const KEY = 'omnisyn.demoscenario.enc1';
+
+        test('sessionStorage entry is returned keyed by encounter, removed, and consumed once', () => {
+            window.sessionStorage.setItem(KEY, JSON.stringify({ id: 'S12', ts: 1000 }));
+            expect(seam.consumePendingDemo(1500)).toEqual({ enc1: 'S12' });
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            expect(seam.consumePendingDemo(1600)).toEqual({});
+        });
+
+        test('tagged window.name is returned and window.name restored immediately', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S10', 1000);
+            expect(seam.consumePendingDemo(1500)).toEqual({ enc1: 'S10' });
+            expect(window.name).toBe('orig');
+            expect(seam.consumePendingDemo(1600)).toEqual({});
+        });
+
+        test('sessionStorage wins when both carriers hold an id; window.name is still restored', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S10', 1000);
+            window.sessionStorage.setItem(KEY, JSON.stringify({ id: 'S12', ts: 1000 }));
+            expect(seam.consumePendingDemo(1500)).toEqual({ enc1: 'S12' });
+            expect(window.name).toBe('orig');
+        });
+
+        test('TTL boundary: 30000 ms accepted, 30001 yields nothing, name restored both times', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 1000);
+            expect(seam.consumePendingDemo(31000)).toEqual({ enc1: 'S01' });
+            expect(window.name).toBe('orig');
+            seam.writeDemoFlagFallback('enc1', 'S01', 1000);
+            expect(seam.consumePendingDemo(31001)).toEqual({});
+            expect(window.name).toBe('orig');
+        });
+
+        test('stale window.name yields nothing and restores window.name', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 1000);
+            expect(seam.consumePendingDemo(100000)).toEqual({});
+            expect(window.name).toBe('orig');
+        });
+
+        test('future window.name yields nothing and restores window.name', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 5000);
+            expect(seam.consumePendingDemo(4999)).toEqual({});
+            expect(window.name).toBe('orig');
+        });
+
+        test('malformed window.name payload yields nothing and restores the previous name', () => {
+            window.name = 'omnisyn.demoscenario:enc1|{"p":{"id":5,"ts":1},"prev":"orig"}';
+            expect(seam.consumePendingDemo(10)).toEqual({});
+            expect(window.name).toBe('orig');
+            window.name = 'omnisyn.demoscenario:enc1|garbage';
+            expect(seam.consumePendingDemo(10)).toEqual({});
+            expect(window.name).toBe('');
+        });
+
+        test('stale, future and malformed sessionStorage entries yield nothing and are removed', () => {
+            window.sessionStorage.setItem('omnisyn.demoscenario.a', JSON.stringify({ id: 'S01', ts: 1000 }));
+            window.sessionStorage.setItem('omnisyn.demoscenario.b', JSON.stringify({ id: 'S01', ts: 90000 }));
+            window.sessionStorage.setItem('omnisyn.demoscenario.c', 'not json');
+            window.sessionStorage.setItem('omnisyn.demoscenario.d', JSON.stringify({ id: 7, ts: 50000 }));
+            expect(seam.consumePendingDemo(50000)).toEqual({});
+            ['a', 'b', 'c', 'd'].forEach((k) => {
+                expect(window.sessionStorage.getItem('omnisyn.demoscenario.' + k)).toBeNull();
+            });
+        });
+
+        test('a window.name with an invalid key is ignored and left alone', () => {
+            window.name = 'omnisyn.demoscenario:bad key!|{"p":{"id":"S01","ts":1},"prev":"x"}';
+            const before = window.name;
+            expect(seam.consumePendingDemo(10)).toEqual({});
+            expect(window.name).toBe(before);
+        });
+
+        test('a plain window.name is untouched', () => {
+            window.name = 'plain';
+            expect(seam.consumePendingDemo(10)).toEqual({});
+            expect(window.name).toBe('plain');
+        });
+
+        test('applyPendingDemo uses the id consumed earlier when the encounter key matches', () => {
+            addScenario(ctx.toolbarEl, S12);
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S12', Date.now());
+            seam.consumePendingDemo(Date.now());
+            expect(window.name).toBe('orig');
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('SOC_OUTPATIENT');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('580');
+        });
+
+        test('applyPendingDemo applies nothing when the consumed key differs from the encounter key', () => {
+            addScenario(ctx.toolbarEl, S12);
+            window.sessionStorage.setItem('omnisyn.demoscenario.other', JSON.stringify({ id: 'S12', ts: Date.now() }));
+            expect(seam.consumePendingDemo(Date.now())).toEqual({ other: 'S12' });
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+        });
+
+        test('the in-memory id is used once: a second applyPendingDemo fills nothing', () => {
+            addScenario(ctx.toolbarEl, S12);
+            window.sessionStorage.setItem(KEY, JSON.stringify({ id: 'S12', ts: Date.now() }));
+            seam.consumePendingDemo(Date.now());
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('580');
+            ctx = build();
+            addScenario(ctx.toolbarEl, S12);
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+        });
+
+        test('a stale consumed id is not applied', () => {
+            addScenario(ctx.toolbarEl, S12);
+            window.sessionStorage.setItem(KEY, JSON.stringify({ id: 'S12', ts: Date.now() - 31000 }));
+            expect(seam.consumePendingDemo(Date.now())).toEqual({});
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+        });
+    });
+
+    describe('cleanup timer after form.submit()', () => {
+        const KEY = 'omnisyn.demoscenario.enc1';
+
+        function submitMissing() {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+            expect(ctx.form.submit).toHaveBeenCalledTimes(1);
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+        }
+
+        test('without navigation the flag is removed after 10 s, not before', () => {
+            submitMissing();
+            jest.advanceTimersByTime(9999);
+            expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+            jest.advanceTimersByTime(1);
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        test('without navigation the window.name carrier is removed after 10 s and the name restored', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            window.name = 'orig';
+            try {
+                const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+                select.value = 'S01';
+                seam.onDemoChange();
+                expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
+                jest.advanceTimersByTime(10000);
+                expect(window.name).toBe('orig');
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        test('pagehide cancels the timer: the flag survives past 10 s', () => {
+            submitMissing();
+            window.dispatchEvent(new Event('pagehide'));
+            jest.advanceTimersByTime(60000);
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+        });
+
+        test('beforeunload cancels the timer: the flag survives past 10 s', () => {
+            submitMissing();
+            window.dispatchEvent(new Event('beforeunload'));
+            jest.advanceTimersByTime(60000);
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+        });
+
+        test('a window.name carrier also survives after pagehide', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            try {
+                const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+                select.value = 'S01';
+                seam.onDemoChange();
+                window.dispatchEvent(new Event('pagehide'));
+                jest.advanceTimersByTime(60000);
+                expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        test('a throwing submit removes the flag, cancels the timer and rethrows', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            ctx.form.submit = jest.fn(() => {
+                throw new Error('submit failed');
+            });
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            expect(() => seam.onDemoChange()).toThrow('submit failed');
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            expect(jest.getTimerCount()).toBe(0);
+        });
+    });
 });

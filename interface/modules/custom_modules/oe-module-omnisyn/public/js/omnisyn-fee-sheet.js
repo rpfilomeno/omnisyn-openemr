@@ -387,19 +387,77 @@
         }).join('~');
         // If the page is still here shortly after, the submit did not navigate: drop the flag so a later
         // load does not fill the toolbar without a dropdown change.
+        // A navigation already under way must not be cancelled by that timer (a slow submit would lose the
+        // fill), so pagehide and beforeunload cancel the cleanup.
         var key = encounterKey;
-        window.setTimeout(function () { removeDemoFlag(key); }, DEMO_FLAG_TTL_MS / 3);
+        var cleanup = window.setTimeout(function () {
+            window.removeEventListener('pagehide', cancelCleanup);
+            window.removeEventListener('beforeunload', cancelCleanup);
+            removeDemoFlag(key);
+        }, DEMO_FLAG_TTL_MS / 3);
+        function cancelCleanup() {
+            window.clearTimeout(cleanup);
+        }
+        window.addEventListener('pagehide', cancelCleanup, { once: true });
+        window.addEventListener('beforeunload', cancelCleanup, { once: true });
         try {
             form.submit();
         } catch (error) {
+            cancelCleanup();
+            window.removeEventListener('pagehide', cancelCleanup);
+            window.removeEventListener('beforeunload', cancelCleanup);
             removeDemoFlag(key);
             throw error;
         }
     }
 
+    // Scenario ids consumed at script load, by encounter key. window.name is readable across origins, so
+    // the carrier holds only a scenario id plus the previous tab name, and the id is validated against the
+    // rendered options before it is used. Consuming it here restores window.name before init runs, and a
+    // pending id is simply dropped when init fails or the module is inactive.
+    var pendingDemo = {};
+
+    function consumePendingDemo(now) {
+        var found = {};
+        try {
+            var keys = [];
+            for (var i = 0; i < window.sessionStorage.length; i++) {
+                var name = window.sessionStorage.key(i);
+                if (name && name.indexOf(DEMO_PREFIX) === 0) {
+                    keys.push(name.slice(DEMO_PREFIX.length));
+                }
+            }
+            keys.forEach(function (key) {
+                var stored = readDemoFlag(key, now);
+                if (stored) {
+                    found[key] = stored;
+                }
+            });
+        } catch {
+            // sessionStorage is unavailable: only window.name can carry the choice.
+        }
+        var current = window.name;
+        if (typeof current === 'string' && current.indexOf(DEMO_NAME_PREFIX) === 0) {
+            var end = current.indexOf('|');
+            var nameKey = end === -1 ? '' : current.slice(DEMO_NAME_PREFIX.length, end);
+            if (/^[A-Za-z0-9_-]{1,64}$/.test(nameKey)) {
+                var carried = readDemoFlagFallback(nameKey, now);
+                if (carried && !found[nameKey]) {
+                    found[nameKey] = carried;
+                }
+            }
+        }
+        pendingDemo = found;
+        return found;
+    }
+
     function applyPendingDemo() {
         var now = Date.now();
-        var id = readDemoFlag(encounterKey, now);
+        var early = encounterKey && Object.prototype.hasOwnProperty.call(pendingDemo, encounterKey)
+            ? pendingDemo[encounterKey]
+            : '';
+        pendingDemo = {};
+        var id = early || readDemoFlag(encounterKey, now);
         var nameId = readDemoFlagFallback(encounterKey, now);
         id = id || nameId;
         var select = demoSelect();
@@ -724,6 +782,9 @@
     // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.
     document.addEventListener('click', onSaveClick, true);
 
+    // Synchronous and before init: the tagged window.name must not outlive the load.
+    consumePendingDemo(Date.now());
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
@@ -745,6 +806,7 @@
             selectDemoProvider: selectDemoProvider,
             onDemoChange: onDemoChange,
             applyPendingDemo: applyPendingDemo,
+            consumePendingDemo: consumePendingDemo,
             DEMO_FLAG_TTL_MS: DEMO_FLAG_TTL_MS,
             setState: function (state) {
                 form = state.form || null;
