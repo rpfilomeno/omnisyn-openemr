@@ -23,6 +23,9 @@
     var DEMO_NAME_PREFIX = 'omnisyn.demoscenario:';
     // A pending scenario older than this is a leftover of a submit that never reloaded the page: ignore it.
     var DEMO_FLAG_TTL_MS = 30000;
+    // Safety net for a submit that never navigates (blocked, aborted). It is long on purpose: a slow server
+    // response must not lose the fill. A navigation that does commit refreshes the flag on pagehide instead.
+    var DEMO_CLEANUP_MS = 120000;
     var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
     var currentScript = document.currentScript;
     var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
@@ -133,13 +136,28 @@
         }
     }
 
+    // Identifies the frame that wrote a flag. The encounter key is an opaque server reference that only the init
+    // response reveals, so a frame whose init fails cannot derive it; its own URL is known from the start.
+    // Trade-off: two frames on the identical URL both drop the flag, which fails safe (no fill, never a wrong one).
+    function frameScope() {
+        try {
+            return window.location.href.split('#')[0];
+        } catch {
+            return '';
+        }
+    }
+
     // Returns true when the flag was stored. Pure with respect to the module state: key and clock come in.
-    function writeDemoFlag(key, id, now) {
+    function writeDemoFlag(key, id, now, scope) {
         if (!key) {
             return false;
         }
         try {
-            window.sessionStorage.setItem(DEMO_PREFIX + key, JSON.stringify({ id: id, ts: now }));
+            var payload = { id: id, ts: now };
+            if (typeof scope === 'string' && scope !== '') {
+                payload.u = scope;
+            }
+            window.sessionStorage.setItem(DEMO_PREFIX + key, JSON.stringify(payload));
             return true;
         } catch {
             return false;
@@ -184,6 +202,36 @@
             return window.name.indexOf(nameTag(key)) === 0;
         } catch {
             return false;
+        }
+    }
+
+    // Drops the pending entries written by this frame (same scope), leaving every other frame's entry alone.
+    // Called when init fails or the module is inactive: nothing will consume them, and a reload within the TTL
+    // that then succeeds must not fill without a dropdown change.
+    function dropFrameDemoFlags(scope) {
+        if (typeof scope !== 'string' || scope === '') {
+            return;
+        }
+        try {
+            var names = [];
+            for (var i = 0; i < window.sessionStorage.length; i++) {
+                var name = window.sessionStorage.key(i);
+                if (name && name.indexOf(DEMO_PREFIX) === 0) {
+                    names.push(name);
+                }
+            }
+            names.forEach(function (name) {
+                try {
+                    var flag = JSON.parse(window.sessionStorage.getItem(name) || 'null');
+                    if (flag && typeof flag === 'object' && flag.u === scope) {
+                        window.sessionStorage.removeItem(name);
+                    }
+                } catch {
+                    // Unparseable entries are pruned by the peek at load.
+                }
+            });
+        } catch {
+            // Storage unavailable: nothing to drop.
         }
     }
 
@@ -413,35 +461,43 @@
         }
         // Nothing is filled before the reload: a fill made now would be discarded by it. When no carrier works
         // the clerk was warned in the confirm text and selects the scenario again afterwards.
-        var now = Date.now();
-        if (!writeDemoFlag(encounterKey, fill.id, now)) {
-            writeDemoFlagFallback(encounterKey, fill.id, now);
+        var scope = frameScope();
+        function storeFlag(at) {
+            if (!writeDemoFlag(encounterKey, fill.id, at, scope)) {
+                writeDemoFlagFallback(encounterKey, fill.id, at);
+            }
         }
+        storeFlag(Date.now());
         if (window.top && typeof window.top.restoreSession === 'function') {
             window.top.restoreSession();
         }
         newcodes.value = missing.map(function (item) {
             return item.type + '|' + item.code + '|';
         }).join('~');
-        // If the page is still here shortly after, the submit did not navigate: drop the flag so a later
-        // load does not fill the toolbar without a dropdown change.
-        // A navigation already under way must not be cancelled by that timer (a slow submit would lose the
-        // fill), so pagehide cancels the cleanup. beforeunload is deliberately not used: it also fires when
-        // the clerk declines a "leave page?" prompt, and the flag would then outlive the aborted navigation.
+        // The timer only cleans up a submit that never navigates, so a later load does not fill the toolbar
+        // without a dropdown change. It is long so a slow response does not lose the fill. pagehide fires when
+        // the navigation commits (the new page loads right after), so it cancels the timer and refreshes the
+        // flag's timestamp: the 30 s TTL then only has to cover the page load, not the server's response time.
+        // A flag that is never refreshed is ignored on read once older than the TTL. beforeunload is
+        // deliberately not used: it also fires when the clerk declines a "leave page?" prompt.
         var key = encounterKey;
         var cleanup = window.setTimeout(function () {
-            window.removeEventListener('pagehide', cancelCleanup);
+            window.removeEventListener('pagehide', onPageHide);
             removeDemoFlag(key);
-        }, DEMO_FLAG_TTL_MS / 3);
+        }, DEMO_CLEANUP_MS);
         function cancelCleanup() {
             window.clearTimeout(cleanup);
         }
-        window.addEventListener('pagehide', cancelCleanup, { once: true });
+        function onPageHide() {
+            cancelCleanup();
+            storeFlag(Date.now());
+        }
+        window.addEventListener('pagehide', onPageHide, { once: true });
         try {
             form.submit();
         } catch (error) {
             cancelCleanup();
-            window.removeEventListener('pagehide', cancelCleanup);
+            window.removeEventListener('pagehide', onPageHide);
             removeDemoFlag(key);
             throw error;
         }
@@ -773,6 +829,7 @@
         form = document.getElementById('fee_sheet_form');
         var anchor = form ? form.querySelector('button[name="bn_save"]') : null;
         if (!anchor) {
+            dropFrameDemoFlags(frameScope());
             return;
         }
         var data = new FormData();
@@ -783,10 +840,12 @@
             if (INACTIVE_STATES.indexOf(state) !== -1 && (result.ok || result.status === 403 || result.status === 404)) {
                 // Not configured, disabled, refused or no role: no badge and no interception.
                 inactive = true;
+                dropFrameDemoFlags(frameScope());
                 return;
             }
             if (!result.ok || state !== 'init' || typeof result.body.html !== 'string') {
                 // 5xx or a malformed answer is a real failure: a Save then shows the "not checked" badge.
+                dropFrameDemoFlags(frameScope());
                 return;
             }
             var container = anchor.closest('.form-group') || anchor.parentNode;
@@ -815,7 +874,9 @@
             }
             applyPendingDemo();
             ready = true;
-        }).catch(function () {});
+        }).catch(function () {
+            dropFrameDemoFlags(frameScope());
+        });
     }
 
     // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.
@@ -843,6 +904,9 @@
             readDemoFlagFallback: readDemoFlagFallback,
             canStoreDemoFlag: canStoreDemoFlag,
             removeDemoFlag: removeDemoFlag,
+            dropFrameDemoFlags: dropFrameDemoFlags,
+            frameScope: frameScope,
+            DEMO_CLEANUP_MS: DEMO_CLEANUP_MS,
             selectDemoProvider: selectDemoProvider,
             onDemoChange: onDemoChange,
             applyPendingDemo: applyPendingDemo,

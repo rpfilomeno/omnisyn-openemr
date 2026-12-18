@@ -418,12 +418,12 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(ctx.form.submit).not.toHaveBeenCalled();
         });
 
-        test('the flag is dropped when the submit did not navigate within 10 s', () => {
+        test('the flag is dropped when the submit did not navigate within DEMO_CLEANUP_MS', () => {
             jest.useFakeTimers();
             addScenario(ctx.toolbarEl, S01);
             choose('S01');
             expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).not.toBeNull();
-            jest.advanceTimersByTime(9999);
+            jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 1);
             expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).not.toBeNull();
             jest.advanceTimersByTime(1);
             expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).toBeNull();
@@ -807,15 +807,15 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
         }
 
-        test('without navigation the flag is removed after 10 s, not before', () => {
+        test('without navigation the flag is removed after DEMO_CLEANUP_MS, not before', () => {
             submitMissing();
-            jest.advanceTimersByTime(9999);
+            jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 1);
             expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
             jest.advanceTimersByTime(1);
             expect(window.sessionStorage.getItem(KEY)).toBeNull();
         });
 
-        test('without navigation the window.name carrier is removed after 10 s and the name restored', () => {
+        test('without navigation the window.name carrier is removed after DEMO_CLEANUP_MS and the name restored', () => {
             jest.useFakeTimers();
             addScenario(ctx.toolbarEl, S01);
             const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -827,24 +827,26 @@ describe('omnisyn fee sheet demo scenario', () => {
                 select.value = 'S01';
                 seam.onDemoChange();
                 expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
-                jest.advanceTimersByTime(10000);
+                jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 1);
+                expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
+                jest.advanceTimersByTime(1);
                 expect(window.name).toBe('orig');
             } finally {
                 spy.mockRestore();
             }
         });
 
-        test('pagehide cancels the timer: the flag survives past 10 s', () => {
+        test('pagehide cancels the timer: the flag survives past the cleanup delay', () => {
             submitMissing();
             window.dispatchEvent(new Event('pagehide'));
             jest.advanceTimersByTime(60000);
             expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
         });
 
-        test('beforeunload does not cancel the timer: a declined prompt leaves no flag at 10 s', () => {
+        test('beforeunload does not cancel the timer: a declined prompt leaves no flag at DEMO_CLEANUP_MS', () => {
             submitMissing();
             window.dispatchEvent(new Event('beforeunload'));
-            jest.advanceTimersByTime(9999);
+            jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 1);
             expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
             jest.advanceTimersByTime(1);
             expect(window.sessionStorage.getItem(KEY)).toBeNull();
@@ -879,6 +881,245 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(() => seam.onDemoChange()).toThrow('submit failed');
             expect(window.sessionStorage.getItem(KEY)).toBeNull();
             expect(jest.getTimerCount()).toBe(0);
+        });
+    });
+
+    describe('pagehide refresh and TTL', () => {
+        const KEY = 'omnisyn.demoscenario.enc1';
+
+        test('the cleanup delay is 120 s and longer than the TTL', () => {
+            expect(seam.DEMO_CLEANUP_MS).toBe(120000);
+            expect(seam.DEMO_CLEANUP_MS).toBeGreaterThan(seam.DEMO_FLAG_TTL_MS);
+        });
+
+        test('sessionStorage: pagehide rewrites ts, a 45 s slow submit still fills after reload', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(45000);
+            window.dispatchEvent(new Event('pagehide'));
+            const refreshed = JSON.parse(window.sessionStorage.getItem(KEY));
+            expect(refreshed.id).toBe('S01');
+            expect(refreshed.ts).toBe(written + 45000);
+            jest.advanceTimersByTime(5000);
+            expect(jest.getTimerCount()).toBe(0);
+            expect(seam.consumePendingDemo(Date.now())).toEqual({ enc1: 'S01' });
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('DAY_SURGERY');
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        test('window.name carrier: pagehide rewrites ts, a 45 s slow submit still fills after reload', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            window.name = 'orig';
+            try {
+                const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+                select.value = 'S01';
+                seam.onDemoChange();
+                jest.advanceTimersByTime(45000);
+                window.dispatchEvent(new Event('pagehide'));
+                jest.advanceTimersByTime(5000);
+                expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
+                expect(seam.consumePendingDemo(Date.now())).toEqual({ enc1: 'S01' });
+                expect(window.name).toBe('orig');
+                seam.applyPendingDemo();
+                expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        test('sessionStorage: a flag never refreshed (aborted submit) older than 30 s does not fill', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+            jest.advanceTimersByTime(45000);
+            expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+            expect(seam.consumePendingDemo(Date.now())).toEqual({});
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        test('window.name carrier: a flag never refreshed older than 30 s does not fill', () => {
+            jest.useFakeTimers();
+            addScenario(ctx.toolbarEl, S01);
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            window.name = 'orig';
+            try {
+                const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+                select.value = 'S01';
+                seam.onDemoChange();
+                jest.advanceTimersByTime(45000);
+                expect(seam.consumePendingDemo(Date.now())).toEqual({});
+                expect(window.name).toBe('orig');
+                seam.applyPendingDemo();
+                expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+            } finally {
+                spy.mockRestore();
+            }
+        });
+    });
+
+    describe('frame scope and dropFrameDemoFlags', () => {
+        const OWN = 'omnisyn.demoscenario.own';
+        const OTHER = 'omnisyn.demoscenario.other';
+        const LEGACY = 'omnisyn.demoscenario.legacy';
+
+        test('frameScope is the frame URL without the hash', () => {
+            window.history.replaceState(null, '', '/some/page.php?x=1#frag');
+            try {
+                expect(window.location.hash).toBe('#frag');
+                expect(seam.frameScope()).toBe(window.location.origin + '/some/page.php?x=1');
+                expect(seam.frameScope()).not.toContain('#');
+            } finally {
+                window.history.replaceState(null, '', '/');
+            }
+        });
+
+        test('writeDemoFlag records u only for a non-empty scope', () => {
+            expect(seam.writeDemoFlag('own', 'S01', 5, 'http://h/a')).toBe(true);
+            expect(JSON.parse(window.sessionStorage.getItem(OWN))).toEqual({ id: 'S01', ts: 5, u: 'http://h/a' });
+            expect(seam.writeDemoFlag('own', 'S01', 5)).toBe(true);
+            expect(JSON.parse(window.sessionStorage.getItem(OWN))).toEqual({ id: 'S01', ts: 5 });
+            expect(seam.writeDemoFlag('own', 'S01', 5, '')).toBe(true);
+            expect(JSON.parse(window.sessionStorage.getItem(OWN))).toEqual({ id: 'S01', ts: 5 });
+        });
+
+        test('onDemoChange stores this frame scope in the flag', () => {
+            addScenario(ctx.toolbarEl, S01);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+            expect(JSON.parse(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).u).toBe(seam.frameScope());
+        });
+
+        test('drops entries of this scope, keeps other scopes and entries without u', () => {
+            seam.writeDemoFlag('own', 'S01', 1, 'http://h/a');
+            seam.writeDemoFlag('other', 'S12', 1, 'http://h/b');
+            seam.writeDemoFlag('legacy', 'S10', 1);
+            window.sessionStorage.setItem('unrelated', 'x');
+            seam.dropFrameDemoFlags('http://h/a');
+            expect(window.sessionStorage.getItem(OWN)).toBeNull();
+            expect(JSON.parse(window.sessionStorage.getItem(OTHER)).id).toBe('S12');
+            expect(JSON.parse(window.sessionStorage.getItem(LEGACY)).id).toBe('S10');
+            expect(window.sessionStorage.getItem('unrelated')).toBe('x');
+        });
+
+        test('an empty scope drops nothing', () => {
+            seam.writeDemoFlag('own', 'S01', 1, 'http://h/a');
+            seam.dropFrameDemoFlags('');
+            expect(window.sessionStorage.getItem(OWN)).not.toBeNull();
+        });
+
+        test('an unparseable entry does not stop the drop of the others', () => {
+            window.sessionStorage.setItem('omnisyn.demoscenario.bad', '{nope');
+            seam.writeDemoFlag('own', 'S01', 1, 'http://h/a');
+            seam.dropFrameDemoFlags('http://h/a');
+            expect(window.sessionStorage.getItem(OWN)).toBeNull();
+            expect(window.sessionStorage.getItem('omnisyn.demoscenario.bad')).toBe('{nope');
+        });
+    });
+
+    describe('init failure paths drop only this frame flag', () => {
+        const OWN = 'omnisyn.demoscenario.own';
+        const OTHER = 'omnisyn.demoscenario.other';
+
+        function flush() {
+            return new Promise((resolve) => setTimeout(resolve, 0));
+        }
+
+        function seed() {
+            window.sessionStorage.clear();
+            const now = Date.now();
+            seam.writeDemoFlag('own', 'S01', now, seam.frameScope());
+            seam.writeDemoFlag('other', 'S12', now, 'http://elsewhere/encounter');
+        }
+
+        function loadScript(html, fetchImpl) {
+            document.body.innerHTML = html;
+            global.fetch = fetchImpl;
+            let loaded;
+            jest.isolateModules(() => {
+                loaded = require('../../interface/modules/custom_modules/oe-module-omnisyn/public/js/omnisyn-fee-sheet.js');
+            });
+            return loaded;
+        }
+
+        const WITH_SAVE = '<form id="fee_sheet_form"><button name="bn_save"></button></form>';
+
+        function expectOnlyOwnDropped() {
+            expect(window.sessionStorage.getItem(OWN)).toBeNull();
+            expect(JSON.parse(window.sessionStorage.getItem(OTHER)).id).toBe('S12');
+        }
+
+        function respond(status, body) {
+            return jest.fn(() => Promise.resolve({
+                ok: status >= 200 && status < 300,
+                status: status,
+                json: () => Promise.resolve(body)
+            }));
+        }
+
+        afterEach(() => {
+            delete global.fetch;
+            document.body.innerHTML = '';
+        });
+
+        test('missing save button', () => {
+            seed();
+            const fetchMock = jest.fn();
+            loadScript('<form id="fee_sheet_form"></form>', fetchMock);
+            expect(fetchMock).not.toHaveBeenCalled();
+            expectOnlyOwnDropped();
+        });
+
+        test('inactive state', async () => {
+            seed();
+            const fetchMock = respond(200, { state: 'disabled' });
+            loadScript(WITH_SAVE, fetchMock);
+            await flush();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expectOnlyOwnDropped();
+        });
+
+        test('5xx response', async () => {
+            seed();
+            const fetchMock = respond(500, { state: 'init', html: '<p></p>' });
+            loadScript(WITH_SAVE, fetchMock);
+            await flush();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expectOnlyOwnDropped();
+        });
+
+        test('non-init state', async () => {
+            seed();
+            const fetchMock = respond(200, { state: 'weird' });
+            loadScript(WITH_SAVE, fetchMock);
+            await flush();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expectOnlyOwnDropped();
+        });
+
+        test('fetch rejection', async () => {
+            seed();
+            const fetchMock = jest.fn(() => Promise.reject(new Error('network')));
+            loadScript(WITH_SAVE, fetchMock);
+            await flush();
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            expectOnlyOwnDropped();
         });
     });
 });
