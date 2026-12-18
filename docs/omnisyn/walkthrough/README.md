@@ -220,6 +220,17 @@ Notes for all steps of groups B to D and G:
 - **Leftover lines.** A code added on the fee sheet is stored at once. If you run a step again on the same visit, the earlier line is still there: tick its Delete box and press Save to remove it, or (preferred) start from fresh volumes (see "Every re-run (fresh volumes)").
 - **Rendering provider.** Save needs a rendering provider and the check does not. The page reloads after a code search and the dropdown can show "-- Please Select --" again, so select it again when you press Save.
 
+### Fill a scenario from the fee sheet
+
+On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists only the fee-sheet scenarios of that patient in this walkthrough. Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
+
+- A code line that is already on the fee sheet is not added twice, and the dropdown never deletes a line.
+- Choosing the empty entry clears the toolbar inputs only.
+- It does not set the visit date. S36 and S44 show the date the visit must have, and S35 follows the back-office answer of its predecessor step.
+- The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
+- Real patients and stacks without the demo seed do not show the dropdown.
+- If no rendering provider is chosen, the dropdown selects "Doctor, Demo" when the fee sheet lists that name; otherwise select it as above.
+
 <!-- BEGIN step:S01 -->
 ### Step 05: S01: cleared with no corrections
 

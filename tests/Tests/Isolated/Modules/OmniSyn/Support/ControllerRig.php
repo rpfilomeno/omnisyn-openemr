@@ -20,6 +20,7 @@ use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookupInterface;
 use OpenEMR\Modules\OmniSyn\Auth\RoleResolver;
 use OpenEMR\Modules\OmniSyn\Client\IdempotencyKeyFactory;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
+use OpenEMR\Modules\OmniSyn\Demo\DemoScenarioSelector;
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterHeader;
@@ -123,7 +124,7 @@ final readonly class ControllerRig
         );
     }
 
-    public function check(): CheckController
+    public function check(?DemoScenarioSelector $demoScenarios = null): CheckController
     {
         return new CheckController(
             $this->guard,
@@ -139,6 +140,7 @@ final readonly class ControllerRig
             $this->budget,
             $this->presenter,
             new ClerkFieldParser(),
+            $demoScenarios,
         );
     }
 

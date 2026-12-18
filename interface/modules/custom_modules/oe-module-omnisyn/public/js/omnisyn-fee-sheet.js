@@ -18,6 +18,14 @@
     // Used only until init tells the real value, which the server derives from its own check budget.
     var DEFAULT_CHECK_TIMEOUT_MS = 30000;
     var MARKER_PREFIX = 'omnisyn.notchecked.';
+    var DEMO_PREFIX = 'omnisyn.demoscenario.';
+    // Fallback carrier across the reload when sessionStorage is blocked: window.name survives a same-tab reload.
+    var DEMO_NAME_PREFIX = 'omnisyn.demoscenario:';
+    // A pending scenario older than this is a leftover of a submit that never reloaded the page: ignore it.
+    var DEMO_FLAG_TTL_MS = 30000;
+    // Safety net for a submit that never navigates (blocked, aborted). It is long on purpose: a slow server
+    // response must not lose the fill. A navigation that does commit refreshes the flag on pagehide instead.
+    var DEMO_CLEANUP_MS = 120000;
     var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
     var currentScript = document.currentScript;
     var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
@@ -111,6 +119,491 @@
             });
         }
         syncGroups();
+    }
+
+    // Demo scenario dropdown. The browser only fills fields and asks the core fee sheet to add code lines: the
+    // lines, descriptions and fees come from the core code lists, and the server decides what is valid.
+    function demoSelect() {
+        return toolbarEl ? toolbarEl.querySelector('.omnisyn-demo-scenario') : null;
+    }
+
+    function parseFill(option) {
+        try {
+            var fill = JSON.parse(option.getAttribute('data-fill') || '');
+            return fill && typeof fill === 'object' && Array.isArray(fill.codes) ? fill : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // Identifies the frame that wrote a flag. The encounter key is an opaque server reference that only the init
+    // response reveals, so a frame whose init fails cannot derive it; its own URL is known from the start.
+    // Trade-off: two frames on the identical URL both drop the flag, which fails safe (no fill, never a wrong one).
+    function frameScope() {
+        try {
+            return window.location.href.split('#')[0];
+        } catch {
+            return '';
+        }
+    }
+
+    // Returns true when the flag was stored. Pure with respect to the module state: key and clock come in.
+    function writeDemoFlag(key, id, now, scope) {
+        if (!key) {
+            return false;
+        }
+        try {
+            var payload = { id: id, ts: now };
+            if (typeof scope === 'string' && scope !== '') {
+                payload.u = scope;
+            }
+            window.sessionStorage.setItem(DEMO_PREFIX + key, JSON.stringify(payload));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function nameTag(key) {
+        return DEMO_NAME_PREFIX + key + '|';
+    }
+
+    // Splits a window.name carrying our payload into {payload, prev}; null when the name is not ours for this key.
+    function parseNameFlag(key, name) {
+        if (!key || typeof name !== 'string' || name.indexOf(nameTag(key)) !== 0) {
+            return null;
+        }
+        try {
+            var carrier = JSON.parse(name.slice(nameTag(key).length));
+            if (!carrier || typeof carrier !== 'object') {
+                return { payload: null, prev: '' };
+            }
+            return { payload: carrier.p, prev: typeof carrier.prev === 'string' ? carrier.prev : '' };
+        } catch {
+            return { payload: null, prev: '' };
+        }
+    }
+
+    // Same {id, ts} payload as the sessionStorage flag, kept in window.name. The window's previous name is
+    // carried along and restored when the flag is read, so an unrelated window.name is never lost.
+    function writeDemoFlagFallback(key, id, now) {
+        if (!key) {
+            return false;
+        }
+        try {
+            var current = window.name;
+            var own = parseNameFlag(key, current);
+            var prev = own ? own.prev : (typeof current === 'string' ? current : '');
+            if (typeof current === 'string' && current.indexOf(DEMO_NAME_PREFIX) === 0 && !own) {
+                // A leftover of another encounter's flag: it is ours to drop, it is not an unrelated name.
+                prev = '';
+            }
+            window.name = nameTag(key) + JSON.stringify({ p: { id: id, ts: now }, prev: prev });
+            return window.name.indexOf(nameTag(key)) === 0;
+        } catch {
+            return false;
+        }
+    }
+
+    // Drops the pending entries written by this frame (same scope), leaving every other frame's entry alone.
+    // Called when init fails or the module is inactive: nothing will consume them, and a reload within the TTL
+    // that then succeeds must not fill without a dropdown change.
+    function dropFrameDemoFlags(scope) {
+        if (typeof scope !== 'string' || scope === '') {
+            return;
+        }
+        try {
+            var names = [];
+            for (var i = 0; i < window.sessionStorage.length; i++) {
+                var name = window.sessionStorage.key(i);
+                if (name && name.indexOf(DEMO_PREFIX) === 0) {
+                    names.push(name);
+                }
+            }
+            names.forEach(function (name) {
+                try {
+                    var flag = JSON.parse(window.sessionStorage.getItem(name) || 'null');
+                    if (flag && typeof flag === 'object' && flag.u === scope) {
+                        window.sessionStorage.removeItem(name);
+                    }
+                } catch {
+                    // Unparseable entries are pruned by the peek at load.
+                }
+            });
+        } catch {
+            // Storage unavailable: nothing to drop.
+        }
+    }
+
+    // Read once: the previous window.name is put back whether or not the payload is usable.
+    function readDemoFlagFallback(key, now) {
+        var own = key ? parseNameFlag(key, window.name) : null;
+        if (!own) {
+            return '';
+        }
+        try {
+            window.name = own.prev;
+        } catch {
+            return '';
+        }
+        var flag = own.payload;
+        if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+            return '';
+        }
+        var age = now - flag.ts;
+        return age >= 0 && age <= DEMO_FLAG_TTL_MS ? flag.id : '';
+    }
+
+    // True when a choice can be carried across a reload by either mechanism (probed without leaving traces).
+    function canStoreDemoFlag(key) {
+        if (!key) {
+            return false;
+        }
+        try {
+            var probe = DEMO_PREFIX + 'probe';
+            window.sessionStorage.setItem(probe, '1');
+            window.sessionStorage.removeItem(probe);
+            return true;
+        } catch {
+            // Fall through to window.name.
+        }
+        try {
+            var name = window.name;
+            window.name = name;
+            return window.name === name;
+        } catch {
+            return false;
+        }
+    }
+
+    function removeDemoFlag(key) {
+        if (!key) {
+            return;
+        }
+        try {
+            window.sessionStorage.removeItem(DEMO_PREFIX + key);
+        } catch {
+            // Nothing to remove when storage is unavailable.
+        }
+        var own = parseNameFlag(key, window.name);
+        if (own) {
+            try {
+                window.name = own.prev;
+            } catch {
+                // window.name cannot be written: nothing more to clean.
+            }
+        }
+    }
+
+    // Read once and removed, so a later reload never fills the toolbar again. A flag without a
+    // timestamp, from the future or older than the TTL is discarded.
+    function readDemoFlag(key, now) {
+        if (!key) {
+            return '';
+        }
+        try {
+            var raw = window.sessionStorage.getItem(DEMO_PREFIX + key);
+            window.sessionStorage.removeItem(DEMO_PREFIX + key);
+            var flag = raw ? JSON.parse(raw) : null;
+            if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+                return '';
+            }
+            var age = now - flag.ts;
+            return age >= 0 && age <= DEMO_FLAG_TTL_MS ? flag.id : '';
+        } catch {
+            return '';
+        }
+    }
+
+    // Reads a flag without consuming it. sessionStorage is shared by every same-origin frame of the tab, so
+    // another encounter's flag must survive this frame's load; it is removed only by its own encounter's
+    // readDemoFlag. Only entries already past the TTL, or unparseable, are pruned here.
+    function peekDemoFlag(key, now) {
+        var storageKey = DEMO_PREFIX + key;
+        var prune = function () {
+            try {
+                window.sessionStorage.removeItem(storageKey);
+            } catch {
+                // Storage unavailable: nothing to prune.
+            }
+        };
+        try {
+            var raw = window.sessionStorage.getItem(storageKey);
+            var flag = null;
+            if (raw) {
+                try {
+                    flag = JSON.parse(raw);
+                } catch {
+                    prune();
+                    return '';
+                }
+            }
+            if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+                prune();
+                return '';
+            }
+            var age = now - flag.ts;
+            if (age > DEMO_FLAG_TTL_MS) {
+                prune();
+                return '';
+            }
+            return age >= 0 ? flag.id : '';
+        } catch {
+            return '';
+        }
+    }
+
+    function clearLineRows() {
+        var host = toolbarEl.querySelector('.omnisyn-line-rows');
+        if (host) {
+            host.replaceChildren();
+        }
+    }
+
+    function clearToolbarInputs() {
+        toolbarEl.querySelector('.omnisyn-claim-type').value = '';
+        toolbarEl.querySelector('.omnisyn-care-setting').value = '';
+        toolbarEl.querySelector('.omnisyn-gross').value = '';
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('[data-omnisyn-key]'), function (el) {
+            el.value = '';
+        });
+        clearLineRows();
+        syncGroups();
+    }
+
+    function applyFill(fill) {
+        clearToolbarInputs();
+        var claimType = toolbarEl.querySelector('.omnisyn-claim-type');
+        claimType.value = typeof fill.claimType === 'string' ? fill.claimType : '';
+        // The same handler a clerk's change runs, so the right groups are enabled before the values go in.
+        syncGroups();
+        toolbarEl.querySelector('.omnisyn-care-setting').value = typeof fill.careSetting === 'string' ? fill.careSetting : '';
+        toolbarEl.querySelector('.omnisyn-gross').value = typeof fill.gross === 'string' ? fill.gross : '';
+        var extra = fill.extra && typeof fill.extra === 'object' ? fill.extra : {};
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('[data-omnisyn-key]'), function (el) {
+            var value = extra[el.getAttribute('data-omnisyn-key')];
+            el.value = typeof value === 'string' ? value : '';
+        });
+        var lines = Array.isArray(fill.lines) ? fill.lines : [];
+        lines.forEach(function (line, index) {
+            addLine();
+            var row = toolbarEl.querySelectorAll('.omnisyn-line-rows .omnisyn-line-row')[index];
+            Array.prototype.forEach.call(row.querySelectorAll('[data-omnisyn-line]'), function (el) {
+                var value = line[el.getAttribute('data-omnisyn-line')];
+                el.value = typeof value === 'string' ? value : '';
+            });
+        });
+        syncGroups();
+        selectDemoProvider(fill.provider);
+    }
+
+    // Best effort: only when no rendering provider is chosen and one option has exactly the demo provider's name.
+    function selectDemoProvider(name) {
+        var select = form ? form.elements.ProviderID : null;
+        if (!select || select.value || typeof name !== 'string' || name === '' || !select.options) {
+            return;
+        }
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].text.trim() === name) {
+                select.value = select.options[i].value;
+                return;
+            }
+        }
+    }
+
+    // The core fee sheet reads the lines to add from a hidden field, as "TYPE|code|" items joined by "~".
+    function missingCodes(fill, feeForm) {
+        var present = {};
+        Array.prototype.forEach.call(feeForm.elements, function (el) {
+            var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
+            var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
+            if (match && type) {
+                present[type.value + '|' + el.value] = true;
+            }
+        });
+        return fill.codes.filter(function (item) {
+            return typeof item.type === 'string' && typeof item.code === 'string'
+                && !present[item.type + '|' + item.code];
+        });
+    }
+
+    function onDemoChange() {
+        var select = demoSelect();
+        var option = select.options[select.selectedIndex];
+        if (!option || !option.value) {
+            // The placeholder clears the toolbar only: billing lines are never removed.
+            clearToolbarInputs();
+            return;
+        }
+        var fill = parseFill(option);
+        var newcodes = form ? form.elements.newcodes : null;
+        if (!fill || !newcodes) {
+            select.value = '';
+            return;
+        }
+        var missing = missingCodes(fill, form);
+        var persistable = missing.length === 0 || canStoreDemoFlag(encounterKey);
+        var message = select.getAttribute('data-msg-confirm') || '';
+        if (missing.length === 0) {
+            message = select.getAttribute('data-msg-confirm-fill') || '';
+        } else if (!persistable) {
+            // The fill cannot survive the reload that adds the lines: say so before the clerk confirms.
+            message = select.getAttribute('data-msg-confirm-nostore') || message;
+        }
+        if (!window.confirm(message)) {
+            select.value = '';
+            return;
+        }
+        if (missing.length === 0) {
+            applyFill(fill);
+            select.value = '';
+            return;
+        }
+        // Nothing is filled before the reload: a fill made now would be discarded by it. When no carrier works
+        // the clerk was warned in the confirm text and selects the scenario again afterwards.
+        var scope = frameScope();
+        function storeFlag(at) {
+            if (!writeDemoFlag(encounterKey, fill.id, at, scope)) {
+                writeDemoFlagFallback(encounterKey, fill.id, at);
+            }
+        }
+        storeFlag(Date.now());
+        if (window.top && typeof window.top.restoreSession === 'function') {
+            window.top.restoreSession();
+        }
+        newcodes.value = missing.map(function (item) {
+            return item.type + '|' + item.code + '|';
+        }).join('~');
+        // One cleanup handle for the whole page: arming a new one cancels the previous timer and listeners, so a
+        // stale attempt can never delete a later attempt's flag. The timer only cleans up a submit that never
+        // navigates, so a later load does not fill the toolbar without a dropdown change. It is long so a slow
+        // response does not lose the fill. pagehide of the submit's own navigation (the handle is marked
+        // `submitted` just before form.submit(), and the page is not entering the bfcache) refreshes the flag's
+        // timestamp: the 30 s TTL then only has to cover the page load. A page restored from the bfcache will
+        // not reload, so pageshow(persisted) removes the pending flag. beforeunload is deliberately not used:
+        // it also fires when the clerk declines a "leave page?" prompt.
+        var key = encounterKey;
+        cancelDemoCleanup();
+        var handle = {
+            timer: 0,
+            submitted: false,
+            onPageHide: function (event) {
+                if (!handle.submitted || (event && event.persisted)) {
+                    return;
+                }
+                cancelDemoCleanup();
+                storeFlag(Date.now());
+            },
+            onPageShow: function (event) {
+                if (!event || !event.persisted) {
+                    return;
+                }
+                cancelDemoCleanup();
+                dropFrameDemoFlags(scope);
+                removeDemoFlag(key);
+            }
+        };
+        handle.timer = window.setTimeout(function () {
+            cancelDemoCleanup();
+            removeDemoFlag(key);
+        }, DEMO_CLEANUP_MS);
+        demoCleanup = handle;
+        window.addEventListener('pagehide', handle.onPageHide);
+        window.addEventListener('pageshow', handle.onPageShow);
+        try {
+            handle.submitted = true;
+            form.submit();
+        } catch (error) {
+            cancelDemoCleanup();
+            removeDemoFlag(key);
+            throw error;
+        }
+    }
+
+    // The single pending-cleanup handle of this page (null when none is armed).
+    var demoCleanup = null;
+
+    function cancelDemoCleanup() {
+        var handle = demoCleanup;
+        if (!handle) {
+            return;
+        }
+        demoCleanup = null;
+        handle.submitted = false;
+        window.clearTimeout(handle.timer);
+        window.removeEventListener('pagehide', handle.onPageHide);
+        window.removeEventListener('pageshow', handle.onPageShow);
+    }
+
+    // Scenario ids read at script load, by encounter key (sessionStorage entries are only peeked, window.name
+    // is consumed). window.name is readable across origins, so
+    // the carrier holds only a scenario id plus the previous tab name, and the id is validated against the
+    // rendered options before it is used. Consuming it here restores window.name before init runs, and a
+    // pending id is simply dropped when init fails or the module is inactive.
+    var pendingDemo = {};
+
+    function consumePendingDemo(now) {
+        var found = {};
+        try {
+            var keys = [];
+            for (var i = 0; i < window.sessionStorage.length; i++) {
+                var name = window.sessionStorage.key(i);
+                if (name && name.indexOf(DEMO_PREFIX) === 0) {
+                    keys.push(name.slice(DEMO_PREFIX.length));
+                }
+            }
+            keys.forEach(function (key) {
+                var stored = peekDemoFlag(key, now);
+                if (stored) {
+                    found[key] = stored;
+                }
+            });
+        } catch {
+            // sessionStorage is unavailable: only window.name can carry the choice.
+        }
+        var current = window.name;
+        if (typeof current === 'string' && current.indexOf(DEMO_NAME_PREFIX) === 0) {
+            var end = current.indexOf('|');
+            var nameKey = end === -1 ? '' : current.slice(DEMO_NAME_PREFIX.length, end);
+            if (/^[A-Za-z0-9_-]{1,64}$/.test(nameKey)) {
+                var carried = readDemoFlagFallback(nameKey, now);
+                if (carried && !found[nameKey]) {
+                    found[nameKey] = carried;
+                }
+            }
+        }
+        pendingDemo = found;
+        return found;
+    }
+
+    function applyPendingDemo() {
+        var now = Date.now();
+        var early = encounterKey && Object.prototype.hasOwnProperty.call(pendingDemo, encounterKey)
+            ? pendingDemo[encounterKey]
+            : '';
+        pendingDemo = {};
+        // Always read (and so remove) this encounter's entry: the load-time pass only peeked at it.
+        var stored = readDemoFlag(encounterKey, now);
+        var id = early || stored;
+        var nameId = readDemoFlagFallback(encounterKey, now);
+        id = id || nameId;
+        var select = demoSelect();
+        if (!id || !select) {
+            return;
+        }
+        Array.prototype.forEach.call(select.options, function (option) {
+            var fill = option.value === id ? parseFill(option) : null;
+            if (fill) {
+                applyFill(fill);
+            }
+        });
+    }
+
+    function wireDemoScenario() {
+        var select = demoSelect();
+        if (select) {
+            select.addEventListener('change', onDemoChange);
+        }
     }
 
     function buildData(action) {
@@ -368,6 +861,7 @@
         form = document.getElementById('fee_sheet_form');
         var anchor = form ? form.querySelector('button[name="bn_save"]') : null;
         if (!anchor) {
+            dropFrameDemoFlags(frameScope());
             return;
         }
         var data = new FormData();
@@ -378,10 +872,12 @@
             if (INACTIVE_STATES.indexOf(state) !== -1 && (result.ok || result.status === 403 || result.status === 404)) {
                 // Not configured, disabled, refused or no role: no badge and no interception.
                 inactive = true;
+                dropFrameDemoFlags(frameScope());
                 return;
             }
             if (!result.ok || state !== 'init' || typeof result.body.html !== 'string') {
                 // 5xx or a malformed answer is a real failure: a Save then shows the "not checked" badge.
+                dropFrameDemoFlags(frameScope());
                 return;
             }
             var container = anchor.closest('.form-group') || anchor.parentNode;
@@ -400,6 +896,7 @@
                 runCheck().then(syncContinue);
             });
             wireClerkFields();
+            wireDemoScenario();
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
             var marker = readMarker();
@@ -407,16 +904,53 @@
                 // A check was skipped just before this page loaded: keep saying so.
                 renderNotChecked(statusEl, marker.reason);
             }
+            applyPendingDemo();
             ready = true;
-        }).catch(function () {});
+        }).catch(function () {
+            dropFrameDemoFlags(frameScope());
+        });
     }
 
     // Registered synchronously so a Save pressed before init completes, or after it failed, is seen.
     document.addEventListener('click', onSaveClick, true);
 
+    // Synchronous and before init: the tagged window.name must not outlive the load.
+    consumePendingDemo(Date.now());
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
+    }
+
+    // Test seam for a Node/jsdom harness; `module` does not exist in a browser, so nothing changes there.
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = {
+            missingCodes: missingCodes,
+            applyFill: applyFill,
+            parseFill: parseFill,
+            writeDemoFlag: writeDemoFlag,
+            readDemoFlag: readDemoFlag,
+            peekDemoFlag: peekDemoFlag,
+            writeDemoFlagFallback: writeDemoFlagFallback,
+            readDemoFlagFallback: readDemoFlagFallback,
+            canStoreDemoFlag: canStoreDemoFlag,
+            removeDemoFlag: removeDemoFlag,
+            dropFrameDemoFlags: dropFrameDemoFlags,
+            frameScope: frameScope,
+            getDemoCleanup: function () { return demoCleanup; },
+            cancelDemoCleanup: cancelDemoCleanup,
+            DEMO_CLEANUP_MS: DEMO_CLEANUP_MS,
+            selectDemoProvider: selectDemoProvider,
+            onDemoChange: onDemoChange,
+            applyPendingDemo: applyPendingDemo,
+            consumePendingDemo: consumePendingDemo,
+            DEMO_FLAG_TTL_MS: DEMO_FLAG_TTL_MS,
+            setState: function (state) {
+                form = state.form || null;
+                toolbarEl = state.toolbarEl || null;
+                encounterKey = state.encounterKey || '';
+            }
+        };
     }
 }());

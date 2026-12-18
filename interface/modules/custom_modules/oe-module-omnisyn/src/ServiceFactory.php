@@ -35,6 +35,9 @@ use OpenEMR\Modules\OmniSyn\Client\OmniSynClient;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\RequestLogger;
 use OpenEMR\Modules\OmniSyn\Client\ResponseDecoder;
+use OpenEMR\Modules\OmniSyn\Demo\DemoScenarios;
+use OpenEMR\Modules\OmniSyn\Demo\DemoScenarioSelector;
+use OpenEMR\Modules\OmniSyn\Demo\QueryUtilsPubpidReader;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginMode;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginPickerListener;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginTwigPath;
@@ -158,6 +161,20 @@ final class ServiceFactory
             new CheckBudget($this->clock, $settings->timeoutMs),
             $this->presenter(),
             new ClerkFieldParser(),
+            $this->demoScenarioSelector(),
+        );
+    }
+
+    /**
+     * Offers the fee sheet demo scenarios on a demo stack only (the seed flag), for the synthetic patients only.
+     */
+    public function demoScenarioSelector(): DemoScenarioSelector
+    {
+        return new DemoScenarioSelector(
+            DemoResetMode::fromEnv($this->envReader()),
+            DemoScenarios::fromFile(dirname(__DIR__) . '/data/demo_scenarios.json', ServiceContainer::getLogger()),
+            new QueryUtilsPubpidReader(),
+            new QueryUtilsCodeStore(),
         );
     }
 

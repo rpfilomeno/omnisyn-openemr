@@ -263,6 +263,10 @@ Last driven on 2026-12-12 with Chrome (Selenium) against the demo API and synthe
 
 An optional test is skipped unless all three variables are set in the shell: `OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`. Only the provisioning script reads them (see "Provisioning from the environment"); nothing that serves a request does.
 
+## Demo scenario dropdown (fee sheet)
+
+On a demo stack (`OMNISYN_SEED_DEMO=1`), the toolbar of a synthetic `SYN-Pxx` patient carries a "Demo scenario" dropdown. It offers the walkthrough scenarios of that patient from `data/demo_scenarios.json` (a copy of the fee steps of `docs/omnisyn/walkthrough/capture/scenarios.json`; keep the two in step). Choosing one adds its code lines through the fee sheet's own code search and fills the toolbar. It sends nothing to OmniSyn by itself, and it is not shown for other patients or without the seed flag. A scenario whose claim type, care setting or extra key is not known to the toolbar is dropped and logged.
+
 ## Demo scenarios
 
 The scenario-by-scenario comparison with the OmniSyn clerk screens (reproducible, partial, gap) is in `docs/CLERK_PARITY.md`. A step-by-step walkthrough with input and output screenshots for the main scenarios is in `docs/omnisyn/walkthrough/README.md` at the repository root (`../../../../docs/omnisyn/walkthrough/README.md`).

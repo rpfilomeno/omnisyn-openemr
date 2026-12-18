@@ -372,6 +372,71 @@ composer update-layout-field-fixtures       # on host
 
 Review the diff before committing.
 
+### Running tests with throwaway Docker (local OpenEMR and OmniSyn stacks)
+
+Run every test in throwaway Docker: containers and stacks you create for the run, use
+once and delete. Do not run tests on the host, on a shared dev stack, or against a
+deployed demo. This is the default whenever `openemr-cmd`, host PHP or Composer are
+missing (typical in agent sandboxes). Docker usually needs `sudo -n` (add `-E` or
+`--preserve-env` to pass environment variables). Never touch containers you did not
+start; a Dokploy deployment such as `omnisyn-openemr-*` or `omnisyn-demo-*` is not a
+test stack.
+
+**Throwaway containers for gates and isolated tests.** Use `docker run --rm` from the
+image the walkthrough stack uses, with the worktree mounted. The container is deleted
+when the command ends. Install the dev dependencies once (`vendor/` and `node_modules/`
+are gitignored), then run any gate:
+
+```bash
+IMG=openemr/openemr:latest@sha256:31384b818bb4afec3abd6a2cbcf8531104e7f11f190f9ffcb3832f1f43246001
+run() { sudo -n docker run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/c -v "$PWD":/w -w /w --entrypoint sh "$IMG" -c "$1"; }
+run 'composer install --no-interaction --no-progress --ignore-platform-req=ext-*'
+run 'vendor/bin/phpcs <files>'
+run 'vendor/bin/phpunit -c phpunit-isolated.xml <path or --filter X>'
+run 'php -d memory_limit=-1 vendor/bin/phpstan analyse --no-progress --error-format=raw'   # full codebase, ~5 min
+run 'php -d memory_limit=-1 vendor/bin/rector process --dry-run --no-progress-bar'
+npm ci --ignore-scripts && npx eslint <js files> && npx jest <path>                         # host Node
+```
+
+The worktree's `.git` is a file that points outside the container, so tests that call
+`git` (for example `AssetCacheBusterTest`, diff guards) fail or skip there; run them on
+a host that has PHP and git, or say they were not run.
+
+**Throwaway stacks for live tests.** Tests that need the fee sheet toolbar, the OmniSyn
+module or the walkthrough run against a local OmniSyn API and an OpenEMR walkthrough
+stack that you build fresh for the run and delete afterwards. Use your own compose
+project names, never reuse a stack left by an earlier run (a patient has one visit a day
+and OmniSyn keeps decisions and usage between runs), and start from empty volumes. The
+full recipe is in `docs/omnisyn/walkthrough/README.md` ("Fresh start with a local
+OmniSyn stack", "First start"); the short form:
+
+1. Clone `https://github.com/OmnisynSG/omnisyn-poc.git`, then start it with its own
+   compose project and ports, unsetting any `OMNISYN_INTEGRATION_*` variables first:
+   `API_PORT=8190 WEB_PORT=3101 sudo -n -E docker compose -p omnisyn-local up --build --detach`.
+2. Create an integration with the repository's CLI (`integration:create <id> "SYN-<name>"`;
+   the name must start with `SYN-`). The key is printed once: write it to an env file
+   outside the repository with mode 600 and never print or commit it.
+3. Start OpenEMR from `interface/modules/custom_modules/oe-module-omnisyn/docker/` with
+   `OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`,
+   `OMNISYN_SEED_DEMO=1` and `OMNISYN_DEMO_LOGIN_PICKER=1` exported:
+   `sudo -n --preserve-env HTTP_PORT=3102 HTTPS_PORT=3103 docker compose -p omnisyn-walkthrough up --detach`,
+   then `docker compose -p omnisyn-walkthrough wait omnisyn-provision` (exit 0). The module
+   directory is bind-mounted read-only, so edits in the worktree show up live.
+4. The module only accepts plain http for `localhost`: join the OpenEMR container to the
+   `omnisyn-local_default` network and run a `socat` sidecar in its network namespace
+   (`--network container:omnisyn-walkthrough-openemr-1`, `127.0.0.1:8090` to
+   `omnisyn-local-api-1:8090`). Recreate the sidecar whenever the OpenEMR container is
+   recreated.
+5. Drive the UI with `playwright-core` and the Chromium in `~/.cache/ms-playwright`
+   (see `docs/omnisyn/walkthrough/capture/`), logging in as `demo_clerk` on
+   `http://localhost:3102/`. To repeat a run, delete and rebuild both stacks
+   (`down --volumes`, or `OMNISYN_RESET_VOLUMES=<token>`) rather than reusing them.
+6. Always tear down when the test is done, pass or fail:
+   `docker compose -p omnisyn-walkthrough down --volumes`,
+   `docker compose -p omnisyn-local down --volumes`, and `docker rm -f` the sidecar.
+   Remove the env file holding the integration key too. Leave a stack running only when
+   the user asks to keep it for a manual demo, and say so.
+
 ### Browser debugging via Selenium
 
 The dev stack's Selenium container (what `tests/Tests/E2e/Base/BaseTrait.php`

@@ -18,6 +18,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
+use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
 use Twig\Environment;
 
@@ -28,8 +29,8 @@ final readonly class ResultPresenter
     public const STATE_SETUP = 'setup';
     public const STATE_DISABLED = 'disabled';
 
-    private const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
-    private const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
+    public const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
+    public const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
 
     public function __construct(private Environment $twig)
     {
@@ -98,9 +99,22 @@ final readonly class ResultPresenter
         return $this->twig->render('omnisyn/tasks.html.twig', ['tasks' => $result->tasks]);
     }
 
-    public function toolbar(): string
+    /**
+     * @param list<DemoScenario> $scenarios the demo scenarios to offer in the dropdown; none renders no dropdown
+     */
+    public function toolbar(array $scenarios = []): string
     {
         return $this->twig->render('omnisyn/toolbar.html.twig', [
+            'scenarios' => array_map(
+                static fn(DemoScenario $scenario): array => [
+                    'id' => $scenario->id,
+                    'title' => $scenario->title,
+                    'encounterDate' => $scenario->encounterDate,
+                    'afterBackoffice' => $scenario->afterBackoffice,
+                    'fill' => $scenario->fillData(),
+                ],
+                $scenarios,
+            ),
             'claimTypes' => self::CLAIM_TYPES,
             'careSettings' => self::CARE_SETTINGS,
             'groups' => ClerkFieldCatalog::groups(),
