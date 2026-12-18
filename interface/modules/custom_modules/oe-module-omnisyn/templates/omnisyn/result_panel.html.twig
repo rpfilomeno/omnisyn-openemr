@@ -24,6 +24,15 @@
         <span class="badge badge-info">{{ 'OmniSyn'|xlt }}: {{ result.status|text }}</span>
     {% endif %}
 
+    {% if errCodes is not empty %}
+        <div class="omnisyn-err-codes small" data-omnisyn-err-codes="{{ errCodes|length|attr }}">
+            <span class="omnisyn-err-codes-label">{{ 'OmniSyn codes'|xlt }}:</span>
+            {% for code in errCodes %}
+                <span class="badge badge-secondary omnisyn-err-code" data-omnisyn-err-code="{{ code|attr }}">{{ code|text }}</span>
+            {% endfor %}
+        </div>
+    {% endif %}
+
     {% if result.status == 'BLOCKED' %}
         {% include 'omnisyn/blocking_dialog.html.twig' with {'items': result.blocking} only %}
     {% elseif result.blocking is not empty %}
@@ -34,6 +43,7 @@
                     <li class="omnisyn-blocking-item">
                         <div class="omnisyn-reason"><strong>{{ item.reason|text }}</strong></div>
                         <div class="omnisyn-recommendation">{{ item.recommendation|text }}</div>
+                        <div class="omnisyn-item-meta small">{% if item.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span>{% endif %}</div>
                     </li>
                 {% endfor %}
             </ul>
@@ -53,6 +63,7 @@
             {% for advisory in result.advisories %}
                 <div class="omnisyn-advisory">
                     <strong>{{ advisory.message|text }}</strong>
+                    {% if advisory.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ advisory.code|attr }}">{{ advisory.code|text }}</span>{% endif %}
                     {% if advisory.checklist is not empty %}
                         <ul class="omnisyn-checklist">
                             {% for entry in advisory.checklist %}
@@ -88,6 +99,7 @@
                     <li class="omnisyn-correction">
                         <span class="omnisyn-reason">{{ item.reason|text }}</span>
                         <span class="omnisyn-recommendation">{{ item.recommendation|text }}</span>
+                        {% if item.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span>{% endif %}
                     </li>
                 {% endfor %}
             </ul>

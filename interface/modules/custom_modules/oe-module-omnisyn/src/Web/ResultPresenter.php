@@ -52,6 +52,10 @@ final readonly class ResultPresenter
                 $needsConfirm,
                 $this->twig->render('omnisyn/result_panel.html.twig', [
                     'result' => $result,
+                    'errCodes' => array_values(array_unique(array_filter(
+                        $result->errCodes,
+                        static fn (string $code): bool => $code !== '',
+                    ))),
                     'needsConfirm' => $needsConfirm,
                     'notes' => $notes,
                 ]),
