@@ -1,0 +1,22 @@
+{#
+ # Blocking dialog. Items are listed in exactly the order OmniSyn returned them.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<div class="omnisyn-blocking-dialog alert alert-danger" role="alertdialog">
+    <h5>{{ 'OmniSyn blocked this claim'|xlt }}</h5>
+    <ul class="omnisyn-blocking-list">
+        {% for item in items %}
+            <li class="omnisyn-blocking-item">
+                <div class="omnisyn-reason"><strong>{{ item.reason|text }}</strong></div>
+                <div class="omnisyn-recommendation">{{ item.recommendation|text }}</div>
+                <div class="omnisyn-item-meta small">{{ item.code|text }} {{ item.category|text }} {{ 'Priority'|xlt }} {{ item.priority }}</div>
+            </li>
+        {% endfor %}
+    </ul>
+    <button type="button" class="btn btn-secondary omnisyn-go-back">{{ 'Go back'|xlt }}</button>
+</div>

@@ -85,3 +85,14 @@
   margin: 0 0.5rem 0 0;
   font-size: 0.85rem;
 }
+
+.omnisyn-err-codes {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.omnisyn-err-code,
+.omnisyn-item-code {
+  font-family: monospace;
+  white-space: nowrap;
+  margin-right: 0.35rem;
+}

@@ -226,6 +226,86 @@ which test lines ran reveals tests that are skipped, never reach their
 assertions, or don't run at all. Don't exclude `tests/` from PHPUnit
 `<source>` or `codecov.yml` to improve coverage numbers.
 
+### Running tests in throwaway Docker (no `openemr-cmd`), with local OpenEMR + OmniSyn stacks
+
+When `openemr-cmd`, PHP and Composer are missing on the host (typical in agent
+sandboxes), run everything in **throwaway Docker**: disposable containers and
+stacks that you create for this run and destroy afterwards. Nothing you start
+is reused later, and nothing that already exists is started again. On such
+hosts the daemon socket needs root: prefix every call with `sudo -n docker`
+(`-n` fails fast instead of prompting for a password).
+
+**Static checks and isolated tests: throwaway `docker run --rm` containers.**
+Mount the worktree into the stock image; the container is deleted when the
+command ends. Install dev dependencies once (`vendor/` is git-ignored), then
+run the tools from `vendor/bin`:
+
+```bash
+R="sudo -n docker run --rm -v $PWD:/w -w /w openemr/openemr:latest"
+sudo -n docker run --rm -v $PWD:/w -w /w -e COMPOSER_ALLOW_SUPERUSER=1 openemr/openemr:latest \
+    sh -c 'composer install --no-interaction --no-progress --ignore-platform-reqs; chown -R 1000:1000 vendor'
+$R sh -c 'vendor/bin/phpunit -c phpunit-isolated.xml --filter OmniSyn'
+$R sh -c 'vendor/bin/phpcs <files>; vendor/bin/rector process --dry-run <files>'
+$R sh -c 'php -d memory_limit=8G vendor/bin/phpstan analyse --no-progress'   # always the full codebase
+```
+
+The container has no git checkout, so a few isolated tests that shell out to
+`git` fail there for reasons unrelated to your change (`AssetCacheBusterTest`,
+`HolidayServiceTest`, some `RestControllers` tests). Compare against a clean
+`master` run before treating a failure as yours. Run PHPStan in the background
+for long runs; a foreground call can hit the tool timeout.
+
+**Live check against throwaway local OmniSyn API and OpenEMR stacks (OmniSyn
+module work).** Build both stacks fresh for the run instead of using the shared
+demo API, whose integration registration can be lost, and delete them (with
+their volumes) when you are done. The OmniSyn API comes from
+<https://github.com/OmnisynSG/omnisyn-poc>; the module's compose file
+(`interface/modules/custom_modules/oe-module-omnisyn/docker/docker-compose.yml`)
+bind-mounts the module directory of the checkout it is run from, so the stack
+runs your branch's code. The step-by-step recipe, the capture script and its
+variables are in `docs/omnisyn/walkthrough/README.md`. The rules that matter:
+
+- **Every run gets new stacks: new project names, new volumes, own ports.** Name
+  the projects after the task (for example `-p omnisyn-<slug>` for OpenEMR and
+  `-p omnisyn-local-<slug>` for the OmniSyn API) and set your own
+  `HTTP_PORT`/`HTTPS_PORT`/`API_PORT`/`WEB_PORT`. Fresh volumes also matter for
+  the scenarios: some draw usage on the OmniSyn side and cannot be repeated.
+- **Never reuse or restart an existing stack.** Run `docker ps -a` first. If a
+  project name already exists (a stopped stack from another worktree counts),
+  pick another name: `compose up` restarts that project's stopped containers,
+  with the other worktree's bind mount, settings and data, so you end up testing
+  the wrong code and changing someone else's stack. After `up`, confirm the mount
+  (`docker inspect <openemr container>` shows the worktree path) and grep the
+  container's copy of a file you changed.
+- **Leave stacks you did not start alone**, including their networks and
+  sidecars. Never connect your containers to a network that is not yours, and do
+  not remove a network another container still uses.
+- **Keep the integration key out of the repo.** Create it with the OmniSyn CLI
+  (`integration:create <id> "SYN-<name>"`, shown once), keep
+  `OMNISYN_BASE_URL`/`OMNISYN_INTEGRATION_ID`/`OMNISYN_INTEGRATION_KEY` in an env
+  file outside the repository (mode 600), pass them to compose by bare name with
+  `sudo -n --preserve-env`, and never print them. `unset` any exported
+  `OMNISYN_INTEGRATION_*` before starting the OmniSyn stack (its migrate step
+  exits 64 otherwise). Delete the env file when the stacks are gone: the key
+  dies with the OmniSyn database.
+- **Bridge `localhost`.** The module accepts plain http only for `localhost`, and
+  inside the OpenEMR container that is the container itself. Join the OpenEMR
+  container to the OmniSyn network and add a throwaway `socat` sidecar in its
+  network namespace (`docker run -d --name <project>-bridge --network
+  container:<openemr>`, `TCP-LISTEN:8090,bind=127.0.0.1` to the OmniSyn API
+  container). Test it with `curl http://localhost:8090/health`; busybox `wget`
+  resolves `localhost` to IPv6 and reports a false failure.
+- **The capture script writes into `docs/omnisyn/walkthrough/`** (screenshots and
+  `observed.json`). Copy what you want to keep to `tmp/` and revert the docs
+  folder (`git checkout -- docs/omnisyn`) so a test run does not end up in a
+  commit.
+- **Destroy it all when finished**, in this order: the bridge sidecar
+  (`docker rm -f`), then `docker compose -p <project> down --volumes` for the
+  OpenEMR stack and for the OmniSyn stack, then the env file. Check that no
+  container, volume or network of your projects is left (`docker ps -a`,
+  `docker volume ls`, `docker network ls`), and say in the report what was not
+  exercised.
+
 ### Data providers: mark as `@codeCoverageIgnore`
 
 PHPUnit data provider methods execute *before* coverage instrumentation
