@@ -474,33 +474,65 @@
         newcodes.value = missing.map(function (item) {
             return item.type + '|' + item.code + '|';
         }).join('~');
-        // The timer only cleans up a submit that never navigates, so a later load does not fill the toolbar
-        // without a dropdown change. It is long so a slow response does not lose the fill. pagehide fires when
-        // the navigation commits (the new page loads right after), so it cancels the timer and refreshes the
-        // flag's timestamp: the 30 s TTL then only has to cover the page load, not the server's response time.
-        // A flag that is never refreshed is ignored on read once older than the TTL. beforeunload is
-        // deliberately not used: it also fires when the clerk declines a "leave page?" prompt.
+        // One cleanup handle for the whole page: arming a new one cancels the previous timer and listeners, so a
+        // stale attempt can never delete a later attempt's flag. The timer only cleans up a submit that never
+        // navigates, so a later load does not fill the toolbar without a dropdown change. It is long so a slow
+        // response does not lose the fill. pagehide of the submit's own navigation (the handle is marked
+        // `submitted` just before form.submit(), and the page is not entering the bfcache) refreshes the flag's
+        // timestamp: the 30 s TTL then only has to cover the page load. A page restored from the bfcache will
+        // not reload, so pageshow(persisted) removes the pending flag. beforeunload is deliberately not used:
+        // it also fires when the clerk declines a "leave page?" prompt.
         var key = encounterKey;
-        var cleanup = window.setTimeout(function () {
-            window.removeEventListener('pagehide', onPageHide);
+        cancelDemoCleanup();
+        var handle = {
+            timer: 0,
+            submitted: false,
+            onPageHide: function (event) {
+                if (!handle.submitted || (event && event.persisted)) {
+                    return;
+                }
+                cancelDemoCleanup();
+                storeFlag(Date.now());
+            },
+            onPageShow: function (event) {
+                if (!event || !event.persisted) {
+                    return;
+                }
+                cancelDemoCleanup();
+                dropFrameDemoFlags(scope);
+                removeDemoFlag(key);
+            }
+        };
+        handle.timer = window.setTimeout(function () {
+            cancelDemoCleanup();
             removeDemoFlag(key);
         }, DEMO_CLEANUP_MS);
-        function cancelCleanup() {
-            window.clearTimeout(cleanup);
-        }
-        function onPageHide() {
-            cancelCleanup();
-            storeFlag(Date.now());
-        }
-        window.addEventListener('pagehide', onPageHide, { once: true });
+        demoCleanup = handle;
+        window.addEventListener('pagehide', handle.onPageHide);
+        window.addEventListener('pageshow', handle.onPageShow);
         try {
+            handle.submitted = true;
             form.submit();
         } catch (error) {
-            cancelCleanup();
-            window.removeEventListener('pagehide', onPageHide);
+            cancelDemoCleanup();
             removeDemoFlag(key);
             throw error;
         }
+    }
+
+    // The single pending-cleanup handle of this page (null when none is armed).
+    var demoCleanup = null;
+
+    function cancelDemoCleanup() {
+        var handle = demoCleanup;
+        if (!handle) {
+            return;
+        }
+        demoCleanup = null;
+        handle.submitted = false;
+        window.clearTimeout(handle.timer);
+        window.removeEventListener('pagehide', handle.onPageHide);
+        window.removeEventListener('pageshow', handle.onPageShow);
     }
 
     // Scenario ids read at script load, by encounter key (sessionStorage entries are only peeked, window.name
@@ -906,6 +938,8 @@
             removeDemoFlag: removeDemoFlag,
             dropFrameDemoFlags: dropFrameDemoFlags,
             frameScope: frameScope,
+            getDemoCleanup: function () { return demoCleanup; },
+            cancelDemoCleanup: cancelDemoCleanup,
             DEMO_CLEANUP_MS: DEMO_CLEANUP_MS,
             selectDemoProvider: selectDemoProvider,
             onDemoChange: onDemoChange,

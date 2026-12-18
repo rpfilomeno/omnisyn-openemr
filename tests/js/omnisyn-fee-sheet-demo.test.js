@@ -973,6 +973,201 @@ describe('omnisyn fee sheet demo scenario', () => {
         });
     });
 
+    describe('single cleanup handle, pagehide persisted and pageshow', () => {
+        const KEY = 'omnisyn.demoscenario.enc1';
+        const NAME_TAG = 'omnisyn.demoscenario:enc1|';
+
+        function confirmSelection() {
+            addScenario(ctx.toolbarEl, S01);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+        }
+
+        function pageEvent(type, persisted) {
+            const event = new Event(type);
+            event.persisted = persisted;
+            return event;
+        }
+
+        beforeEach(() => {
+            // Earlier suites arm handles without cancelling them.
+            seam.cancelDemoCleanup();
+        });
+        afterEach(() => {
+            seam.cancelDemoCleanup();
+        });
+
+        test('a confirmed selection keeps one handle marked submitted with one timer', () => {
+            jest.useFakeTimers();
+            expect(seam.getDemoCleanup()).toBeNull();
+            confirmSelection();
+            const handle = seam.getDemoCleanup();
+            expect(handle).not.toBeNull();
+            expect(handle.submitted).toBe(true);
+            expect(jest.getTimerCount()).toBe(1);
+        });
+
+        test('cancelDemoCleanup nulls the handle, resets submitted, clears the timer and detaches listeners', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            const handle = seam.getDemoCleanup();
+            seam.cancelDemoCleanup();
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(handle.submitted).toBe(false);
+            expect(jest.getTimerCount()).toBe(0);
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(10000);
+            window.dispatchEvent(pageEvent('pagehide', false));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written);
+            window.dispatchEvent(pageEvent('pageshow', true));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+            expect(() => seam.cancelDemoCleanup()).not.toThrow();
+        });
+
+        test('the timer callback clears the handle and removes the flag', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS);
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        test('a throwing submit clears the handle', () => {
+            jest.useFakeTimers();
+            ctx.form.submit = jest.fn(() => {
+                throw new Error('submit failed');
+            });
+            expect(() => confirmSelection()).toThrow('submit failed');
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+        });
+
+        test('pagehide after submit refreshes ts, clears the handle and leaves no timer', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(20000);
+            window.dispatchEvent(pageEvent('pagehide', false));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written + 20000);
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        test('pagehide with persisted:true leaves the stored ts unchanged and keeps the handle armed', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(20000);
+            window.dispatchEvent(pageEvent('pagehide', true));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written);
+            expect(seam.getDemoCleanup()).not.toBeNull();
+            expect(jest.getTimerCount()).toBe(1);
+        });
+
+        test('pagehide before the submitted marker leaves the stored ts unchanged', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            seam.getDemoCleanup().submitted = false;
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(20000);
+            window.dispatchEvent(pageEvent('pagehide', false));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written);
+            expect(seam.getDemoCleanup()).not.toBeNull();
+        });
+
+        test('pageshow with persisted:true cancels the cleanup and removes the sessionStorage flag', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+            window.dispatchEvent(pageEvent('pageshow', true));
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        test('pageshow with persisted:true removes the window.name carrier and restores window.name', () => {
+            jest.useFakeTimers();
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            window.name = 'orig';
+            try {
+                confirmSelection();
+                expect(window.name.indexOf(NAME_TAG)).toBe(0);
+                window.dispatchEvent(pageEvent('pageshow', true));
+                expect(window.name).toBe('orig');
+                expect(seam.getDemoCleanup()).toBeNull();
+                expect(jest.getTimerCount()).toBe(0);
+            } finally {
+                spy.mockRestore();
+            }
+        });
+
+        test('a non-persisted pageshow does nothing', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            const stored = window.sessionStorage.getItem(KEY);
+            window.dispatchEvent(pageEvent('pageshow', false));
+            window.dispatchEvent(new Event('pageshow'));
+            expect(window.sessionStorage.getItem(KEY)).toBe(stored);
+            expect(seam.getDemoCleanup()).not.toBeNull();
+            expect(jest.getTimerCount()).toBe(1);
+        });
+
+        test('a second confirmed selection cancels the first: one timer, one listener pair, first deadline does not remove the second flag', () => {
+            jest.useFakeTimers();
+            const addSpy = jest.spyOn(window, 'addEventListener');
+            const removeSpy = jest.spyOn(window, 'removeEventListener');
+            try {
+                confirmSelection();
+                const first = seam.getDemoCleanup();
+                expect(jest.getTimerCount()).toBe(1);
+                jest.advanceTimersByTime(60000);
+                const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+                select.value = 'S01';
+                seam.onDemoChange();
+                const second = seam.getDemoCleanup();
+                expect(second).not.toBe(first);
+                expect(first.submitted).toBe(false);
+                expect(jest.getTimerCount()).toBe(1);
+                const hide = (call) => call[0] === 'pagehide';
+                const show = (call) => call[0] === 'pageshow';
+                expect(addSpy.mock.calls.filter(hide).map((c) => c[1])).toEqual([first.onPageHide, second.onPageHide]);
+                expect(addSpy.mock.calls.filter(show).map((c) => c[1])).toEqual([first.onPageShow, second.onPageShow]);
+                expect(removeSpy.mock.calls.filter(hide).map((c) => c[1])).toEqual([first.onPageHide]);
+                expect(removeSpy.mock.calls.filter(show).map((c) => c[1])).toEqual([first.onPageShow]);
+                // First deadline at t=120 s, second at t=180 s; now t=60 s.
+                jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 60000 + 1000);
+                expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+                expect(seam.getDemoCleanup()).toBe(second);
+                jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - 60000 - 1000 - 1);
+                expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+                jest.advanceTimersByTime(1);
+                expect(window.sessionStorage.getItem(KEY)).toBeNull();
+                expect(seam.getDemoCleanup()).toBeNull();
+                expect(jest.getTimerCount()).toBe(0);
+            } finally {
+                addSpy.mockRestore();
+                removeSpy.mockRestore();
+            }
+        });
+
+        test('after a second selection a pagehide refreshes the flag once, through the second handle only', () => {
+            jest.useFakeTimers();
+            confirmSelection();
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = 'S01';
+            seam.onDemoChange();
+            const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
+            jest.advanceTimersByTime(7000);
+            window.dispatchEvent(pageEvent('pagehide', false));
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written + 7000);
+            expect(seam.getDemoCleanup()).toBeNull();
+        });
+    });
+
     describe('frame scope and dropFrameDemoFlags', () => {
         const OWN = 'omnisyn.demoscenario.own';
         const OTHER = 'omnisyn.demoscenario.other';
