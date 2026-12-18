@@ -10,6 +10,7 @@ Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is b
 - Authenticates each call with a fresh HS256 acting-user token (60 seconds at most, new `jti` every request, never stored or logged).
 - Sends only opaque tokens, codes and allow-listed non-identifying attributes. See `docs/MAPPING.md`.
 - Blocks the Save only when the returned `status` is exactly `BLOCKED`. `REFERRED` never blocks, even when it carries `blocking` items. `UNPRICED` shows "NOT PRICED".
+- Shows OmniSyn ERR codes as returned: as code chips under the status badge, and as the per-item code on blocking, referred, correction and advisory rows.
 - Fails open and visibly: when OmniSyn cannot answer, billing continues, the badge reads "OmniSyn: not checked", and a CHECK_SKIPPED event is queued and retried with the same Idempotency-Key until OmniSyn records it.
 - Never edits or resolves OmniSyn tasks and never sends a decision. The claim and task refresh is accepted only for a claim whose `encounter_ref` matches the encounter open in the session.
 
