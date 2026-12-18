@@ -768,3 +768,107 @@ describe('R2c the Delete boxes of every kind of row', () => {
         expect(del(4).checked).toBe(true);
     });
 });
+
+describe('G1 a toolbar without the demo scenario dropdown (a real patient)', () => {
+    const NO_DROPDOWN = () => toolbarHtml().replace(/<select id="omnisyn-demo-scenario"[\s\S]*?<\/select>/, '');
+    const allDel = () => Array.from(form.querySelectorAll('input[type="checkbox"][name$="[del]"]'));
+
+    function plainHandlers() {
+        return { init: () => respond({ state: 'init', html: NO_DROPDOWN(), encounter_key: 'enc1' }) };
+    }
+
+    function sessionKeys() {
+        const keys = [];
+        for (let i = 0; i < window.sessionStorage.length; i++) {
+            keys.push(window.sessionStorage.key(i));
+        }
+        return keys;
+    }
+
+    test('the fixture really has no scenario element', async () => {
+        await ready(plainHandlers());
+        expect(document.getElementById('omnisyn-demo-scenario')).toBeNull();
+        expect(dropdown()).toBeNull();
+        expect(checkButton()).not.toBeNull();
+    });
+
+    test('Check posts the saved lines, shows the result and ticks no Delete box', async () => {
+        await ready(plainHandlers());
+
+        click(checkButton());
+        await flush();
+
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        expect(delEntriesOf(calls[0])).toEqual([]);
+        expect(statusEl().textContent).toBe('OK');
+        expect(allDel().map((box) => box.checked)).toEqual([false, false]);
+        expect(checkButton().disabled).toBe(false);
+        expect(toolbar().getAttribute('aria-busy')).not.toBe('true');
+    });
+
+    test('ticked Delete boxes the user set are left as they are and are posted by Check', async () => {
+        await ready(plainHandlers());
+        del(1).checked = true;
+
+        click(checkButton());
+        await flush();
+
+        expect(allDel().map((box) => box.checked)).toEqual([false, true]);
+        expect(delEntriesOf(checkPosts()[0])).toEqual([['bill[1][del]', '1']]);
+    });
+
+    test('a Save click runs the normal check, then submits the form, with no lock and no Delete box ticked', async () => {
+        await ready(plainHandlers());
+
+        click(saveButton('bn_save'));
+        await flush();
+
+        expect(checkPosts()).toHaveLength(1);
+        expect(delEntriesOf(checkPosts()[0])).toEqual([]);
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(toolbar().getAttribute('aria-busy')).not.toBe('true');
+        expect(checkButton().disabled).toBe(false);
+        expect(allDel().map((box) => box.checked)).toEqual([false, false]);
+    });
+
+    test('a form submission after the check passes is not cancelled again and ticks nothing', async () => {
+        await ready(plainHandlers());
+        click(checkButton());
+        await flush();
+        const callsBefore = global.fetch.mock.calls.length;
+
+        const submitted = new Event('submit', { bubbles: true, cancelable: true });
+        form.dispatchEvent(submitted);
+        await flush();
+
+        expect(global.fetch.mock.calls.length - callsBefore).toBeLessThanOrEqual(1);
+        expect(form.submit).not.toHaveBeenCalled();
+        expect(allDel().map((box) => box.checked)).toEqual([false, false]);
+        expect(toolbar().getAttribute('aria-busy')).not.toBe('true');
+        expect(sessionKeys().filter((key) => /demo/i.test(key))).toEqual([]);
+    });
+
+    test('no demo pending flag is written to sessionStorage or window.name at any step', async () => {
+        await ready(plainHandlers());
+
+        click(checkButton());
+        await flush();
+        click(saveButton('bn_save_stay'));
+        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        persistedPageshow();
+        await flush();
+
+        expect(sessionKeys().filter((key) => /demo/i.test(key))).toEqual([]);
+        expect(window.name).toBe('');
+        expect(sessionKeys().filter((key) => /pending/i.test(key))).toEqual([]);
+    });
+
+    test('a page restored from the cache with no dropdown ticks nothing and writes no storage', async () => {
+        await ready(plainHandlers());
+        persistedPageshow();
+        await flush();
+        expect(allDel().map((box) => box.checked)).toEqual([false, false]);
+        expect(window.sessionStorage.length).toBe(0);
+    });
+});
