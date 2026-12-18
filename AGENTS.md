@@ -292,16 +292,20 @@ composer update-layout-field-fixtures       # on host
 
 Review the diff before committing.
 
-### Testing in agent sandboxes without `openemr-cmd`: use Docker with local OpenEMR and OmniSyn stacks
+### Running tests with throwaway Docker (local OpenEMR and OmniSyn stacks)
 
-When `openemr-cmd`, host PHP or Composer are missing (typical in agent sandboxes), run
-everything through Docker. Docker usually needs `sudo -n` (add `-E` or `--preserve-env`
-to pass environment variables). Never touch containers you did not start; a Dokploy
-deployment such as `omnisyn-openemr-*` or `omnisyn-demo-*` is not a test stack.
+Run every test in throwaway Docker: containers and stacks you create for the run, use
+once and delete. Do not run tests on the host, on a shared dev stack, or against a
+deployed demo. This is the default whenever `openemr-cmd`, host PHP or Composer are
+missing (typical in agent sandboxes). Docker usually needs `sudo -n` (add `-E` or
+`--preserve-env` to pass environment variables). Never touch containers you did not
+start; a Dokploy deployment such as `omnisyn-openemr-*` or `omnisyn-demo-*` is not a
+test stack.
 
-**Code-quality gates and isolated tests** run in a disposable container from the same
-image the walkthrough stack uses, with the worktree mounted. Install the dev
-dependencies once (`vendor/` and `node_modules/` are gitignored), then run any gate:
+**Throwaway containers for gates and isolated tests.** Use `docker run --rm` from the
+image the walkthrough stack uses, with the worktree mounted. The container is deleted
+when the command ends. Install the dev dependencies once (`vendor/` and `node_modules/`
+are gitignored), then run any gate:
 
 ```bash
 IMG=openemr/openemr:latest@sha256:31384b818bb4afec3abd6a2cbcf8531104e7f11f190f9ffcb3832f1f43246001
@@ -318,9 +322,12 @@ The worktree's `.git` is a file that points outside the container, so tests that
 `git` (for example `AssetCacheBusterTest`, diff guards) fail or skip there; run them on
 a host that has PHP and git, or say they were not run.
 
-**Live tests against a local OmniSyn API plus the OpenEMR walkthrough stack** (needed for
-anything that touches the fee sheet toolbar, the OmniSyn module or the walkthrough).
-The full recipe is in `docs/omnisyn/walkthrough/README.md` ("Fresh start with a local
+**Throwaway stacks for live tests.** Tests that need the fee sheet toolbar, the OmniSyn
+module or the walkthrough run against a local OmniSyn API and an OpenEMR walkthrough
+stack that you build fresh for the run and delete afterwards. Use your own compose
+project names, never reuse a stack left by an earlier run (a patient has one visit a day
+and OmniSyn keeps decisions and usage between runs), and start from empty volumes. The
+full recipe is in `docs/omnisyn/walkthrough/README.md` ("Fresh start with a local
 OmniSyn stack", "First start"); the short form:
 
 1. Clone `https://github.com/OmnisynSG/omnisyn-poc.git`, then start it with its own
@@ -342,10 +349,13 @@ OmniSyn stack", "First start"); the short form:
    recreated.
 5. Drive the UI with `playwright-core` and the Chromium in `~/.cache/ms-playwright`
    (see `docs/omnisyn/walkthrough/capture/`), logging in as `demo_clerk` on
-   `http://localhost:3102/`. A patient has one visit a day, so rebuild the stack
-   (`down --volumes`, or `OMNISYN_RESET_VOLUMES=<token>`) before repeating a run.
-6. Tear down when done: `docker compose -p omnisyn-walkthrough down --volumes` and
-   `docker compose -p omnisyn-local down --volumes`; remove the sidecar.
+   `http://localhost:3102/`. To repeat a run, delete and rebuild both stacks
+   (`down --volumes`, or `OMNISYN_RESET_VOLUMES=<token>`) rather than reusing them.
+6. Always tear down when the test is done, pass or fail:
+   `docker compose -p omnisyn-walkthrough down --volumes`,
+   `docker compose -p omnisyn-local down --volumes`, and `docker rm -f` the sidecar.
+   Remove the env file holding the integration key too. Leave a stack running only when
+   the user asks to keep it for a manual demo, and say so.
 
 ### Browser debugging via Selenium
 
