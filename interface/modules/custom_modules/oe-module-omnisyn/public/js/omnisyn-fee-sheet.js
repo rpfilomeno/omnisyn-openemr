@@ -19,6 +19,8 @@
     var DEFAULT_CHECK_TIMEOUT_MS = 30000;
     var MARKER_PREFIX = 'omnisyn.notchecked.';
     var DEMO_PREFIX = 'omnisyn.demoscenario.';
+    // Fallback carrier across the reload when sessionStorage is blocked: window.name survives a same-tab reload.
+    var DEMO_NAME_PREFIX = 'omnisyn.demoscenario:';
     // A pending scenario older than this is a leftover of a submit that never reloaded the page: ignore it.
     var DEMO_FLAG_TTL_MS = 30000;
     var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
@@ -144,6 +146,88 @@
         }
     }
 
+    function nameTag(key) {
+        return DEMO_NAME_PREFIX + key + '|';
+    }
+
+    // Splits a window.name carrying our payload into {payload, prev}; null when the name is not ours for this key.
+    function parseNameFlag(key, name) {
+        if (!key || typeof name !== 'string' || name.indexOf(nameTag(key)) !== 0) {
+            return null;
+        }
+        try {
+            var carrier = JSON.parse(name.slice(nameTag(key).length));
+            if (!carrier || typeof carrier !== 'object') {
+                return { payload: null, prev: '' };
+            }
+            return { payload: carrier.p, prev: typeof carrier.prev === 'string' ? carrier.prev : '' };
+        } catch {
+            return { payload: null, prev: '' };
+        }
+    }
+
+    // Same {id, ts} payload as the sessionStorage flag, kept in window.name. The window's previous name is
+    // carried along and restored when the flag is read, so an unrelated window.name is never lost.
+    function writeDemoFlagFallback(key, id, now) {
+        if (!key) {
+            return false;
+        }
+        try {
+            var current = window.name;
+            var own = parseNameFlag(key, current);
+            var prev = own ? own.prev : (typeof current === 'string' ? current : '');
+            if (typeof current === 'string' && current.indexOf(DEMO_NAME_PREFIX) === 0 && !own) {
+                // A leftover of another encounter's flag: it is ours to drop, it is not an unrelated name.
+                prev = '';
+            }
+            window.name = nameTag(key) + JSON.stringify({ p: { id: id, ts: now }, prev: prev });
+            return window.name.indexOf(nameTag(key)) === 0;
+        } catch {
+            return false;
+        }
+    }
+
+    // Read once: the previous window.name is put back whether or not the payload is usable.
+    function readDemoFlagFallback(key, now) {
+        var own = key ? parseNameFlag(key, window.name) : null;
+        if (!own) {
+            return '';
+        }
+        try {
+            window.name = own.prev;
+        } catch {
+            return '';
+        }
+        var flag = own.payload;
+        if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+            return '';
+        }
+        var age = now - flag.ts;
+        return age >= 0 && age <= DEMO_FLAG_TTL_MS ? flag.id : '';
+    }
+
+    // True when a choice can be carried across a reload by either mechanism (probed without leaving traces).
+    function canStoreDemoFlag(key) {
+        if (!key) {
+            return false;
+        }
+        try {
+            var probe = DEMO_PREFIX + 'probe';
+            window.sessionStorage.setItem(probe, '1');
+            window.sessionStorage.removeItem(probe);
+            return true;
+        } catch {
+            // Fall through to window.name.
+        }
+        try {
+            var name = window.name;
+            window.name = name;
+            return window.name === name;
+        } catch {
+            return false;
+        }
+    }
+
     function removeDemoFlag(key) {
         if (!key) {
             return;
@@ -152,6 +236,14 @@
             window.sessionStorage.removeItem(DEMO_PREFIX + key);
         } catch {
             // Nothing to remove when storage is unavailable.
+        }
+        var own = parseNameFlag(key, window.name);
+        if (own) {
+            try {
+                window.name = own.prev;
+            } catch {
+                // window.name cannot be written: nothing more to clean.
+            }
         }
     }
 
@@ -264,9 +356,14 @@
             return;
         }
         var missing = missingCodes(fill, form);
-        var message = missing.length === 0
-            ? (select.getAttribute('data-msg-confirm-fill') || '')
-            : (select.getAttribute('data-msg-confirm') || '');
+        var persistable = missing.length === 0 || canStoreDemoFlag(encounterKey);
+        var message = select.getAttribute('data-msg-confirm') || '';
+        if (missing.length === 0) {
+            message = select.getAttribute('data-msg-confirm-fill') || '';
+        } else if (!persistable) {
+            // The fill cannot survive the reload that adds the lines: say so before the clerk confirms.
+            message = select.getAttribute('data-msg-confirm-nostore') || message;
+        }
         if (!window.confirm(message)) {
             select.value = '';
             return;
@@ -276,9 +373,11 @@
             select.value = '';
             return;
         }
-        if (!writeDemoFlag(encounterKey, fill.id, Date.now())) {
-            // Nowhere to keep the choice across the reload: fill now so the panel is not lost.
-            applyFill(fill);
+        // Nothing is filled before the reload: a fill made now would be discarded by it. When no carrier works
+        // the clerk was warned in the confirm text and selects the scenario again afterwards.
+        var now = Date.now();
+        if (!writeDemoFlag(encounterKey, fill.id, now)) {
+            writeDemoFlagFallback(encounterKey, fill.id, now);
         }
         if (window.top && typeof window.top.restoreSession === 'function') {
             window.top.restoreSession();
@@ -299,7 +398,10 @@
     }
 
     function applyPendingDemo() {
-        var id = readDemoFlag(encounterKey, Date.now());
+        var now = Date.now();
+        var id = readDemoFlag(encounterKey, now);
+        var nameId = readDemoFlagFallback(encounterKey, now);
+        id = id || nameId;
         var select = demoSelect();
         if (!id || !select) {
             return;
@@ -636,6 +738,9 @@
             parseFill: parseFill,
             writeDemoFlag: writeDemoFlag,
             readDemoFlag: readDemoFlag,
+            writeDemoFlagFallback: writeDemoFlagFallback,
+            readDemoFlagFallback: readDemoFlagFallback,
+            canStoreDemoFlag: canStoreDemoFlag,
             removeDemoFlag: removeDemoFlag,
             selectDemoProvider: selectDemoProvider,
             onDemoChange: onDemoChange,

@@ -86,7 +86,7 @@ function build() {
         '<input id="omnisyn-line-N-drug-code" data-omnisyn-line="drug_code">' +
         '</div></template></fieldset>' +
         '<select id="omnisyn-demo-scenario" class="omnisyn-demo-scenario" ' +
-        'data-msg-confirm="ADD_LINES" data-msg-confirm-fill="FILL_ONLY"><option value="">none</option></select>' +
+        'data-msg-confirm="ADD_LINES" data-msg-confirm-fill="FILL_ONLY" data-msg-confirm-nostore="NOSTORE"><option value="">none</option></select>' +
         '</div>';
     const form = document.getElementById('fee_sheet_form');
     form.submit = jest.fn();
@@ -120,6 +120,7 @@ describe('omnisyn fee sheet demo scenario', () => {
     let ctx;
     beforeEach(() => {
         window.sessionStorage.clear();
+        window.name = '';
         window.confirm = jest.fn(() => true);
         window.top.restoreSession = jest.fn();
         ctx = build();
@@ -428,16 +429,183 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).toBeNull();
         });
 
-        test('without storage the fill is applied immediately and the submit still happens', () => {
+        test('storage throws: nothing is filled before the submit, window.name carries the flag and the reload fills', () => {
             const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
                 throw new Error('blocked');
             });
             addScenario(ctx.toolbarEl, S01);
+            window.name = 'my-tab';
             choose('S01');
             spy.mockRestore();
-            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            expect(window.confirm).toHaveBeenCalledWith('ADD_LINES');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('');
             expect(ctx.form.submit).toHaveBeenCalledTimes(1);
             expect(ctx.form.elements.newcodes.value).toBe('SA|710B|');
+            expect(window.name.indexOf('omnisyn.demoscenario:enc1|')).toBe(0);
+            expect(window.sessionStorage.length).toBe(0);
+            // The reload: the carrier is read, the fill applied, and the tab's own name is back.
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('DAY_SURGERY');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            expect(window.name).toBe('my-tab');
+            // Read once.
+            ctx.toolbarEl.querySelector('.omnisyn-gross').value = 'edited';
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('edited');
+        });
+
+        test('no carrier (empty encounter key): nostore text, nothing filled, lines still added by submit', () => {
+            seam.setState({ form: ctx.form, toolbarEl: ctx.toolbarEl, encounterKey: '' });
+            addScenario(ctx.toolbarEl, S01);
+            window.name = 'my-tab';
+            choose('S01');
+            expect(window.confirm).toHaveBeenCalledTimes(1);
+            expect(window.confirm).toHaveBeenCalledWith('NOSTORE');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+            expect(ctx.form.submit).toHaveBeenCalledTimes(1);
+            expect(ctx.form.elements.newcodes.value).toBe('SA|710B|');
+            expect(window.name).toBe('my-tab');
+            expect(window.sessionStorage.length).toBe(0);
+        });
+
+        test('all lines present never uses the nostore text even without a key', () => {
+            seam.setState({ form: ctx.form, toolbarEl: ctx.toolbarEl, encounterKey: '' });
+            addBill(ctx.form, 0, 'SA', '710B');
+            addScenario(ctx.toolbarEl, S01);
+            choose('S01');
+            expect(window.confirm).toHaveBeenCalledWith('FILL_ONLY');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            expect(ctx.form.submit).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('window.name fallback carrier', () => {
+        const PREFIX = 'omnisyn.demoscenario:enc1|';
+
+        test('write returns true and stores a namespaced per-encounter carrier', () => {
+            expect(seam.writeDemoFlagFallback('enc1', 'S12', 1000)).toBe(true);
+            expect(window.name.indexOf(PREFIX)).toBe(0);
+            expect(seam.writeDemoFlagFallback('', 'S12', 1000)).toBe(false);
+        });
+
+        test('read returns the id once and restores an unrelated window.name', () => {
+            window.name = 'unrelated';
+            seam.writeDemoFlagFallback('enc1', 'S12', 1000);
+            expect(seam.readDemoFlagFallback('enc1', 1500)).toBe('S12');
+            expect(window.name).toBe('unrelated');
+            expect(seam.readDemoFlagFallback('enc1', 1500)).toBe('');
+            expect(window.name).toBe('unrelated');
+        });
+
+        test('read with an empty key or a plain window.name returns empty and leaves the name', () => {
+            window.name = 'plain';
+            expect(seam.readDemoFlagFallback('enc1', 1)).toBe('');
+            expect(seam.readDemoFlagFallback('', 1)).toBe('');
+            expect(window.name).toBe('plain');
+        });
+
+        test('TTL is 30000 ms: at the limit accepted, one past discarded, name restored both times', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 1000);
+            expect(seam.readDemoFlagFallback('enc1', 31000)).toBe('S01');
+            expect(window.name).toBe('orig');
+            seam.writeDemoFlagFallback('enc1', 'S01', 1000);
+            expect(seam.readDemoFlagFallback('enc1', 31001)).toBe('');
+            expect(window.name).toBe('orig');
+        });
+
+        test('a timestamp in the future is rejected and the name restored', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 5000);
+            expect(seam.readDemoFlagFallback('enc1', 4999)).toBe('');
+            expect(window.name).toBe('orig');
+        });
+
+        test('malformed payloads are rejected and the name restored', () => {
+            const bad = [
+                '{"p":{"id":"S01"},"prev":"orig"}',
+                '{"p":{"id":5,"ts":1},"prev":"orig"}',
+                '{"prev":"orig"}',
+                'garbage',
+                'null'
+            ];
+            bad.forEach((body) => {
+                window.name = PREFIX + body;
+                expect(seam.readDemoFlagFallback('enc1', 10)).toBe('');
+                expect(window.name).toBe(body.indexOf('"prev"') >= 0 ? 'orig' : '');
+            });
+        });
+
+        test('a stray carrier of another encounter is overwritten, not preserved as the previous name', () => {
+            seam.writeDemoFlagFallback('enc9', 'S10', 1000);
+            seam.writeDemoFlagFallback('enc1', 'S12', 2000);
+            expect(window.name.indexOf(PREFIX)).toBe(0);
+            expect(seam.readDemoFlagFallback('enc9', 2500)).toBe('');
+            expect(seam.readDemoFlagFallback('enc1', 2500)).toBe('S12');
+            expect(window.name).toBe('');
+        });
+
+        test('writing twice for the same encounter keeps the original previous name', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S10', 1000);
+            seam.writeDemoFlagFallback('enc1', 'S12', 2000);
+            expect(seam.readDemoFlagFallback('enc1', 2500)).toBe('S12');
+            expect(window.name).toBe('orig');
+        });
+
+        test('removeDemoFlag restores window.name and ignores a name that is not ours', () => {
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S01', 1);
+            seam.removeDemoFlag('enc1');
+            expect(window.name).toBe('orig');
+            seam.removeDemoFlag('enc1');
+            expect(window.name).toBe('orig');
+        });
+
+        test('applyPendingDemo ignores a stale carrier but still restores the name', () => {
+            addScenario(ctx.toolbarEl, S12);
+            window.name = 'orig';
+            seam.writeDemoFlagFallback('enc1', 'S12', Date.now() - 31000);
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+            expect(window.name).toBe('orig');
+        });
+
+        test('canStoreDemoFlag is true with working storage and leaves no trace', () => {
+            expect(seam.canStoreDemoFlag('enc1')).toBe(true);
+            expect(window.sessionStorage.length).toBe(0);
+        });
+
+        test('canStoreDemoFlag falls back to window.name when storage throws', () => {
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            window.name = 'keep';
+            expect(seam.canStoreDemoFlag('enc1')).toBe(true);
+            expect(window.name).toBe('keep');
+            spy.mockRestore();
+        });
+
+        test('canStoreDemoFlag is false for an empty key', () => {
+            expect(seam.canStoreDemoFlag('')).toBe(false);
+        });
+
+        test('canStoreDemoFlag is false when storage and window.name both fail', () => {
+            const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            Object.defineProperty(window, 'name', {
+                configurable: true,
+                get: () => 'fixed',
+                set: () => { throw new Error('blocked'); }
+            });
+            try {
+                expect(seam.canStoreDemoFlag('enc1')).toBe(false);
+            } finally {
+                delete window.name;
+                spy.mockRestore();
+            }
         });
     });
 });
