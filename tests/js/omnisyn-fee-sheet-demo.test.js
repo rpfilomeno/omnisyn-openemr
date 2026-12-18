@@ -612,11 +612,15 @@ describe('omnisyn fee sheet demo scenario', () => {
     describe('early consumption at load (consumePendingDemo)', () => {
         const KEY = 'omnisyn.demoscenario.enc1';
 
-        test('sessionStorage entry is returned keyed by encounter, removed, and consumed once', () => {
+        test('sessionStorage entry is returned keyed by encounter, kept at load, removed by its own read', () => {
             window.sessionStorage.setItem(KEY, JSON.stringify({ id: 'S12', ts: 1000 }));
             expect(seam.consumePendingDemo(1500)).toEqual({ enc1: 'S12' });
+            expect(JSON.parse(window.sessionStorage.getItem(KEY))).toEqual({ id: 'S12', ts: 1000 });
+            expect(seam.consumePendingDemo(1600)).toEqual({ enc1: 'S12' });
+            expect(seam.readDemoFlag('enc1', 1700)).toBe('S12');
             expect(window.sessionStorage.getItem(KEY)).toBeNull();
-            expect(seam.consumePendingDemo(1600)).toEqual({});
+            expect(seam.consumePendingDemo(1800)).toEqual({});
+            expect(seam.readDemoFlag('enc1', 1800)).toBe('');
         });
 
         test('tagged window.name is returned and window.name restored immediately', () => {
@@ -668,14 +672,71 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(window.name).toBe('');
         });
 
-        test('stale, future and malformed sessionStorage entries yield nothing and are removed', () => {
+        test('stale and malformed sessionStorage entries yield nothing and are pruned; a future one stays', () => {
             window.sessionStorage.setItem('omnisyn.demoscenario.a', JSON.stringify({ id: 'S01', ts: 1000 }));
             window.sessionStorage.setItem('omnisyn.demoscenario.b', JSON.stringify({ id: 'S01', ts: 90000 }));
             window.sessionStorage.setItem('omnisyn.demoscenario.c', 'not json');
             window.sessionStorage.setItem('omnisyn.demoscenario.d', JSON.stringify({ id: 7, ts: 50000 }));
             expect(seam.consumePendingDemo(50000)).toEqual({});
-            ['a', 'b', 'c', 'd'].forEach((k) => {
+            ['a', 'c', 'd'].forEach((k) => {
                 expect(window.sessionStorage.getItem('omnisyn.demoscenario.' + k)).toBeNull();
+            });
+            expect(JSON.parse(window.sessionStorage.getItem('omnisyn.demoscenario.b'))).toEqual({ id: 'S01', ts: 90000 });
+        });
+
+        test('two encounters: a frame for enc1 consumes only enc1; enc2 survives for its own frame', () => {
+            addScenario(ctx.toolbarEl, S12);
+            const now = Date.now();
+            window.sessionStorage.setItem('omnisyn.demoscenario.enc1', JSON.stringify({ id: 'S12', ts: now }));
+            window.sessionStorage.setItem('omnisyn.demoscenario.enc2', JSON.stringify({ id: 'S10', ts: now }));
+            expect(seam.consumePendingDemo(now)).toEqual({ enc1: 'S12', enc2: 'S10' });
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('580');
+            expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc1')).toBeNull();
+            expect(JSON.parse(window.sessionStorage.getItem('omnisyn.demoscenario.enc2')).id).toBe('S10');
+
+            // A later frame for enc2, still within the TTL.
+            ctx = build();
+            seam.setState({ form: ctx.form, toolbarEl: ctx.toolbarEl, encounterKey: 'enc2' });
+            addScenario(ctx.toolbarEl, S10);
+            expect(seam.consumePendingDemo(Date.now())).toEqual({ enc2: 'S10' });
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('MEDISAVE');
+            expect(window.sessionStorage.getItem('omnisyn.demoscenario.enc2')).toBeNull();
+        });
+
+        describe('peekDemoFlag', () => {
+            test('returns the id without removing the entry', () => {
+                seam.writeDemoFlag('enc1', 'S12', 1000);
+                expect(seam.peekDemoFlag('enc1', 1500)).toBe('S12');
+                expect(seam.peekDemoFlag('enc1', 1500)).toBe('S12');
+                expect(JSON.parse(window.sessionStorage.getItem(KEY))).toEqual({ id: 'S12', ts: 1000 });
+            });
+
+            test('TTL boundary: 30000 ms accepted, past it returns empty and prunes', () => {
+                seam.writeDemoFlag('enc1', 'S01', 1000);
+                expect(seam.peekDemoFlag('enc1', 31000)).toBe('S01');
+                expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+                expect(seam.peekDemoFlag('enc1', 31001)).toBe('');
+                expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            });
+
+            test('malformed entries return empty and are pruned', () => {
+                ['{"id":"S01"}', '{"id":5,"ts":1}', 'garbage'].forEach((raw) => {
+                    window.sessionStorage.setItem(KEY, raw);
+                    expect(seam.peekDemoFlag('enc1', 10)).toBe('');
+                    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+                });
+            });
+
+            test('a future entry is rejected but kept', () => {
+                seam.writeDemoFlag('enc1', 'S01', 5000);
+                expect(seam.peekDemoFlag('enc1', 4999)).toBe('');
+                expect(JSON.parse(window.sessionStorage.getItem(KEY))).toEqual({ id: 'S01', ts: 5000 });
+            });
+
+            test('a missing entry returns empty', () => {
+                expect(seam.peekDemoFlag('enc1', 10)).toBe('');
             });
         });
 
@@ -780,11 +841,13 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
         });
 
-        test('beforeunload cancels the timer: the flag survives past 10 s', () => {
+        test('beforeunload does not cancel the timer: a declined prompt leaves no flag at 10 s', () => {
             submitMissing();
             window.dispatchEvent(new Event('beforeunload'));
-            jest.advanceTimersByTime(60000);
-            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+            jest.advanceTimersByTime(9999);
+            expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+            jest.advanceTimersByTime(1);
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
         });
 
         test('a window.name carrier also survives after pagehide', () => {

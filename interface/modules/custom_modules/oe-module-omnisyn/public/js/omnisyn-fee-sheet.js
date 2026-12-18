@@ -267,6 +267,44 @@
         }
     }
 
+    // Reads a flag without consuming it. sessionStorage is shared by every same-origin frame of the tab, so
+    // another encounter's flag must survive this frame's load; it is removed only by its own encounter's
+    // readDemoFlag. Only entries already past the TTL, or unparseable, are pruned here.
+    function peekDemoFlag(key, now) {
+        var storageKey = DEMO_PREFIX + key;
+        var prune = function () {
+            try {
+                window.sessionStorage.removeItem(storageKey);
+            } catch {
+                // Storage unavailable: nothing to prune.
+            }
+        };
+        try {
+            var raw = window.sessionStorage.getItem(storageKey);
+            var flag = null;
+            if (raw) {
+                try {
+                    flag = JSON.parse(raw);
+                } catch {
+                    prune();
+                    return '';
+                }
+            }
+            if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+                prune();
+                return '';
+            }
+            var age = now - flag.ts;
+            if (age > DEMO_FLAG_TTL_MS) {
+                prune();
+                return '';
+            }
+            return age >= 0 ? flag.id : '';
+        } catch {
+            return '';
+        }
+    }
+
     function clearLineRows() {
         var host = toolbarEl.querySelector('.omnisyn-line-rows');
         if (host) {
@@ -388,30 +426,29 @@
         // If the page is still here shortly after, the submit did not navigate: drop the flag so a later
         // load does not fill the toolbar without a dropdown change.
         // A navigation already under way must not be cancelled by that timer (a slow submit would lose the
-        // fill), so pagehide and beforeunload cancel the cleanup.
+        // fill), so pagehide cancels the cleanup. beforeunload is deliberately not used: it also fires when
+        // the clerk declines a "leave page?" prompt, and the flag would then outlive the aborted navigation.
         var key = encounterKey;
         var cleanup = window.setTimeout(function () {
             window.removeEventListener('pagehide', cancelCleanup);
-            window.removeEventListener('beforeunload', cancelCleanup);
             removeDemoFlag(key);
         }, DEMO_FLAG_TTL_MS / 3);
         function cancelCleanup() {
             window.clearTimeout(cleanup);
         }
         window.addEventListener('pagehide', cancelCleanup, { once: true });
-        window.addEventListener('beforeunload', cancelCleanup, { once: true });
         try {
             form.submit();
         } catch (error) {
             cancelCleanup();
             window.removeEventListener('pagehide', cancelCleanup);
-            window.removeEventListener('beforeunload', cancelCleanup);
             removeDemoFlag(key);
             throw error;
         }
     }
 
-    // Scenario ids consumed at script load, by encounter key. window.name is readable across origins, so
+    // Scenario ids read at script load, by encounter key (sessionStorage entries are only peeked, window.name
+    // is consumed). window.name is readable across origins, so
     // the carrier holds only a scenario id plus the previous tab name, and the id is validated against the
     // rendered options before it is used. Consuming it here restores window.name before init runs, and a
     // pending id is simply dropped when init fails or the module is inactive.
@@ -428,7 +465,7 @@
                 }
             }
             keys.forEach(function (key) {
-                var stored = readDemoFlag(key, now);
+                var stored = peekDemoFlag(key, now);
                 if (stored) {
                     found[key] = stored;
                 }
@@ -457,7 +494,9 @@
             ? pendingDemo[encounterKey]
             : '';
         pendingDemo = {};
-        var id = early || readDemoFlag(encounterKey, now);
+        // Always read (and so remove) this encounter's entry: the load-time pass only peeked at it.
+        var stored = readDemoFlag(encounterKey, now);
+        var id = early || stored;
         var nameId = readDemoFlagFallback(encounterKey, now);
         id = id || nameId;
         var select = demoSelect();
@@ -799,6 +838,7 @@
             parseFill: parseFill,
             writeDemoFlag: writeDemoFlag,
             readDemoFlag: readDemoFlag,
+            peekDemoFlag: peekDemoFlag,
             writeDemoFlagFallback: writeDemoFlagFallback,
             readDemoFlagFallback: readDemoFlagFallback,
             canStoreDemoFlag: canStoreDemoFlag,
