@@ -75,3 +75,13 @@
   margin: 0;
   font-size: 0.85rem;
 }
+
+.omnisyn-demo {
+  display: inline-block;
+  margin-left: 1rem;
+}
+
+.omnisyn-demo label {
+  margin: 0 0.5rem 0 0;
+  font-size: 0.85rem;
+}

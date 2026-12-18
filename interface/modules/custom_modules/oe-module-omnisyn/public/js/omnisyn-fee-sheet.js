@@ -18,6 +18,9 @@
     // Used only until init tells the real value, which the server derives from its own check budget.
     var DEFAULT_CHECK_TIMEOUT_MS = 30000;
     var MARKER_PREFIX = 'omnisyn.notchecked.';
+    var DEMO_PREFIX = 'omnisyn.demoscenario.';
+    // A pending scenario older than this is a leftover of a submit that never reloaded the page: ignore it.
+    var DEMO_FLAG_TTL_MS = 30000;
     var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
     var currentScript = document.currentScript;
     var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
@@ -111,6 +114,209 @@
             });
         }
         syncGroups();
+    }
+
+    // Demo scenario dropdown. The browser only fills fields and asks the core fee sheet to add code lines: the
+    // lines, descriptions and fees come from the core code lists, and the server decides what is valid.
+    function demoSelect() {
+        return toolbarEl ? toolbarEl.querySelector('.omnisyn-demo-scenario') : null;
+    }
+
+    function parseFill(option) {
+        try {
+            var fill = JSON.parse(option.getAttribute('data-fill') || '');
+            return fill && typeof fill === 'object' && Array.isArray(fill.codes) ? fill : null;
+        } catch {
+            return null;
+        }
+    }
+
+    // Returns true when the flag was stored. Pure with respect to the module state: key and clock come in.
+    function writeDemoFlag(key, id, now) {
+        if (!key) {
+            return false;
+        }
+        try {
+            window.sessionStorage.setItem(DEMO_PREFIX + key, JSON.stringify({ id: id, ts: now }));
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    function removeDemoFlag(key) {
+        if (!key) {
+            return;
+        }
+        try {
+            window.sessionStorage.removeItem(DEMO_PREFIX + key);
+        } catch {
+            // Nothing to remove when storage is unavailable.
+        }
+    }
+
+    // Read once and removed, so a later reload never fills the toolbar again. A flag without a
+    // timestamp, from the future or older than the TTL is discarded.
+    function readDemoFlag(key, now) {
+        if (!key) {
+            return '';
+        }
+        try {
+            var raw = window.sessionStorage.getItem(DEMO_PREFIX + key);
+            window.sessionStorage.removeItem(DEMO_PREFIX + key);
+            var flag = raw ? JSON.parse(raw) : null;
+            if (!flag || typeof flag.id !== 'string' || typeof flag.ts !== 'number') {
+                return '';
+            }
+            var age = now - flag.ts;
+            return age >= 0 && age <= DEMO_FLAG_TTL_MS ? flag.id : '';
+        } catch {
+            return '';
+        }
+    }
+
+    function clearLineRows() {
+        var host = toolbarEl.querySelector('.omnisyn-line-rows');
+        if (host) {
+            host.replaceChildren();
+        }
+    }
+
+    function clearToolbarInputs() {
+        toolbarEl.querySelector('.omnisyn-claim-type').value = '';
+        toolbarEl.querySelector('.omnisyn-care-setting').value = '';
+        toolbarEl.querySelector('.omnisyn-gross').value = '';
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('[data-omnisyn-key]'), function (el) {
+            el.value = '';
+        });
+        clearLineRows();
+        syncGroups();
+    }
+
+    function applyFill(fill) {
+        clearToolbarInputs();
+        var claimType = toolbarEl.querySelector('.omnisyn-claim-type');
+        claimType.value = typeof fill.claimType === 'string' ? fill.claimType : '';
+        // The same handler a clerk's change runs, so the right groups are enabled before the values go in.
+        syncGroups();
+        toolbarEl.querySelector('.omnisyn-care-setting').value = typeof fill.careSetting === 'string' ? fill.careSetting : '';
+        toolbarEl.querySelector('.omnisyn-gross').value = typeof fill.gross === 'string' ? fill.gross : '';
+        var extra = fill.extra && typeof fill.extra === 'object' ? fill.extra : {};
+        Array.prototype.forEach.call(toolbarEl.querySelectorAll('[data-omnisyn-key]'), function (el) {
+            var value = extra[el.getAttribute('data-omnisyn-key')];
+            el.value = typeof value === 'string' ? value : '';
+        });
+        var lines = Array.isArray(fill.lines) ? fill.lines : [];
+        lines.forEach(function (line, index) {
+            addLine();
+            var row = toolbarEl.querySelectorAll('.omnisyn-line-rows .omnisyn-line-row')[index];
+            Array.prototype.forEach.call(row.querySelectorAll('[data-omnisyn-line]'), function (el) {
+                var value = line[el.getAttribute('data-omnisyn-line')];
+                el.value = typeof value === 'string' ? value : '';
+            });
+        });
+        syncGroups();
+        selectDemoProvider(fill.provider);
+    }
+
+    // Best effort: only when no rendering provider is chosen and one option has exactly the demo provider's name.
+    function selectDemoProvider(name) {
+        var select = form ? form.elements.ProviderID : null;
+        if (!select || select.value || typeof name !== 'string' || name === '' || !select.options) {
+            return;
+        }
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].text.trim() === name) {
+                select.value = select.options[i].value;
+                return;
+            }
+        }
+    }
+
+    // The core fee sheet reads the lines to add from a hidden field, as "TYPE|code|" items joined by "~".
+    function missingCodes(fill, feeForm) {
+        var present = {};
+        Array.prototype.forEach.call(feeForm.elements, function (el) {
+            var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
+            var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
+            if (match && type) {
+                present[type.value + '|' + el.value] = true;
+            }
+        });
+        return fill.codes.filter(function (item) {
+            return typeof item.type === 'string' && typeof item.code === 'string'
+                && !present[item.type + '|' + item.code];
+        });
+    }
+
+    function onDemoChange() {
+        var select = demoSelect();
+        var option = select.options[select.selectedIndex];
+        if (!option || !option.value) {
+            // The placeholder clears the toolbar only: billing lines are never removed.
+            clearToolbarInputs();
+            return;
+        }
+        var fill = parseFill(option);
+        var newcodes = form ? form.elements.newcodes : null;
+        if (!fill || !newcodes) {
+            select.value = '';
+            return;
+        }
+        var missing = missingCodes(fill, form);
+        var message = missing.length === 0
+            ? (select.getAttribute('data-msg-confirm-fill') || '')
+            : (select.getAttribute('data-msg-confirm') || '');
+        if (!window.confirm(message)) {
+            select.value = '';
+            return;
+        }
+        if (missing.length === 0) {
+            applyFill(fill);
+            select.value = '';
+            return;
+        }
+        if (!writeDemoFlag(encounterKey, fill.id, Date.now())) {
+            // Nowhere to keep the choice across the reload: fill now so the panel is not lost.
+            applyFill(fill);
+        }
+        if (window.top && typeof window.top.restoreSession === 'function') {
+            window.top.restoreSession();
+        }
+        newcodes.value = missing.map(function (item) {
+            return item.type + '|' + item.code + '|';
+        }).join('~');
+        // If the page is still here shortly after, the submit did not navigate: drop the flag so a later
+        // load does not fill the toolbar without a dropdown change.
+        var key = encounterKey;
+        window.setTimeout(function () { removeDemoFlag(key); }, DEMO_FLAG_TTL_MS / 3);
+        try {
+            form.submit();
+        } catch (error) {
+            removeDemoFlag(key);
+            throw error;
+        }
+    }
+
+    function applyPendingDemo() {
+        var id = readDemoFlag(encounterKey, Date.now());
+        var select = demoSelect();
+        if (!id || !select) {
+            return;
+        }
+        Array.prototype.forEach.call(select.options, function (option) {
+            var fill = option.value === id ? parseFill(option) : null;
+            if (fill) {
+                applyFill(fill);
+            }
+        });
+    }
+
+    function wireDemoScenario() {
+        var select = demoSelect();
+        if (select) {
+            select.addEventListener('change', onDemoChange);
+        }
     }
 
     function buildData(action) {
@@ -400,6 +606,7 @@
                 runCheck().then(syncContinue);
             });
             wireClerkFields();
+            wireDemoScenario();
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);
             var marker = readMarker();
@@ -407,6 +614,7 @@
                 // A check was skipped just before this page loaded: keep saying so.
                 renderNotChecked(statusEl, marker.reason);
             }
+            applyPendingDemo();
             ready = true;
         }).catch(function () {});
     }
@@ -418,5 +626,26 @@
         document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
+    }
+
+    // Test seam for a Node/jsdom harness; `module` does not exist in a browser, so nothing changes there.
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = {
+            missingCodes: missingCodes,
+            applyFill: applyFill,
+            parseFill: parseFill,
+            writeDemoFlag: writeDemoFlag,
+            readDemoFlag: readDemoFlag,
+            removeDemoFlag: removeDemoFlag,
+            selectDemoProvider: selectDemoProvider,
+            onDemoChange: onDemoChange,
+            applyPendingDemo: applyPendingDemo,
+            DEMO_FLAG_TTL_MS: DEMO_FLAG_TTL_MS,
+            setState: function (state) {
+                form = state.form || null;
+                toolbarEl = state.toolbarEl || null;
+                encounterKey = state.encounterKey || '';
+            }
+        };
     }
 }());

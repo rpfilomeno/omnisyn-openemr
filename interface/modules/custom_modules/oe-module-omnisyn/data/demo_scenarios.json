@@ -1,0 +1,468 @@
+{
+    "demoProvider": "Doctor, Demo",
+    "scenarios": [
+        {
+            "id": "S01",
+            "title": "S01: cleared with no corrections",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA710B",
+                    "band": "1B"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "2200"
+            }
+        },
+        {
+            "id": "S02",
+            "title": "S02: screening colonoscopy under the age gate (ERR-03)",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA702B",
+                    "band": "2C"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "1600"
+            },
+            "extra": {
+                "screening": "true"
+            }
+        },
+        {
+            "id": "S03",
+            "title": "S03: unbundling pair, two corrections",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA706B",
+                    "band": "2C"
+                },
+                {
+                    "type": "CPT4",
+                    "code": "SA701B",
+                    "band": "3A"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "4800"
+            }
+        },
+        {
+            "id": "S18",
+            "title": "S18: statutory override",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA702R",
+                    "band": "5A"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "3800"
+            }
+        },
+        {
+            "id": "S08",
+            "title": "S08 and ERR-14: minor without a guardian",
+            "patient": "SYN-P09",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA711B",
+                    "band": "3B"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "6200"
+            }
+        },
+        {
+            "id": "ERR-15",
+            "title": "ERR-15: named doctor",
+            "patient": "SYN-P04",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA704B",
+                    "band": "2B"
+                }
+            ],
+            "panel": {
+                "gross": "210"
+            },
+            "extra": {
+                "named_doctor": "true"
+            }
+        },
+        {
+            "id": "ERR-18",
+            "title": "ERR-18: approved e-LOG amount",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-2B-POLYP",
+                    "band": "2B"
+                }
+            ],
+            "panel": {
+                "gross": "6200"
+            },
+            "extra": {
+                "approved_log_sgd": "4800"
+            }
+        },
+        {
+            "id": "S10",
+            "title": "S10: CDMP scheme, single chronicity, not the enrolled clinic",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-CDMP-SG"
+                }
+            ],
+            "panel": {
+                "gross": "110"
+            },
+            "extra": {
+                "scheme": "CDMP",
+                "cdmp_chronicity": "SINGLE",
+                "at_enrolled_clinic": "false"
+            }
+        },
+        {
+            "id": "S12",
+            "title": "S12: specialist outpatient with a polyclinic referral",
+            "patient": "SYN-P05",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SCAN-MRI"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "gross": "580"
+            },
+            "extra": {
+                "referral": "POLYCLINIC",
+                "service": "SCAN"
+            }
+        },
+        {
+            "id": "S25",
+            "title": "S25: pre-existing exclusion",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA705B",
+                    "band": "4A"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "5200"
+            },
+            "extra": {
+                "exclusion": "true"
+            }
+        },
+        {
+            "id": "S31",
+            "title": "S31: oncology with three line items",
+            "patient": "SYN-P14",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ONC-PEMB"
+                },
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ONC-PALB"
+                },
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ONC-SVC"
+                }
+            ],
+            "panel": {
+                "claimType": "ONCOLOGY",
+                "careSetting": "OUTPATIENT"
+            },
+            "oncologyLines": [
+                {
+                    "type": "CDL_DRUG",
+                    "amount": "2000"
+                },
+                {
+                    "type": "CDL_DRUG",
+                    "amount": "800"
+                },
+                {
+                    "type": "SERVICE",
+                    "amount": "700"
+                }
+            ]
+        },
+        {
+            "id": "S44",
+            "title": "S44: personal accident with an accident reference",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "gross": "1350"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "1",
+                "accident_ref": "PA-ACC-P01-S44",
+                "service_type": "CONSULT"
+            },
+            "encounterDate": "2026-11-27"
+        },
+        {
+            "id": "S33",
+            "title": "S33: pre and post admission (bare diagnosis code)",
+            "patient": "SYN-P15",
+            "codes": [
+                {
+                    "type": "ICD10",
+                    "code": "K80.20"
+                },
+                {
+                    "type": "HCPCS",
+                    "code": "OS-POSTOP"
+                }
+            ],
+            "panel": {
+                "claimType": "PRE_POST",
+                "gross": "640"
+            },
+            "extra": {
+                "admission_token": "OMN-EP-ADM-2026-001"
+            }
+        },
+        {
+            "id": "ERR-25",
+            "title": "ERR-25: other payer paid in full",
+            "patient": "SYN-P14",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SPEC-CI"
+                }
+            ],
+            "panel": {
+                "claimType": "COB",
+                "gross": "5200"
+            },
+            "extra": {
+                "service_class": "SPECIALIST",
+                "other_payer_paid_sgd": "5200"
+            }
+        },
+        {
+            "id": "UNPRICED",
+            "title": "UNPRICED: a site-local code with no published cap",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SITE-LOCAL-1",
+                    "siteLocal": true
+                }
+            ],
+            "panel": {
+                "gross": "4800"
+            }
+        },
+        {
+            "id": "S34",
+            "title": "S34 and ERR-27: work injury, accident not confirmed",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "450"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-WRIST",
+                "accident_status": "UNCONFIRMED"
+            }
+        },
+        {
+            "id": "S35",
+            "title": "S35: work injury confirmed, clean claim",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "450"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-WRIST",
+                "accident_status": "CONFIRMED",
+                "mc_days": "5",
+                "light_duty_days": "7"
+            },
+            "afterBackoffice": true
+        },
+        {
+            "id": "S36",
+            "title": "S36: work injury over the remaining cap",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-PROC"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "5000"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-CAP",
+                "accident_status": "CONFIRMED"
+            },
+            "encounterDate": "2026-11-27"
+        },
+        {
+            "id": "S37",
+            "title": "S37: work injury after the statutory window",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-PROC"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "3200"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-WINDOW",
+                "accident_status": "CONFIRMED"
+            }
+        },
+        {
+            "id": "S38",
+            "title": "S38: disputed work injury, Save is not blocked",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-XR"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "800"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-DISPUTED"
+            }
+        },
+        {
+            "id": "S39",
+            "title": "S39: chronic degeneration, medical officer needed",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "250"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-CHRONIC"
+            }
+        },
+        {
+            "id": "S40",
+            "title": "S40: late presentation, priced with an adjuster check",
+            "patient": "SYN-P06",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "gross": "180"
+            },
+            "extra": {
+                "accident_ref": "WICA-P06-LATE",
+                "accident_status": "CONFIRMED"
+            }
+        },
+        {
+            "id": "S22",
+            "title": "S22: clean claim after an e-LOG variance",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-2B-POLYP",
+                    "band": "2B"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "6200"
+            }
+        },
+        {
+            "id": "S26",
+            "title": "S26: clean claim, final bill above the e-LOG approval",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-3B-KNEESCOPE",
+                    "band": "3B"
+                }
+            ],
+            "panel": {
+                "careSetting": "DAY_SURGERY",
+                "gross": "8750"
+            }
+        }
+    ]
+}

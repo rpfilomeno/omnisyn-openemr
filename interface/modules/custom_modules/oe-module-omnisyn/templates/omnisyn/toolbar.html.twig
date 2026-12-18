@@ -74,6 +74,22 @@
                 </div>
             </template>
         </fieldset>
-    </details>
+    </details>{% if scenarios is not empty %}
+
+    <span class="omnisyn-demo">
+        <label for="omnisyn-demo-scenario">{{ 'Demo scenario'|xlt }}</label>
+        <select id="omnisyn-demo-scenario" class="omnisyn-demo-scenario"
+                data-msg-confirm="{{ 'Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields?'|xla }}"
+                data-msg-confirm-fill="{{ 'Fill the OmniSyn fields for this scenario? Its code lines are already on the fee sheet.'|xla }}">
+            <option value="">{{ 'Demo scenario'|xlt }}</option>
+            {% for scenario in scenarios %}
+            <option value="{{ scenario.id|attr }}" data-fill="{{ scenario.fill|json_encode|attr }}">
+                {{- scenario.title|text -}}
+                {%- if scenario.encounterDate %} ({{ 'visit must be dated'|xlt }} {{ scenario.encounterDate|text }}){% endif -%}
+                {%- if scenario.afterBackoffice %} ({{ 'after OmniSyn Screen 6 answer'|xlt }}){% endif -%}
+            </option>
+            {% endfor %}
+        </select>
+    </span>{% endif %}
 </div>
 <div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>

@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\SkipReason;
+use OpenEMR\Modules\OmniSyn\Demo\DemoScenarioSelector;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
@@ -48,6 +49,7 @@ final readonly class CheckController
         private CheckBudget $budget,
         private ResultPresenter $presenter,
         private ClerkFieldParser $clerkParser,
+        private ?DemoScenarioSelector $demoScenarios = null,
     ) {
     }
 
@@ -140,7 +142,7 @@ final readonly class CheckController
         $encounter = $this->gate->activeEncounter();
         return [
             'state' => 'init',
-            'html' => $this->presenter->toolbar(),
+            'html' => $this->presenter->toolbar($this->demoScenarios?->forPatient($pid) ?? []),
             'check_timeout_ms' => $this->budget->abortMs(),
             'encounter_key' => $pid > 0 && $encounter > 0 ? $this->encounterRefs->forEncounter($pid, $encounter) : '',
         ];
