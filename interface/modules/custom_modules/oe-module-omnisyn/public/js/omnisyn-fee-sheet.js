@@ -26,6 +26,11 @@
     // Safety net for a submit that never navigates (blocked, aborted). It is long on purpose: a slow server
     // response must not lose the fill. A navigation that does commit refreshes the flag on pagehide instead.
     var DEMO_CLEANUP_MS = 120000;
+    // The toolbar lock (and the busy text) is released much sooner than the flag is dropped. Trade-off: a failed
+    // navigation (network error) must not leave Check and the dropdown dead for two minutes, while a very slow
+    // submit may still commit after the lock is gone; its pending flag lives until DEMO_CLEANUP_MS, so the
+    // reloaded page still fills. The cost is a short window where the clerk could act on the old page.
+    var LOCK_RELEASE_MS = 30000;
     var REASON_PATTERN = /^[A-Z0-9_]{1,32}$/;
     var currentScript = document.currentScript;
     var base = currentScript ? currentScript.src.replace(/js\/omnisyn-fee-sheet\.js(\?.*)?$/, '') : '';
@@ -441,6 +446,9 @@
     }
 
     // Marks every billing row that is not one of the scenario's codes for deletion and unticks the ones that are.
+    // ICD rows and manually added lines are ticked too on purpose: the scenario is meant to reproduce one exact
+    // claim, and a leftover row of any type would change what the check sees. The confirm text tells the clerk
+    // that saved lines are removed on Save. This is only offered for seeded synthetic demo patients.
     // Nothing is removed: the module's server-side parser skips rows marked for deletion, the core fee sheet drops
     // unsaved ones on the next re-render, and saved ones are deleted only when the clerk presses Save. Rows
     // without a Delete box (billed) are left alone.
@@ -595,6 +603,7 @@
         cancelDemoCleanup();
         var handle = {
             timer: 0,
+            lockTimer: 0,
             submitted: false,
             onPageHide: function (event) {
                 if (!handle.submitted || (event && event.persisted)) {
@@ -613,6 +622,9 @@
                 releaseScenarioLock();
             }
         };
+        handle.lockTimer = window.setTimeout(function () {
+            releaseScenarioLock();
+        }, LOCK_RELEASE_MS);
         handle.timer = window.setTimeout(function () {
             cancelDemoCleanup();
             removeDemoFlag(key);
@@ -642,6 +654,7 @@
         demoCleanup = null;
         handle.submitted = false;
         window.clearTimeout(handle.timer);
+        window.clearTimeout(handle.lockTimer);
         window.removeEventListener('pagehide', handle.onPageHide);
         window.removeEventListener('pageshow', handle.onPageShow);
     }
@@ -1087,6 +1100,7 @@
             getDemoCleanup: function () { return demoCleanup; },
             cancelDemoCleanup: cancelDemoCleanup,
             DEMO_CLEANUP_MS: DEMO_CLEANUP_MS,
+            LOCK_RELEASE_MS: LOCK_RELEASE_MS,
             selectDemoProvider: selectDemoProvider,
             onDemoChange: onDemoChange,
             applyPendingDemo: applyPendingDemo,

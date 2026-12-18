@@ -515,3 +515,256 @@ describe('A7 failure paths release the lock', () => {
         expect(toolbar().getAttribute('aria-busy')).toBe('true');
     });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Round 2 of the plan: Save is locked with the scenario, the lock has its own shorter timer, and rows of every
+// kind are ticked or unticked by the choice.
+// ---------------------------------------------------------------------------------------------------------------
+
+const LOCK_RELEASE_MS = 30000;
+const FLAG_KEY = 'omnisyn.demoscenario.enc1';
+
+function persistedPageshow() {
+    const event = new Event('pageshow');
+    event.persisted = true;
+    window.dispatchEvent(event);
+}
+
+function delEntriesOf(call) {
+    return call.entries.filter(([name]) => /^bill\[\d+\]\[del\]$/.test(name));
+}
+
+async function flushFake() {
+    await jest.advanceTimersByTimeAsync(0);
+}
+
+describe('R2a Save while the scenario lock holds', () => {
+    test.each(['bn_save', 'bn_save_stay', 'bn_save_close'])('%s is default-prevented with no fetch and no requestSubmit', async (name) => {
+        await ready();
+        choose('SYZ');
+        const fetchesBefore = global.fetch.mock.calls.length;
+
+        const event = click(saveButton(name));
+        await flush();
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(global.fetch.mock.calls).toHaveLength(fetchesBefore);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('the Enter-key case (a click on the first submit button) is stopped too', async () => {
+        await ready();
+        choose('SYZ');
+        const first = form.querySelector('button[type="submit"]');
+        expect(first.name).toBe('bn_save');
+        const fetchesBefore = global.fetch.mock.calls.length;
+
+        const event = click(first);
+        await flush();
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(global.fetch.mock.calls).toHaveLength(fetchesBefore);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('after the lock is released a Save click checks first and then submits with that button', async () => {
+        await ready();
+        choose('SYZ');
+        persistedPageshow();
+        expectReleased();
+        const button = saveButton('bn_save_stay');
+
+        const event = click(button);
+        expect(event.defaultPrevented).toBe(true);
+        expect(checkPosts()).toHaveLength(1);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        await flush();
+
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenCalledWith(button);
+    });
+
+    test('a blocking result stops the Save after the lock is released', async () => {
+        await ready({ check: () => respond(Object.assign(checked('<div class="omnisyn-panel">NO</div>'), { blocks: true })) });
+        choose('SYZ');
+        persistedPageshow();
+
+        click(saveButton('bn_save'));
+        await flush();
+
+        expect(checkPosts()).toHaveLength(1);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(statusEl().textContent).toBe('NO');
+    });
+
+    test('needs_confirm waits for the acknowledgement and Continue after the lock is released', async () => {
+        const html = '<div class="omnisyn-advisory-banner">'
+            + '<label><input type="checkbox" class="omnisyn-confirm"> reviewed</label>'
+            + '<button type="button" class="omnisyn-continue" disabled>Continue</button></div>';
+        await ready({ check: () => respond(Object.assign(checked(html), { needs_confirm: true })) });
+        choose('SYZ');
+        persistedPageshow();
+        const button = saveButton('bn_save');
+
+        click(button);
+        await flush();
+
+        const confirmBox = statusEl().querySelector('.omnisyn-confirm');
+        const next = statusEl().querySelector('.omnisyn-continue');
+        expect(checkPosts()).toHaveLength(1);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(next.disabled).toBe(true);
+
+        confirmBox.checked = true;
+        confirmBox.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        click(next);
+
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenCalledWith(button);
+    });
+});
+
+describe('R2b the lock has its own shorter timer', () => {
+    test('after 31 s the lock is released: Check and dropdown enabled, busy text gone, Save runs a check', async () => {
+        jest.useFakeTimers();
+        global.fetch = router();
+        loadScript();
+        await flushFake();
+
+        choose('SYZ');
+        expect(checkButton().disabled).toBe(true);
+        jest.advanceTimersByTime(LOCK_RELEASE_MS - 1000);
+        expect(checkButton().disabled).toBe(true);
+        expect(statusEl().textContent).toBe(BUSY_TEXT);
+        jest.advanceTimersByTime(2000);
+
+        expectReleased();
+        const event = click(saveButton('bn_save'));
+        expect(event.defaultPrevented).toBe(true);
+        expect(checkPosts()).toHaveLength(1);
+    });
+
+    async function scenarioThenWait(ms) {
+        jest.useFakeTimers();
+        global.fetch = router();
+        loadScript();
+        await flushFake();
+        choose('SYZ');
+        jest.advanceTimersByTime(ms);
+    }
+
+    test('the pending flag is still in storage at 100 s and a reload then fills the toolbar', async () => {
+        await scenarioThenWait(100000);
+        expect(window.sessionStorage.getItem(FLAG_KEY)).not.toBeNull();
+        expect(JSON.parse(window.sessionStorage.getItem(FLAG_KEY)).id).toBe('SYZ');
+
+        // The submit's navigation commits: pagehide refreshes the flag, then the new page loads.
+        window.dispatchEvent(new Event('pagehide'));
+        registered.splice(0).forEach(([target, type, fn, opts]) => target.removeEventListener(type, fn, opts));
+        document.addEventListener.mockRestore();
+        window.addEventListener.mockRestore();
+        document.body.innerHTML = FORM_HTML;
+        form = document.getElementById('fee_sheet_form');
+        form.addEventListener('submit', (e) => e.preventDefault());
+        form.requestSubmit = jest.fn();
+        form.submit = jest.fn();
+        loadScript();
+        await flushFake();
+
+        expect(document.querySelector('.omnisyn-gross').value).toBe('123');
+        expect(document.querySelector('.omnisyn-care-setting').value).toBe('OUTPATIENT');
+    });
+
+    test('the pending flag is gone at 121 s and a reload fills nothing', async () => {
+        await scenarioThenWait(121000);
+        expect(window.sessionStorage.getItem(FLAG_KEY)).toBeNull();
+
+        registered.splice(0).forEach(([target, type, fn, opts]) => target.removeEventListener(type, fn, opts));
+        document.addEventListener.mockRestore();
+        window.addEventListener.mockRestore();
+        document.body.innerHTML = FORM_HTML;
+        form = document.getElementById('fee_sheet_form');
+        form.addEventListener('submit', (e) => e.preventDefault());
+        loadScript();
+        await flushFake();
+
+        expect(document.querySelector('.omnisyn-gross').value).toBe('');
+    });
+
+    test('the pending flag outlives the lock: present at 31 s', async () => {
+        await scenarioThenWait(LOCK_RELEASE_MS + 1000);
+        expectReleased();
+        expect(window.sessionStorage.getItem(FLAG_KEY)).not.toBeNull();
+    });
+});
+
+describe('R2c the Delete boxes of every kind of row', () => {
+    function addRows(html) {
+        form.insertAdjacentHTML('afterbegin', html);
+    }
+    const row = (n, type, code, checkedBox) =>
+        '<input type="hidden" name="bill[' + n + '][code_type]" value="' + type + '">' +
+        '<input type="hidden" name="bill[' + n + '][code]" value="' + code + '">' +
+        '<input type="checkbox" name="bill[' + n + '][del]" value="1"' + (checkedBox ? ' checked' : '') + '>';
+
+    test('a scenario row ticked earlier is unticked by the choice and the later Check carries no del for it', async () => {
+        await ready();
+        del(1).checked = true;
+
+        choose('SYZ');
+        persistedPageshow();
+        click(checkButton());
+        await flush();
+
+        expect(del(1).checked).toBe(false);
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        const names = delEntriesOf(calls[0]).map(([name]) => name);
+        expect(names).not.toContain('bill[1][del]');
+        expect(names).toEqual(['bill[0][del]']);
+    });
+
+    test('an ICD row and a manually added row are ticked by the choice and the Check carries their del', async () => {
+        addRows(row(3, 'ICD10', 'J45.909', false) + row(4, 'CPT4', 'MANUAL', false));
+        await ready();
+
+        choose('SYZ');
+        persistedPageshow();
+        click(checkButton());
+        await flush();
+
+        expect(del(3).checked).toBe(true);
+        expect(del(4).checked).toBe(true);
+        expect(del(1).checked).toBe(false);
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        expect(delEntriesOf(calls[0]).map((e) => e[0]).sort()).toEqual(['bill[0][del]', 'bill[3][del]', 'bill[4][del]']);
+        expect(delEntriesOf(calls[0]).every((e) => e[1] === '1')).toBe(true);
+    });
+
+    test('an ICD row and a manual row already ticked stay ticked and are posted', async () => {
+        addRows(row(3, 'ICD10', 'J45.909', true) + row(4, 'CPT4', 'MANUAL', true));
+        await ready();
+
+        choose('SYZ');
+        persistedPageshow();
+        click(checkButton());
+        await flush();
+
+        expect(del(3).checked).toBe(true);
+        expect(del(4).checked).toBe(true);
+        const names = delEntriesOf(checkPosts()[0]).map((e) => e[0]).sort();
+        expect(names).toEqual(['bill[0][del]', 'bill[3][del]', 'bill[4][del]']);
+    });
+
+    test('a manual row whose code equals a scenario code is not ticked, an ICD row with the same code under another type is', async () => {
+        addRows(row(3, 'CPT4', 'Z', true) + row(4, 'ICD10', 'Z', false));
+        await ready();
+
+        choose('SYZ');
+
+        expect(del(3).checked).toBe(false);
+        expect(del(4).checked).toBe(true);
+    });
+});

@@ -998,14 +998,25 @@ describe('omnisyn fee sheet demo scenario', () => {
             seam.cancelDemoCleanup();
         });
 
-        test('a confirmed selection keeps one handle marked submitted with one timer', () => {
+        test('a confirmed selection keeps one handle marked submitted with two timers: lock release at 30 s, flag cleanup at 120 s', () => {
             jest.useFakeTimers();
             expect(seam.getDemoCleanup()).toBeNull();
             confirmSelection();
             const handle = seam.getDemoCleanup();
             expect(handle).not.toBeNull();
             expect(handle.submitted).toBe(true);
+            expect(jest.getTimerCount()).toBe(2);
+            jest.advanceTimersByTime(seam.LOCK_RELEASE_MS - 1);
+            expect(jest.getTimerCount()).toBe(2);
+            jest.advanceTimersByTime(1);
+            // The lock timer fired; the cleanup timer and the flag remain.
             expect(jest.getTimerCount()).toBe(1);
+            expect(JSON.parse(window.sessionStorage.getItem(KEY)).id).toBe('S01');
+            expect(seam.getDemoCleanup()).toBe(handle);
+            jest.advanceTimersByTime(seam.DEMO_CLEANUP_MS - seam.LOCK_RELEASE_MS);
+            expect(window.sessionStorage.getItem(KEY)).toBeNull();
+            expect(seam.getDemoCleanup()).toBeNull();
+            expect(jest.getTimerCount()).toBe(0);
         });
 
         test('cancelDemoCleanup nulls the handle, resets submitted, clears the timer and detaches listeners', () => {
@@ -1055,7 +1066,7 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(jest.getTimerCount()).toBe(0);
         });
 
-        test('pagehide with persisted:true leaves the stored ts unchanged and keeps the handle armed', () => {
+        test('pagehide with persisted:true leaves the stored ts unchanged and keeps the handle armed with both timers', () => {
             jest.useFakeTimers();
             confirmSelection();
             const written = JSON.parse(window.sessionStorage.getItem(KEY)).ts;
@@ -1063,7 +1074,8 @@ describe('omnisyn fee sheet demo scenario', () => {
             window.dispatchEvent(pageEvent('pagehide', true));
             expect(JSON.parse(window.sessionStorage.getItem(KEY)).ts).toBe(written);
             expect(seam.getDemoCleanup()).not.toBeNull();
-            expect(jest.getTimerCount()).toBe(1);
+            // t=20 s: the lock timer (30 s) and the cleanup timer (120 s) are both still pending.
+            expect(jest.getTimerCount()).toBe(2);
         });
 
         test('pagehide before the submitted marker leaves the stored ts unchanged', () => {
@@ -1105,7 +1117,7 @@ describe('omnisyn fee sheet demo scenario', () => {
             }
         });
 
-        test('a non-persisted pageshow does nothing', () => {
+        test('a non-persisted pageshow does nothing: handle and both timers stay armed', () => {
             jest.useFakeTimers();
             confirmSelection();
             const stored = window.sessionStorage.getItem(KEY);
@@ -1113,25 +1125,28 @@ describe('omnisyn fee sheet demo scenario', () => {
             window.dispatchEvent(new Event('pageshow'));
             expect(window.sessionStorage.getItem(KEY)).toBe(stored);
             expect(seam.getDemoCleanup()).not.toBeNull();
-            expect(jest.getTimerCount()).toBe(1);
+            expect(jest.getTimerCount()).toBe(2);
         });
 
-        test('a second confirmed selection cancels the first: one timer, one listener pair, first deadline does not remove the second flag', () => {
+        test('a second confirmed selection cancels the first: two timers (one lock, one cleanup), one listener pair, first deadline does not remove the second flag', () => {
             jest.useFakeTimers();
             const addSpy = jest.spyOn(window, 'addEventListener');
             const removeSpy = jest.spyOn(window, 'removeEventListener');
             try {
                 confirmSelection();
                 const first = seam.getDemoCleanup();
-                expect(jest.getTimerCount()).toBe(1);
+                expect(jest.getTimerCount()).toBe(2);
                 jest.advanceTimersByTime(60000);
+                // The first lock timer (30 s) has fired; only the first cleanup timer is left.
+                expect(jest.getTimerCount()).toBe(1);
                 const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
                 select.value = 'S01';
                 seam.onDemoChange();
                 const second = seam.getDemoCleanup();
                 expect(second).not.toBe(first);
                 expect(first.submitted).toBe(false);
-                expect(jest.getTimerCount()).toBe(1);
+                // The first cleanup timer was cancelled; the second pair (lock + cleanup) is armed.
+                expect(jest.getTimerCount()).toBe(2);
                 const hide = (call) => call[0] === 'pagehide';
                 const show = (call) => call[0] === 'pageshow';
                 expect(addSpy.mock.calls.filter(hide).map((c) => c[1])).toEqual([first.onPageHide, second.onPageHide]);
