@@ -43,7 +43,9 @@
                     <li class="omnisyn-blocking-item">
                         <div class="omnisyn-reason"><strong>{{ item.reason|text }}</strong></div>
                         <div class="omnisyn-recommendation">{{ item.recommendation|text }}</div>
-                        <div class="omnisyn-item-meta small">{% if item.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span>{% endif %}</div>
+                        {% if item.code is not empty %}
+                            <div class="omnisyn-item-meta small"><span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span></div>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>

@@ -380,6 +380,75 @@ final class ResultPresenterErrCodesTest extends TestCase
     }
 
     #[Test]
+    public function aReferredItemWithAnEmptyCodeRendersNoMetaDiv(): void
+    {
+        $view = $this->view('REFERRED', [], ['blocking' => [Fixtures::clerkItem('', 'Empty ref reason', 'Empty ref rec', 'BLOCK', 1)]]);
+        $xp = self::xpath($view['html']);
+
+        $this->assertCount(1, self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']'));
+        $this->assertCount(1, self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']//li[' . self::cls('omnisyn-blocking-item') . ']'));
+        $this->assertSame([], self::find($xp, '//*[' . self::cls('omnisyn-item-meta') . ']'));
+        $this->assertStringNotContainsString('omnisyn-item-meta', $view['html']);
+        $this->assertStringContainsString('Empty ref reason', $view['html']);
+    }
+
+    #[Test]
+    public function aReferredItemWithACodeRendersOneMetaDivHoldingOnlyTheCode(): void
+    {
+        $view = $this->view('REFERRED', [], ['blocking' => [Fixtures::clerkItem('ERR-27', 'R', 'C', 'BLOCK', 1)]]);
+        $xp = self::xpath($view['html']);
+
+        $metas = self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']//*[' . self::cls('omnisyn-item-meta') . ']');
+        $this->assertCount(1, $metas);
+        $this->assertSame('ERR-27', trim($metas[0]->textContent));
+        $this->assertSame(['ERR-27'], self::itemCodes($xp, $metas[0]));
+    }
+
+    #[Test]
+    public function aCodeOfStringZeroIsShownInEveryPlaceAndInTheChips(): void
+    {
+        $item = [Fixtures::clerkItem('0', 'Zero reason', 'Zero rec', 'BLOCK', 1)];
+        $cases = [
+            'blocked dialog' => $this->view('BLOCKED', ['0'], ['blocking' => $item]),
+            'referred' => $this->view('REFERRED', ['0'], ['blocking' => $item]),
+            'correction' => $this->view('CLEARED', ['0'], ['corrections' => $item]),
+            'advisory' => $this->view('ADVISORY', ['0'], ['advisories' => [self::advisory('0')]]),
+        ];
+        foreach ($cases as $where => $view) {
+            $xp = self::xpath($view['html']);
+            $this->assertSame(['0'], self::itemCodes($xp), $where);
+            $span = self::find($xp, '//*[' . self::cls('omnisyn-item-code') . ']')[0] ?? null;
+            $this->assertNotNull($span, $where);
+            $this->assertSame('0', $span->getAttribute('data-omnisyn-item-code'), $where);
+            $this->assertSame(['0'], self::chips($view['html']), $where . ' chips');
+        }
+        $this->assertSame([], self::find(self::xpath($cases['referred']['html']), '//*[' . self::cls('omnisyn-item-meta') . '][not(.//*[' . self::cls('omnisyn-item-code') . '])]'));
+    }
+
+    #[Test]
+    public function aWhitespaceOnlyCodeIsTreatedAsNonEmptyAndShownVerbatim(): void
+    {
+        // Current product behaviour, asserted as-is: the presenter filters only the empty string and the
+        // templates test "is not empty" (true only for ''), so a whitespace-only code is not trimmed or dropped.
+        $code = '   ';
+        $item = [Fixtures::clerkItem($code, 'Blank reason', 'Blank rec', 'BLOCK', 1)];
+        $cases = [
+            'blocked dialog' => $this->view('BLOCKED', [$code], ['blocking' => $item]),
+            'referred' => $this->view('REFERRED', [$code], ['blocking' => $item]),
+            'correction' => $this->view('CLEARED', [$code], ['corrections' => $item]),
+            'advisory' => $this->view('ADVISORY', [$code], ['advisories' => [self::advisory($code)]]),
+        ];
+        foreach ($cases as $where => $view) {
+            $xp = self::xpath($view['html']);
+            $this->assertSame([$code], self::itemCodes($xp), $where);
+            $this->assertSame([$code], self::chips($view['html']), $where . ' chips');
+            $span = self::find($xp, '//*[' . self::cls('omnisyn-item-code') . ']')[0] ?? null;
+            $this->assertNotNull($span, $where);
+            $this->assertSame($code, $span->getAttribute('data-omnisyn-item-code'), $where);
+        }
+    }
+
+    #[Test]
     public function theSameCodeInTheSummaryAndOnItsRowIsShownInBoth(): void
     {
         $view = $this->view('BLOCKED', ['ERR-03'], ['blocking' => [Fixtures::clerkItem('ERR-03', 'R', 'C', 'BLOCK', 1)]]);
@@ -458,25 +527,61 @@ final class ResultPresenterErrCodesTest extends TestCase
     }
 
     /**
-     * Structure-and-text view of the panel with whitespace collapsed. With $stripNew, the err-code summary and
-     * the item-code wrappers are removed (the code text stays in place, as it was a bare text node before), and the
-     * item-meta div that the change added under REFERRED rows is dropped.
+     * A tampered copy of the current panel must NOT normalise to the baseline, so the normaliser cannot be hiding
+     * differences: extra text in a referred item-meta, a stray item-code in the summary area, and an extra
+     * element in the dialog meta line are each still visible after stripping.
+     */
+    #[Test]
+    public function theNormaliserDoesNotHideOtherDifferences(): void
+    {
+        $item = Fixtures::clerkItem('ERR-27', 'Reason', 'Rec', 'BLOCK', 1);
+        $h = PresenterRig::harness($this);
+        $view = PresenterRig::present($h, FakeHttpClient::json(200, Fixtures::claim('REFERRED', ['err_codes' => ['ERR-27'], 'blocking' => [$item]])));
+        $outcome = $view['outcome'];
+        $this->assertInstanceOf(\OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome::class, $outcome);
+        $baseline = self::normalise((new ResultPresenter(self::baselineTwig()))->present($outcome, ['A note'])->html, false);
+        $current = (new ResultPresenter(TwigFactory::create()))->present($outcome, ['A note'])->html;
+
+        $this->assertSame($baseline, self::normalise($current, true), 'untampered output matches');
+        $this->assertNotSame(self::normalise($current, false), $baseline, 'the new elements are real differences before stripping');
+
+        $tampered = [
+            'text in item-meta' => str_replace('</span></div>', '</span> extra</div>', $current),
+            'extra element in item-meta' => str_replace('</span></div>', '</span><em>x</em></div>', $current),
+            'changed reason text' => str_replace('Reason', 'Reasonx', $current),
+            'extra item-code elsewhere' => str_replace('<ul>', '<span class="omnisyn-item-code">STRAY</span><ul>', $current),
+            'second item-meta with text' => str_replace('</li>', '<div class="omnisyn-item-meta small">junk</div></li>', $current),
+        ];
+        foreach ($tampered as $what => $html) {
+            $this->assertNotSame($current, $html, $what . ' tamper applied');
+            $this->assertNotSame($baseline, self::normalise($html, true), $what);
+        }
+    }
+
+    /**
+     * Structure-and-text view of the panel with whitespace collapsed. With $stripNew, only the known additions are
+     * removed: the top-level err-code summary block, the item-code spans in corrections and advisories, the
+     * item-meta div under referred rows when it holds nothing but one item-code span, and the item-code span
+     * wrapper in the blocking dialog meta line (the code text stays, as it was a bare text node before). Anything
+     * else that differs is left in place so the comparison fails on it.
      */
     private static function normalise(string $html, bool $stripNew): string
     {
         $xp = self::xpath($html);
         if ($stripNew) {
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-err-codes') . ']') as $node) {
+            foreach (self::find($xp, '//*[' . self::cls('omnisyn-panel') . ']/*[' . self::cls('omnisyn-err-codes') . ']') as $node) {
                 $node->parentNode?->removeChild($node);
             }
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']//*[' . self::cls('omnisyn-item-meta') . ']') as $node) {
-                $node->parentNode?->removeChild($node);
+            foreach (self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']//li/*[' . self::cls('omnisyn-item-meta') . ']') as $node) {
+                if (self::holdsOnlyOneItemCode($node)) {
+                    $node->parentNode?->removeChild($node);
+                }
             }
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-correction') . ' or ' . self::cls('omnisyn-advisory') . ']//*[' . self::cls('omnisyn-item-code') . ']') as $node) {
+            foreach (self::find($xp, '//*[' . self::cls('omnisyn-correction') . ']/*[' . self::cls('omnisyn-item-code') . '] | //*[' . self::cls('omnisyn-advisory') . ']/*[' . self::cls('omnisyn-item-code') . ']') as $node) {
                 $node->parentNode?->removeChild($node);
             }
             // The dialog meta line used to print the bare code as text; unwrap it so the text matches.
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-item-code') . ']') as $node) {
+            foreach (self::find($xp, '//*[' . self::cls('omnisyn-blocking-dialog') . ']//*[' . self::cls('omnisyn-item-meta') . ']/*[' . self::cls('omnisyn-item-code') . ']') as $node) {
                 $node->parentNode?->replaceChild($xp->document->createTextNode($node->textContent), $node);
             }
         }
@@ -486,6 +591,25 @@ final class ResultPresenterErrCodesTest extends TestCase
         $out = (string) preg_replace('/\s+/', ' ', $out);
         $out = (string) preg_replace('/\s*(<\/?[a-z0-9]+[^>]*>)\s*/i', '$1', $out);
         return trim($out);
+    }
+
+    /**
+     * True when the element's only content is a single item-code span (whitespace around it allowed).
+     */
+    private static function holdsOnlyOneItemCode(DOMElement $meta): bool
+    {
+        $spans = 0;
+        foreach ($meta->childNodes as $child) {
+            if ($child instanceof DOMElement) {
+                if ($child->tagName !== 'span' || !preg_match('/(^|\s)omnisyn-item-code(\s|$)/', $child->getAttribute('class'))) {
+                    return false;
+                }
+                $spans++;
+            } elseif (trim($child->textContent) !== '') {
+                return false;
+            }
+        }
+        return $spans === 1;
     }
 
     // ---- criterion 10
