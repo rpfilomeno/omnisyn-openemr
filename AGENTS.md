@@ -226,6 +226,72 @@ which test lines ran reveals tests that are skipped, never reach their
 assertions, or don't run at all. Don't exclude `tests/` from PHPUnit
 `<source>` or `codecov.yml` to improve coverage numbers.
 
+### Running tests with plain Docker (no `openemr-cmd`) and local OpenEMR + OmniSyn stacks
+
+When `openemr-cmd`, PHP and Composer are missing on the host (typical in agent
+sandboxes), run everything through Docker. On such hosts the daemon socket needs
+root: prefix every call with `sudo -n docker` (`-n` fails fast instead of
+prompting for a password).
+
+**Static checks and isolated tests.** Mount the worktree into the stock image,
+install dev dependencies once (`vendor/` is git-ignored), then run the tools
+from `vendor/bin`:
+
+```bash
+R="sudo -n docker run --rm -v $PWD:/w -w /w openemr/openemr:latest"
+sudo -n docker run --rm -v $PWD:/w -w /w -e COMPOSER_ALLOW_SUPERUSER=1 openemr/openemr:latest \
+    sh -c 'composer install --no-interaction --no-progress --ignore-platform-reqs; chown -R 1000:1000 vendor'
+$R sh -c 'vendor/bin/phpunit -c phpunit-isolated.xml --filter OmniSyn'
+$R sh -c 'vendor/bin/phpcs <files>; vendor/bin/rector process --dry-run <files>'
+$R sh -c 'php -d memory_limit=8G vendor/bin/phpstan analyse --no-progress'   # always the full codebase
+```
+
+The container has no git checkout, so a few isolated tests that shell out to
+`git` fail there for reasons unrelated to your change (`AssetCacheBusterTest`,
+`HolidayServiceTest`, some `RestControllers` tests). Compare against a clean
+`master` run before treating a failure as yours. Run PHPStan in the background
+for long runs; a foreground call can hit the tool timeout.
+
+**Live check against a local OmniSyn API and OpenEMR (OmniSyn module work).**
+Build both stacks locally instead of using the shared demo API, whose
+integration registration can be lost. The OmniSyn API comes from
+<https://github.com/OmnisynSG/omnisyn-poc>; the module's compose file
+(`interface/modules/custom_modules/oe-module-omnisyn/docker/docker-compose.yml`)
+bind-mounts the module directory of the checkout it is run from, so the stack
+runs your branch's code. The step-by-step recipe, the capture script and its
+variables are in `docs/omnisyn/walkthrough/README.md`. The rules that matter:
+
+- **Give each worktree its own compose project name and ports** (for example
+  `-p omnisyn-<slug>`, `HTTP_PORT`/`HTTPS_PORT` of your own). Never reuse a
+  project name another worktree used: `compose up` restarts that project's
+  stopped containers, with the other worktree's bind mount, settings and data,
+  so you end up testing the wrong code and changing someone else's stack. After
+  `up`, confirm the mount (`docker inspect <openemr container>` shows the
+  worktree path) and grep the container's copy of a file you changed.
+- **Leave stacks you did not start alone.** `docker ps -a` before starting; stop
+  and remove only your own projects (`down --volumes` is for projects you made).
+- **Keep the integration key out of the repo.** Create it with the OmniSyn CLI
+  (`integration:create <id> "SYN-<name>"`, shown once), keep
+  `OMNISYN_BASE_URL`/`OMNISYN_INTEGRATION_ID`/`OMNISYN_INTEGRATION_KEY` in an env
+  file outside the repository (mode 600), pass them to compose by bare name with
+  `sudo -n --preserve-env`, and never print them. `unset` any exported
+  `OMNISYN_INTEGRATION_*` before starting the OmniSyn stack (its migrate step
+  exits 64 otherwise).
+- **Bridge `localhost`.** The module accepts plain http only for `localhost`, and
+  inside the OpenEMR container that is the container itself. Join the OpenEMR
+  container to the OmniSyn network and add a `socat` sidecar in its network
+  namespace (`--network container:<openemr>`, `TCP-LISTEN:8090,bind=127.0.0.1`
+  to the OmniSyn API container). Test it with `curl http://localhost:8090/health`;
+  busybox `wget` resolves `localhost` to IPv6 and reports a false failure.
+- **Fresh volumes for scenario runs** (some scenarios draw usage on the OmniSyn
+  side and cannot be repeated).
+- **The capture script writes into `docs/omnisyn/walkthrough/`** (screenshots and
+  `observed.json`). Copy what you want to keep to `tmp/` and revert the docs
+  folder (`git checkout -- docs/omnisyn`) so a test run does not end up in a
+  commit.
+- Tear down your own stacks when finished and say in the report which stacks are
+  still running and what was not exercised.
+
 ### Data providers: mark as `@codeCoverageIgnore`
 
 PHPUnit data provider methods execute *before* coverage instrumentation
