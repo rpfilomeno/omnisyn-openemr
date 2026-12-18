@@ -86,6 +86,12 @@
   font-size: 0.85rem;
 }
 
+.omnisyn-scenario-busy {
+  display: inline-block;
+  margin: 0.25rem 0;
+  font-style: italic;
+}
+
 .omnisyn-err-codes {
   margin: 0.25rem 0 0.5rem;
 }

@@ -41,6 +41,15 @@
     var checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
     var encounterKey = '';
     var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
+    var SCENARIO_BUSY_TEXT = 'Adding scenario lines...';
+    // True from a confirmed scenario change until the page is ready again (after the reload, or at once when no
+    // reload is needed). Check, Save and the dropdown are locked meanwhile: an action on the old page would be
+    // lost to the reload or would race the scenario submit.
+    var scenarioBusy = false;
+    var busyEl = null;
+    // Bumped by every confirmed scenario change and by Go back: a check that started under an older value is stale.
+    var checkGeneration = 0;
+    var checkController = null;
 
     function csrfToken() {
         var field = form.querySelector('input[name="csrf_token_form"]');
@@ -427,6 +436,92 @@
         });
     }
 
+    function currentStatusEl() {
+        return statusEl || document.getElementById('omnisyn-status');
+    }
+
+    // Marks every billing row that is not one of the scenario's codes for deletion and unticks the ones that are.
+    // Nothing is removed: the module's server-side parser skips rows marked for deletion, the core fee sheet drops
+    // unsaved ones on the next re-render, and saved ones are deleted only when the clerk presses Save. Rows
+    // without a Delete box (billed) are left alone.
+    function markOtherLines(fill, feeForm) {
+        var wanted = {};
+        fill.codes.forEach(function (item) {
+            if (typeof item.type === 'string' && typeof item.code === 'string') {
+                wanted[item.type + '|' + item.code] = true;
+            }
+        });
+        Array.prototype.forEach.call(feeForm.elements, function (el) {
+            var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
+            var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
+            var del = match ? feeForm.elements['bill[' + match[1] + '][del]'] : null;
+            if (!match || !type || !del || del.type !== 'checkbox' || del.disabled) {
+                return;
+            }
+            var shouldDelete = !wanted[type.value + '|' + el.value];
+            if (del.checked === shouldDelete) {
+                return;
+            }
+            del.checked = shouldDelete;
+            // The page's own handler draws the strike-through; ticking alone is enough when it is missing.
+            if (typeof window.toggleDeleteStrike === 'function') {
+                window.toggleDeleteStrike(del);
+            }
+        });
+    }
+
+    function acquireScenarioLock() {
+        scenarioBusy = true;
+        checkGeneration++;
+        if (checkController) {
+            checkController.abort();
+            checkController = null;
+        }
+        pendingButton = null;
+        clearMarker();
+        var select = demoSelect();
+        if (select) {
+            select.disabled = true;
+        }
+        var button = toolbarEl ? toolbarEl.querySelector('.omnisyn-check-button') : null;
+        if (button) {
+            button.disabled = true;
+        }
+        if (toolbarEl) {
+            toolbarEl.setAttribute('aria-busy', 'true');
+        }
+        var host = currentStatusEl();
+        if (host) {
+            busyEl = document.createElement('span');
+            busyEl.className = 'omnisyn-scenario-busy';
+            busyEl.textContent = toolbarEl && toolbarEl.getAttribute('data-msg-scenario-busy')
+                ? toolbarEl.getAttribute('data-msg-scenario-busy')
+                : SCENARIO_BUSY_TEXT;
+            host.replaceChildren(busyEl);
+        }
+    }
+
+    function releaseScenarioLock() {
+        scenarioBusy = false;
+        var select = demoSelect();
+        if (select) {
+            select.disabled = false;
+        }
+        var button = toolbarEl ? toolbarEl.querySelector('.omnisyn-check-button') : null;
+        if (button) {
+            button.disabled = false;
+        }
+        if (toolbarEl) {
+            toolbarEl.removeAttribute('aria-busy');
+        }
+        if (busyEl) {
+            if (busyEl.parentNode) {
+                busyEl.parentNode.removeChild(busyEl);
+            }
+            busyEl = null;
+        }
+    }
+
     function onDemoChange() {
         var select = demoSelect();
         var option = select.options[select.selectedIndex];
@@ -454,9 +549,23 @@
             select.value = '';
             return;
         }
+        acquireScenarioLock();
+        try {
+            startScenario(fill, missing, select, newcodes);
+        } catch (error) {
+            cancelDemoCleanup();
+            releaseScenarioLock();
+            throw error;
+        }
+    }
+
+    function startScenario(fill, missing, select, newcodes) {
+        // The ticks go in before any submit so the core re-render keeps them.
+        markOtherLines(fill, form);
         if (missing.length === 0) {
             applyFill(fill);
             select.value = '';
+            releaseScenarioLock();
             return;
         }
         // Nothing is filled before the reload: a fill made now would be discarded by it. When no carrier works
@@ -501,11 +610,13 @@
                 cancelDemoCleanup();
                 dropFrameDemoFlags(scope);
                 removeDemoFlag(key);
+                releaseScenarioLock();
             }
         };
         handle.timer = window.setTimeout(function () {
             cancelDemoCleanup();
             removeDemoFlag(key);
+            releaseScenarioLock();
         }, DEMO_CLEANUP_MS);
         demoCleanup = handle;
         window.addEventListener('pagehide', handle.onPageHide);
@@ -629,8 +740,8 @@
         return data;
     }
 
-    function post(endpoint, data, timeoutMs) {
-        var controller = new AbortController();
+    function post(endpoint, data, timeoutMs, controller) {
+        controller = controller || new AbortController();
         var timer = window.setTimeout(function () { controller.abort(); }, timeoutMs || REQUEST_TIMEOUT_MS);
         return fetch(base + endpoint, {
             method: 'POST',
@@ -727,8 +838,21 @@
         }
     }
 
+    // A result that belongs to a scenario change or Go back made after the check started is dropped: nothing is
+    // painted or stored, and `stale` tells the caller not to let a waiting Save go on.
+    var STALE_RESULT = { blocks: false, needs_confirm: false, stale: true };
+
     function runCheck() {
-        return post('check.php', buildData('check'), checkTimeoutMs).then(function (result) {
+        var generation = checkGeneration;
+        var controller = new AbortController();
+        checkController = controller;
+        return post('check.php', buildData('check'), checkTimeoutMs, controller).then(function (result) {
+            if (generation !== checkGeneration) {
+                return STALE_RESULT;
+            }
+            if (checkController === controller) {
+                checkController = null;
+            }
             if (!result.ok || !result.body || typeof result.body.html !== 'string') {
                 return failOpen();
             }
@@ -743,7 +867,15 @@
                 blocks: result.body.blocks === true,
                 needs_confirm: result.body.needs_confirm === true
             };
-        }).catch(failOpen);
+        }).catch(function () {
+            if (generation !== checkGeneration) {
+                return STALE_RESULT;
+            }
+            if (checkController === controller) {
+                checkController = null;
+            }
+            return failOpen();
+        });
     }
 
     function proceed(button) {
@@ -787,6 +919,12 @@
             return;
         }
         form = feeSheet;
+        if (scenarioBusy) {
+            // A Save now would race the scenario's own submit.
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
         if (inactive) {
             return;
         }
@@ -803,7 +941,7 @@
         busy = true;
         runCheck().then(function (result) {
             busy = false;
-            if (result.blocks) {
+            if (result.stale || result.blocks) {
                 return;
             }
             if (result.needs_confirm) {
@@ -820,6 +958,11 @@
     function onStatusClick(event) {
         var target = event.target;
         if (target.classList.contains('omnisyn-go-back')) {
+            checkGeneration++;
+            if (checkController) {
+                checkController.abort();
+                checkController = null;
+            }
             statusEl.replaceChildren();
             pendingButton = null;
         } else if (target.classList.contains('omnisyn-continue') && pendingButton) {
@@ -891,6 +1034,9 @@
             toolbarEl = document.getElementById('omnisyn-toolbar');
             statusEl = document.getElementById('omnisyn-status');
             toolbarEl.querySelector('.omnisyn-check-button').addEventListener('click', function () {
+                if (scenarioBusy) {
+                    return;
+                }
                 // A check from the toolbar has no Save waiting on it.
                 pendingButton = null;
                 runCheck().then(syncContinue);
@@ -946,10 +1092,13 @@
             applyPendingDemo: applyPendingDemo,
             consumePendingDemo: consumePendingDemo,
             DEMO_FLAG_TTL_MS: DEMO_FLAG_TTL_MS,
+            markOtherLines: markOtherLines,
+            isScenarioBusy: function () { return scenarioBusy; },
             setState: function (state) {
                 form = state.form || null;
                 toolbarEl = state.toolbarEl || null;
                 encounterKey = state.encounterKey || '';
+                statusEl = state.statusEl || null;
             }
         };
     }

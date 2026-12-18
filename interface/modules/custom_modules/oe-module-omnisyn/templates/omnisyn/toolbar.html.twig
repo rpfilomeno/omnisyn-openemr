@@ -10,7 +10,8 @@
  #}
 <div id="omnisyn-toolbar" class="omnisyn-toolbar"
      data-msg-not-checked="{{ 'OmniSyn: not checked'|xla }}"
-     data-msg-checking="{{ 'OmniSyn: checking'|xla }}">
+     data-msg-checking="{{ 'OmniSyn: checking'|xla }}"
+     data-msg-scenario-busy="{{ 'Adding scenario lines...'|xla }}">
     <button type="button" class="btn btn-secondary omnisyn-check-button">{{ 'Check with OmniSyn'|xlt }}</button>
     <span class="omnisyn-optional small">
         <label for="omnisyn-claim-type" class="sr-only">{{ 'Claim type'|xlt }}</label>
@@ -79,9 +80,9 @@
     <span class="omnisyn-demo">
         <label for="omnisyn-demo-scenario">{{ 'Demo scenario'|xlt }}</label>
         <select id="omnisyn-demo-scenario" class="omnisyn-demo-scenario"
-                data-msg-confirm="{{ 'Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields?'|xla }}"
-                data-msg-confirm-fill="{{ 'Fill the OmniSyn fields for this scenario? Its code lines are already on the fee sheet.'|xla }}"
-                data-msg-confirm-nostore="{{ 'Add the code lines of this scenario to the fee sheet? This browser cannot keep your choice across the reload, so the OmniSyn fields will stay empty: select the scenario again afterwards to fill them.'|xla }}">
+                data-msg-confirm="{{ 'Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Other lines on this sheet will be marked for deletion; nothing is deleted until you Save.'|xla }}"
+                data-msg-confirm-fill="{{ 'Fill the OmniSyn fields for this scenario? Its code lines are already on the fee sheet. Other lines on this sheet will be marked for deletion; nothing is deleted until you Save.'|xla }}"
+                data-msg-confirm-nostore="{{ 'Add the code lines of this scenario to the fee sheet? Other lines on this sheet will be marked for deletion; nothing is deleted until you Save. This browser cannot keep your choice across the reload, so the OmniSyn fields will stay empty: select the scenario again afterwards to fill them.'|xla }}">
             <option value="">{{ 'Demo scenario'|xlt }}</option>
             {% for scenario in scenarios %}
             <option value="{{ scenario.id|attr }}" data-fill="{{ scenario.fill|json_encode|attr }}">

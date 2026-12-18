@@ -2,7 +2,7 @@
 
 This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scenarios that the OmniSyn module supports, and shows where a person must act in the OmniSyn back-office because the module has no call for it. For every step it shows what to enter or open (an **input** screenshot) and what the system answers (an **output** screenshot). The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). The scenario facts (codes, gross amount, claim type, optional fields, expected status) come from the OmniSyn fixture `scenarios_43.json`, the module's [`docs/CLERK_PARITY.md`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) and its recorded live run [`docs/evidence/clerk-parity-live-2026-12-14.json`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/evidence/clerk-parity-live-2026-12-14.json).
 
-Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line at once. Use only a throwaway stack, never one that holds real data (see "Cleanup").
+Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
 Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KiB and together they are 14799 KiB (1 KiB = 1024 bytes).
@@ -96,7 +96,7 @@ Run the docker commands from the module's `docker/` directory (`interface/module
 
 Start every full run, and every capture of groups H, C, G and F, on fresh volumes:
 
-- Each scenario writes rows. A patient gets one visit per day, and a code added on the fee sheet is stored at once as a billing line, so running the steps again on the same stack duplicates the lines and can change the status.
+- Each scenario writes rows. A patient gets one visit per day, and a code added on the fee sheet is stored as a billing line when the sheet is saved, so running the steps again on the same stack duplicates the lines and can change the status.
 - Group H (S44, S36), group C and group G draw usage of accident references on the OmniSyn side and decide Screen 6 tasks (a decided task is gone), so repeat them only on a fresh stack. S36 and S44 use a New Encounter dated 2026-11-27 and form group H, which must be captured first, on a fresh stack, before group A: OpenEMR opens the existing visit instead of the form when the patient already has a visit today, and a visit dated 2026-11-27 is not today's, so the form still opens for the other groups afterwards. A second run adds a second draw on the same key.
 - Group F changes the stored base URL and ends with "Reset demo", which deletes the demo patients.
 - Step 03 assumes the patient has no visit yet (otherwise OpenEMR opens the existing visit and shows no New Encounter form); the capture stops there when the form does not open.
@@ -217,14 +217,17 @@ Notes for all steps of groups B to D and G:
 - **Birthday popup.** The seeded patients have today's date as birthday, so a "Happy Birthday" popup covers the dashboard, and the `+` New Encounter button, when you first open a patient. Close it before you continue (steps 02 and 03).
 - **Badge text.** A `CLEARED` answer shows the badge "OmniSyn: OK"; every other status shows "OmniSyn: <STATUS>".
 - **Code lines.** Each step adds its codes through "Search for Additional Codes". A `CPT4` line is a seeded TOSP code of the band the scenario needs (the module sends the band); an `OS-` line is a seeded service line that only shows a description, and the gross always comes from the panel. The line table under each fee-sheet step lists the description and fee the fee sheet showed.
-- **Leftover lines.** A code added on the fee sheet is stored at once. If you run a step again on the same visit, the earlier line is still there: tick its Delete box and press Save to remove it, or (preferred) start from fresh volumes (see "Every re-run (fresh volumes)").
+- **Leftover lines.** A code added on the fee sheet is only on the page until you Save; once saved it stays. If you run a step again on the same visit, the earlier saved line is still there: tick its Delete box and press Save to remove it, or (preferred) start from fresh volumes (see "Every re-run (fresh volumes)").
 - **Rendering provider.** Save needs a rendering provider and the check does not. The page reloads after a code search and the dropdown can show "-- Please Select --" again, so select it again when you press Save.
 
 ### Fill a scenario from the fee sheet
 
 On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists only the fee-sheet scenarios of that patient in this walkthrough. Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
 
-- A code line that is already on the fee sheet is not added twice, and the dropdown never deletes a line.
+- **Lines added by the choice are not stored yet.** The reload only shows them on the page; they become billing lines when you press Save.
+- **Other lines are marked for deletion, not removed.** The confirm text says so. Every billing line that is not one of the scenario's codes gets its Delete box ticked and is struck through; a line that is one of the scenario's codes is unticked. The check ignores lines marked for deletion, so it judges exactly the scenario's lines, whatever scenarios you chose before on the same visit. Lines that were only on the page (not saved) disappear at the reload. Saved lines stay in the database until you press Save: Save then deletes the ticked ones, and unticking a Delete box keeps that line. Lines already billed have no Delete box and are not touched.
+- **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario.
+- A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36 and S44 show the date the visit must have, and S35 follows the back-office answer of its predecessor step.
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.

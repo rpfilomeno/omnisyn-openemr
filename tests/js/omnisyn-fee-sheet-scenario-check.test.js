@@ -1,0 +1,517 @@
+/**
+ * @jest-environment jsdom
+ */
+
+/**
+ * Acceptance tests A1 to A7 of docs/work/fee-sheet-scenario-check-reliable/plan.md: choosing a demo scenario
+ * and pressing "Check with OmniSyn" must be reliable. The whole script is loaded the way the existing
+ * omnisyn-fee-sheet.test.js does it and driven only through the DOM: change events on the dropdown, clicks on the
+ * buttons, the fetch calls and the form fields. No export of the script is used.
+ *
+ * Assumptions about names (the plan fixes them, the markup here mirrors them):
+ *  - the toolbar carries the attribute data-msg-scenario-busy with the busy text;
+ *  - busy is signalled by aria-busy="true" on #omnisyn-toolbar, a disabled .omnisyn-check-button and a disabled
+ *    .omnisyn-demo-scenario;
+ *  - the page's own strike function is window.toggleDeleteStrike(checkbox), as in interface/forms/fee_sheet/new.php.
+ *
+ * Run with: npm run test:js
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const SCRIPT_PATH = path.resolve(
+    path.dirname(module.filename),
+    '../../interface/modules/custom_modules/oe-module-omnisyn/public/js/omnisyn-fee-sheet.js'
+);
+const SOURCE = fs.readFileSync(SCRIPT_PATH, 'utf8');
+
+const BUSY_TEXT = 'Adding scenario lines...';
+const DEMO_CLEANUP_MS = 120000;
+
+const SCENARIO_YZ = {
+    id: 'SYZ',
+    claimType: '',
+    careSetting: 'OUTPATIENT',
+    gross: '123',
+    extra: {},
+    lines: [],
+    codes: [{ type: 'CPT4', code: 'Y' }, { type: 'CPT4', code: 'Z' }]
+};
+const SCENARIO_Y = {
+    id: 'SY',
+    claimType: '',
+    careSetting: 'OUTPATIENT',
+    gross: '77',
+    extra: {},
+    lines: [],
+    codes: [{ type: 'CPT4', code: 'Y' }]
+};
+
+function toolbarHtml() {
+    const fills = [SCENARIO_YZ, SCENARIO_Y].map((fill) =>
+        "<option value='" + fill.id + "' data-fill='" + JSON.stringify(fill) + "'>" + fill.id + '</option>'
+    ).join('');
+    return `
+<div id="omnisyn-toolbar" class="omnisyn-toolbar"
+     data-msg-not-checked="OmniSyn: not checked"
+     data-msg-checking="OmniSyn: checking"
+     data-msg-scenario-busy="${BUSY_TEXT}">
+    <button type="button" class="btn btn-secondary omnisyn-check-button">Check with OmniSyn</button>
+    <select class="omnisyn-claim-type"><option value="">Claim type</option><option value="DAY_SURGERY">DAY_SURGERY</option></select>
+    <select class="omnisyn-care-setting"><option value="">Care setting</option><option value="OUTPATIENT">OUTPATIENT</option></select>
+    <input type="text" class="omnisyn-gross">
+    <select id="omnisyn-demo-scenario" class="omnisyn-demo-scenario"
+            data-msg-confirm="ADD" data-msg-confirm-fill="FILL" data-msg-confirm-nostore="NOSTORE">
+        <option value="">none</option>${fills}
+    </select>
+</div>
+<div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>`;
+}
+
+// Rows: 0 = CPT4|X unsaved (no id), 1 = CPT4|Y saved (has id), 2 = CPT4|W billed (no del box).
+const FORM_HTML = `
+<form id="fee_sheet_form" method="post" action="/fee_sheet.php">
+    <input type="hidden" name="csrf_token_form" value="csrf-unit-test">
+    <input type="hidden" name="newcodes" value="">
+    <input type="hidden" name="bill[0][code_type]" value="CPT4">
+    <input type="hidden" name="bill[0][code]" value="X">
+    <input type="checkbox" name="bill[0][del]" value="1">
+    <input type="hidden" name="bill[1][code_type]" value="CPT4">
+    <input type="hidden" name="bill[1][code]" value="Y">
+    <input type="hidden" name="bill[1][id]" value="11">
+    <input type="checkbox" name="bill[1][del]" value="1">
+    <input type="hidden" name="bill[2][code_type]" value="CPT4">
+    <input type="hidden" name="bill[2][code]" value="W">
+    <input type="hidden" name="bill[2][id]" value="12">
+    <div class="form-group">
+        <button type="submit" name="bn_save" value="Save">Save</button>
+        <button type="submit" name="bn_save_close" value="Save and Close">Save and close</button>
+        <button type="submit" name="bn_save_stay" value="Save and Stay">Save and stay</button>
+    </div>
+</form>`;
+
+const registered = [];
+let form;
+
+function respond(body, ok = true) {
+    return Promise.resolve({ ok, json: () => Promise.resolve(body) });
+}
+
+function flush() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function checked(html) {
+    return { state: 'checked', blocks: false, needs_confirm: false, html: html || '<div class="omnisyn-panel">OK</div>' };
+}
+
+function deferred() {
+    const d = {};
+    d.promise = new Promise((resolve) => {
+        d.resolve = resolve;
+    });
+    return d;
+}
+
+function router(handlers = {}) {
+    const all = Object.assign({
+        init: () => respond({ state: 'init', html: toolbarHtml(), encounter_key: 'enc1' }),
+        check: () => respond(checked())
+    }, handlers);
+    return jest.fn((url, opts) => all[opts.body.get('action')](url, opts));
+}
+
+function posts() {
+    return global.fetch.mock.calls.map(([url, opts]) => ({
+        url,
+        signal: opts.signal,
+        entries: Array.from(opts.body.entries()),
+        data: Object.fromEntries(opts.body.entries())
+    }));
+}
+
+function checkPosts() {
+    return posts().filter((p) => p.data.action === 'check');
+}
+
+function loadScript() {
+    const realDocAdd = document.addEventListener.bind(document);
+    jest.spyOn(document, 'addEventListener').mockImplementation((type, fn, opts) => {
+        registered.push([document, type, fn, opts]);
+        realDocAdd(type, fn, opts);
+    });
+    const realWinAdd = window.addEventListener.bind(window);
+    jest.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
+        registered.push([window, type, fn, opts]);
+        realWinAdd(type, fn, opts);
+    });
+    new Function(SOURCE)();
+}
+
+async function ready(handlers = {}) {
+    global.fetch = router(handlers);
+    loadScript();
+    await flush();
+}
+
+function click(element) {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    element.dispatchEvent(event);
+    return event;
+}
+
+const checkButton = () => document.querySelector('.omnisyn-check-button');
+const dropdown = () => document.querySelector('.omnisyn-demo-scenario');
+const toolbar = () => document.getElementById('omnisyn-toolbar');
+const statusEl = () => document.getElementById('omnisyn-status');
+const del = (n) => form.elements['bill[' + n + '][del]'];
+const saveButton = (name) => form.querySelector('button[name="' + name + '"]');
+
+function choose(id) {
+    dropdown().value = id;
+    dropdown().dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function billFieldCount() {
+    return Array.from(form.elements).filter((el) => el.name && el.name.indexOf('bill[') === 0).length;
+}
+
+function expectReleased() {
+    expect(checkButton().disabled).toBe(false);
+    expect(dropdown().disabled).toBe(false);
+    expect(toolbar().getAttribute('aria-busy')).not.toBe('true');
+    expect(statusEl().textContent).not.toContain(BUSY_TEXT);
+}
+
+beforeEach(() => {
+    document.body.innerHTML = FORM_HTML;
+    form = document.getElementById('fee_sheet_form');
+    form.addEventListener('submit', (e) => e.preventDefault());
+    form.requestSubmit = jest.fn();
+    form.submit = jest.fn();
+    window.sessionStorage.clear();
+    window.name = '';
+    window.confirm = jest.fn(() => true);
+    window.top.restoreSession = jest.fn();
+});
+
+afterEach(() => {
+    registered.splice(0).forEach(([target, type, fn, opts]) => target.removeEventListener(type, fn, opts));
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+    delete global.fetch;
+    delete window.toggleDeleteStrike;
+    document.body.innerHTML = '';
+    window.sessionStorage.clear();
+    window.name = '';
+});
+
+describe('A1 busy state after a confirmed change that needs new codes', () => {
+    test('Check and the dropdown are disabled, Save clicks are stopped, the toolbar is busy and the busy text replaces the old result', async () => {
+        await ready();
+        click(checkButton());
+        await flush();
+        expect(statusEl().textContent).toBe('OK');
+
+        choose('SYZ');
+
+        expect(form.submit).toHaveBeenCalledTimes(1);
+        expect(checkButton().disabled).toBe(true);
+        expect(dropdown().disabled).toBe(true);
+        expect(toolbar().getAttribute('aria-busy')).toBe('true');
+        expect(statusEl().textContent).toBe(BUSY_TEXT);
+        expect(statusEl().textContent).not.toContain('OK');
+
+        const checksBefore = checkPosts().length;
+        ['bn_save', 'bn_save_close', 'bn_save_stay'].forEach((name) => {
+            const event = click(saveButton(name));
+            expect(event.defaultPrevented).toBe(true);
+        });
+        expect(checkPosts()).toHaveLength(checksBefore);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('the lock is set synchronously, before any promise settles', async () => {
+        await ready();
+        choose('SYZ');
+        // No await between the change event and the assertions.
+        expect(checkButton().disabled).toBe(true);
+        expect(toolbar().getAttribute('aria-busy')).toBe('true');
+    });
+
+    test('a declined confirm locks nothing and ticks nothing', async () => {
+        await ready();
+        window.confirm = jest.fn(() => false);
+        choose('SYZ');
+        expect(form.submit).not.toHaveBeenCalled();
+        expectReleased();
+        expect(del(0).checked).toBe(false);
+        expect(del(1).checked).toBe(false);
+        expect(statusEl().textContent).toBe('');
+    });
+});
+
+describe('A2 Check while the page is busy', () => {
+    test('a click on the Check button does not call fetch', async () => {
+        await ready();
+        choose('SYZ');
+        const callsBefore = global.fetch.mock.calls.length;
+
+        click(checkButton());
+        await flush();
+
+        expect(global.fetch.mock.calls).toHaveLength(callsBefore);
+        expect(checkPosts()).toHaveLength(0);
+    });
+});
+
+describe('A3 rows not in the scenario are marked for deletion', () => {
+    test('unsaved other row ticked, saved scenario row not ticked, newcodes is the missing code only, billed row untouched', async () => {
+        await ready();
+        const rowsBefore = billFieldCount();
+
+        choose('SYZ');
+
+        expect(del(0).checked).toBe(true);
+        expect(del(1).checked).toBe(false);
+        expect(form.elements.newcodes.value).toBe('CPT4|Z|');
+        expect(form.elements['bill[2][del]']).toBeUndefined();
+        expect(form.elements['bill[2][code]'].value).toBe('W');
+        expect(billFieldCount()).toBe(rowsBefore);
+    });
+
+    test('a scenario row that was ticked is unticked', async () => {
+        await ready();
+        del(1).checked = true;
+        del(0).checked = false;
+
+        choose('SYZ');
+
+        expect(del(1).checked).toBe(false);
+        expect(del(0).checked).toBe(true);
+        expect(form.elements.newcodes.value).toBe('CPT4|Z|');
+    });
+
+    test('the page strike function is called for each ticked box when it exists', async () => {
+        window.toggleDeleteStrike = jest.fn();
+        await ready();
+
+        choose('SYZ');
+
+        expect(del(0).checked).toBe(true);
+        expect(window.toggleDeleteStrike).toHaveBeenCalledWith(del(0));
+    });
+
+    test('ticking works when the page has no strike function', async () => {
+        await ready();
+        expect(window.toggleDeleteStrike).toBeUndefined();
+        choose('SYZ');
+        expect(del(0).checked).toBe(true);
+    });
+});
+
+describe('A4 every scenario code already present', () => {
+    function addZRow() {
+        form.insertAdjacentHTML('afterbegin',
+            '<input type="hidden" name="bill[3][code_type]" value="CPT4">' +
+            '<input type="hidden" name="bill[3][code]" value="Z">' +
+            '<input type="checkbox" name="bill[3][del]" value="1" checked>');
+    }
+
+    test('no submit, ticks applied in place, toolbar filled, lock released', async () => {
+        addZRow();
+        await ready();
+        // Row Y is ticked from an earlier scenario: it belongs to this one and must come back.
+        del(1).checked = true;
+
+        choose('SYZ');
+
+        expect(form.submit).not.toHaveBeenCalled();
+        expect(form.elements.newcodes.value).toBe('');
+        expect(del(0).checked).toBe(true);
+        expect(del(1).checked).toBe(false);
+        expect(form.elements['bill[3][del]'].checked).toBe(false);
+        expect(document.querySelector('.omnisyn-care-setting').value).toBe('OUTPATIENT');
+        expect(document.querySelector('.omnisyn-gross').value).toBe('123');
+        expectReleased();
+    });
+});
+
+describe('A5 the later Check posts the ticks', () => {
+    function delEntries(call) {
+        return call.entries.filter(([name]) => /^bill\[\d+\]\[del\]$/.test(name));
+    }
+
+    test('in place: the check carries bill[0][del]=1 and no del for the unticked row', async () => {
+        form.insertAdjacentHTML('afterbegin',
+            '<input type="hidden" name="bill[3][code_type]" value="CPT4">' +
+            '<input type="hidden" name="bill[3][code]" value="Z">');
+        await ready();
+        const rowsBefore = billFieldCount();
+
+        choose('SYZ');
+        click(checkButton());
+        await flush();
+
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        expect(delEntries(calls[0])).toEqual([['bill[0][del]', '1']]);
+        expect(billFieldCount()).toBe(rowsBefore);
+        expect(form.elements['bill[0][code]']).not.toBeNull();
+    });
+
+    test('after a reload that did not happen (pageshow persisted) the ticks stay and are posted', async () => {
+        await ready();
+        choose('SYZ');
+        const event = new Event('pageshow');
+        event.persisted = true;
+        window.dispatchEvent(event);
+
+        click(checkButton());
+        await flush();
+
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        expect(delEntries(calls[0])).toEqual([['bill[0][del]', '1']]);
+        expect(del(0).checked).toBe(true);
+    });
+});
+
+describe('A6 stale results are dropped', () => {
+    test('a Check answered after a later choice does not paint the status area', async () => {
+        const pending = deferred();
+        await ready({ check: () => pending.promise });
+        click(checkButton());
+        expect(checkPosts()).toHaveLength(1);
+
+        choose('SYZ');
+        pending.resolve({ ok: true, json: () => Promise.resolve(checked('<div class="omnisyn-panel">STALE RESULT</div>')) });
+        await flush();
+
+        expect(statusEl().textContent).not.toContain('STALE RESULT');
+        expect(statusEl().textContent).toBe(BUSY_TEXT);
+    });
+
+    test('a Save check answered after a later choice does not proceed', async () => {
+        const pending = deferred();
+        await ready({ check: () => pending.promise });
+        click(saveButton('bn_save'));
+        expect(checkPosts()).toHaveLength(1);
+
+        choose('SYZ');
+        pending.resolve({ ok: true, json: () => Promise.resolve(checked()) });
+        await flush();
+
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        // The only submit is the scenario's own.
+        expect(form.submit).toHaveBeenCalledTimes(1);
+        expect(statusEl().textContent).not.toContain('OK');
+    });
+
+    test('a stale answer is also dropped when the choice needed no reload', async () => {
+        form.insertAdjacentHTML('afterbegin',
+            '<input type="hidden" name="bill[3][code_type]" value="CPT4">' +
+            '<input type="hidden" name="bill[3][code]" value="Z">');
+        const pending = deferred();
+        await ready({ check: () => pending.promise });
+        click(checkButton());
+
+        choose('SYZ');
+        pending.resolve({ ok: true, json: () => Promise.resolve(checked('<div class="omnisyn-panel">STALE RESULT</div>')) });
+        await flush();
+
+        expect(statusEl().textContent).not.toContain('STALE RESULT');
+    });
+
+    test('a check in flight at the moment of the choice is aborted', async () => {
+        await ready({ check: () => new Promise(() => {}) });
+        click(checkButton());
+        const signal = checkPosts()[0].signal;
+        expect(signal.aborted).toBe(false);
+
+        choose('SYZ');
+
+        expect(signal.aborted).toBe(true);
+    });
+
+    test('a Check pressed after the page is ready again paints its own answer', async () => {
+        await ready();
+        choose('SYZ');
+        const event = new Event('pageshow');
+        event.persisted = true;
+        window.dispatchEvent(event);
+
+        click(checkButton());
+        await flush();
+
+        expect(statusEl().textContent).toBe('OK');
+    });
+});
+
+describe('A7 failure paths release the lock', () => {
+    test('form.submit() throwing', async () => {
+        await ready();
+        let lockedAtSubmit = null;
+        form.submit = jest.fn(() => {
+            lockedAtSubmit = checkButton().disabled;
+            throw new Error('submit blocked');
+        });
+        // The script may rethrow: keep jsdom from reporting it as an uncaught error.
+        window.addEventListener('error', (e) => e.preventDefault());
+
+        choose('SYZ');
+
+        expect(form.submit).toHaveBeenCalledTimes(1);
+        expect(lockedAtSubmit).toBe(true);
+        expectReleased();
+        click(checkButton());
+        expect(checkPosts()).toHaveLength(1);
+    });
+
+    test('DEMO_CLEANUP_MS elapsing', async () => {
+        await ready();
+        jest.useFakeTimers();
+
+        choose('SYZ');
+        expect(checkButton().disabled).toBe(true);
+        expect(statusEl().textContent).toBe(BUSY_TEXT);
+
+        jest.advanceTimersByTime(DEMO_CLEANUP_MS + 1);
+
+        expectReleased();
+        click(checkButton());
+        expect(checkPosts()).toHaveLength(1);
+    });
+
+    test('pageshow with persisted true', async () => {
+        await ready();
+        choose('SYZ');
+        expect(checkButton().disabled).toBe(true);
+
+        const event = new Event('pageshow');
+        event.persisted = true;
+        window.dispatchEvent(event);
+
+        expectReleased();
+        click(checkButton());
+        expect(checkPosts()).toHaveLength(1);
+    });
+
+    test('a pageshow that is not persisted keeps the lock', async () => {
+        await ready();
+        choose('SYZ');
+
+        const event = new Event('pageshow');
+        event.persisted = false;
+        window.dispatchEvent(event);
+
+        expect(checkButton().disabled).toBe(true);
+        expect(toolbar().getAttribute('aria-busy')).toBe('true');
+    });
+});
