@@ -5,7 +5,7 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-15 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 354 KiB and together they are 14799 KiB (1 KiB = 1024 bytes).
+Screenshots were captured on 2026-12-19 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 370 KiB and together they are 15104 KiB (1 KiB = 1024 bytes).
 <!-- END shots-summary -->
 
 The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
@@ -60,7 +60,7 @@ The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debu
 The module needs an OmniSyn API that knows its integration id. Two options:
 
 1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36 and S44 are captured on a visit dated 2026-11-27 because of them; see their step texts).
-2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
+2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). The 2026-12-19 capture used the same commit (27c1043a20e8..., read from the clone with `git rev-parse HEAD`). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
    - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
@@ -157,7 +157,7 @@ Log in as the clerk, find a demo patient, open the visit and open the Fee Sheet.
 
 Open the login page. Choose `demo_clerk` in the "Demo accounts" dropdown (it fills the user name), type the demo password and press Login. The OpenEMR main screen opens.
 
-Observed in the capture of 2026-12-15: the step completed.
+Observed in the capture of 2026-12-19: the step completed.
 
 ![input](screenshots/01-login-picker-input.png)
 
@@ -171,7 +171,7 @@ Observed in the capture of 2026-12-15: the step completed.
 
 Type the patient token (`SYN-P01`) in the search box at the top and press Enter. The patient finder lists the patient `Synthetic P01`; click it to open the dashboard. (Patient ids equal the `Pxx` number on a fresh seed, but they change after "Reset demo"; always search by the `SYN-Pxx` token.)
 
-Observed in the capture of 2026-12-15: the step completed.
+Observed in the capture of 2026-12-19: the step completed.
 
 ![input](screenshots/02-patient-search-input.png)
 
@@ -185,7 +185,7 @@ Observed in the capture of 2026-12-15: the step completed.
 
 Press the `+` (New Encounter) button next to "Select Encounter". Choose the visit category "Office Visit", type a reason and press Save. A patient has one visit per day: if one already exists, OpenEMR opens it instead of showing the form. The capture stops here when the form does not open, because it then runs on a stack that is not fresh.
 
-Observed in the capture of 2026-12-15: the step completed.
+Observed in the capture of 2026-12-19: the step completed.
 
 ![input](screenshots/03-new-encounter-input.png)
 
@@ -201,7 +201,7 @@ In the visit, open the "Administrative" menu and choose "Fee Sheet". Below the c
 
 Every scenario below needs a rendering provider before a code search or a Save: pick one under "Select Providers" (the capture uses "Doctor, Demo"). Add a code line by choosing the code type (`CPT4` for a TOSP procedure, `HCPCS` for an `OS-` service line, `ICD10` for a diagnosis), typing the code in "Search for Additional Codes", pressing Search and choosing the code in the result list. The fee sheet then shows the code with its description and fee from the seeded code lists.
 
-Observed in the capture of 2026-12-15: the step completed.
+Observed in the capture of 2026-12-19: the step completed.
 
 ![input](screenshots/04-fee-sheet-toolbar-input.png)
 
@@ -229,7 +229,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario.
 - S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the live run answered CLEARED with this value.
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
-- **Fees of nine codes changed after the capture.** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The "Fee shown" column of the step tables was captured on 2026-12-15, before the overlay, and shows 0 for these codes. The fee is not sent to OmniSyn, so no status depends on it.
+- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The 2026-12-19 capture ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (eight of the nine codes appear in captured steps; SA804B appears in no captured step). The fee is not sent to OmniSyn, so no status depends on it.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36, S44, S29 and S46 show the date the visit must have (2026-11-27, the as-of date of the seeded usage); S46 answered ADVISORY in an undated run on its own, and CLEARED in the dated chain after S29 (visit dated 2026-11-27); the dropdown therefore dates S46 as the live-checked chain does; S45 and S48 answer the fixture status on an undated visit, and S35 follows the back-office answer of its predecessor step.
@@ -262,13 +262,13 @@ Patient `SYN-P01`. Fee-sheet line: CPT4 `SA710B` (TOSP band 1B), a TOSP procedur
 
 Expected (class R): `CLEARED`.
 
-Observed in the capture of 2026-12-15: `CLEARED`.
+Observed in the capture of 2026-12-19: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 0 |
+| CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
 ![input](screenshots/05-s01-cleared-input.png)
 
@@ -286,13 +286,13 @@ Expected (class R): `BLOCKED`, error codes ERR-03. Save is blocked and the page 
 
 Save is blocked and the page stays: the dialog appears; "Go back" closes the dialog.
 
-Observed in the capture of 2026-12-15: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
+Observed in the capture of 2026-12-19: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA702B` | [2C] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (UNILATERAL) | 0 |
+| CPT4 | `SA702B` | [2C] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (UNILATERAL) | 1600 |
 
 ![input](screenshots/06-s02-screening-blocked-input.png)
 
@@ -306,18 +306,18 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P01`. Fee-sheet lines: CPT4 `SA706B` (TOSP band 2C), a TOSP procedure; CPT4 `SA701B` (TOSP band 3A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `4800`. Press **Check with OmniSyn**.
 
-Expected (class R): `ADVISORY`, error codes ERR-01, ERR-17.
+Expected (class R): `ADVISORY`, error codes ERR-17, ERR-01.
 
 The two CPT4 lines are different TOSP codes of the bands `2C` and `3A`, so the module sends two bands.
 
-Observed in the capture of 2026-12-15: `ADVISORY` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-01, ERR-17).
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-17, ERR-01.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA706B` | [2C] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, > 1 LESIONS | 0 |
-| CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 0 |
+| CPT4 | `SA706B` | [2C] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, > 1 LESIONS | 1200 |
+| CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 3600 |
 
 ![input](screenshots/07-s03-unbundling-advisory-input.png)
 
@@ -335,13 +335,13 @@ Expected (class R): `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 The claim type is left empty on purpose: OmniSyn derives STATUTORY_OVERRIDE only when no claim type is sent (with `DAY_SURGERY` the answer is ADVISORY).
 
-Observed in the capture of 2026-12-15: `STATUTORY_OVERRIDE` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-09).
+Observed in the capture of 2026-12-19: `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA702R` | [5A] RADIOTHERAPY, INTERSTITIAL BRACHYTHERAPY (WITHOUT OPEN SURGERY): PROSTATE | 0 |
+| CPT4 | `SA702R` | [5A] RADIOTHERAPY, INTERSTITIAL BRACHYTHERAPY (WITHOUT OPEN SURGERY): PROSTATE | 3800 |
 
 ![input](screenshots/08-s18-statutory-override-input.png)
 
@@ -361,13 +361,13 @@ Patient `SYN-P09`. Fee-sheet line: CPT4 `SA711B` (TOSP band 3B), a TOSP procedur
 
 Expected (class R): `BLOCKED`, error codes ERR-14.
 
-Observed in the capture of 2026-12-15: `BLOCKED`, error codes ERR-14.
+Observed in the capture of 2026-12-19: `BLOCKED`, error codes ERR-14.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 0 |
+| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 4000 |
 
 ![input](screenshots/09-s08-minor-no-guardian-input.png)
 
@@ -383,13 +383,13 @@ Patient `SYN-P04`. Fee-sheet line: CPT4 `SA704B` (TOSP band 2B), a TOSP procedur
 
 Expected (class R): `BLOCKED`, error codes ERR-15.
 
-Observed in the capture of 2026-12-15: `BLOCKED`, error codes ERR-15.
+Observed in the capture of 2026-12-19: `BLOCKED`, error codes ERR-15.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA704B` | [2B] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, SINGLE LESION | 0 |
+| CPT4 | `SA704B` | [2B] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, SINGLE LESION | 210 |
 
 ![input](screenshots/10-err15-named-doctor-input.png)
 
@@ -405,7 +405,7 @@ Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP pr
 
 Expected (class R): `BLOCKED`, error codes ERR-18.
 
-Observed in the capture of 2026-12-15: `BLOCKED`, error codes ERR-18.
+Observed in the capture of 2026-12-19: `BLOCKED`, error codes ERR-18.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -427,7 +427,7 @@ Patient `SYN-P03`. Fee-sheet line: HCPCS `OS-CDMP-SG`, an OmniSyn service line. 
 
 Expected (class R): `ADVISORY`, error codes ERR-12.
 
-Observed in the capture of 2026-12-15: `ADVISORY` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-12).
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-12.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -451,7 +451,7 @@ Expected (class R): `CLEARED`.
 
 The `OS-SCAN-MRI` line only shows the service on the fee sheet; the module sends no `tosp_codes` for an `OS-` line, and the gross comes from the panel.
 
-Observed in the capture of 2026-12-15: `CLEARED`.
+Observed in the capture of 2026-12-19: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -473,13 +473,13 @@ Patient `SYN-P03`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedur
 
 Expected (class R): `ADVISORY`, error codes ERR-08.
 
-Observed in the capture of 2026-12-15: `ADVISORY` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-08).
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-08.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 0 |
+| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
 
 ![input](screenshots/14-s25-exclusion-input.png)
 
@@ -493,13 +493,13 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P14`. Fee-sheet lines: HCPCS `OS-ONC-PEMB`, an OmniSyn service line; HCPCS `OS-ONC-PALB`, an OmniSyn service line; HCPCS `OS-ONC-SVC`, an OmniSyn service line. Panel: Claim type `ONCOLOGY`, Care setting `OUTPATIENT`, Gross SGD `3500`. "Oncology line items", one row each: CDL_DRUG 2000, CDL_DRUG 800, SERVICE 700. Press **Check with OmniSyn**.
 
-Expected (class R): `ADVISORY`, error codes ERR-23, ERR-22.
+Expected (class R): `ADVISORY`, error codes ERR-23.
 
 The three fee-sheet lines show the oncology services; the amounts the module sends are the three rows of the panel's "Oncology line items".
 
 The advisory text of this step is incomplete on purpose of the module: the drug name and cancer type are never sent (see the R-row limits in `CLERK_PARITY.md`), so OmniSyn cannot name the drug.
 
-Observed in the capture of 2026-12-15: `ADVISORY` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-23, ERR-22).
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-23.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -527,7 +527,7 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-15: `CLEARED`; visit dated 2026-11-27.
+Observed in the capture of 2026-12-19: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -559,7 +559,7 @@ History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine c
 
 The panel prints the message, not an error code; here it shows no advisory, so the status word `CLEARED` is the evidence.
 
-Observed in the capture of 2026-12-15: `CLEARED`.
+Observed in the capture of 2026-12-19: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -588,11 +588,11 @@ Press **Save**: the check runs first. The REFERRED badge appears and Save is not
 
 The OmniSyn engine returns `REFERRED` with ERR-25 on purpose when the other payer paid at least the gross amount (OmniSyn `packages/engine/src/cob.ts`, `status: "REFERRED"`); this is its designed behaviour. The fixture grade `BLOCKED` is out of date and the module follows the engine. The module blocks a Save only for `BLOCKED` (the module README, "Blocks the Save only when the returned `status` is exactly `BLOCKED`"; `ResultPresenter.php`), so the Save is not blocked here by design, although the error text says "Do not submit".
 
-The engine returns ERR-25; the panel shows its message ("Another payer has already settled this bill in full ..."), not the code, for REFERRED and ADVISORY answers. The capture fails if that message is not in the panel text. The status word REFERRED is the evidence here.
+The engine returns ERR-25; the panel prints the code (OmniSyn codes: ERR-25) and its message ("Another payer has already settled this bill in full ..."). The capture fails if that message is not in the panel text. The status word REFERRED is the evidence here.
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date). The module sends only the encounter date as `service_date` (`docs/MAPPING.md`); the panel's claim date followed OmniSyn's as-of date in every observed record, so for undated steps the two dates differ and do not signal a fault.
 
-Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-25); the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-19: `REFERRED`, error codes ERR-25; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -624,7 +624,7 @@ The panel banner reads "NOT PRICED" and its message "no published TOSP cap for S
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date), not the visit date. The two dates differ for every undated step.
 
-Observed in the capture of 2026-12-15: `UNPRICED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-05).
+Observed in the capture of 2026-12-19: `UNPRICED`, error codes ERR-05.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -648,7 +648,7 @@ A scenario the fee sheet cannot reproduce by design.
 
 Gap by design. S41 and ERR-28 send a patient name and an NRIC to OmniSyn and expect the engine to refuse them. The module cannot send them: `BodyAllowList` and the PHI guard make identity in a payload impossible from OpenEMR, and no panel input exists for them. The input screenshot shows the fee sheet of `SYN-P06` with the toolbar; the output screenshot shows the panel with the claim type `SOC_OUTPATIENT`, which opens the most groups (general, specialist outpatient, accident): there is no name or NRIC field. Nothing is sent, so no status exists. The recorded result of the raw payload, outside the module, is HTTP 422 with ERR-28 and PHI_REFUSED (see `CLERK_PARITY.md`, "Live evidence"). Not run from the fee sheet.
 
-Observed in the capture of 2026-12-15: identity inputs found in the panel: 0 (of 24 panel inputs).
+Observed in the capture of 2026-12-19: identity inputs found in the panel: 0 (of 25 panel inputs).
 
 ![input](screenshots/20-s41-no-identity-fields-input.png)
 
@@ -670,7 +670,7 @@ Expected (class P): `BLOCKED`, error codes ERR-27.
 
 The BLOCKED answer holds the claim and should create a pending task in OmniSyn (step 22 looks for it there).
 
-Observed in the capture of 2026-12-15: `BLOCKED`, error codes ERR-27.
+Observed in the capture of 2026-12-19: `BLOCKED`, error codes ERR-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -690,9 +690,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6, the human work queue. Find the pending task of the accident `WICA-P06-WRIST` (the task type shown is recorded below, not assumed), write a reason and press the answer "Yes - work accident". The module has no call for this answer; a person gives it in OmniSyn. The accident becomes CONFIRMED, which step 23 relies on. The input screenshot shows the task with the reason typed; the output screenshot shows the "Recorded" notice.
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261216-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
+- Accident `WICA-P06-WRIST`: task `HITL-20261220-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
 
 ![input](screenshots/22-s34-confirm-accident-answer-input.png)
 
@@ -712,7 +712,7 @@ No ICD10 line: the fixture's diagnosis `S52.5` has no match in the seeded ICD10 
 
 The confirm-accident answer of step 22 turned this accident into CONFIRMED.
 
-Observed in the capture of 2026-12-15: `CLEARED`; corporate 450, cash 0.
+Observed in the capture of 2026-12-19: `CLEARED`; corporate 450, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -732,7 +732,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P06`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `5000`. "More OmniSyn fields": Accident reference = `WICA-P06-CAP`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
-Expected (class P): `ADVISORY` (corporate 3500, cash 1500).
+Expected (class P): `ADVISORY`, error codes ERR-29 (corporate 3500, cash 1500).
 
 The `OS-WI-PROC` line only shows the description; the gross comes from the panel.
 
@@ -740,7 +740,7 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S36 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-15: `ADVISORY`; corporate 3500, cash 1500; visit dated 2026-11-27.
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-29; corporate 3500, cash 1500; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -760,9 +760,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `3200`. "More OmniSyn fields": Accident reference = `WICA-P06-WINDOW`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
-Expected (class P): `ADVISORY` (corporate 0).
+Expected (class P): `ADVISORY`, error codes ERR-30 (corporate 0).
 
-Observed in the capture of 2026-12-15: `ADVISORY`; corporate 0, cash 1670.
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-30; corporate 0, cash 1670.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -782,7 +782,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card "Accident records" lists the accidents of the patient with status, cap, amount drawn and days elapsed. The output screenshot is scrolled to that card, but its crop does not show the records `WICA-P06-CAP` and `WICA-P06-WINDOW` (the accidents of steps 24 and 25); the records the page lists, with their counts, are in the text transcription below, which was read from the page, not in the picture. Read only: nothing is changed.
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
 - Accident `WICA-P06-WRIST`: status CONFIRMED, cap S$53,000.00, drawn S$900.00, days 0 of 365.
 - Accident `WICA-P06-DISPUTED`: status DISPUTED, cap S$53,000.00, drawn S$0.00, days 9 of 365.
@@ -819,7 +819,7 @@ Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked: the page goes on to save and leaves for the encounter Summary within a moment. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
-Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-31); the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-19: `REFERRED`, error codes ERR-31; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -843,7 +843,7 @@ Expected (class P): `REFERRED`, error codes ERR-32.
 
 The module sends the REFERRED claim; the medical officer review is a task in OmniSyn (step 29).
 
-Observed in the capture of 2026-12-15: `REFERRED` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-32).
+Observed in the capture of 2026-12-19: `REFERRED`, error codes ERR-32.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -863,10 +863,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6. Find the tasks of the accidents `WICA-P06-DISPUTED` (S38, held for a MOM ruling) and `WICA-P06-CHRONIC` (S39, causation to be established by a medical officer). Open each task, write a reason and press "Approve". The task type shown for each is recorded below, not assumed. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions.
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
-- Accident `WICA-P06-DISPUTED`: task `HITL-20261216-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
-- Accident `WICA-P06-CHRONIC`: task `HITL-20261216-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-DISPUTED`: task `HITL-20261220-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-CHRONIC`: task `HITL-20261220-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/29-mom-and-medical-rulings-input.png)
 
@@ -880,11 +880,11 @@ Observed in the capture of 2026-12-15:
 
 Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `180`. "More OmniSyn fields": Accident reference = `WICA-P06-LATE`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
-Expected (class P): `ADVISORY` (corporate 180).
+Expected (class P): `ADVISORY`, error codes ERR-33 (corporate 180).
 
 A late presentation does not block the claim: it is priced and an adjuster check runs alongside (step 31).
 
-Observed in the capture of 2026-12-15: `ADVISORY`; corporate 180, cash null.
+Observed in the capture of 2026-12-19: `ADVISORY`, error codes ERR-33; corporate 180, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -904,9 +904,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6. Find the adjuster review task of the accident `WICA-P06-LATE`, open it with the button "Review", write a reason and press "Approve" (incident report verified). The claim stays as it was priced. The module has no call for this review.
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
-- Accident `WICA-P06-LATE`: task `HITL-20261216-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-LATE`: task `HITL-20261220-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/31-adjuster-review-late-input.png)
 
@@ -926,7 +926,7 @@ The e-LOG request, its approval and the final bill that come before this check a
 
 `OSD-2B-POLYP` is a seeded demo code of the band `2B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-15: `CLEARED`.
+Observed in the capture of 2026-12-19: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -952,7 +952,7 @@ The e-LOG request (approved 8500), its approval and the final bill are Not perfo
 
 `OSD-3B-KNEESCOPE` is a seeded demo code of the band `3B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-15: `CLEARED`.
+Observed in the capture of 2026-12-19: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -972,7 +972,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 7, the e-LOG payer desk. The pending requests and the list "Episodes with an e-LOG" are shown, read only, with no decision. They are evidence of the e-LOG history seeded on the OmniSyn side for S22 and S26. The e-LOG request, approval and final bill of S22 and S26 are Not performed (module has no such call).
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
 - Pending requests: 1; rows in "Episodes with an e-LOG": 4.
 
@@ -992,7 +992,7 @@ Needs the `admin` login of the throwaway stack (documented default, see "Credent
 
 Log in as `admin` and open the module's settings page (Administration, Modules, Manage Modules, the OmniSyn "Configure" button). The input screenshot is the top of the page, the output screenshot the bottom. The Base URL and Integration id fields are hidden in the pictures. The **Integration key** field is empty and write only: the text under it says "A key is set. Leave blank to keep it." The role mapping table, the TOSP code type (`CPT4`), the residency field and the "Reset demo" section are on the page.
 
-Observed in the capture of 2026-12-15: the Integration key field is empty; Base URL and Integration id hidden.
+Observed in the capture of 2026-12-19: the Integration key field is empty; Base URL and Integration id hidden.
 
 ![input](screenshots/35-settings-page-input.png)
 
@@ -1006,7 +1006,7 @@ Observed in the capture of 2026-12-15: the Integration key field is empty; Base 
 
 Press **Test connection** (it is enabled while the module is switched on). The page asks OmniSyn through the module and shows the result next to the button: a success text, or "Could not reach OmniSyn" with a reason code. The admin's own ACL group must map to a role (the demo role map maps `Administrators` to CLINIC_DOCTOR), otherwise no request is sent. The input screenshot shows the buttons with nothing next to Test connection; the output screenshot shows the result text.
 
-Observed in the capture of 2026-12-15: Test connection succeeded: "Connected to OmniSyn"
+Observed in the capture of 2026-12-19: Test connection succeeded: "Connected to OmniSyn"
 
 ![input](screenshots/36-test-connection-input.png)
 
@@ -1022,13 +1022,13 @@ Captured as `admin`, because changing the Base URL is admin-only setup; the fee 
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-15: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-19: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 0 |
+| CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
 ![input](screenshots/37-replay-late-delivery-1-input.png)
 
@@ -1046,7 +1046,7 @@ What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reaso
 
 Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
-Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
+Observed in the capture of 2026-12-19: after 400 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
 ![input](screenshots/38-replay-late-delivery-2-input.png)
 
@@ -1058,9 +1058,9 @@ Observed in the capture of 2026-12-15: after 400 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows one entry in this capture: `ENC-8be4a026...`, NETWORK_ERROR, occurred at 2026-12-15T19:36:16Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows one entry in this capture: `ENC-8ede68a7...`, NETWORK_ERROR, occurred at 2026-12-19T22:52:42Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
-Observed in the capture of 2026-12-15:
+Observed in the capture of 2026-12-19:
 
 - Chain status: Chain intact.
 - "Checks that did not run" is listed with 1 entries (integration id hidden): the original "not checked" entries, not the late delivery.
@@ -1077,7 +1077,7 @@ Observed in the capture of 2026-12-15:
 
 Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 135, queued events removed 1, with 29 billing rows among them) are read from the result page and recorded in `observed.json`.
 
-Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien"
+Observed in the capture of 2026-12-19: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -1149,7 +1149,7 @@ Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo pati
 | ERR-27 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 21-22 |
 | ERR-28 | SYN-P06 | G | Gap by design, step 20 |
 | REPLAY | SYN-P01 | P | Partly performed, steps 37-39, a same-key replay is Not performed (module has no such call): the late delivery by the module outbox retry under the stored key is performed and evidenced by the settings-page count and hand-recorded SQL counts, not by an OmniSyn screen |
-| UNPRICED | SYN-P01 | P | Captured, step 19 (UNPRICED, message shown, not the code) |
+| UNPRICED | SYN-P01 | P | Captured, step 19 (UNPRICED, the panel printed ERR-05 with its message) |
 <!-- END coverage -->
 
 Other Screen 8 features of that file: the patient attribute editor is a gap (only `age` and `residency` are synced) and is not performed (the plugin simulator is never used here); the outage control and "Not checked" list is reproducible and is shown in step 37 (fail open) and step 39.
@@ -1163,26 +1163,26 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 |---|---|---|---|---|---|
 | 05 | S01 | R | CLEARED | same as expected | `CLEARED` |
 | 06 | S02 | R | BLOCKED | same as expected | `BLOCKED`, error codes ERR-03 |
-| 07 | S03 | R | ADVISORY | same as expected | `ADVISORY` |
-| 08 | S18 | R | STATUTORY_OVERRIDE | same as expected | `STATUTORY_OVERRIDE` |
+| 07 | S03 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-17, ERR-01 |
+| 08 | S18 | R | STATUTORY_OVERRIDE | same as expected | `STATUTORY_OVERRIDE`, error codes ERR-09 |
 | 09 | S08 | R | BLOCKED | same as expected | `BLOCKED`, error codes ERR-14 |
 | 10 | ERR-15 | R | BLOCKED | same as expected | `BLOCKED`, error codes ERR-15 |
 | 11 | ERR-18 | R | BLOCKED | same as expected | `BLOCKED`, error codes ERR-18 |
-| 12 | S10 | R | ADVISORY | same as expected | `ADVISORY` |
+| 12 | S10 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-12 |
 | 13 | S12 | R | CLEARED | same as expected | `CLEARED` |
-| 14 | S25 | R | ADVISORY | same as expected | `ADVISORY` |
-| 15 | S31 | R | ADVISORY | same as expected | `ADVISORY` |
+| 14 | S25 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-08 |
+| 15 | S31 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-23 |
 | 16 | S44 | R | CLEARED | same as expected | `CLEARED` |
 | 17 | S33 | P | CLEARED | same as expected | `CLEARED` |
-| 18 | ERR-25 | P | REFERRED | same as expected | `REFERRED` |
-| 19 | UNPRICED | P | UNPRICED | same as expected | `UNPRICED` |
+| 18 | ERR-25 | P | REFERRED | same as expected | `REFERRED`, error codes ERR-25 |
+| 19 | UNPRICED | P | UNPRICED | same as expected | `UNPRICED`, error codes ERR-05 |
 | 21 | S34 | P | BLOCKED | same as expected | `BLOCKED`, error codes ERR-27 |
 | 23 | S35 | P | CLEARED (corporate 450) | same as expected | `CLEARED`, corporate 450, cash 0 |
-| 24 | S36 | P | ADVISORY (corporate 3500, cash 1500) | same as expected | `ADVISORY`, corporate 3500, cash 1500 |
-| 25 | S37 | P | ADVISORY (corporate 0) | same as expected | `ADVISORY`, corporate 0, cash 1670 |
-| 27 | S38 | P | REFERRED | same as expected | `REFERRED` |
-| 28 | S39 | P | REFERRED | same as expected | `REFERRED` |
-| 30 | S40 | P | ADVISORY (corporate 180) | same as expected | `ADVISORY`, corporate 180, cash null |
+| 24 | S36 | P | ADVISORY (corporate 3500, cash 1500) | same as expected | `ADVISORY`, error codes ERR-29, corporate 3500, cash 1500 |
+| 25 | S37 | P | ADVISORY (corporate 0) | same as expected | `ADVISORY`, error codes ERR-30, corporate 0, cash 1670 |
+| 27 | S38 | P | REFERRED | same as expected | `REFERRED`, error codes ERR-31 |
+| 28 | S39 | P | REFERRED | same as expected | `REFERRED`, error codes ERR-32 |
+| 30 | S40 | P | ADVISORY (corporate 180) | same as expected | `ADVISORY`, error codes ERR-33, corporate 180, cash 0 |
 | 32 | S22 | P | CLEARED | same as expected | `CLEARED` |
 | 33 | S26 | P | CLEARED | same as expected | `CLEARED` |
 
@@ -1196,19 +1196,22 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | Step | Id | Status word observed | Expected codes (fixture) | Codes printed on the panel |
 |---|---|---|---|---|
 | 06 | S02 | `BLOCKED` | ERR-03 | ERR-03 |
-| 07 | S03 | `ADVISORY` | ERR-01, ERR-17 | message shown, not the code |
-| 08 | S18 | `STATUTORY_OVERRIDE` | ERR-09 | message shown, not the code |
+| 07 | S03 | `ADVISORY` | ERR-17, ERR-01 | ERR-17, ERR-01 |
+| 08 | S18 | `STATUTORY_OVERRIDE` | ERR-09 | ERR-09 |
 | 09 | S08 | `BLOCKED` | ERR-14 | ERR-14 |
 | 10 | ERR-15 | `BLOCKED` | ERR-15 | ERR-15 |
 | 11 | ERR-18 | `BLOCKED` | ERR-18 | ERR-18 |
-| 12 | S10 | `ADVISORY` | ERR-12 | message shown, not the code |
-| 14 | S25 | `ADVISORY` | ERR-08 | message shown, not the code |
-| 15 | S31 | `ADVISORY` | ERR-23, ERR-22 | message shown, not the code |
-| 18 | ERR-25 | `REFERRED` | ERR-25 | message shown, not the code |
-| 19 | UNPRICED | `UNPRICED` | ERR-05 | message shown, not the code |
+| 12 | S10 | `ADVISORY` | ERR-12 | ERR-12 |
+| 14 | S25 | `ADVISORY` | ERR-08 | ERR-08 |
+| 15 | S31 | `ADVISORY` | ERR-23 | ERR-23 |
+| 18 | ERR-25 | `REFERRED` | ERR-25 | ERR-25 |
+| 19 | UNPRICED | `UNPRICED` | ERR-05 | ERR-05 |
 | 21 | S34 | `BLOCKED` | ERR-27 | ERR-27 |
-| 27 | S38 | `REFERRED` | ERR-31 | message shown, not the code |
-| 28 | S39 | `REFERRED` | ERR-32 | message shown, not the code |
+| 24 | S36 | `ADVISORY` | ERR-29 | ERR-29 |
+| 25 | S37 | `ADVISORY` | ERR-30 | ERR-30 |
+| 27 | S38 | `REFERRED` | ERR-31 | ERR-31 |
+| 28 | S39 | `REFERRED` | ERR-32 | ERR-32 |
+| 30 | S40 | `ADVISORY` | ERR-33 | ERR-33 |
 
 The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says "message shown, not the code", the panel printed the message of the answer and the status word was observed; the expected codes are those the engine returns, from the fixture or the probe.
 <!-- END checked -->
