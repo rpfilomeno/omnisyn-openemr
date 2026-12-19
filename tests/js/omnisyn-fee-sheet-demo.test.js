@@ -19,7 +19,7 @@ const seam = require('../../interface/modules/custom_modules/oe-module-omnisyn/p
 
 const S01 = {
     id: 'S01',
-    claimType: '',
+    claimType: 'DAY_SURGERY',
     careSetting: 'DAY_SURGERY',
     gross: '2200',
     extra: {},
@@ -47,9 +47,9 @@ const S12 = {
 };
 const S31 = {
     id: 'S31',
-    claimType: '',
-    careSetting: '',
-    gross: '',
+    claimType: 'ONCOLOGY',
+    careSetting: 'OUTPATIENT',
+    gross: '60',
     extra: {},
     lines: [
         { type: 'CDL_DRUG', code: 'D1', amount: '10', drug_code: 'DC1' },
@@ -71,9 +71,9 @@ function build() {
         '<option value="7"> Dr Tan </option><option value="8">Dr Tan</option></select>' +
         '</form>' +
         '<div id="omnisyn-toolbar">' +
-        '<select class="omnisyn-claim-type">' + options(['', 'MEDISAVE', 'SOC_OUTPATIENT']) + '</select>' +
-        '<select class="omnisyn-care-setting">' + options(['', 'DAY_SURGERY', 'INPATIENT']) + '</select>' +
-        '<input class="omnisyn-gross">' +
+        '<select id="omnisyn-claim-type" class="omnisyn-claim-type">' + options(['', 'MEDISAVE', 'SOC_OUTPATIENT', 'DAY_SURGERY', 'ONCOLOGY']) + '</select>' +
+        '<select id="omnisyn-care-setting" class="omnisyn-care-setting">' + options(['', 'DAY_SURGERY', 'INPATIENT', 'OUTPATIENT']) + '</select>' +
+        '<input id="omnisyn-gross" class="omnisyn-gross">' +
         '<fieldset class="omnisyn-group" data-claim-types="MEDISAVE SOC_OUTPATIENT">' +
         '<input data-omnisyn-key="scheme"><input data-omnisyn-key="referral"><input data-omnisyn-key="service">' +
         '</fieldset>' +
@@ -178,9 +178,9 @@ describe('omnisyn fee sheet demo scenario', () => {
     });
 
     describe('applyFill', () => {
-        test('S01 sets care setting and gross, claim type empty, no rows', () => {
+        test('S01 sets claim type, care setting and gross, no rows', () => {
             seam.applyFill(S01);
-            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('');
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('DAY_SURGERY');
             expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('DAY_SURGERY');
             expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
             expect(lineRows(ctx.toolbarEl)).toHaveLength(0);
@@ -197,6 +197,9 @@ describe('omnisyn fee sheet demo scenario', () => {
 
         test('S31 builds three oncology rows with their values', () => {
             seam.applyFill(S31);
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('ONCOLOGY');
+            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('OUTPATIENT');
+            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('60');
             const rows = lineRows(ctx.toolbarEl);
             expect(rows.map((r) => r.querySelector('[data-omnisyn-line="type"]').value))
                 .toEqual(['CDL_DRUG', 'CDL_DRUG', 'SERVICE']);
@@ -210,14 +213,15 @@ describe('omnisyn fee sheet demo scenario', () => {
                 .toEqual(['omnisyn-line-0-type', 'omnisyn-line-1-type', 'omnisyn-line-2-type']);
         });
 
-        test('S10 then S01 leaves the scheme and referral empty', () => {
+        test('S10 then S01 replaces the claim type and leaves the scheme and referral empty', () => {
             seam.applyFill(S10);
             expect(val(ctx.toolbarEl, '[data-omnisyn-key="scheme"]')).toBe('CHAS');
             expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('MEDISAVE');
             seam.applyFill(S01);
             expect(val(ctx.toolbarEl, '[data-omnisyn-key="scheme"]')).toBe('');
             expect(val(ctx.toolbarEl, '[data-omnisyn-key="referral"]')).toBe('');
-            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('');
+            expect(val(ctx.toolbarEl, '.omnisyn-claim-type')).toBe('DAY_SURGERY');
+            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('DAY_SURGERY');
             expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
         });
 
@@ -377,8 +381,9 @@ describe('omnisyn fee sheet demo scenario', () => {
             addScenario(ctx.toolbarEl, S01);
             const select = choose('S01');
             expect(window.confirm).toHaveBeenCalledWith('FILL_ONLY');
-            expect(val(ctx.toolbarEl, '.omnisyn-care-setting')).toBe('DAY_SURGERY');
-            expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('2200');
+            expect(val(ctx.toolbarEl, '#omnisyn-claim-type')).toBe('DAY_SURGERY');
+            expect(val(ctx.toolbarEl, '#omnisyn-care-setting')).toBe('DAY_SURGERY');
+            expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe('2200');
             expect(ctx.form.submit).not.toHaveBeenCalled();
             expect(ctx.form.elements.newcodes.value).toBe('');
             expect(window.sessionStorage.length).toBe(0);
@@ -791,6 +796,110 @@ describe('omnisyn fee sheet demo scenario', () => {
             expect(seam.consumePendingDemo(Date.now())).toEqual({});
             seam.applyPendingDemo();
             expect(val(ctx.toolbarEl, '.omnisyn-gross')).toBe('');
+        });
+    });
+
+    describe('scenario data from the module data file fills all three toolbar fields', () => {
+        const fs = require('fs');
+        const path = require('path');
+        const dataFile = path.resolve(
+            'interface/modules/custom_modules/oe-module-omnisyn/data/demo_scenarios.json'
+        );
+        const scenarios = JSON.parse(fs.readFileSync(dataFile, 'utf8')).scenarios;
+
+        function fillOf(id) {
+            const s = scenarios.find((row) => row.id === id);
+            expect(s).toBeDefined();
+            return {
+                id: s.id,
+                codes: s.codes,
+                claimType: s.panel.claimType || '',
+                careSetting: s.panel.careSetting || '',
+                gross: s.panel.gross || '',
+                extra: s.extra || {},
+                lines: s.oncologyLines || [],
+                provider: ''
+            };
+        }
+
+        function sheetWith(fill) {
+            fill.codes.forEach((c, i) => addBill(ctx.form, i, c.type, c.code));
+        }
+
+        test.each(['S01', 'S31'])('%s in place: all codes on the sheet, confirming fills the three fields', (id) => {
+            const fill = fillOf(id);
+            expect(fill.claimType).not.toBe('');
+            expect(fill.careSetting).not.toBe('');
+            expect(fill.gross).not.toBe('');
+            sheetWith(fill);
+            addScenario(ctx.toolbarEl, fill);
+            const select = ctx.toolbarEl.querySelector('.omnisyn-demo-scenario');
+            select.value = id;
+            seam.onDemoChange();
+            expect(ctx.form.submit).not.toHaveBeenCalled();
+            expect(val(ctx.toolbarEl, '#omnisyn-claim-type')).toBe(fill.claimType);
+            expect(val(ctx.toolbarEl, '#omnisyn-care-setting')).toBe(fill.careSetting);
+            expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe(fill.gross);
+        });
+
+        test.each(['S01', 'S31'])('%s reload path: a fresh flag fills the three fields', (id) => {
+            const fill = fillOf(id);
+            addScenario(ctx.toolbarEl, fill);
+            seam.writeDemoFlag('enc1', id, Date.now());
+            seam.applyPendingDemo();
+            expect(val(ctx.toolbarEl, '#omnisyn-claim-type')).toBe(fill.claimType);
+            expect(val(ctx.toolbarEl, '#omnisyn-care-setting')).toBe(fill.careSetting);
+            expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe(fill.gross);
+        });
+
+        test('S31 builds its three oncology rows and gross 3500 on both paths', () => {
+            const fill = fillOf('S31');
+            expect(fill.gross).toBe('3500');
+            expect(fill.lines).toHaveLength(3);
+            seam.applyFill(fill);
+            expect(lineRows(ctx.toolbarEl).map((r) => r.querySelector('[data-omnisyn-line="amount"]').value))
+                .toEqual(fill.lines.map((l) => l.amount));
+            expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe('3500');
+            ctx = build();
+            addScenario(ctx.toolbarEl, fill);
+            seam.writeDemoFlag('enc1', 'S31', Date.now());
+            seam.applyPendingDemo();
+            expect(lineRows(ctx.toolbarEl)).toHaveLength(3);
+            expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe('3500');
+        });
+
+        // S18 is the only scenario that keeps its claim type empty: on the real OmniSyn engine a claim type
+        // changes its answer from STATUTORY_OVERRIDE to ADVISORY.
+        const BLANK_CLAIM_TYPE = ['S18'];
+
+        test('S18 is the only scenario with an empty claim type', () => {
+            const blank = scenarios.filter((s) => !s.panel.claimType).map((s) => s.id);
+            expect(blank).toEqual(BLANK_CLAIM_TYPE);
+        });
+
+        test('every scenario in the data file fills a non-empty claim type (except S18), care setting and gross', () => {
+            scenarios.forEach((s) => {
+                ctx = build();
+                const fill = fillOf(s.id);
+                const claim = ctx.toolbarEl.querySelector('#omnisyn-claim-type');
+                const care = ctx.toolbarEl.querySelector('#omnisyn-care-setting');
+                [claim, care].forEach((sel, i) => {
+                    const v = i === 0 ? fill.claimType : fill.careSetting;
+                    if (!Array.from(sel.options).some((o) => o.value === v)) {
+                        sel.insertAdjacentHTML('beforeend', '<option value="' + v + '">' + v + '</option>');
+                    }
+                });
+                seam.applyFill(fill);
+                if (BLANK_CLAIM_TYPE.includes(s.id)) {
+                    expect(claim.value).toBe('');
+                } else {
+                    expect(claim.value).toBe(s.panel.claimType);
+                    expect(s.panel.claimType).not.toBe('');
+                }
+                expect(care.value).toBe(s.panel.careSetting);
+                expect(val(ctx.toolbarEl, '#omnisyn-gross')).toBe(s.panel.gross);
+                expect(s.panel.gross).not.toBe('');
+            });
         });
     });
 

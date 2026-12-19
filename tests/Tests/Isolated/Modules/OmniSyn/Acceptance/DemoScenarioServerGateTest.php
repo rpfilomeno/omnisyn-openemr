@@ -123,8 +123,13 @@ final class DemoScenarioServerGateTest extends TestCase
         $selector = self::selector(DemoResetMode::On, 'SYN-P01', true);
         $expected = self::captureIds('SYN-P01');
         $this->assertNotContains('S18', $expected);
-        $this->assertSame($expected, array_map(static fn ($s): string => $s->id, $selector->forPatient(ControllerRig::PID)));
-        $this->assertSame($expected, $this->offered($selector));
+        // Plan all-48-scenarios: the capture steps come first and unchanged; the dropdown-only scenarios of this patient
+        // (plan 2.4: S04, S05, S06, S07, S19, S20, S45) follow, in any order.
+        $dropdownOnly = ['S04', 'S05', 'S06', 'S07', 'S19', 'S20', 'S45'];
+        foreach ([array_map(static fn ($s): string => $s->id, $selector->forPatient(ControllerRig::PID)), $this->offered($selector)] as $actual) {
+            $this->assertSame($expected, array_slice($actual, 0, count($expected)));
+            $this->assertEqualsCanonicalizing($dropdownOnly, array_slice($actual, count($expected)));
+        }
     }
 
     #[Test]
