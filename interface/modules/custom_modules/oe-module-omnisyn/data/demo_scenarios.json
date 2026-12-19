@@ -510,7 +510,7 @@
         },
         {
             "id": "S05",
-            "title": "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY, see the README)",
+            "title": "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)",
             "patient": "SYN-P01",
             "codes": [
                 {
@@ -939,7 +939,7 @@
         },
         {
             "id": "S45",
-            "title": "S45: personal accident, two policies, sub-limit exhausted (ERR-37), dated 2026-11-27",
+            "title": "S45: personal accident, two policies, sub-limit exhausted (ERR-37)",
             "patient": "SYN-P01",
             "codes": [
                 {
@@ -957,12 +957,11 @@
                 "days_since_accident": "1",
                 "accident_ref": "PA-ACC-P01-S45",
                 "service_type": "CONSULT"
-            },
-            "encounterDate": "2026-11-27"
+            }
         },
         {
             "id": "S46",
-            "title": "S46: physiotherapy inside the physio sub-limit, dated 2026-11-27",
+            "title": "S46: physiotherapy inside the physio sub-limit, dated 2026-11-27 (undated it answers ADVISORY)",
             "patient": "SYN-P05",
             "codes": [
                 {
@@ -1007,7 +1006,7 @@
         },
         {
             "id": "S48",
-            "title": "S48: physiotherapy above the physio sub-limit (ERR-37), dated 2026-11-27",
+            "title": "S48: physiotherapy above the physio sub-limit (ERR-37)",
             "patient": "SYN-P05",
             "codes": [
                 {
@@ -1025,8 +1024,7 @@
                 "days_since_accident": "0.5",
                 "accident_ref": "PA-ACC-P05-S48",
                 "service_type": "PHYSIO"
-            },
-            "encounterDate": "2026-11-27"
+            }
         }
     ]
 }

@@ -227,16 +227,30 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - **Lines added by the choice are not stored yet.** The reload only shows them on the page; they become billing lines when you press Save.
 - **Other lines are marked for deletion, not removed.** The confirm text says so. Every billing line that is not one of the scenario's codes gets its Delete box ticked and is struck through; a line that is one of the scenario's codes is unticked. The check ignores lines marked for deletion, so it judges exactly the scenario's lines, whatever scenarios you chose before on the same visit. Lines that were only on the page (not saved) disappear at the reload. Saved lines stay in the database until you press Save: Save then deletes the ticked ones, and unticking a Delete box keeps that line. Lines already billed have no Delete box and are not touched.
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario.
-- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT`; the engine fixture has no claim type for it.
+- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the live run answered CLEARED with this value.
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
-- It does not set the visit date. S36, S44, S29, S45, S46 and S48 show the date the visit must have (2026-11-27, the as-of date of the seeded usage), and S35 follows the back-office answer of its predecessor step.
+- It does not set the visit date. S36, S44, S29 and S46 show the date the visit must have (2026-11-27, the as-of date of the seeded usage); S46 answers ADVISORY on an undated visit and CLEARED, the fixture status, on a visit dated 2026-11-27, so keep that date for it; S45 and S48 answer the fixture status on an undated visit, and S35 follows the back-office answer of its predecessor step.
 - Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run.
 - The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (for example S05 and S06).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
 - If no rendering provider is chosen, the dropdown selects "Doctor, Demo" when the fee sheet lists that name; otherwise select it as above.
+
+### Workbook v12 versus the engine fixture
+
+The dropdown checks the status of the engine fixture, not the free text of the workbook (OmniSyn_Master_Data_v12.xlsx, sheet "Scenarios"). For five rows the two differ: the workbook text describes a correction, an interception or a gate, while the engine fixture and the live run return CLEARED.
+
+| Scenario | Workbook text | Engine fixture and live run |
+|---|---|---|
+| S04 | CORRECTED | CLEARED |
+| S05 | Intercepted (Setting Alert) | CLEARED |
+| S06 | Settlement Gate | CLEARED |
+| S22 | Intercepted (e-LOG Delta Gate) | CLEARED |
+| S27 | Claim Covered, e-LOG Declined (Pre-Check #7) | CLEARED |
+
+The workbook text of these rows was not verified by the run: the module has no e-LOG or settlement-gate call, so only the fee-sheet check is tested. S41 is not in the dropdown, because the module never sends identity fields. UNPRICED is listed only once an admin has made the site-local code `SITE-LOCAL-1`.
 
 <!-- BEGIN step:S01 -->
 ### Step 05: S01: cleared with no corrections

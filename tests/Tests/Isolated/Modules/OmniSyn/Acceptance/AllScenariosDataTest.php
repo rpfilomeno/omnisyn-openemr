@@ -161,14 +161,11 @@ final class AllScenariosDataTest extends TestCase
         'S32' => ['SYN-P14', [['HCPCS', 'OS-SPEC-CI']], 'COB', 'OUTPATIENT', '5200', ['service_class' => 'SPECIALIST'], null],
         'S42' => ['SYN-P10', [['CPT4', 'SA705B']], 'DAY_SURGERY', 'DAY_SURGERY', '5500', [], null],
         'S43' => ['SYN-P16', [['HCPCS', 'OS-WI-CONS']], 'WORK_INJURY', 'OUTPATIENT', '380', ['accident_ref' => 'WICA-P16-SCALD'], null],
-        'S45' => ['SYN-P01', [['HCPCS', 'OS-ACC-PROC']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '11000', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '1', 'accident_ref' => 'PA-ACC-P01-S45', 'service_type' => 'CONSULT'], self::AS_OF],
+        'S45' => ['SYN-P01', [['HCPCS', 'OS-ACC-PROC']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '11000', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '1', 'accident_ref' => 'PA-ACC-P01-S45', 'service_type' => 'CONSULT'], null],
         'S46' => ['SYN-P05', [['HCPCS', 'OS-ACC-PHYS']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '1200', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '0.5', 'accident_ref' => 'PA-ACC-P05-S46', 'service_type' => 'PHYSIO'], self::AS_OF],
         'S47' => ['SYN-P05', [['HCPCS', 'OS-ACC-CONS']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '480', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '2', 'accident_ref' => 'PA-ACC-P05-S47', 'service_type' => 'CONSULT'], null],
-        'S48' => ['SYN-P05', [['HCPCS', 'OS-ACC-PHYS']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '2400', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '0.5', 'accident_ref' => 'PA-ACC-P05-S48', 'service_type' => 'PHYSIO'], self::AS_OF],
+        'S48' => ['SYN-P05', [['HCPCS', 'OS-ACC-PHYS']], 'PERSONAL_ACCIDENT', 'OUTPATIENT', '2400', ['accident_flag' => 'NON_WORKPLACE', 'days_since_accident' => '0.5', 'accident_ref' => 'PA-ACC-P05-S48', 'service_type' => 'PHYSIO'], null],
     ];
-
-    /** Plan 2.4 and 3.3: the ids whose encounter date criterion 9 lets the live run decide (dated or not). */
-    private const DATE_DECIDED_LIVE = ['S45', 'S46', 'S48'];
 
     private static function root(): string
     {
@@ -421,18 +418,47 @@ final class AllScenariosDataTest extends TestCase
         $this->assertEquals($extra, array_map(self::str(...), self::arr($row['extra'] ?? [])), $id . ' extras');
         $this->assertSame([], self::arr($row['oncologyLines'] ?? []), $id . ' has no oncology rows');
         $actualDate = $row['encounterDate'] ?? null;
-        if (in_array($id, self::DATE_DECIDED_LIVE, true)) {
-            $this->assertContains($actualDate, [null, self::AS_OF], $id . ' dated at the as-of date or not dated (criterion 9)');
-        } else {
-            $this->assertSame($date, $actualDate, $id . ' encounter date');
-        }
+        // Live criterion 9: S45 and S48 are undated, S46 is dated (undated it answers ADVISORY, dated CLEARED).
+        $this->assertSame($date, $row['encounterDate'] ?? null, $id . ' encounter date');
+        $actualDate = $row['encounterDate'] ?? null;
         $title = self::str($row['title'] ?? null);
         $this->assertStringStartsWith($id . ': ', $title);
         if ($actualDate !== null) {
             $this->assertStringContainsString('dated ' . $actualDate, $title, $id . ' title says the visit must be dated');
+        } else {
+            $this->assertStringNotContainsString('dated', $title, $id . ' is undated and its title does not say dated');
         }
         $this->assertArrayNotHasKey('expected', $row);
         $this->assertArrayNotHasKey('slug', $row);
+    }
+
+    #[Test]
+    public function s05TitleCallsTheClaimTypeAStandIn(): void
+    {
+        $this->assertStringContainsString('stand-in', self::str(self::data()['S05']['title'] ?? null));
+    }
+
+    #[Test]
+    public function datedAndUndatedScenariosAreExactlyTheLiveResult(): void
+    {
+        $dated = [];
+        foreach (self::data() as $id => $row) {
+            if (($row['encounterDate'] ?? null) !== null) {
+                $dated[$id] = $row['encounterDate'];
+            }
+        }
+        ksort($dated);
+        $this->assertSame(['S29' => self::AS_OF, 'S36' => self::AS_OF, 'S44' => self::AS_OF, 'S46' => self::AS_OF], $dated);
+    }
+
+    #[Test]
+    public function theReadmeHasTheWorkbookVersusFixtureSection(): void
+    {
+        $this->assertSame(1, preg_match('/^#{2,4} Workbook v12 versus the engine fixture\n(.*?)(?=^#{1,4} |\z)/ms', self::readme(), $m), 'section heading');
+        foreach (['S04', 'S05', 'S06', 'S22', 'S27'] as $id) {
+            $this->assertStringContainsString($id, $m[1], $id);
+        }
+        $this->assertMatchesRegularExpression('/S41[^.\n]{0,160}not in the dropdown|not in the dropdown[^.\n]{0,160}S41/i', $m[1]);
     }
 
     #[Test]

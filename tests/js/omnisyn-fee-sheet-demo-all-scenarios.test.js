@@ -252,9 +252,12 @@ describe('omnisyn fee sheet demo: entries of the real data file', () => {
         });
     });
 
-    test('scenarios with an encounterDate (S29 and the dated ones) never change the visit date, in place or after the reload', () => {
+    test('scenarios dated or undated (S29, S36, S44, S46 dated; S45, S48 undated) never change the visit date, in place or after the reload', () => {
         expect(ENTRIES.S29.encounterDate).toBe('2026-11-27');
-        ['S29', 'S36', 'S44'].forEach((id) => {
+        expect(ENTRIES.S46.encounterDate).toBe('2026-11-27');
+        expect(ENTRIES.S45.encounterDate).toBeUndefined();
+        expect(ENTRIES.S48.encounterDate).toBeUndefined();
+        ['S29', 'S36', 'S44', 'S46', 'S45', 'S48'].forEach((id) => {
             ctx = build();
             const fill = addScenario(ctx.toolbarEl, id);
             expect(fill.encounterDate).toBeUndefined();
