@@ -231,9 +231,9 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
-- It does not set the visit date. S36, S44, S29 and S46 show the date the visit must have (2026-11-27, the as-of date of the seeded usage); S46 answers ADVISORY on an undated visit and CLEARED, the fixture status, on a visit dated 2026-11-27, so keep that date for it; S45 and S48 answer the fixture status on an undated visit, and S35 follows the back-office answer of its predecessor step.
+- It does not set the visit date. S36, S44, S29 and S46 show the date the visit must have (2026-11-27, the as-of date of the seeded usage); S46 answered ADVISORY in an undated run on its own, and CLEARED in the dated chain after S29 (visit dated 2026-11-27); the dropdown therefore dates S46 as the live-checked chain does; S45 and S48 answer the fixture status on an undated visit, and S35 follows the back-office answer of its predecessor step.
 - Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run.
-- The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (for example S05 and S06).
+- The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (see the table below).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
 - If no rendering provider is chosen, the dropdown selects "Doctor, Demo" when the fee sheet lists that name; otherwise select it as above.
