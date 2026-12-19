@@ -8,7 +8,7 @@ Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the lo
 Screenshots were captured on 2026-12-19 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 370 KiB and together they are 15104 KiB (1 KiB = 1024 bytes).
 <!-- END shots-summary -->
 
-Note: omnisyn-walkthrough.pdf was not regenerated and still shows the 2026-12-15 screenshots; no script in this repository produces it.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all 80 screenshots embedded) on 2026-12-19, after the recapture. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.
 
 The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
 
