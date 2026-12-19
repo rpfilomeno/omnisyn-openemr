@@ -296,10 +296,10 @@ final class AllScenariosDataTest extends TestCase
     #[Test]
     public function theContractTablesAgreeWithThePlanCounts(): void
     {
-        $this->assertCount(47, self::FIXTURE_PAYLOAD, '48 workbook ids minus S41');
+        $this->assertCount(47, array_intersect(array_keys(self::FIXTURE_PAYLOAD), array_keys(self::data())), '48 workbook ids minus S41, all offered by the data file');
         $this->assertArrayNotHasKey(self::NOT_TESTABLE, self::FIXTURE_PAYLOAD);
-        $this->assertCount(27, self::NEW_IDS);
-        $this->assertCount(27, self::NEW_ROWS);
+        $this->assertCount(27, array_intersect(self::NEW_IDS, array_keys(self::data())), 'new ids present in the data file');
+        $this->assertCount(27, array_intersect(array_keys(self::NEW_ROWS), array_keys(self::data())), 'new rows present in the data file');
         $this->assertEqualsCanonicalizing(self::NEW_IDS, array_keys(self::NEW_ROWS));
         $this->assertEqualsCanonicalizing(array_keys(self::FIXTURE_PAYLOAD), array_keys(self::FIXTURE_STATUS));
         foreach (self::FIXTURE_STATUS as $id => $status) {

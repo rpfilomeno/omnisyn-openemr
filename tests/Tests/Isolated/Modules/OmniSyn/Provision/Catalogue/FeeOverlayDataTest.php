@@ -79,6 +79,33 @@ final class FeeOverlayDataTest extends TestCase
     }
 
     /**
+     * @return array<mixed>
+     */
+    private function arrayOf(mixed $value): array
+    {
+        $this->assertIsArray($value);
+        return $value;
+    }
+
+    private function stringOf(mixed $value): string
+    {
+        $this->assertIsString($value);
+        return $value;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function keyed(mixed $value): array
+    {
+        $keyed = [];
+        foreach ($this->arrayOf($value) as $key => $item) {
+            $keyed[(string) $key] = $item;
+        }
+        return $keyed;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function overlay(): array
@@ -94,8 +121,7 @@ final class FeeOverlayDataTest extends TestCase
         }
         $rows = [];
         foreach ($data as $row) {
-            $this->assertIsArray($row);
-            $rows[] = $row;
+            $rows[] = $this->keyed($row);
         }
         return $rows;
     }
@@ -132,16 +158,19 @@ final class FeeOverlayDataTest extends TestCase
     private function scenarios(): array
     {
         $scenarios = [];
-        foreach ($this->json($this->root() . '/data/demo_scenarios.json')['scenarios'] as $scenario) {
+        foreach ($this->arrayOf($this->json($this->root() . '/data/demo_scenarios.json')['scenarios'] ?? null) as $item) {
+            $scenario = $this->keyed($item);
             $codes = [];
-            foreach ($scenario['codes'] as $line) {
+            foreach ($this->arrayOf($scenario['codes'] ?? null) as $lineItem) {
+                $line = $this->keyed($lineItem);
                 // A diagnosis line is not a billed procedure and carries no fee.
                 if ($line['type'] === 'ICD10') {
                     continue;
                 }
-                $codes[] = (string) $line['code'];
+                $codes[] = $this->stringOf($line['code'] ?? null);
             }
-            $scenarios[] = ['id' => (string) $scenario['id'], 'codes' => $codes, 'gross' => (string) $scenario['panel']['gross']];
+            $panel = $this->keyed($scenario['panel'] ?? null);
+            $scenarios[] = ['id' => $this->stringOf($scenario['id'] ?? null), 'codes' => $codes, 'gross' => $this->stringOf($panel['gross'] ?? null)];
         }
         return $scenarios;
     }
@@ -222,7 +251,7 @@ final class FeeOverlayDataTest extends TestCase
         $dump = $this->dumpRows();
         $seen = [];
         foreach ($this->overlay() as $row) {
-            $code = strtoupper((string) $row['code']);
+            $code = strtoupper($this->stringOf($row['code'] ?? null));
             $this->assertArrayHasKey($code, $dump, $code . ' is not in tosp.json or services.json');
             $this->assertNull($dump[$code]->fee, $code . ' already has a dump fee');
             $this->assertArrayNotHasKey($code, $seen, $code . ' is listed twice');
@@ -235,7 +264,7 @@ final class FeeOverlayDataTest extends TestCase
     {
         $dump = $this->dumpRows();
         foreach ($this->overlay() as $row) {
-            $code = (string) ($row['code'] ?? '');
+            $code = $this->stringOf($row['code'] ?? null);
             $this->assertIsString($row['type'] ?? null, $code);
             $this->assertSame($dump[strtoupper($code)]->typeKey ?? null, $row['type'], $code . ' type');
             $this->assertIsString($row['fee'] ?? null, $code);
@@ -279,7 +308,7 @@ final class FeeOverlayDataTest extends TestCase
         $this->assertSame('de2a617b2da25ce72fb2b614793adfe34954a04537fb59c1e297fbb0bc452ec3', hash('sha256', $gross), 'gross values');
 
         $expected = [];
-        foreach ($this->json(dirname(__DIR__, 7) . '/docs/omnisyn/walkthrough/capture/scenarios.json')['steps'] as $step) {
+        foreach ($this->arrayOf($this->json(dirname(__DIR__, 7) . '/docs/omnisyn/walkthrough/capture/scenarios.json')['steps'] ?? null) as $step) {
             if (is_array($step) && array_key_exists('expected', $step)) {
                 $expected[] = [$step['id'], $step['expected']];
             }

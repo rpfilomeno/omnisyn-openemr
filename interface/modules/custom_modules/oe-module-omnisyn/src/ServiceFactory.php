@@ -392,13 +392,16 @@ final class ServiceFactory
     }
 
     /**
-     * The code lists the demo seed adds, read from the data files shipped with the module.
+     * The fees the demo seed fills for the seeded TOSP codes.
      */
     private function feeOverlay(): FeeOverlay
     {
         return new FeeOverlay(dirname(__DIR__) . '/data/catalogue');
     }
 
+    /**
+     * The code lists the demo seed adds, read from the data files shipped with the module.
+     */
     private function codeLists(): CodeLists
     {
         return new CodeLists(new CatalogueDataset(dirname(__DIR__) . '/data/catalogue'), new QueryUtilsCatalogueExtras());

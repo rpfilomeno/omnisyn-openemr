@@ -35,16 +35,16 @@ final readonly class QueryUtilsFeeOverlayStore implements FeeOverlayStore
             [$code, $typeId]
         );
         $row = $rows[0] ?? null;
-        if ($row === null || !is_numeric($row['id'] ?? null)) {
+        $id = $row === null ? null : self::toInt($row['id'] ?? null);
+        if ($row === null || $id === null) {
             return null;
         }
         $fee = $row['fee'] ?? null;
         $superbill = $row['superbill'] ?? null;
-        $priceRows = $row['price_rows'] ?? 0;
         return new StoredFee(
-            (int) $row['id'],
+            $id,
             is_string($fee) || is_int($fee) || is_float($fee) ? (string) $fee : null,
-            is_numeric($priceRows) && (int) $priceRows > 0,
+            (self::toInt($row['price_rows'] ?? null) ?? 0) > 0,
             is_string($superbill) ? $superbill : '',
         );
     }
@@ -73,7 +73,8 @@ final readonly class QueryUtilsFeeOverlayStore implements FeeOverlayStore
             'present',
             [(string) $codeId]
         );
-        if (is_numeric($present) && (int) $present > 0) {
+        // Count-then-insert is not atomic: it relies on the surrounding provisioning transaction.
+        if ((self::toInt($present) ?? 0) > 0) {
             return;
         }
         QueryUtils::sqlStatementThrowException(
@@ -83,6 +84,17 @@ final readonly class QueryUtilsFeeOverlayStore implements FeeOverlayStore
             SQL,
             [(string) $codeId, $fee]
         );
+    }
+
+    private static function toInt(mixed $value): ?int
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+        if (is_string($value) && $value !== '' && ctype_digit($value)) {
+            return intval($value);
+        }
+        return null;
     }
 
     public function fillSuperbill(int $codeId, string $superbill): void

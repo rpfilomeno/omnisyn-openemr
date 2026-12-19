@@ -57,14 +57,18 @@ final class MemoryFeeOverlayStore implements FeeOverlayStore
     public function fillFee(int $codeId, string $fee): void
     {
         $this->writes[] = ['fee', $codeId, $fee];
-        $this->rows[$codeId]['fee'] = $fee;
-        $this->rows[$codeId]['price'] = true;
+        $row = $this->rows[$codeId];
+        $row['fee'] = $fee;
+        $row['price'] = true;
+        $this->rows[$codeId] = $row;
     }
 
     public function fillSuperbill(int $codeId, string $superbill): void
     {
         $this->writes[] = ['superbill', $codeId, $superbill];
-        $this->rows[$codeId]['superbill'] = $superbill;
+        $row = $this->rows[$codeId];
+        $row['superbill'] = $superbill;
+        $this->rows[$codeId] = $row;
     }
 
     /**

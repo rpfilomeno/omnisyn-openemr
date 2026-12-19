@@ -8,6 +8,8 @@ fee guidance.
 - Source: the SQL dump `OmniSyn_OpenEMR_Codes.sql` from the OmniSyn demo project, SHA-256
   `a1da5b7a30a0e2701bd01496b2a31cac84924bb319450df0cf35121afbac67e7` (recorded in `manifest.json`). The dump itself is
   not committed.
+- Fees in `fee_overlay.json`: the workbook `OmniSyn_Master_Data_v12.xlsx`, SHA-256
+  `80d351dd0351cb426ecb9fc83f19be114b09b1ac0179f9a839234ec36d37f11f`. The workbook itself is not committed.
 - TOSP procedure codes and descriptions: the public MOH TOSP 2026 schedule (updated 1 Jun 2026), as in the OmniSyn
   repository's `tosp_procedures.csv`.
 - The five `OSD-*` demo procedure codes, the 23 `OS-*` service codes and every fee are invented for the demo. They are
