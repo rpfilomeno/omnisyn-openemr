@@ -71,9 +71,10 @@ Part of the same demo seed (`OMNISYN_SEED_DEMO=1`), added by the same step as th
 - 50 ICD10 diagnoses in `icd10_dx_order_code` (skipped with a report entry when the table is absent).
 - A standard-level price (`prices`) for each code this run adds that has a fee (41 in the data).
 - Two fee-sheet categories (`superbill` list options): `omn_tosp` and `omn_svc`.
+- A fee overlay (`data/catalogue/fee_overlay.json`, kept apart from the dump files so their counts and SHA-256 stay valid): the nine TOSP codes that demo scenarios add and that the dump leaves without a fee (`SA701B SA702B SA704B SA705B SA706B SA710B SA711B SA702R SA804B`) get a fee (the scenario gross of the dump's priced twin code of the same band; a demo list price, not a MediSave cap, and the check never reads it). It is applied on every provisioning, so a stack seeded earlier is repaired: `codes.fee` and the standard price are set only where the code has no fee and no standard price, and the category only where it is empty; a fee an admin set (0.00 included) is never changed, and a re-run writes nothing. Reported as `codes.fees`. `SITE-LOCAL-1` stays unpriced.
 - The code types CPT4, HCPCS and ICD10 are switched on when they are off, and the report names each one it changed. This is the only change to an existing row. A site that has no such code type gets that part skipped and reported, never an error.
 
-The report entries are `codes` (the CPT4 codes: band codes and TOSP codes), `codes.hcpcs`, `codes.icd10`, `codes.prices`, `codes.superbill` and `codes.activate.<KEY>`. The code writes of one run are one database transaction, so a failure leaves no partial list; the demo seed is then recorded as failed by class name and the patients are not seeded in that run.
+The report entries are `codes` (the CPT4 codes: band codes and TOSP codes), `codes.hcpcs`, `codes.icd10`, `codes.prices`, `codes.fees`, `codes.superbill` and `codes.activate.<KEY>`. The code writes of one run are one database transaction, so a failure leaves no partial list; the demo seed is then recorded as failed by class name and the patients are not seeded in that run.
 
 The check sends a catalogue procedure code as its TOSP band (see `docs/MAPPING.md`), because the OmniSyn engine prices bands.
 

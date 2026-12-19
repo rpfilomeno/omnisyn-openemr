@@ -24,6 +24,7 @@ fee guidance.
 | `services.json` | 23 outpatient service codes for the HCPCS type, same fields |
 | `icd10.json` | 50 diagnoses for `icd10_dx_order_code` (dx_code, formatted code, short and long text) |
 | `superbill.json` | the two fee-sheet categories `omn_tosp` and `omn_svc` (id, title, sequence) |
+| `fee_overlay.json` | fees (and category) for the nine seeded TOSP codes the dump leaves without a fee; not dump output, not counted in `manifest.json`, applied only where the code has no fee and no standard price |
 | `manifest.json` | source file name and SHA-256, row counts per file, and the list of TOSP bands found in `tosp.json` |
 
 The bands in `manifest.json` are the only list of bands the module accepts when it sends a procedure code as its band
