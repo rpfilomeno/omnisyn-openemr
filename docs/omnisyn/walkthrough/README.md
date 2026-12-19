@@ -227,6 +227,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - **Lines added by the choice are not stored yet.** The reload only shows them on the page; they become billing lines when you press Save.
 - **Other lines are marked for deletion, not removed.** The confirm text says so. Every billing line that is not one of the scenario's codes gets its Delete box ticked and is struck through; a line that is one of the scenario's codes is unticked. The check ignores lines marked for deletion, so it judges exactly the scenario's lines, whatever scenarios you chose before on the same visit. Lines that were only on the page (not saved) disappear at the reload. Saved lines stay in the database until you press Save: Save then deletes the ticked ones, and unticking a Delete box keeps that line. Lines already billed have no Delete box and are not touched.
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario.
+- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36 and S44 show the date the visit must have, and S35 follows the back-office answer of its predecessor step.
@@ -239,7 +240,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `SA710B` (TOSP band 1B), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `2200`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SA710B` (TOSP band 1B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `2200`. Press **Check with OmniSyn**.
 
 Expected (class R): `CLEARED`.
 
@@ -261,7 +262,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `SA702B` (TOSP band 2C), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `1600`. "More OmniSyn fields": Screening = `Yes`. Press **Save** (the check runs first).
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SA702B` (TOSP band 2C), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `1600`. "More OmniSyn fields": Screening = `Yes`. Press **Save** (the check runs first).
 
 Expected (class R): `BLOCKED`, error codes ERR-03. Save is blocked and the page stays.
 
@@ -285,7 +286,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet lines: CPT4 `SA706B` (TOSP band 2C), a TOSP procedure; CPT4 `SA701B` (TOSP band 3A), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `4800`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet lines: CPT4 `SA706B` (TOSP band 2C), a TOSP procedure; CPT4 `SA701B` (TOSP band 3A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `4800`. Press **Check with OmniSyn**.
 
 Expected (class R): `ADVISORY`, error codes ERR-01, ERR-17.
 
@@ -314,6 +315,8 @@ Patient `SYN-P06`. Fee-sheet line: CPT4 `SA702R` (TOSP band 5A), a TOSP procedur
 
 Expected (class R): `STATUTORY_OVERRIDE`, error codes ERR-09.
 
+The claim type is left empty on purpose: OmniSyn derives STATUTORY_OVERRIDE only when no claim type is sent (with `DAY_SURGERY` the answer is ADVISORY).
+
 Observed in the capture of 2026-12-15: `STATUTORY_OVERRIDE` (message shown, not the code: the panel prints the message of the answer, the engine returns ERR-09).
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
@@ -336,7 +339,7 @@ Scenarios that need the optional "More OmniSyn fields" (a claim type first shows
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P09`. Fee-sheet line: CPT4 `SA711B` (TOSP band 3B), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `6200`. Press **Check with OmniSyn**.
+Patient `SYN-P09`. Fee-sheet line: CPT4 `SA711B` (TOSP band 3B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `6200`. Press **Check with OmniSyn**.
 
 Expected (class R): `BLOCKED`, error codes ERR-14.
 
@@ -358,7 +361,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P04`. Fee-sheet line: CPT4 `SA704B` (TOSP band 2B), a TOSP procedure. Panel: Gross SGD `210`. "More OmniSyn fields": Named doctor = `Yes`. Press **Check with OmniSyn**.
+Patient `SYN-P04`. Fee-sheet line: CPT4 `SA704B` (TOSP band 2B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `210`. "More OmniSyn fields": Named doctor = `Yes`. Press **Check with OmniSyn**.
 
 Expected (class R): `BLOCKED`, error codes ERR-15.
 
@@ -380,7 +383,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure. Panel: Gross SGD `6200`. "More OmniSyn fields": Approved e-LOG SGD = `4800`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `6200`. "More OmniSyn fields": Approved e-LOG SGD = `4800`. Press **Check with OmniSyn**.
 
 Expected (class R): `BLOCKED`, error codes ERR-18.
 
@@ -402,7 +405,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P03`. Fee-sheet line: HCPCS `OS-CDMP-SG`, an OmniSyn service line. Panel: Gross SGD `110`. "More OmniSyn fields": Scheme = `CDMP`, CDMP chronicity = `SINGLE`, Enrolled clinic = `No`. Press **Check with OmniSyn**.
+Patient `SYN-P03`. Fee-sheet line: HCPCS `OS-CDMP-SG`, an OmniSyn service line. Panel: Claim type `CDMP`, Care setting `OUTPATIENT`, Gross SGD `110`. "More OmniSyn fields": Scheme = `CDMP`, CDMP chronicity = `SINGLE`, Enrolled clinic = `No`. Press **Check with OmniSyn**.
 
 Expected (class R): `ADVISORY`, error codes ERR-12.
 
@@ -424,7 +427,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P05`. Fee-sheet line: HCPCS `OS-SCAN-MRI`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Gross SGD `580`. "More OmniSyn fields": Referral source = `POLYCLINIC`, Service = `SCAN`. Press **Check with OmniSyn**.
+Patient `SYN-P05`. Fee-sheet line: HCPCS `OS-SCAN-MRI`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `580`. "More OmniSyn fields": Referral source = `POLYCLINIC`, Service = `SCAN`. Press **Check with OmniSyn**.
 
 Expected (class R): `CLEARED`.
 
@@ -448,7 +451,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P03`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `5200`. "More OmniSyn fields": Pre-existing exclusion = `Yes`. Press **Check with OmniSyn**.
+Patient `SYN-P03`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `5200`. "More OmniSyn fields": Pre-existing exclusion = `Yes`. Press **Check with OmniSyn**.
 
 Expected (class R): `ADVISORY`, error codes ERR-08.
 
@@ -470,7 +473,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P14`. Fee-sheet lines: HCPCS `OS-ONC-PEMB`, an OmniSyn service line; HCPCS `OS-ONC-PALB`, an OmniSyn service line; HCPCS `OS-ONC-SVC`, an OmniSyn service line. Panel: Claim type `ONCOLOGY`, Care setting `OUTPATIENT`. "Oncology line items", one row each: CDL_DRUG 2000, CDL_DRUG 800, SERVICE 700. Press **Check with OmniSyn**.
+Patient `SYN-P14`. Fee-sheet lines: HCPCS `OS-ONC-PEMB`, an OmniSyn service line; HCPCS `OS-ONC-PALB`, an OmniSyn service line; HCPCS `OS-ONC-SVC`, an OmniSyn service line. Panel: Claim type `ONCOLOGY`, Care setting `OUTPATIENT`, Gross SGD `3500`. "Oncology line items", one row each: CDL_DRUG 2000, CDL_DRUG 800, SERVICE 700. Press **Check with OmniSyn**.
 
 Expected (class R): `ADVISORY`, error codes ERR-23, ERR-22.
 
@@ -498,7 +501,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Gross SGD `1350`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `1`, Accident reference = `PA-ACC-P01-S44`, Service type = `CONSULT`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `1350`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `1`, Accident reference = `PA-ACC-P01-S44`, Service type = `CONSULT`. Press **Check with OmniSyn**.
 
 Expected (class R): `CLEARED`.
 
@@ -528,7 +531,7 @@ This group has no open divergence. S33 (a bare diagnosis code) matches the fixtu
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P15`. Fee-sheet lines: ICD10 `K80.20`, a diagnosis; HCPCS `OS-POSTOP`, an OmniSyn service line. Panel: Claim type `PRE_POST`, Gross SGD `640`. "More OmniSyn fields": Admission reference = `OMN-EP-ADM-2026-001`. Press **Check with OmniSyn**.
+Patient `SYN-P15`. Fee-sheet lines: ICD10 `K80.20`, a diagnosis; HCPCS `OS-POSTOP`, an OmniSyn service line. Panel: Claim type `PRE_POST`, Care setting `OUTPATIENT`, Gross SGD `640`. "More OmniSyn fields": Admission reference = `OMN-EP-ADM-2026-001`. Press **Check with OmniSyn**.
 
 Expected (class P): `CLEARED`.
 
@@ -557,7 +560,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P14`. Fee-sheet line: HCPCS `OS-SPEC-CI`, an OmniSyn service line. Panel: Claim type `COB`, Gross SGD `5200`. "More OmniSyn fields": Service class = `SPECIALIST`, Other payer paid SGD = `5200`. Press **Save** (the check runs first).
+Patient `SYN-P14`. Fee-sheet line: HCPCS `OS-SPEC-CI`, an OmniSyn service line. Panel: Claim type `COB`, Care setting `OUTPATIENT`, Gross SGD `5200`. "More OmniSyn fields": Service class = `SPECIALIST`, Other payer paid SGD = `5200`. Press **Save** (the check runs first).
 
 Expected (class P): `REFERRED`, error codes ERR-25. Save is not blocked.
 
@@ -591,7 +594,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **Preparation as admin (not screenshotted, not a numbered step).** The band `7C` and every other MOH TOSP band is priced in OmniSyn, so a TOSP code can never give UNPRICED. UNPRICED with ERR-05 appears only for a code that the module sends and that has no published cap. This step therefore uses a site-local code that is deliberately not an MOH code. The capture creates it first, logged in as `admin`, unless it exists. **What happened in the committed run:** `capture/observed.json` records the code as `created`: the capture created `SITE-LOCAL-1` itself as admin in this run (fee 4800). The creation is not screenshotted. A re-run on the same stack finds the code existing and records `existing`. To see the code: Administration > Practice > Codes, filter on type CPT4, code `SITE-LOCAL-1`, fee 4800 in the standard price level. The creation steps are: Administration > Practice > Codes, Type `CPT4`, Code `SITE-LOCAL-1`, Description `Site-local procedure (not in the MOH TOSP list)`, Active checked, the Standard price level fee set to the gross of this step, then "Add as New". The short text stays empty. Because the code has no `TOSP <band>` short text, the module sends the code itself unchanged in `tosp_codes` (see `docs/MAPPING.md`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `SITE-LOCAL-1`, a site-local code that is not an MOH TOSP code (no band). Panel: Gross SGD `4800`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SITE-LOCAL-1`, a site-local code that is not an MOH TOSP code (no band). Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `4800`. Press **Check with OmniSyn**.
 
 Expected (class P): `UNPRICED`, error codes ERR-05.
 
@@ -643,7 +646,7 @@ The 14 partial (class P) rows of `CLERK_PARITY.md` need, besides the fee-sheet c
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `450`. "More OmniSyn fields": Accident reference = `WICA-P06-WRIST`, Accident status = `UNCONFIRMED`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `450`. "More OmniSyn fields": Accident reference = `WICA-P06-WRIST`, Accident status = `UNCONFIRMED`. Press **Check with OmniSyn**.
 
 Expected (class P): `BLOCKED`, error codes ERR-27.
 
@@ -683,7 +686,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `450`. "More OmniSyn fields": Accident reference = `WICA-P06-WRIST`, Accident status = `CONFIRMED`, MC days = `5`, Light duty days = `7`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `450`. "More OmniSyn fields": Accident reference = `WICA-P06-WRIST`, Accident status = `CONFIRMED`, MC days = `5`, Light duty days = `7`. Press **Check with OmniSyn**.
 
 Expected (class P): `CLEARED` (corporate 450).
 
@@ -709,7 +712,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `5000`. "More OmniSyn fields": Accident reference = `WICA-P06-CAP`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `5000`. "More OmniSyn fields": Accident reference = `WICA-P06-CAP`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
 Expected (class P): `ADVISORY` (corporate 3500, cash 1500).
 
@@ -737,7 +740,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `3200`. "More OmniSyn fields": Accident reference = `WICA-P06-WINDOW`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-PROC`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `3200`. "More OmniSyn fields": Accident reference = `WICA-P06-WINDOW`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
 Expected (class P): `ADVISORY` (corporate 0).
 
@@ -792,7 +795,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-XR`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `800`. "More OmniSyn fields": Accident reference = `WICA-P06-DISPUTED`. Press **Save** (the check runs first).
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-XR`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `800`. "More OmniSyn fields": Accident reference = `WICA-P06-DISPUTED`. Press **Save** (the check runs first).
 
 Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked.
 
@@ -816,7 +819,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `250`. "More OmniSyn fields": Accident reference = `WICA-P06-CHRONIC`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `250`. "More OmniSyn fields": Accident reference = `WICA-P06-CHRONIC`. Press **Check with OmniSyn**.
 
 Expected (class P): `REFERRED`, error codes ERR-32.
 
@@ -857,7 +860,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Gross SGD `180`. "More OmniSyn fields": Accident reference = `WICA-P06-LATE`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
+Patient `SYN-P06`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `180`. "More OmniSyn fields": Accident reference = `WICA-P06-LATE`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
 
 Expected (class P): `ADVISORY` (corporate 180).
 
@@ -897,7 +900,7 @@ Observed in the capture of 2026-12-15:
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `6200`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `6200`. Press **Check with OmniSyn**.
 
 Expected (class P): `CLEARED`.
 
@@ -923,7 +926,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-3B-KNEESCOPE` (TOSP band 3B), a TOSP procedure. Panel: Care setting `DAY_SURGERY`, Gross SGD `8750`. Press **Check with OmniSyn**.
+Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-3B-KNEESCOPE` (TOSP band 3B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `8750`. Press **Check with OmniSyn**.
 
 Expected (class P): `CLEARED`.
 

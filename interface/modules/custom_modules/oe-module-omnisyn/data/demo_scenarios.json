@@ -13,6 +13,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "2200"
             }
@@ -29,6 +30,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "1600"
             },
@@ -53,6 +55,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "4800"
             }
@@ -85,6 +88,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "6200"
             }
@@ -101,6 +105,8 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
                 "gross": "210"
             },
             "extra": {
@@ -119,6 +125,8 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
                 "gross": "6200"
             },
             "extra": {
@@ -136,6 +144,8 @@
                 }
             ],
             "panel": {
+                "claimType": "CDMP",
+                "careSetting": "OUTPATIENT",
                 "gross": "110"
             },
             "extra": {
@@ -156,6 +166,7 @@
             ],
             "panel": {
                 "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
                 "gross": "580"
             },
             "extra": {
@@ -175,6 +186,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "5200"
             },
@@ -202,7 +214,8 @@
             ],
             "panel": {
                 "claimType": "ONCOLOGY",
-                "careSetting": "OUTPATIENT"
+                "careSetting": "OUTPATIENT",
+                "gross": "3500"
             },
             "oncologyLines": [
                 {
@@ -231,6 +244,7 @@
             ],
             "panel": {
                 "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
                 "gross": "1350"
             },
             "extra": {
@@ -257,6 +271,7 @@
             ],
             "panel": {
                 "claimType": "PRE_POST",
+                "careSetting": "OUTPATIENT",
                 "gross": "640"
             },
             "extra": {
@@ -275,6 +290,7 @@
             ],
             "panel": {
                 "claimType": "COB",
+                "careSetting": "OUTPATIENT",
                 "gross": "5200"
             },
             "extra": {
@@ -294,6 +310,8 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
                 "gross": "4800"
             }
         },
@@ -309,6 +327,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "450"
             },
             "extra": {
@@ -328,6 +347,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "450"
             },
             "extra": {
@@ -350,6 +370,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "5000"
             },
             "extra": {
@@ -370,6 +391,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "3200"
             },
             "extra": {
@@ -389,6 +411,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "800"
             },
             "extra": {
@@ -407,6 +430,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "250"
             },
             "extra": {
@@ -425,6 +449,7 @@
             ],
             "panel": {
                 "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
                 "gross": "180"
             },
             "extra": {
@@ -444,6 +469,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "6200"
             }
@@ -460,6 +486,7 @@
                 }
             ],
             "panel": {
+                "claimType": "DAY_SURGERY",
                 "careSetting": "DAY_SURGERY",
                 "gross": "8750"
             }

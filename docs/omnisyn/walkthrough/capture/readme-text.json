@@ -18,6 +18,11 @@
         "Save is blocked and the page stays: the dialog appears; \"Go back\" closes the dialog."
       ]
     },
+    "s18-statutory-override": {
+      "notes": [
+        "The claim type is left empty on purpose: OmniSyn derives STATUTORY_OVERRIDE only when no claim type is sent (with `DAY_SURGERY` the answer is ADVISORY)."
+      ]
+    },
     "s03-unbundling-advisory": {
       "notes": [
         "The two CPT4 lines are different TOSP codes of the bands `2C` and `3A`, so the module sends two bands."

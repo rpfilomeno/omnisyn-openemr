@@ -196,7 +196,7 @@ final class DemoScenarioDataParityTest extends TestCase
         $s01Panel = self::arr($data['S01']['panel'] ?? null);
         $this->assertSame('DAY_SURGERY', $s01Panel['careSetting'] ?? null);
         $this->assertSame('2200', self::str($s01Panel['gross'] ?? null));
-        $this->assertArrayNotHasKey('claimType', $s01Panel);
+        $this->assertSame('DAY_SURGERY', $s01Panel['claimType'] ?? null);
         $this->assertSame([['CPT4', 'SA706B'], ['CPT4', 'SA701B']], self::codePairs($data['S03']['codes'] ?? null));
         $this->assertSame(
             [['HCPCS', 'OS-ONC-PEMB'], ['HCPCS', 'OS-ONC-PALB'], ['HCPCS', 'OS-ONC-SVC']],
@@ -205,6 +205,7 @@ final class DemoScenarioDataParityTest extends TestCase
         $s31Panel = self::arr($data['S31']['panel'] ?? null);
         $this->assertSame('ONCOLOGY', $s31Panel['claimType'] ?? null);
         $this->assertSame('OUTPATIENT', $s31Panel['careSetting'] ?? null);
+        $this->assertSame('3500', $s31Panel['gross'] ?? null);
         $lines = [];
         foreach (self::arr($data['S31']['oncologyLines'] ?? null) as $line) {
             $row = self::arr($line);
@@ -228,14 +229,13 @@ final class DemoScenarioDataParityTest extends TestCase
                 $this->assertNotNull(ClerkFieldCatalog::find((string) $key), $id . ' extra key ' . $key);
             }
             $panel = self::arr($row['panel'] ?? []);
-            $claim = $panel['claimType'] ?? null;
-            if ($claim !== null) {
-                $this->assertContains($claim, ResultPresenter::CLAIM_TYPES, $id);
+            if ($id === 'S18') {
+                // The only scenario that keeps the claim type empty: a claim type changes its live answer to ADVISORY.
+                $this->assertArrayNotHasKey('claimType', $panel, $id);
+            } else {
+                $this->assertContains($panel['claimType'] ?? null, ResultPresenter::CLAIM_TYPES, $id);
             }
-            $care = $panel['careSetting'] ?? null;
-            if ($care !== null) {
-                $this->assertContains($care, ResultPresenter::CARE_SETTINGS, $id);
-            }
+            $this->assertContains($panel['careSetting'] ?? null, ResultPresenter::CARE_SETTINGS, $id);
             foreach (self::arr($row['oncologyLines'] ?? []) as $line) {
                 $this->assertContains(self::arr($line)['type'] ?? null, ClerkFieldCatalog::LINE_ITEM_TYPES, $id);
             }
