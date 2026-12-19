@@ -33,6 +33,7 @@ const PHRASES = [
     /^Partly performed, steps? \d/,
     /^Not performed \(module has no such call\): /,
     /^Gap by design, step \d/,
+    /^In the dropdown, checked live, not screenshotted/,
 ];
 const SCREEN_NAMES = { 2: 'External Registries', 3: 'Governance and Audit Trail', 6: 'Human-in-the-Loop Work Queue', 7: 'e-LOG Payer Desk' };
 const EXTRA_LABELS = {

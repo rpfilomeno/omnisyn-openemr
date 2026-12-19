@@ -61,6 +61,33 @@ final class DemoScenarioPanelValuesTest extends TestCase
         'S40' => ['WORK_INJURY', 'OUTPATIENT', '180'],
         'S22' => ['DAY_SURGERY', 'DAY_SURGERY', '6200'],
         'S26' => ['DAY_SURGERY', 'DAY_SURGERY', '8750'],
+        'S04' => ['DAY_SURGERY', 'DAY_SURGERY', '5500'],
+        'S05' => ['DAY_SURGERY', 'INPATIENT', '6800'],
+        'S06' => ['DAY_SURGERY', 'DAY_SURGERY', '8900'],
+        'S07' => ['DAY_SURGERY', 'DAY_SURGERY', '1100'],
+        'S09' => ['CDMP', 'OUTPATIENT', '135'],
+        'S11' => ['CDMP', 'OUTPATIENT', '420'],
+        'S13' => ['SOC_OUTPATIENT', 'OUTPATIENT', '85'],
+        'S14' => ['SOC_OUTPATIENT', 'OUTPATIENT', '240'],
+        'S15' => ['SOC_OUTPATIENT', 'OUTPATIENT', '210'],
+        'S16' => ['SOC_OUTPATIENT', 'OUTPATIENT', '210'],
+        'S17' => ['ACUTE_GP', 'OUTPATIENT', '65'],
+        'S19' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '480'],
+        'S20' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '350'],
+        'S21' => ['DAY_SURGERY', 'DAY_SURGERY', '6500'],
+        'S23' => ['WORK_INJURY', 'INPATIENT', '22000'],
+        'S24' => ['SOC_OUTPATIENT', 'OUTPATIENT', '240'],
+        'S27' => ['DAY_SURGERY', 'DAY_SURGERY', '5500'],
+        'S28' => ['DAY_SURGERY', 'DAY_SURGERY', '4200'],
+        'S29' => ['DAY_SURGERY', 'DAY_SURGERY', '1600'],
+        'S30' => ['DAY_SURGERY', 'DAY_SURGERY', '22000'],
+        'S32' => ['COB', 'OUTPATIENT', '5200'],
+        'S42' => ['DAY_SURGERY', 'DAY_SURGERY', '5500'],
+        'S43' => ['WORK_INJURY', 'OUTPATIENT', '380'],
+        'S45' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '11000'],
+        'S46' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '1200'],
+        'S47' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '480'],
+        'S48' => ['PERSONAL_ACCIDENT', 'OUTPATIENT', '2400'],
     ];
 
     /**
@@ -257,7 +284,17 @@ final class DemoScenarioPanelValuesTest extends TestCase
      */
     public static function readmeScenarioIds(): array
     {
-        return self::scenarioIds();
+        // Plan all-48-scenarios 2.7: the dropdown-only scenarios are not capture steps, so the README has no step block
+        // for them (their coverage row is checked by AllScenariosDataTest). Every capture step keeps its check.
+        $capture = self::readJson(self::root() . '/docs/omnisyn/walkthrough/capture/scenarios.json');
+        $fee = [];
+        foreach (self::arr($capture['steps'] ?? null) as $step) {
+            $row = self::arr($step);
+            if (($row['kind'] ?? null) === 'fee') {
+                $fee[self::str($row['id'] ?? null)] = true;
+            }
+        }
+        return array_intersect_key(self::scenarioIds(), $fee);
     }
 
     #[Test]

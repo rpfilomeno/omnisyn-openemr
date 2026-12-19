@@ -265,7 +265,7 @@ An optional test is skipped unless all three variables are set in the shell: `OM
 
 ## Demo scenario dropdown (fee sheet)
 
-On a demo stack (`OMNISYN_SEED_DEMO=1`), the toolbar of a synthetic `SYN-Pxx` patient carries a "Demo scenario" dropdown. It offers the walkthrough scenarios of that patient from `data/demo_scenarios.json` (a copy of the fee steps of `docs/omnisyn/walkthrough/capture/scenarios.json`; keep the two in step). Choosing one adds its code lines through the fee sheet's own code search and fills the toolbar. It sends nothing to OmniSyn by itself, and it is not shown for other patients or without the seed flag. A scenario whose claim type, care setting or extra key is not known to the toolbar is dropped and logged.
+On a demo stack (`OMNISYN_SEED_DEMO=1`), the toolbar of a synthetic `SYN-Pxx` patient carries a "Demo scenario" dropdown. It offers the scenarios of that patient from `data/demo_scenarios.json`: every workbook scenario except S41 (47 of 48; S41 needs identity fields the module refuses by design) and the presets ERR-15, ERR-18, ERR-25 and UNPRICED. The 24 entries that have a fee step in `docs/omnisyn/walkthrough/capture/scenarios.json` are a copy of it (keep the two in step); the other 27 are dropdown-only and have no screenshots. Choosing one adds its code lines through the fee sheet's own code search and fills the toolbar. It sends nothing to OmniSyn by itself, and it is not shown for other patients or without the seed flag. A scenario whose claim type, care setting or extra key is not known to the toolbar is dropped and logged.
 
 ## Demo scenarios
 

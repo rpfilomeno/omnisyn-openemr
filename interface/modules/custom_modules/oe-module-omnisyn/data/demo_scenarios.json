@@ -490,6 +490,541 @@
                 "careSetting": "DAY_SURGERY",
                 "gross": "8750"
             }
+        },
+        {
+            "id": "S04",
+            "title": "S04: surgical band 4A, employer pays first",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA705B",
+                    "band": "4A"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "5500"
+            }
+        },
+        {
+            "id": "S05",
+            "title": "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA701B",
+                    "band": "3A"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "INPATIENT",
+                "gross": "6800"
+            }
+        },
+        {
+            "id": "S06",
+            "title": "S06: panel specialist, employer pays first",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA705B",
+                    "band": "4A"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "8900"
+            },
+            "extra": {
+                "panel_specialist": "true"
+            }
+        },
+        {
+            "id": "S07",
+            "title": "S07: superficial excision ranks MSP (ERR-05)",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-MSP-SKIN",
+                    "band": "MSP"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "1100"
+            }
+        },
+        {
+            "id": "S09",
+            "title": "S09: CDMP complex chronicity, CHAS plus MediSave",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-CDMP-CX"
+                }
+            ],
+            "panel": {
+                "claimType": "CDMP",
+                "careSetting": "OUTPATIENT",
+                "gross": "135"
+            },
+            "extra": {
+                "scheme": "CDMP",
+                "cdmp_chronicity": "COMPLEX"
+            }
+        },
+        {
+            "id": "S11",
+            "title": "S11: CDMP complex with lab, MediSave used up",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-CDMP-CX"
+                },
+                {
+                    "type": "HCPCS",
+                    "code": "OS-LAB-CHR"
+                }
+            ],
+            "panel": {
+                "claimType": "CDMP",
+                "careSetting": "OUTPATIENT",
+                "gross": "420"
+            },
+            "extra": {
+                "scheme": "CDMP",
+                "cdmp_chronicity": "COMPLEX"
+            }
+        },
+        {
+            "id": "S13",
+            "title": "S13: plain X-ray excluded from the scan bucket (ERR-06)",
+            "patient": "SYN-P02",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-XR-PLAIN"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "85"
+            },
+            "extra": {
+                "referral": "POLYCLINIC",
+                "scan_type": "PLAIN_XRAY"
+            }
+        },
+        {
+            "id": "S14",
+            "title": "S14: specialist follow-up with polyclinic referral",
+            "patient": "SYN-P04",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SOC-FU"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "240"
+            },
+            "extra": {
+                "referral": "POLYCLINIC"
+            }
+        },
+        {
+            "id": "S15",
+            "title": "S15: named doctor voids the subsidy (ERR-36)",
+            "patient": "SYN-P04",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SOC-NEW"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "210"
+            },
+            "extra": {
+                "referral": "POLYCLINIC",
+                "named_doctor": "true"
+            }
+        },
+        {
+            "id": "S16",
+            "title": "S16: non-CHAS private GP referral (ERR-36)",
+            "patient": "SYN-P07",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SOC-NEW"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "210"
+            },
+            "extra": {
+                "referral": "PRIVATE_GP_NON_CHAS"
+            }
+        },
+        {
+            "id": "S17",
+            "title": "S17: acute visit with the chronic scheme (ERR-04)",
+            "patient": "SYN-P08",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-GP-ACUTE"
+                }
+            ],
+            "panel": {
+                "claimType": "ACUTE_GP",
+                "careSetting": "OUTPATIENT",
+                "gross": "65"
+            },
+            "extra": {
+                "scheme": "CDMP"
+            }
+        },
+        {
+            "id": "S19",
+            "title": "S19: personal accident inside the 72 hour window",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "480"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "1"
+            }
+        },
+        {
+            "id": "S20",
+            "title": "S20: personal accident after the first-treatment window (ERR-34)",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "350"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "10"
+            }
+        },
+        {
+            "id": "S21",
+            "title": "S21: two scopes, tiered cap (3B and 2B)",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA711B",
+                    "band": "3B"
+                },
+                {
+                    "type": "CPT4",
+                    "code": "OSD-2B-UMBH",
+                    "band": "2B"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "6500"
+            }
+        },
+        {
+            "id": "S23",
+            "title": "S23: work injury, domestic worker statutory split",
+            "patient": "SYN-P12",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA711B",
+                    "band": "3B"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "careSetting": "INPATIENT",
+                "gross": "22000"
+            },
+            "extra": {
+                "accident_flag": "WORKPLACE",
+                "accident_status": "CONFIRMED"
+            }
+        },
+        {
+            "id": "S24",
+            "title": "S24: depleted MediSave, shortfall to a social worker",
+            "patient": "SYN-P11",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SOC-FU"
+                }
+            ],
+            "panel": {
+                "claimType": "SOC_OUTPATIENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "240"
+            },
+            "extra": {
+                "referral": "POLYCLINIC"
+            }
+        },
+        {
+            "id": "S27",
+            "title": "S27: 140 day tenure clears the claim wait",
+            "patient": "SYN-P07",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA705B",
+                    "band": "4A"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "5500"
+            }
+        },
+        {
+            "id": "S28",
+            "title": "S28: dual scope, tiered cap (2B and 1B)",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-2B-POLYP",
+                    "band": "2B"
+                },
+                {
+                    "type": "CPT4",
+                    "code": "SA710B",
+                    "band": "1B"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "4200"
+            }
+        },
+        {
+            "id": "S29",
+            "title": "S29: repeat screening inside 10 years (ERR-35), dated 2026-11-27",
+            "patient": "SYN-P05",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "OSD-1C-SCRCOL",
+                    "band": "1C"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "1600"
+            },
+            "extra": {
+                "screening": "true"
+            },
+            "encounterDate": "2026-11-27"
+        },
+        {
+            "id": "S30",
+            "title": "S30: band 5B day surgery is advisory",
+            "patient": "SYN-P13",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA804B",
+                    "band": "5B"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "22000"
+            }
+        },
+        {
+            "id": "S32",
+            "title": "S32: coordination of benefits to exactly 100%",
+            "patient": "SYN-P14",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-SPEC-CI"
+                }
+            ],
+            "panel": {
+                "claimType": "COB",
+                "careSetting": "OUTPATIENT",
+                "gross": "5200"
+            },
+            "extra": {
+                "service_class": "SPECIALIST"
+            }
+        },
+        {
+            "id": "S42",
+            "title": "S42: tenure inside the specified-condition wait (ERR-07)",
+            "patient": "SYN-P10",
+            "codes": [
+                {
+                    "type": "CPT4",
+                    "code": "SA705B",
+                    "band": "4A"
+                }
+            ],
+            "panel": {
+                "claimType": "DAY_SURGERY",
+                "careSetting": "DAY_SURGERY",
+                "gross": "5500"
+            }
+        },
+        {
+            "id": "S43",
+            "title": "S43: work injury strips the CHAS subsidy",
+            "patient": "SYN-P16",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-WI-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "WORK_INJURY",
+                "careSetting": "OUTPATIENT",
+                "gross": "380"
+            },
+            "extra": {
+                "accident_ref": "WICA-P16-SCALD"
+            }
+        },
+        {
+            "id": "S45",
+            "title": "S45: personal accident, two policies, sub-limit exhausted (ERR-37)",
+            "patient": "SYN-P01",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-PROC"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "11000"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "1",
+                "accident_ref": "PA-ACC-P01-S45",
+                "service_type": "CONSULT"
+            }
+        },
+        {
+            "id": "S46",
+            "title": "S46: physiotherapy inside the physio sub-limit, dated 2026-11-27 (undated it answers ADVISORY)",
+            "patient": "SYN-P05",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-PHYS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "1200"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "0.5",
+                "accident_ref": "PA-ACC-P05-S46",
+                "service_type": "PHYSIO"
+            },
+            "encounterDate": "2026-11-27"
+        },
+        {
+            "id": "S47",
+            "title": "S47: 24 hour policy window missed on day 2 (ERR-34)",
+            "patient": "SYN-P05",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-CONS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "480"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "2",
+                "accident_ref": "PA-ACC-P05-S47",
+                "service_type": "CONSULT"
+            }
+        },
+        {
+            "id": "S48",
+            "title": "S48: physiotherapy above the physio sub-limit (ERR-37)",
+            "patient": "SYN-P05",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-ACC-PHYS"
+                }
+            ],
+            "panel": {
+                "claimType": "PERSONAL_ACCIDENT",
+                "careSetting": "OUTPATIENT",
+                "gross": "2400"
+            },
+            "extra": {
+                "accident_flag": "NON_WORKPLACE",
+                "days_since_accident": "0.5",
+                "accident_ref": "PA-ACC-P05-S48",
+                "service_type": "PHYSIO"
+            }
         }
     ]
 }
