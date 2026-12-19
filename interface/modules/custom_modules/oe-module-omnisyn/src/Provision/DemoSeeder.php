@@ -19,6 +19,7 @@ namespace OpenEMR\Modules\OmniSyn\Provision;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeEntry;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\FeeOverlay;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepository;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRepositoryInterface;
 use OpenEMR\Modules\OmniSyn\Settings\SettingsRules;
@@ -40,6 +41,8 @@ final readonly class DemoSeeder
      * @param ?CodeLists $codeLists the code lists with their extras; with null only the band codes are seeded
      * @param ?ResetTransaction $transaction wraps the code writes; a caller that already holds the one transaction (the
      *                                       demo reset) passes one that runs the work as it is; null runs them directly
+     * @param ?FeeOverlayStore $feeStore with $feeOverlay, fills the fees the code list files leave empty; null skips the step
+     * @param ?FeeOverlay $feeOverlay the fees to fill; null skips the step
      */
     public function __construct(
         private CodeStore $codes,
@@ -49,6 +52,8 @@ final readonly class DemoSeeder
         private ClockInterface $clock,
         private ?CodeLists $codeLists = null,
         private ?ResetTransaction $transaction = null,
+        private ?FeeOverlayStore $feeStore = null,
+        private ?FeeOverlay $feeOverlay = null,
     ) {
     }
 
@@ -170,7 +175,43 @@ final readonly class DemoSeeder
             return $report;
         }
         $report = $report->with(Step::Demo, 'codes.prices', !$anyType ? Outcome::Skipped : ($prices > 0 ? Outcome::Applied : Outcome::AlreadyPresent));
-        return $report->with(Step::Demo, 'codes.icd10', $this->seedDiagnoses($lists));
+        $report = $report->with(Step::Demo, 'codes.icd10', $this->seedDiagnoses($lists));
+        return $this->feeStore === null || $this->feeOverlay === null ? $report : $report->with(Step::Demo, 'codes.fees', $this->applyFeeOverlay($this->feeStore, $this->feeOverlay));
+    }
+
+    /**
+     * Gives a seeded code the fee the code list files lack. Only a code with no fee and no standard price gets one, and
+     * only an empty category is filled, so a value an admin set (0.00 included) is never changed and a re-run writes
+     * nothing. Repairs a stack seeded before the overlay existed.
+     */
+    private function applyFeeOverlay(FeeOverlayStore $store, FeeOverlay $overlay): Outcome
+    {
+        $typeIds = [];
+        $anyType = false;
+        $written = false;
+        foreach ($overlay->entries() as $entry) {
+            if (!array_key_exists($entry->typeKey, $typeIds)) {
+                $typeIds[$entry->typeKey] = $this->codes->typeId($entry->typeKey);
+            }
+            $typeId = $typeIds[$entry->typeKey];
+            if ($typeId === null) {
+                continue;
+            }
+            $anyType = true;
+            $stored = $store->find($entry->code, $typeId);
+            if ($stored === null) {
+                continue;
+            }
+            if ($stored->isFeeMissing()) {
+                $store->fillFee($stored->codeId, $entry->fee);
+                $written = true;
+            }
+            if ($entry->superbill !== '' && $stored->superbill === '') {
+                $store->fillSuperbill($stored->codeId, $entry->superbill);
+                $written = true;
+            }
+        }
+        return !$anyType ? Outcome::Skipped : ($written ? Outcome::Applied : Outcome::AlreadyPresent);
     }
 
     /**

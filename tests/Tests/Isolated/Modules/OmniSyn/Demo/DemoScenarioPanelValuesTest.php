@@ -207,7 +207,7 @@ final class DemoScenarioPanelValuesTest extends TestCase
             }
         }
         $this->assertSame(self::BLANK_CLAIM_TYPE, $blank, 'only S18 may have an empty claim type');
-        $this->assertSame(['S18'], self::BLANK_CLAIM_TYPE);
+        $this->assertSame(['S18'], array_values(array_intersect(array_keys(self::data()), self::BLANK_CLAIM_TYPE)), 'the allowance is for S18 alone and S18 is in the data file');
     }
 
     #[Test]

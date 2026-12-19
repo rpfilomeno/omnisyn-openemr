@@ -65,6 +65,7 @@ use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CatalogueDataset;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\CodeLists;
+use OpenEMR\Modules\OmniSyn\Provision\Catalogue\FeeOverlay;
 use OpenEMR\Modules\OmniSyn\Provision\Catalogue\QueryUtilsCatalogueExtras;
 use OpenEMR\Modules\OmniSyn\Provision\DemoAccessGrant;
 use OpenEMR\Modules\OmniSyn\Provision\DemoOverrideCleaner;
@@ -84,6 +85,7 @@ use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsCodeStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoModuleRowStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoPatientPurger;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsDemoUserStore;
+use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsFeeOverlayStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsLayoutStore;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsModuleRegistry;
 use OpenEMR\Modules\OmniSyn\Provision\QueryUtilsResetLock;
@@ -240,7 +242,7 @@ final class ServiceFactory
             new QueryUtilsDemoModuleRowStore(),
             new DemoOverrideCleaner($repository, $purger),
             // The reset already holds its one transaction, so the code lists run inside it.
-            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock, $this->codeLists(), new ImmediateTransaction()),
+            new DemoSeeder($codes, $patients, $repository, $rules, $this->clock, $this->codeLists(), new ImmediateTransaction(), new QueryUtilsFeeOverlayStore(), $this->feeOverlay()),
             $patients,
             $codes,
             new EncounterRefFactory($settings->salt, $settings->siteId),
@@ -287,6 +289,8 @@ final class ServiceFactory
                 $this->clock,
                 $this->codeLists(),
                 new QueryUtilsResetTransaction(),
+                new QueryUtilsFeeOverlayStore(),
+                $this->feeOverlay(),
             ),
             new DemoRoleMapMerger($env, $store, $repository, $knownGroups),
             new DemoUserSeeder(
@@ -385,6 +389,14 @@ final class ServiceFactory
             $settings->tospCodeTypes,
             new QueryUtilsTospBandResolver(ServiceContainer::getLogger(), dirname(__DIR__) . '/data/catalogue/manifest.json'),
         );
+    }
+
+    /**
+     * The fees the demo seed fills for the seeded TOSP codes.
+     */
+    private function feeOverlay(): FeeOverlay
+    {
+        return new FeeOverlay(dirname(__DIR__) . '/data/catalogue');
     }
 
     /**

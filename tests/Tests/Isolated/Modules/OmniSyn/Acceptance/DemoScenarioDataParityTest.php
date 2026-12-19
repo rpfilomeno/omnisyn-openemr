@@ -155,7 +155,7 @@ final class DemoScenarioDataParityTest extends TestCase
     public function dataFileListsNothingThatIsNotAFeeStep(): void
     {
         $source = self::source();
-        $this->assertCount(27, self::DROPDOWN_ONLY);
+        $this->assertCount(27, array_intersect(self::DROPDOWN_ONLY, array_keys(self::data())), 'dropdown-only ids present in the data file');
         foreach (self::DROPDOWN_ONLY as $id) {
             $this->assertArrayNotHasKey($id, $source, $id . ' is on the allowlist but is a capture step: remove it from the list');
         }

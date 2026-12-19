@@ -1,0 +1,65 @@
+[
+  {
+    "type": "CPT4",
+    "code": "SA710B",
+    "fee": "2200.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S01, twin SF701I [1B]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA702B",
+    "fee": "1600.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S02, twin SF703C [2C]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA706B",
+    "fee": "1200.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S03 part, twin SF702C [2C]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA701B",
+    "fee": "3600.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S03 part, twin SF715C [3A]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA704B",
+    "fee": "210.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S15 gross, no dump twin"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA705B",
+    "fee": "5500.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S04/S27/S42, twin SL808L [4A]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA711B",
+    "fee": "4000.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S21 part, twin SF819A [3B]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA702R",
+    "fee": "3800.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S18, twin SB802H [5A]"
+  },
+  {
+    "type": "CPT4",
+    "code": "SA804B",
+    "fee": "22000.00",
+    "superbill": "omn_tosp",
+    "source": "OmniSyn_Master_Data_v12.xlsx (sha256 80d351dd...), sheet Scenarios, column H (via the dump twins of OmniSyn_OpenEMR_Codes.sql): S30, twin SD838H [5B]"
+  }
+]
