@@ -222,15 +222,18 @@ Notes for all steps of groups B to D and G:
 
 ### Fill a scenario from the fee sheet
 
-On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists only the fee-sheet scenarios of that patient in this walkthrough. Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
+On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists the scenarios of that patient for every workbook scenario except S41 (47 of the 48, plus the presets ERR-15, ERR-18, ERR-25 and UNPRICED; S41 sends a name and an NRIC, which the module refuses by design). Only 20 of them have screenshots in this walkthrough; the others are checked live and listed in the coverage table below. Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
 
 - **Lines added by the choice are not stored yet.** The reload only shows them on the page; they become billing lines when you press Save.
 - **Other lines are marked for deletion, not removed.** The confirm text says so. Every billing line that is not one of the scenario's codes gets its Delete box ticked and is struck through; a line that is one of the scenario's codes is unticked. The check ignores lines marked for deletion, so it judges exactly the scenario's lines, whatever scenarios you chose before on the same visit. Lines that were only on the page (not saved) disappear at the reload. Saved lines stay in the database until you press Save: Save then deletes the ticked ones, and unticking a Delete box keeps that line. Lines already billed have no Delete box and are not touched.
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario.
-- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three.
+- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT`; the engine fixture has no claim type for it.
+- Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
-- It does not set the visit date. S36 and S44 show the date the visit must have, and S35 follows the back-office answer of its predecessor step.
+- It does not set the visit date. S36, S44, S29, S45, S46 and S48 show the date the visit must have (2026-11-27, the as-of date of the seeded usage), and S35 follows the back-office answer of its predecessor step.
+- Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run.
+- The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (for example S05 and S06).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
 - If no rendering provider is chosen, the dropdown selects "Doctor, Demo" when the fee sheet lists that name; otherwise select it as above.
@@ -1078,35 +1081,35 @@ Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo pati
 | S01 | SYN-P01 | R | Captured, step 05 |
 | S02 | SYN-P01 | R | Captured, step 06 |
 | S03 | SYN-P01 | R | Captured, step 07 |
-| S04 | SYN-P01 | R | Same mechanism as S01 (step 05), not captured |
-| S05 | SYN-P01 | R | Same mechanism as S01 (step 05), not captured |
-| S06 | SYN-P01 | R | Same mechanism as S02 (step 06), not captured |
-| S07 | SYN-P01 | R | Same mechanism as S01 (step 05), not captured |
+| S04 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S05 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S06 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S07 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
 | S08 | SYN-P09 | R | Captured, step 09 (also covers ERR-14) |
-| S09 | SYN-P03 | R | Same mechanism as S10 (step 12), not captured |
+| S09 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
 | S10 | SYN-P03 | R | Captured, step 12 |
-| S11 | SYN-P03 | R | Same mechanism as S10 (step 12), not captured |
+| S11 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
 | S12 | SYN-P05 | R | Captured, step 13 |
-| S13 | SYN-P02 | R | Same mechanism as S12 (step 13), not captured |
-| S14 | SYN-P04 | R | Same mechanism as S12 (step 13), not captured |
-| S15 | SYN-P04 | R | Same mechanism as ERR-15 (step 10), not captured |
-| S16 | SYN-P07 | R | Same mechanism as S12 (step 13), not captured |
-| S17 | SYN-P08 | R | Same mechanism as S10 (step 12), not captured |
+| S13 | SYN-P02 | R | In the dropdown, checked live, not screenshotted |
+| S14 | SYN-P04 | R | In the dropdown, checked live, not screenshotted |
+| S15 | SYN-P04 | R | In the dropdown, checked live, not screenshotted |
+| S16 | SYN-P07 | R | In the dropdown, checked live, not screenshotted |
+| S17 | SYN-P08 | R | In the dropdown, checked live, not screenshotted |
 | S18 | SYN-P06 | R | Captured, step 08 |
-| S19 | SYN-P01 | R | Same mechanism as S44 (step 16), not captured |
-| S20 | SYN-P01 | R | Same mechanism as S44 (step 16), not captured |
-| S21 | SYN-P03 | R | Same mechanism as S01 (step 05), not captured |
+| S19 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S20 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S21 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
 | S22 | SYN-P01 | P | Partly performed, steps 32 and 34, the e-LOG request, approval and final bill are Not performed (module has no such call): the fee-sheet check is step 32 and step 34 only shows the e-LOG desk read only |
-| S23 | SYN-P12 | R | Same mechanism as S44 (step 16), not captured |
-| S24 | SYN-P11 | R | Same mechanism as S12 (step 13), not captured |
+| S23 | SYN-P12 | R | In the dropdown, checked live, not screenshotted |
+| S24 | SYN-P11 | R | In the dropdown, checked live, not screenshotted |
 | S25 | SYN-P03 | R | Captured, step 14 |
 | S26 | SYN-P01 | P | Partly performed, steps 33 and 34, the e-LOG request, approval and final bill are Not performed (module has no such call): the fee-sheet check is step 33 and step 34 only shows the e-LOG desk read only |
-| S27 | SYN-P07 | R | Same mechanism as S01 (step 05), not captured |
-| S28 | SYN-P03 | R | Same mechanism as S01 (step 05), not captured |
-| S29 | SYN-P05 | R | Same mechanism as S02 (step 06), not captured |
-| S30 | SYN-P13 | R | Same mechanism as S01 (step 05), not captured |
+| S27 | SYN-P07 | R | In the dropdown, checked live, not screenshotted |
+| S28 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
+| S29 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
+| S30 | SYN-P13 | R | In the dropdown, checked live, not screenshotted |
 | S31 | SYN-P14 | R | Captured, step 15 |
-| S32 | SYN-P14 | R | Same mechanism as ERR-25 (step 18), not captured |
+| S32 | SYN-P14 | R | In the dropdown, checked live, not screenshotted |
 | S33 | SYN-P15 | P | Captured, step 17 |
 | S34 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 21-22 |
 | S35 | SYN-P06 | P | Captured, step 23 (it relies on the confirm-accident answer of step 22) |
@@ -1116,13 +1119,13 @@ Observed in the capture of 2026-12-15: "Reset demo The demo was reset. Demo pati
 | S39 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 28 and 29 |
 | S40 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 30-31 |
 | S41 | SYN-P06 | G | Gap by design, step 20 |
-| S42 | SYN-P10 | R | Same mechanism as S01 (step 05), not captured |
-| S43 | SYN-P16 | R | Same mechanism as S44 (step 16), not captured |
+| S42 | SYN-P10 | R | In the dropdown, checked live, not screenshotted |
+| S43 | SYN-P16 | R | In the dropdown, checked live, not screenshotted |
 | S44 | SYN-P01 | R | Captured, step 16 (now matches the fixture) |
-| S45 | SYN-P01 | R | Same mechanism as S44 (step 16), not captured |
-| S46 | SYN-P05 | R | Same mechanism as S44 (step 16), not captured |
-| S47 | SYN-P05 | R | Same mechanism as S44 (step 16), not captured |
-| S48 | SYN-P05 | R | Same mechanism as S44 (step 16), not captured |
+| S45 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S46 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
+| S47 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
+| S48 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
 | ERR-03 | SYN-P01 | R | Same mechanism as S02 (step 06), not captured |
 | ERR-14 | SYN-P09 | R | Same mechanism as S08 (step 09), not captured |
 | ERR-15 | SYN-P04 | R | Captured, step 10 |

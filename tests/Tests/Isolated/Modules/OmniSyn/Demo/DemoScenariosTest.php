@@ -35,10 +35,13 @@ final class DemoScenariosTest extends TestCase
         $logger = $this->logger();
         $scenarios = DemoScenarios::fromFile(self::FILE, $logger);
         $this->assertSame([], $logger->entries);
-        $this->assertSame(['S01', 'S02', 'S03', 'ERR-18', 'S44', 'UNPRICED', 'S22', 'S26'], array_map(
+        $ids = array_map(
             static fn ($scenario): string => $scenario->id,
             $scenarios->forPatient('SYN-P01'),
-        ));
+        );
+        $this->assertSame(['S01', 'S02', 'S03', 'ERR-18', 'S44', 'UNPRICED', 'S22', 'S26'], array_slice($ids, 0, 8));
+        // Plan all-48-scenarios 2.4: the dropdown-only scenarios of SYN-P01 follow, in any order.
+        $this->assertEqualsCanonicalizing(['S04', 'S05', 'S06', 'S07', 'S19', 'S20', 'S45'], array_slice($ids, 8));
     }
 
     #[Test]
