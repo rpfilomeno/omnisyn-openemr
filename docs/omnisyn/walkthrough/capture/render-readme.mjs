@@ -156,7 +156,7 @@ function feeObserved(step, record) {
     if (seen.length > 0) {
         text += `, error codes ${seen.join(', ')}`;
     } else if (wantCodes.length > 0) {
-        text += ` (message shown, not the code: the panel prints the message of the answer, the engine returns ${wantCodes.join(', ')})`;
+        text += ` (no error code was read from the panel text; the expected codes are ${wantCodes.join(', ')})`;
     }
     const amounts = record.observedAmounts;
     if (amounts && (amounts.corporate !== null || amounts.cash !== null) && step.expected.amounts) {
@@ -364,10 +364,10 @@ function checkedBlock() {
     const lines = ['| Step | Id | Status word observed | Expected codes (fixture) | Codes printed on the panel |', '|---|---|---|---|---|'];
     for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1' && (x.expected.errors ?? []).length > 0)) {
         const r = records.get(s.id);
-        const seen = r && !r.failed ? ((r.observedErrors ?? []).join(', ') || 'message shown, not the code') : 'not captured';
+        const seen = r && !r.failed ? ((r.observedErrors ?? []).join(', ') || 'none read from the panel') : 'not captured';
         lines.push(`| ${s.n} | ${s.id} | ${r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured'} | ${s.expected.errors.join(', ')} | ${seen} |`);
     }
-    lines.push('', 'The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says "message shown, not the code", the panel printed the message of the answer and the status word was observed; the expected codes are those the engine returns, from the fixture or the probe.');
+    lines.push('', 'The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes from the full text of the panel, which prints the codes of the answer ("OmniSyn codes: ..."). The last column lists the codes read from the panel; "none read from the panel" would mean the panel text held no code.');
     return lines.join('\n');
 }
 

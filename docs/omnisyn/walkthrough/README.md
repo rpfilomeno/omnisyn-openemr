@@ -8,6 +8,8 @@ Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the lo
 Screenshots were captured on 2026-12-19 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 370 KiB and together they are 15104 KiB (1 KiB = 1024 bytes).
 <!-- END shots-summary -->
 
+Note: omnisyn-walkthrough.pdf was not regenerated and still shows the 2026-12-15 screenshots; no script in this repository produces it.
+
 The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
 
 ## Credentials review
@@ -145,6 +147,8 @@ The "Expected (walkthrough)" column is the walkthrough's own expectation. For ER
 
 The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
 <!-- END status -->
+
+Note on expected error codes: after the 2026-12-19 run, the expected error codes of S03 (order only), S31, S36, S37 and S40 in `capture/scenarios.json` were revised to the codes the panel printed, because the panel now prints the engine's codes and the capture now reads them from the full panel text. The engine fixture has no error-code list for these steps. For S31 the earlier notes list ERR-23 and ERR-22 from the engine; the panel printed ERR-23 only, so ERR-22 is not confirmed by this capture. The per-record `expected` blocks in `capture/observed.json` show the values the run started with.
 
 ## A. Setup
 
@@ -582,7 +586,7 @@ Patient `SYN-P14`. Fee-sheet line: HCPCS `OS-SPEC-CI`, an OmniSyn service line. 
 
 Expected (class P): `REFERRED`, error codes ERR-25. Save is not blocked.
 
-Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The "Expected" error code ERR-25 above is therefore not an observed value; the observed evidence is the status word and the message text.
+In the 2026-12-19 capture the panel printed the code ("OmniSyn codes: ERR-25") together with the message, so the status word, the code and the message text are all observed.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
@@ -616,7 +620,7 @@ Patient `SYN-P01`. Fee-sheet line: CPT4 `SITE-LOCAL-1`, a site-local code that i
 
 Expected (class P): `UNPRICED`, error codes ERR-05.
 
-Code not observed in this capture; taken from OmniSyn source (cob.ts / prepost.ts / tosp cap lookup) and the 2026-12-15 simulator probe. The "Expected" error code ERR-05 above is therefore not an observed value; the observed evidence is the status word and the message text.
+In the 2026-12-19 capture the panel printed the code ("OmniSyn codes: ERR-05") together with the message, so the status word, the code and the message text are all observed.
 
 The `SITE-LOCAL-1` line shows the description and fee that the admin typed, not a catalogue entry. Save is not blocked for UNPRICED (the module README: only `BLOCKED` blocks); this step presses Check only.
 
@@ -1213,7 +1217,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 28 | S39 | `REFERRED` | ERR-32 | ERR-32 |
 | 30 | S40 | `ADVISORY` | ERR-33 | ERR-33 |
 
-The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes only where the panel prints them (the item line of the blocking dialog, for example). Where the last column says "message shown, not the code", the panel printed the message of the answer and the status word was observed; the expected codes are those the engine returns, from the fixture or the probe.
+The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes from the full text of the panel, which prints the codes of the answer ("OmniSyn codes: ..."). The last column lists the codes read from the panel; "none read from the panel" would mean the panel text held no code.
 <!-- END checked -->
 
 - The capture masks every secret value it knows, including the short default admin password `pass`; that word is therefore also replaced where it appears in ordinary prose in a few screenshots (steps 22 and 39 show masks in the middle of a sentence). The screenshots were not edited.
