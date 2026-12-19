@@ -62,7 +62,7 @@
         },
         {
             "id": "S18",
-            "title": "S18: statutory override",
+            "title": "S18: statutory override (claim type stays empty on purpose)",
             "patient": "SYN-P06",
             "codes": [
                 {

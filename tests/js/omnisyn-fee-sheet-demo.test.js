@@ -802,8 +802,8 @@ describe('omnisyn fee sheet demo scenario', () => {
     describe('scenario data from the module data file fills all three toolbar fields', () => {
         const fs = require('fs');
         const path = require('path');
-        const dataFile = path.join(
-            __dirname, '../../interface/modules/custom_modules/oe-module-omnisyn/data/demo_scenarios.json'
+        const dataFile = path.resolve(
+            'interface/modules/custom_modules/oe-module-omnisyn/data/demo_scenarios.json'
         );
         const scenarios = JSON.parse(fs.readFileSync(dataFile, 'utf8')).scenarios;
 

@@ -27,7 +27,7 @@
       "codes": [{ "type": "CPT4", "code": "SA706B", "band": "2C" }, { "type": "CPT4", "code": "SA701B", "band": "3A" }],
       "panel": { "claimType": "DAY_SURGERY", "careSetting": "DAY_SURGERY", "gross": "4800" },
       "expected": { "status": "ADVISORY", "errors": ["ERR-01", "ERR-17"] } },
-    { "kind": "fee", "id": "S18", "group": "B", "slug": "s18-statutory-override", "system": "openemr-clerk", "title": "S18: statutory override",
+    { "kind": "fee", "id": "S18", "group": "B", "slug": "s18-statutory-override", "system": "openemr-clerk", "title": "S18: statutory override (claim type stays empty on purpose)",
       "patient": "SYN-P06", "klass": "R", "payload": "bands",
       "codes": [{ "type": "CPT4", "code": "SA702R", "band": "5A" }],
       "panel": { "careSetting": "DAY_SURGERY", "gross": "3800" },

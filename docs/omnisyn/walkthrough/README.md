@@ -307,7 +307,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 <!-- END step:S03 -->
 
 <!-- BEGIN step:S18 -->
-### Step 08: S18: statutory override
+### Step 08: S18: statutory override (claim type stays empty on purpose)
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
