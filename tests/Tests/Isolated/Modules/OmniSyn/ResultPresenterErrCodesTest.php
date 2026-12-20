@@ -622,9 +622,10 @@ final class ResultPresenterErrCodesTest extends TestCase
         foreach (self::find($xp, '//div[' . self::cls('omnisyn-confirm-label') . ' and ' . self::cls('form-check') . ']') as $wrapper) {
             $boxes = self::find($xp, './input[' . self::cls('form-check-input') . ']', $wrapper);
             $labels = self::find($xp, './label[' . self::cls('form-check-label') . ']', $wrapper);
-            if (count($boxes) !== 1 || count($labels) !== 1) {
-                continue;
-            }
+            \PHPUnit\Framework\Assert::assertCount(1, $boxes, 'the confirm wrapper holds exactly one form-check-input checkbox');
+            \PHPUnit\Framework\Assert::assertCount(1, $labels, 'the confirm wrapper holds exactly one form-check-label');
+            \PHPUnit\Framework\Assert::assertSame('omnisyn-confirm-box', $boxes[0]->getAttribute('id'), 'the checkbox id');
+            \PHPUnit\Framework\Assert::assertSame('omnisyn-confirm-box', $labels[0]->getAttribute('for'), 'the label points at the checkbox');
             $box = $boxes[0];
             $box->removeAttribute('id');
             $drop($box, ['form-check-input']);

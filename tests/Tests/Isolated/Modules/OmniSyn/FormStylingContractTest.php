@@ -149,6 +149,21 @@ final class FormStylingContractTest extends TestCase
     }
 
     #[Test]
+    public function theConfirmCheckboxAndItsLabelArePairedInsideAFormCheckWrapper(): void
+    {
+        $xp = self::dom($this->panel('ADVISORY')['html']);
+
+        $box = self::elements($xp, '//input[@type="checkbox"]');
+        $this->assertCount(1, $box);
+        $this->assertSame('omnisyn-confirm-box', $box[0]->getAttribute('id'));
+        $labels = self::elements($xp, '//label[@for="omnisyn-confirm-box"]');
+        $this->assertCount(1, $labels);
+        $this->assertContains('form-check-label', self::classes($labels[0]));
+        $wrappers = self::elements($xp, '//div[contains(concat(" ", normalize-space(@class), " "), " form-check ")][input[@id="omnisyn-confirm-box"]][label[@for="omnisyn-confirm-box"]]');
+        $this->assertCount(1, $wrappers, 'the checkbox and its label are direct children of one div.form-check');
+    }
+
+    #[Test]
     public function theToolbarAnchorsAndTheDisclosureAreUnchanged(): void
     {
         $xp = self::dom(self::toolbarHtml());
