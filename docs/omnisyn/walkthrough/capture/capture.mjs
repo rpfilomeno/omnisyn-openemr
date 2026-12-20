@@ -590,7 +590,8 @@ async function readStatus(sheet) {
             return null;
         }
         const status = panel.getAttribute('data-omnisyn-status') || panel.getAttribute('data-omnisyn-state') || '';
-        return { status, text: area.innerText.replace(/\s+/g, ' ').trim().slice(0, 1500) };
+        const fullText = area.innerText.replace(/\s+/g, ' ').trim();
+        return { status, text: fullText.slice(0, 1500), fullText };
     });
 }
 
@@ -668,21 +669,21 @@ async function runFeeStep(page, step) {
         expected: step.expected,
         recordedLive: step.recordedLive ?? null,
         observedStatus: answer ? answer.status : null,
-        observedErrors: answer ? errorCodesIn(answer.text) : [],
+        observedErrors: answer ? errorCodesIn(answer.fullText) : [],
         observedText: answer ? answer.text : null,
-        observedAmounts: answer ? amountsIn(answer.text) : null,
+        observedAmounts: answer ? amountsIn(answer.fullText) : null,
         saveSubmitted: submitted,
         lines: shown.lines,
         codesNotFound: missing,
         seconds: Math.round((Date.now() - started) / 1000),
     };
-    judge(step, result, shown.problems);
+    judge(step, result, shown.problems, answer ? answer.fullText : '');
     log(`${step.id}: expected ${step.expected.status}, observed ${result.observedStatus ?? 'no answer'}`);
     await pause(page, PAUSE_BETWEEN_CHECKS_MS);
     return result;
 }
 
-function judge(step, result, lineProblems) {
+function judge(step, result, lineProblems, fullText) {
     const want = step.expected;
     const statusOk = result.observedStatus === want.status;
     const saveOk = want.saveBlocked === undefined || result.saveSubmitted === !want.saveBlocked;
@@ -707,7 +708,7 @@ function judge(step, result, lineProblems) {
     }
     if (typeof step.requireTextShown === 'string') {
         // The panel prints the message of REFERRED and ADVISORY answers, not the error code.
-        if (!(result.observedText ?? '').includes(step.requireTextShown)) {
+        if (!fullText.includes(step.requireTextShown)) {
             problems.push(`${step.id}: the panel text does not contain "${step.requireTextShown}"`);
         }
     }

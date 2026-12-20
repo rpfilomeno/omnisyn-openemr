@@ -57,6 +57,6 @@
     "ERR-27": "Performed with the OmniSyn back-office, steps 21-22",
     "ERR-28": "Gap by design, step 20",
     "REPLAY": "Partly performed, steps 37-39, a same-key replay is Not performed (module has no such call): the late delivery by the module outbox retry under the stored key is performed and evidenced by the settings-page count and hand-recorded SQL counts, not by an OmniSyn screen",
-    "UNPRICED": "Captured, step 19 (UNPRICED, message shown, not the code)"
+    "UNPRICED": "Captured, step 19 (UNPRICED, the panel printed ERR-05 with its message)"
   }
 }

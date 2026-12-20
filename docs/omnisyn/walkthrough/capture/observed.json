@@ -1,5 +1,5 @@
 {
-  "captured_on": "2026-12-15",
+  "captured_on": "2026-12-19",
   "version": "2026-12-redo",
   "observed": [
     {
@@ -10,7 +10,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "pickerShown": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -21,7 +21,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "found": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -32,7 +32,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "formShown": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -43,7 +43,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "toolbarShown": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -72,7 +72,7 @@
           "type": "CPT4",
           "code": "SA710B",
           "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
-          "fee": "0",
+          "fee": "2200",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -80,7 +80,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -103,7 +103,7 @@
       "observedErrors": [
         "ERR-03"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back Corporate 1600 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 1600 Known total 1600 Prevented leakage 160 Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-03 OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back Corporate 1600 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 1600 Known total 1600 Prevented leakage 160 Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 1600,
         "cash": 0
@@ -114,7 +114,7 @@
           "type": "CPT4",
           "code": "SA702B",
           "description": "[2C] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (UNILATERAL)",
-          "fee": "0",
+          "fee": "1600",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -122,7 +122,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -142,8 +142,11 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. Corporate 4800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 4800 Known total 4800 Prevented leakage 480 Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedErrors": [
+        "ERR-17",
+        "ERR-01"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-17 ERR-01 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. ERR-01 Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Corporate 4800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 4800 Known total 4800 Prevented leakage 480 Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": 0
@@ -154,7 +157,7 @@
           "type": "CPT4",
           "code": "SA706B",
           "description": "[2C] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, > 1 LESIONS",
-          "fee": "0",
+          "fee": "1200",
           "descriptionOk": true,
           "feeOk": null
         },
@@ -162,7 +165,7 @@
           "type": "CPT4",
           "code": "SA701B",
           "description": "[3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL)",
-          "fee": "0",
+          "fee": "3600",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -170,7 +173,7 @@
       "codesNotFound": [],
       "seconds": 7,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -189,8 +192,10 @@
       },
       "recordedLive": null,
       "observedStatus": "STATUTORY_OVERRIDE",
-      "observedErrors": [],
-      "observedText": "OmniSyn: STATUTORY_OVERRIDE The accident box was left blank, but CORP-WICA-06 is a work-injury plan (Table 5B / MOM-WICA). This is a routing error: the claim was headed for MediSave when the employer is liable. Every other payer has been locked out. Confirm the accident date with the patient File the employer iReport within 10 days File the employer iReport within 10 days of the accident date. The injury date, diagnosis, MC days and light-duty days are already on this claim. Submit iReport to MOM Attach the employer Letter of Guarantee OmniSyn corrections This is a workplace injury. The law requires it to be billed to the employer's work-injury insurer. Obtain the MOM iReport reference. Do not submit a CPF authorisation for this bill. Corporate 3800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 3800 Known total 3800 Prevented leakage 380 Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + WICA_INFERRED:CORP-WICA-06 + Table 5B / MOM-WICA Refresh",
+      "observedErrors": [
+        "ERR-09"
+      ],
+      "observedText": "OmniSyn: STATUTORY_OVERRIDE OmniSyn codes: ERR-09 The accident box was left blank, but CORP-WICA-06 is a work-injury plan (Table 5B / MOM-WICA). This is a routing error: the claim was headed for MediSave when the employer is liable. Every other payer has been locked out. WICA-INFERRED-FROM-HRIS Confirm the accident date with the patient File the employer iReport within 10 days File the employer iReport within 10 days of the accident date. The injury date, diagnosis, MC days and light-duty days are already on this claim. MOM-IREPORT-REQUIRED Submit iReport to MOM Attach the employer Letter of Guarantee OmniSyn corrections This is a workplace injury. The law requires it to be billed to the employer's work-injury insurer. Obtain the MOM iReport reference. Do not submit a CPF authorisation for this bill. ERR-09 Corporate 3800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 3800 Known total 3800 Prevented leakage 380 Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + WICA_INFERRED:CORP-WICA-06 + Table 5B / MOM-WICA Refresh",
       "observedAmounts": {
         "corporate": 3800,
         "cash": 0
@@ -201,7 +206,7 @@
           "type": "CPT4",
           "code": "SA702R",
           "description": "[5A] RADIOTHERAPY, INTERSTITIAL BRACHYTHERAPY (WITHOUT OPEN SURGERY): PROSTATE",
-          "fee": "0",
+          "fee": "3800",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -209,7 +214,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -231,7 +236,7 @@
       "observedErrors": [
         "ERR-14"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Capture the parent's signature on the MediSave authorisation and verify the birth certificate or parent NRIC. ERR-14 Consent Priority 8 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 0 Cash 60 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-316 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-14 OmniSyn blocked this claim The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Capture the parent's signature on the MediSave authorisation and verify the birth certificate or parent NRIC. ERR-14 Consent Priority 8 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 0 Cash 60 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-316 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 60
@@ -242,7 +247,7 @@
           "type": "CPT4",
           "code": "SA711B",
           "description": "[3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE)",
-          "fee": "0",
+          "fee": "4000",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -250,7 +255,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -272,7 +277,7 @@
       "observedErrors": [
         "ERR-15"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Get the patient's written financial consent to the private rate before the consultation, or rebook without a named doctor and with a valid referral. ERR-15 Subsidy Priority 9 Go back Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Claim CLM-317 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-MSL-04-ded=210-coins=0 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-15 OmniSyn blocked this claim Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Get the patient's written financial consent to the private rate before the consultation, or rebook without a named doctor and with a valid referral. ERR-15 Subsidy Priority 9 Go back Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Claim CLM-317 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-MSL-04-ded=210-coins=0 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -283,7 +288,7 @@
           "type": "CPT4",
           "code": "SA704B",
           "description": "[2B] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, SINGLE LESION",
-          "fee": "0",
+          "fee": "210",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -291,7 +296,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -313,7 +318,7 @@
       "observedErrors": [
         "ERR-18"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Capture a revised financial consent, or attach the doctor's note explaining the intra-operative change, before submitting. ERR-18 Pre-approval Priority 10 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 60 Cash 0 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-318 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-18 OmniSyn blocked this claim The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Capture a revised financial consent, or attach the doctor's note explaining the intra-operative change, before submitting. ERR-18 Pre-approval Priority 10 Go back Corporate 5000 Subsidy 0 Insurance 1140 MediSave 60 Cash 0 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-318 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -332,7 +337,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -351,8 +356,10 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The 15% chronic co-payment was waived, but this clinic is not the patient's enrolled Healthier SG clinic. Collect the co-payment, or tell the patient they can enrol at this clinic for future visits. Corporate 0 Subsidy 50 Insurance 0 MediSave 51 Cash 9 Total 110 Known total 110 Prevented leakage 11 Claim CLM-319 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-SINGLE-50 + CDMP-SINGLE-cap=500 + EnrolledClinic=false Refresh",
+      "observedErrors": [
+        "ERR-12"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-12 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The 15% chronic co-payment was waived, but this clinic is not the patient's enrolled Healthier SG clinic. Collect the co-payment, or tell the patient they can enrol at this clinic for future visits. ERR-12 Corporate 0 Subsidy 50 Insurance 0 MediSave 51 Cash 9 Total 110 Known total 110 Prevented leakage 11 Claim CLM-319 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-SINGLE-50 + CDMP-SINGLE-cap=500 + EnrolledClinic=false Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 9
@@ -371,7 +378,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -408,7 +415,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -427,8 +434,10 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections This condition is excluded under the patient's shield rider as pre-existing. Nothing to do. MediShield Life still applies. Corporate 0 Subsidy 0 Insurance 0 MediSave 3210 Cash 1990 Total 5200 Known total 5200 Prevented leakage 520 Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-PRU-03-ded=3500-coins=170 Refresh",
+      "observedErrors": [
+        "ERR-08"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-08 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections This condition is excluded under the patient's shield rider as pre-existing. Nothing to do. MediShield Life still applies. ERR-08 Corporate 0 Subsidy 0 Insurance 0 MediSave 3210 Cash 1990 Total 5200 Known total 5200 Prevented leakage 520 Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-PRU-03-ded=3500-coins=170 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1990
@@ -439,7 +448,7 @@
           "type": "CPT4",
           "code": "SA705B",
           "description": "[4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL)",
-          "fee": "0",
+          "fee": "5500",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -447,7 +456,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -467,8 +476,10 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. I have reviewed this advisory OmniSyn corrections This medicine is not on the Cancer Drug List, so it is not MediSave or MediShield claimable. Tell the patient before treatment if the rider does not cover it. Corporate 2000 Subsidy 0 Insurance 1425 MediSave 75 Cash 0 Total 3500 Known total 3500 Prevented leakage 350 Claim CLM-322 2026-11-27 RULE_AS_OF=2026-11-27 + INDICATION_MISS:|no cancer type given + INDICATION_MISS:|no cancer type given + CDL_DRAWN=600(live ledger) + CORP:CORP-MNC-01(specialistLimit=2000) + IP:IP-AIA-BLITE|drugCap=0(5x per primary, 1 primary)|svcCap=18000 + POL-AIA-13(ded=0,coins=75) + MSV:cdl=0/0(headroom),services=75/2750 + CAP_OVERFLOW:cdl=0,services=0 Refresh",
+      "observedErrors": [
+        "ERR-23"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-23 is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. INDICATION-NOT-LISTED is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. INDICATION-NOT-LISTED I have reviewed this advisory OmniSyn corrections This medicine is not on the Cancer Drug List, so it is not MediSave or MediShield claimable. Tell the patient before treatment if the rider does not cover it. ERR-23 Corporate 2000 Subsidy 0 Insurance 1425 MediSave 75 Cash 0 Total 3500 Known total 3500 Prevented leakage 350 Claim CLM-322 2026-11-27 RULE_AS_OF=2026-11-27 + INDICATION_MISS:|no cancer type given + INDICATION_MISS:|no cancer type given + CDL_DRAWN=600(live ledger) + CORP:CORP-MNC-01(specialistLimit=2000) + IP:IP-AIA-BLITE|drugCap=0(5x per primary, 1 primary)|svcCap=18000 + POL-AIA-13(ded=0,coins=75) + MSV:cdl=0/0(headroom),services=75/2750 + CAP_OVERFLOW:cdl=0,services=0 Refresh",
       "observedAmounts": {
         "corporate": 2000,
         "cash": 0
@@ -503,7 +514,7 @@
       "codesNotFound": [],
       "seconds": 9,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -541,7 +552,7 @@
       "seconds": 5,
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -556,15 +567,10 @@
         "status": "CLEARED",
         "errors": []
       },
-      "recordedLive": {
-        "status": "ADVISORY",
-        "errors": [
-          "ERR-21"
-        ]
-      },
+      "recordedLive": null,
       "observedStatus": "CLEARED",
       "observedErrors": [],
-      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-239d/180d,post=233d/365d + POL-AIA-01(window OK) Refresh",
+      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-243d/180d,post=237d/365d + POL-AIA-01(window OK) Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -591,8 +597,7 @@
       "codesNotFound": [],
       "seconds": 7,
       "matchesExpectation": true,
-      "divergenceConfirmed": false,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -612,8 +617,10 @@
       },
       "recordedLive": null,
       "observedStatus": "REFERRED",
-      "observedErrors": [],
-      "observedText": "OmniSyn: REFERRED Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
+      "observedErrors": [
+        "ERR-25"
+      ],
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-25 Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. ERR-25 Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. NON-DUPLICATION-BREACH Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -632,7 +639,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -651,8 +658,10 @@
       },
       "recordedLive": null,
       "observedStatus": "UNPRICED",
-      "observedErrors": [],
-      "observedText": "NOT PRICED NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. Corporate 4800 Subsidy 0 Insurance 0 MediSave Not assessed Cash Not assessed Total Not assessed Known total 4800 Prevented leakage 480 Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
+      "observedErrors": [
+        "ERR-05"
+      ],
+      "observedText": "NOT PRICED OmniSyn codes: ERR-05 NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Corporate 4800 Subsidy 0 Insurance 0 MediSave Not assessed Cash Not assessed Total Not assessed Known total 4800 Prevented leakage 480 Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": null
@@ -672,7 +681,7 @@
       "seconds": 5,
       "matchesExpectation": true,
       "siteLocalCode": "created",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -684,8 +693,8 @@
       "klass": "G",
       "patient": "SYN-P06",
       "identityInputs": [],
-      "inputCount": 24,
-      "capturedOn": "2026-12-15",
+      "inputCount": 25,
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -707,7 +716,7 @@
       "observedErrors": [
         "ERR-27"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 45 Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=UNCONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=18 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-27 OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 45 Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=UNCONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=22 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -726,7 +735,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -740,16 +749,16 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-WRIST",
-          "taskRef": "HITL-20261216-0001",
+          "taskRef": "HITL-20261220-0001",
           "taskType": "CONFIRM_ACCIDENT",
           "patient": "SYN-P06",
           "accidentStatus": "UNCONFIRMED",
           "answer": "Yes - work accident",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -770,7 +779,7 @@
       "recordedLive": null,
       "observedStatus": "CLEARED",
       "observedErrors": [],
-      "observedText": "OmniSyn: CLEARED Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Corporate 450 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 450 Known total 450 Prevented leakage 0 Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=18 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_STP:within cap, within window Refresh",
+      "observedText": "OmniSyn: CLEARED Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Corporate 450 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 450 Known total 450 Prevented leakage 0 Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=22 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_STP:within cap, within window Refresh",
       "observedAmounts": {
         "corporate": 450,
         "cash": 0
@@ -789,7 +798,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -810,8 +819,10 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Only S$3500.00 remained under the S$53,000 WICA cap (S$49500.00 already drawn). S$1500.00 spills to personal insurance, with subsidies still blocked on the spillover. I have reviewed this advisory OmniSyn corrections The worker has nearly exhausted the S$53,000 WICA medical cap, so the bill cannot be met from one payer. Nothing to do. Subsidies stay blocked on the spillover — check the split before it is sent. Corporate 3500 Subsidy 0 Insurance 0 MediSave 0 Cash 1500 Total 5000 Known total 5000 Prevented leakage 500 Claim CLM-311 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CAP|status=CONFIRMED + WICA:cap=53000|drawn=49500|remaining=3500 + DAYS_SINCE_ACCIDENT=191 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_CAP_SPLIT:toWica=3500,spillover=1500 Refresh",
+      "observedErrors": [
+        "ERR-29"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-29 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Only S$3500.00 remained under the S$53,000 WICA cap (S$49500.00 already drawn). S$1500.00 spills to personal insurance, with subsidies still blocked on the spillover. WICA-CAP-EXHAUSTED I have reviewed this advisory OmniSyn corrections The worker has nearly exhausted the S$53,000 WICA medical cap, so the bill cannot be met from one payer. Nothing to do. Subsidies stay blocked on the spillover — check the split before it is sent. ERR-29 Corporate 3500 Subsidy 0 Insurance 0 MediSave 0 Cash 1500 Total 5000 Known total 5000 Prevented leakage 500 Claim CLM-311 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CAP|status=CONFIRMED + WICA:cap=53000|drawn=49500|remaining=3500 + DAYS_SINCE_ACCIDENT=191 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_CAP_SPLIT:toWica=3500,spillover=1500 Refresh",
       "observedAmounts": {
         "corporate": 3500,
         "cash": 1500
@@ -831,7 +842,7 @@
       "seconds": 5,
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -851,8 +862,10 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied 1-Year WICA Window Expired — 388 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. Corporate 0 Subsidy 0 Insurance 1530 MediSave 0 Cash 1670 Total 3200 Known total 3200 Prevented leakage 320 Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WINDOW|status=CONFIRMED + WICA:cap=53000|drawn=20000|remaining=33000 + DAYS_SINCE_ACCIDENT=388 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_WINDOW_EXPIRED=388d>365d Refresh",
+      "observedErrors": [
+        "ERR-30"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-30 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied 1-Year WICA Window Expired — 392 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. WICA-WINDOW-EXPIRED I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. ERR-30 Corporate 0 Subsidy 0 Insurance 1530 MediSave 0 Cash 1670 Total 3200 Known total 3200 Prevented leakage 320 Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WINDOW|status=CONFIRMED + WICA:cap=53000|drawn=20000|remaining=33000 + DAYS_SINCE_ACCIDENT=392 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_WINDOW_EXPIRED=392d>365d Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1670
@@ -871,7 +884,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1030,7 +1043,7 @@
         }
       ],
       "missingRefs": [],
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1050,8 +1063,10 @@
       },
       "recordedLive": null,
       "observedStatus": "REFERRED",
-      "observedErrors": [],
-      "observedText": "OmniSyn: REFERRED Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 80 Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-DISPUTED|status=DISPUTED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=27 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedErrors": [
+        "ERR-31"
+      ],
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-31 Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. ERR-31 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 80 Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-DISPUTED|status=DISPUTED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=31 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1070,7 +1085,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1089,8 +1104,10 @@
       },
       "recordedLive": null,
       "observedStatus": "REFERRED",
-      "observedErrors": [],
-      "observedText": "OmniSyn: REFERRED Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 25 Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CHRONIC|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=35 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedErrors": [
+        "ERR-32"
+      ],
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-32 Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. ERR-32 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 25 Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CHRONIC|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=39 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1109,7 +1126,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1123,26 +1140,26 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-DISPUTED",
-          "taskRef": "HITL-20261216-0002",
+          "taskRef": "HITL-20261220-0002",
           "taskType": "MOM_RULING",
           "patient": "SYN-P06",
           "accidentStatus": "DISPUTED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         },
         {
           "accidentRef": "WICA-P06-CHRONIC",
-          "taskRef": "HITL-20261216-0003",
+          "taskRef": "HITL-20261220-0003",
           "taskType": "MEDICAL_OFFICER",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1162,11 +1179,13 @@
       },
       "recordedLive": null,
       "observedStatus": "ADVISORY",
-      "observedErrors": [],
-      "observedText": "OmniSyn: ADVISORY Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied First visit 18 days after the accident. Priced normally, but queued for an adjuster because the MOM reporting window has closed. The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates The first medical visit was more than 14 days after the accident, past MOM's 10-day reporting window, so the claim carries higher verification risk. An adjuster should confirm the employer incident report exists and the accident date holds. The claim is priced normally in the meantime. I have reviewed this advisory Review task ADJUSTER_REVIEW PENDING First medical visit was 18 days after the accident, beyond MOM's 10-day reporting window. Delayed presentation carries a higher verification risk. Adjuster to confirm the employer incident report exists and the accident date holds. Approve to pay WICA; decline to release subsidies and bill personal cover. Refresh tasks Corporate 180 Subsidy 0 Insurance 0 MediS",
+      "observedErrors": [
+        "ERR-33"
+      ],
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-33 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied First visit 18 days after the accident. Priced normally, but queued for an adjuster because the MOM reporting window has closed. WICA-LATE-PRESENTATION The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates The first medical visit was more than 14 days after the accident, past MOM's 10-day reporting window, so the claim carries higher verification risk. ERR-33 An adjuster should confirm the employer incident report exists and the accident date holds. The claim is priced normally in the meantime. I have reviewed this advisory Review task ADJUSTER_REVIEW PENDING First medical visit was 18 days after the accident, beyond MOM's 10-day reporting window. Delayed presentation carries a higher verification risk. Adjuster to confirm the employer incident report exists and the accident date holds. Approve to pay WICA; decline to re",
       "observedAmounts": {
         "corporate": 180,
-        "cash": null
+        "cash": 0
       },
       "saveSubmitted": null,
       "lines": [
@@ -1182,7 +1201,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1196,16 +1215,16 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-LATE",
-          "taskRef": "HITL-20261216-0004",
+          "taskRef": "HITL-20261220-0004",
           "taskType": "ADJUSTER_REVIEW",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261216-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1242,7 +1261,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1279,7 +1298,7 @@
       "codesNotFound": [],
       "seconds": 5,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1293,7 +1312,7 @@
       "pendingRequests": "1",
       "episodeRows": 4,
       "episodesText": "EPISODES WITH AN E-LOG Search episodes Status All PENDING APPROVED PARTIALLY_APPROVED DECLINED WITHDRAWN Clear filters Episodes with an e-LOG E-LOG REF + EPISODE + STATUS + REQUESTED + APPROVED + FINAL BILL + HELD + AUTO-CLEARED + LOG-2026-0193 OMN-EP-DEMO-S22 APPROVED S$4,800.00 S$4,800.00 Not assessed S$1,400.00 S$4,800.00 LOG-2026-0194 OMN-EP-DEMO-S26 APPROVED S$8,500.00 S$8,500.00 Not assessed S$0.00 S$8,750.00 LOG-2026-0195 OMN-EP-DEMO-S27-PENDING PENDING S$5,500.00 Not assessed Not assessed S$0.00 S$0.00 LOG-2026-0196 OMN-EP-DEMO-S27-DECLINED DECLINED S$5,500.00 S$0.00 Not assessed S$0.00 S$0.00",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1305,7 +1324,7 @@
       "keyFieldEmpty": true,
       "baseUrlHidden": true,
       "integrationIdHidden": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1316,7 +1335,7 @@
       "system": "openemr-admin",
       "text": "Connected to OmniSyn",
       "ok": true,
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1347,7 +1366,7 @@
           "type": "CPT4",
           "code": "SA710B",
           "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
-          "fee": "0",
+          "fee": "2200",
           "descriptionOk": true,
           "feeOk": null
         }
@@ -1357,7 +1376,7 @@
       "matchesExpectation": true,
       "pageEventsWaiting": 1,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo",
       "outbox": {
         "waiting": 1,
@@ -1377,7 +1396,7 @@
       "text": "Connected to OmniSyn",
       "ok": true,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo",
       "outbox": {
         "waiting": 0,
@@ -1396,8 +1415,8 @@
       "chain": "Chain intact",
       "notCheckedListed": true,
       "notCheckedItems": 1,
-      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-8be4a026424c5e5c8913595a: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-15T19:36:16.100Z)",
-      "capturedOn": "2026-12-15",
+      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-8ede68a762dba30e3501b0c4: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-19T22:52:42.175Z)",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     },
     {
@@ -1407,7 +1426,7 @@
       "slug": "reset-demo",
       "system": "openemr-admin",
       "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien",
-      "capturedOn": "2026-12-15",
+      "capturedOn": "2026-12-19",
       "version": "2026-12-redo"
     }
   ]
