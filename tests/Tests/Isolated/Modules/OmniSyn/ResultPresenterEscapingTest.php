@@ -44,7 +44,7 @@ final class ResultPresenterEscapingTest extends TestCase
 
         $this->assertSame(1, preg_match('/<button[^>]*class="[^"]*omnisyn-continue[^"]*"[^>]*>/', $view['html'], $button));
         $this->assertMatchesRegularExpression('/\sdisabled(\s|>|=)/', $button[0]);
-        $this->assertSame(1, preg_match('/<input[^>]*class="omnisyn-confirm"[^>]*>/', $view['html'], $box));
+        $this->assertSame(1, preg_match('/<input[^>]*class="(?:[^"]*\s)?omnisyn-confirm(?:\s[^"]*)?"[^>]*>/', $view['html'], $box));
         $this->assertStringNotContainsString('checked', $box[0]);
     }
 

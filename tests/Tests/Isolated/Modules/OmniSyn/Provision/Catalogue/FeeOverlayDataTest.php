@@ -314,7 +314,10 @@ final class FeeOverlayDataTest extends TestCase
             }
         }
         $this->assertCount(25, $expected);
-        $this->assertSame('08bf697b70b1dbf9681092db8489b9bf910558bc616a88147de3dd3d0b0b3250', hash('sha256', json_encode($expected, JSON_THROW_ON_ERROR)), 'expected blocks');
+        // The hash covers the [id, expected] pairs of the walkthrough steps in capture/scenarios.json. The 2026-12-19
+        // recapture (PR #25, the panel now prints the error codes) revised the expected error codes of S03, S31, S36,
+        // S37 and S40; nothing else in the expected blocks changed since it was first pinned.
+        $this->assertSame('e4044e85fa458d68fe0f418694ccb8326c4c9443214e9e80b905393b07e5cd68', hash('sha256', json_encode($expected, JSON_THROW_ON_ERROR)), 'expected blocks');
     }
 
     #[Test]

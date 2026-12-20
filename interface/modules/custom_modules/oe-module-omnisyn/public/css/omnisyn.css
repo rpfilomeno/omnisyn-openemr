@@ -20,14 +20,7 @@
 }
 
 .omnisyn-panel {
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  padding: 0.5rem;
   margin: 0.5rem 0;
-}
-
-.omnisyn-blocking-dialog {
-  border: 2px solid #c00;
 }
 
 .omnisyn-blocking-list {
@@ -38,24 +31,16 @@
   max-width: 28rem;
 }
 
-.omnisyn-not-assessed {
-  font-style: italic;
-  color: #666;
-}
-
-.omnisyn-corrections {
-  background: #f7f7f7;
-  padding: 0.25rem 0.5rem;
-}
-
 .omnisyn-more {
   margin: 0.5rem 0;
 }
 
+.omnisyn-more > summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+
 .omnisyn-group {
-  border: 1px solid #ccc;
-  border-radius: 4px;
-  padding: 0.25rem 0.5rem;
   margin: 0.5rem 0;
 }
 
@@ -73,7 +58,11 @@
 .omnisyn-line-row label {
   display: block;
   margin: 0;
-  font-size: 0.85rem;
+}
+
+.omnisyn-toolbar .form-control-sm {
+  display: inline-block;
+  width: auto;
 }
 
 .omnisyn-demo {
@@ -83,7 +72,6 @@
 
 .omnisyn-demo label {
   margin: 0 0.5rem 0 0;
-  font-size: 0.85rem;
 }
 
 .omnisyn-scenario-busy {

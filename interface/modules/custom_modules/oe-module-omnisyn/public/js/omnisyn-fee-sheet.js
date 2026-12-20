@@ -822,7 +822,7 @@
 
     function renderNotChecked(host, reason) {
         var badge = document.createElement('div');
-        badge.className = 'omnisyn-panel omnisyn-badge';
+        badge.className = 'omnisyn-panel border rounded p-2 omnisyn-badge';
         var label = document.createElement('span');
         label.className = 'badge badge-warning';
         label.textContent = notCheckedText();
