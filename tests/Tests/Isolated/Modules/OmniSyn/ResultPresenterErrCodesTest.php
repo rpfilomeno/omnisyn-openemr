@@ -550,6 +550,7 @@ final class ResultPresenterErrCodesTest extends TestCase
             'extra element in item-meta' => str_replace('</span></div>', '</span><em>x</em></div>', $current),
             'changed reason text' => str_replace('Reason', 'Reasonx', $current),
             'extra item-code elsewhere' => str_replace('<ul>', '<span class="omnisyn-item-code">STRAY</span><ul>', $current),
+            'unlisted class added to the panel' => str_replace('p-2 omnisyn-result', 'p-2 shadow omnisyn-result', $current),
             'second item-meta with text' => str_replace('</li>', '<div class="omnisyn-item-meta small">junk</div></li>', $current),
         ];
         foreach ($tampered as $what => $html) {
@@ -585,12 +586,54 @@ final class ResultPresenterErrCodesTest extends TestCase
                 $node->parentNode?->replaceChild($xp->document->createTextNode($node->textContent), $node);
             }
         }
+        self::undoStylingClasses($xp);
         $body = $xp->document->getElementsByTagName('body')->item(0);
         $out = $xp->document->saveHTML($body) ?: '';
         $out = (string) preg_replace('/>\s+</', '><', $out);
         $out = (string) preg_replace('/\s+/', ' ', $out);
         $out = (string) preg_replace('/\s*(<\/?[a-z0-9]+[^>]*>)\s*/i', '$1', $out);
         return trim($out);
+    }
+
+    /**
+     * Applied to both sides (the badge template is not part of the recorded baseline, so it carries the new classes there too). Removes exactly the Bootstrap styling additions of plan omnisyn-form-styling so the comparison with the
+     * recorded pre-change templates still proves that nothing else moved. Listed, and nothing else: the panel
+     * utility classes, btn-sm on the Go back and Continue buttons, the alert classes on the corrections block, and the
+     * confirm checkbox moving from a wrapping label to a form-check wrapper with a separate for/id label.
+     */
+    private static function undoStylingClasses(DOMXPath $xp): void
+    {
+        $drop = static function (DOMElement $node, array $tokens): void {
+            $kept = array_filter(
+                preg_split('/\s+/', trim($node->getAttribute('class')), -1, PREG_SPLIT_NO_EMPTY) ?: [],
+                static fn (string $t): bool => !in_array($t, $tokens, true),
+            );
+            $node->setAttribute('class', implode(' ', $kept));
+        };
+        foreach (self::find($xp, '//*[' . self::cls('omnisyn-panel') . ']') as $node) {
+            $drop($node, ['border', 'rounded', 'p-2']);
+        }
+        foreach (self::find($xp, '//button[' . self::cls('omnisyn-go-back') . ' or ' . self::cls('omnisyn-continue') . ']') as $node) {
+            $drop($node, ['btn-sm']);
+        }
+        foreach (self::find($xp, '//*[' . self::cls('omnisyn-corrections') . ']') as $node) {
+            $drop($node, ['alert', 'alert-secondary', 'p-2']);
+        }
+        foreach (self::find($xp, '//div[' . self::cls('omnisyn-confirm-label') . ' and ' . self::cls('form-check') . ']') as $wrapper) {
+            $boxes = self::find($xp, './input[' . self::cls('form-check-input') . ']', $wrapper);
+            $labels = self::find($xp, './label[' . self::cls('form-check-label') . ']', $wrapper);
+            if (count($boxes) !== 1 || count($labels) !== 1) {
+                continue;
+            }
+            $box = $boxes[0];
+            $box->removeAttribute('id');
+            $drop($box, ['form-check-input']);
+            $label = $xp->document->createElement('label');
+            $label->setAttribute('class', 'omnisyn-confirm-label');
+            $label->appendChild($box);
+            $label->appendChild($xp->document->createTextNode(' ' . $labels[0]->textContent));
+            $wrapper->parentNode?->replaceChild($label, $wrapper);
+        }
     }
 
     /**

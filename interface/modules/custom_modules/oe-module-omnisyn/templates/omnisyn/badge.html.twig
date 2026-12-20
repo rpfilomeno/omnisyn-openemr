@@ -7,7 +7,7 @@
  # @copyright Copyright (c) 2026 OmniSyn module contributors
  # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  #}
-<div class="omnisyn-panel omnisyn-badge omnisyn-state-{{ state|attr }}" data-omnisyn-state="{{ state|attr }}">
+<div class="omnisyn-panel border rounded p-2 omnisyn-badge omnisyn-state-{{ state|attr }}" data-omnisyn-state="{{ state|attr }}">
     {% if state == 'skipped' %}
         <span class="badge badge-warning">{{ 'OmniSyn: not checked'|xlt }}</span>
         <span class="omnisyn-skip-reason">{{ reason|text }}</span>
@@ -19,13 +19,13 @@
         {% endif %}
         <div class="omnisyn-skip-note small">{{ 'Billing can continue. The check will be recorded when OmniSyn is reachable.'|xlt }}</div>
     {% elseif state == 'unavailable' %}
-        <span class="badge badge-secondary">{{ 'OmniSyn: not available for your role'|xlt }}</span>
+        <span class="badge border">{{ 'OmniSyn: not available for your role'|xlt }}</span>
     {% elseif state == 'residency' %}
-        <span class="badge badge-secondary">{{ 'OmniSyn: patient residency not recorded'|xlt }}</span>
+        <span class="badge border">{{ 'OmniSyn: patient residency not recorded'|xlt }}</span>
     {% elseif state == 'setup' %}
-        <span class="badge badge-secondary">{{ 'OmniSyn: setup incomplete'|xlt }}</span>
+        <span class="badge border">{{ 'OmniSyn: setup incomplete'|xlt }}</span>
     {% elseif state == 'disabled' %}
-        <span class="badge badge-secondary">{{ 'OmniSyn: turned off'|xlt }}</span>
+        <span class="badge border">{{ 'OmniSyn: turned off'|xlt }}</span>
     {% endif %}
     {% for note in notes %}
         <div class="omnisyn-note small">{{ note|xlt }}</div>

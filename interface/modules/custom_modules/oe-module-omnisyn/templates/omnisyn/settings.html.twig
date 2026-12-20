@@ -65,7 +65,7 @@
                 <tr>
                     <td>{{ row.group|text }}</td>
                     <td>
-                        <select class="form-control" name="role_map[{{ row.group|attr }}]">
+                        <select class="form-control form-control-sm" name="role_map[{{ row.group|attr }}]">
                             <option value="">{{ 'None'|xlt }}</option>
                             <option value="CLINIC_CLERK"{% if row.role == 'CLINIC_CLERK' %} selected{% endif %}>CLINIC_CLERK</option>
                             <option value="CLINIC_DOCTOR"{% if row.role == 'CLINIC_DOCTOR' %} selected{% endif %}>CLINIC_DOCTOR</option>
