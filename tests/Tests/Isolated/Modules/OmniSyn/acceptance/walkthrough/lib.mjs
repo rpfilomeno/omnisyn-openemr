@@ -16,6 +16,7 @@ export const REPO = resolve(HERE, '..', '..', '..', '..', '..', '..', '..');
 export const WALK = join(REPO, 'docs', 'omnisyn', 'walkthrough');
 export const README = join(WALK, 'README.md');
 export const SHOTS = join(WALK, 'screenshots');
+export const DROPDOWN_SHOTS = join(WALK, 'screenshots-dropdown');
 export const MODULE = join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn');
 export const PARITY = join(MODULE, 'docs', 'CLERK_PARITY.md');
 export const EVIDENCE = join(MODULE, 'docs', 'evidence', 'clerk-parity-live-2026-12-14.json');

@@ -2,8 +2,10 @@
  * Screenshot capture for the OmniSyn module walkthrough. It drives a headless Chromium through the OpenEMR
  * tabbed UI of a throwaway demo stack, runs the steps of scenarios.json (the fee sheet, the settings page and,
  * where the module has no call, the OmniSyn back-office screens 2, 3, 6 and 7), and writes one input and one
- * output PNG per step plus observed.json. It reads settings from the environment only and never prints, types
- * or stores a secret. Groups run on their own: node capture.mjs --group B
+ * output PNG per step plus observed.json. A fee step whose id the fee sheet's "Demo scenario" dropdown lists is filled
+ * through that dropdown (confirm dialog accepted, fill read back and compared with scenarios.json); other fee steps
+ * are filled by hand. Group A also photographs the dropdown itself (screenshots-dropdown/). It reads settings from
+ * the environment only and never prints, types or stores a secret. Groups run on their own: node capture.mjs --group B
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -11,16 +13,18 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-import { readFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
-import { mergeRecords } from './observed.mjs';
+import { mergeRecords, OBSERVED_FILE } from './observed.mjs';
 import { OmniSynWeb } from './omnisyn-web.mjs';
 import { assertNoSecrets, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(HERE, '..', 'screenshots');
+const SHOTS_DROPDOWN = join(HERE, '..', 'screenshots-dropdown');
+const DEMO_DATA = join(HERE, '..', '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
 const MODULE_PATH = '/interface/modules/custom_modules/oe-module-omnisyn/public/';
 const FEE_SHEET_OFFSET_PX = 250;
 const NEW_ENCOUNTER_WAIT_MS = 12000;
@@ -31,22 +35,43 @@ const RESET_PHRASE = 'RESET DEMO';
 const DEFAULT_OUTBOX_WAIT_S = 90;
 // The order the groups run in. H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
 // step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
-// numbers and screenshot names do not change), so the file order check below skips H.
-const GROUP_ORDER = ['H', 'A', 'B', 'C', 'D', 'E', 'G', 'F'];
-const FILE_ORDER = GROUP_ORDER.filter((g) => g !== 'H');
+// numbers and screenshot names do not change). J is the two later-added dated steps (S29, S46): they run right after
+// H, for the same reason. I is the other later-added dropdown scenarios (steps 41 and later): they run after B and
+// before C, because S11 and S09 must come before S10 and S25 of group C (CDMP balances of SYN-P03). The rows of H, I
+// and J are not in group order in the file (I and J are appended after F so that steps 01 to 40 keep their numbers),
+// so the file order check below skips them.
+const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'F'];
+const OUT_OF_FILE_ORDER = ['H', 'I', 'J'];
+const FILE_ORDER = GROUP_ORDER.filter((g) => !OUT_OF_FILE_ORDER.includes(g));
 const BACKOFFICE_GROUPS = ['G', 'F'];
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
 const BACKOFFICE_SCREENS = [2, 3, 6, 7];
 const CODES_PATH = '/interface/patient_file/encounter/superbill_custom_full.php';
 const PRICE_LEVEL_OPTION = 'standard';
+const FILL_MODES = ['dropdown', 'manual'];
+const DEMO_SELECT = '#omnisyn-demo-scenario';
+const DEMO_PLACEHOLDER = 'Demo scenario';
+const DIALOG_WAIT_MS = 15000;
+const SCENARIO_SETTLE_MS = 60000;
+const FILL_READBACK_MS = 15000;
+const LINE_DESCRIPTION_WAIT_MS = 20000;
+const BUSY_DELAY_MS = 4000;
+const BUSY_LOOK_MS = 3000;
+const OPEN_LIST_MAX_ROWS = 12;
+const DROPDOWN_ACTIONS = ['placeholder', 'open-list', 'choose', 'busy'];
 
 const USAGE = [
     'Usage: OPENEMR_BASE_URL=http://localhost:PORT node capture.mjs [--group A,B,...]',
     '',
     'Groups (run in this order, each on its own): H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
-    '  A setup, B core, C clerk fields, D edge statuses, E gap by design,',
+    '  J dated visits of the later-added scenarios (S29, S46; right after H, same reason),',
+    '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core,',
+    '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
+    '  C clerk fields, D edge statuses, E gap by design,',
     '  G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
-    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, C, G, F.',
+    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, F (I and J draw CDMP balances,',
+    '  the shared accident policy and dated visits on the OmniSyn side). The groups need no extra variable: I and J use the',
+    '  clerk login only, like B.',
     '',
     'Options:',
     '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups)',
@@ -64,6 +89,9 @@ const USAGE = [
     '                           screenshot a page that still shows one of them',
     '  CAPTURE_GROUPS           comma list of groups, same as --group',
     '  CAPTURE_OUTBOX_WAIT_S    seconds group F waits for the outbox retry in step 38 (default 90)',
+    '  CAPTURE_FILL             dropdown (default) or manual: dropdown fills every fee step the Demo scenario dropdown lists through',
+    '                           that dropdown (confirm accepted, fill read back and compared with scenarios.json); manual adds',
+    '                           the codes through the code search and fills the toolbar by hand, as the earlier captures did',
     '  PLAYWRIGHT_CHROMIUM_PATH optional, path of a Chromium binary',
     '',
     'Exit codes: 0 every step matched, 1 a step failed or differed, 2 missing or wrong configuration.',
@@ -101,6 +129,55 @@ steps.forEach((step, index) => {
     step.n = String(index + 1).padStart(2, '0');
 });
 const VERSION = config.version;
+// The module's own list of dropdown scenarios: the ids the fee sheet's dropdown offers (UNPRICED only once the
+// site-local code exists).
+const demoData = JSON.parse(readFileSync(DEMO_DATA, 'utf8'));
+const DEMO_IDS = new Set(demoData.scenarios.map((scenario) => scenario.id));
+
+function validateDropdownDemo() {
+    const found = [];
+    const demo = config.dropdownDemo;
+    if (!demo || typeof demo !== 'object' || !Array.isArray(demo.shots) || demo.shots.length === 0) {
+        return ['dropdownDemo is missing in scenarios.json (patient and a list of shots)'];
+    }
+    if (typeof demo.patient !== 'string' || !/^SYN-P\d\d$/.test(demo.patient)) {
+        found.push('dropdownDemo.patient is not a SYN-Pnn token');
+    }
+    const ids = new Set();
+    const files = new Set();
+    for (const shotSpec of demo.shots) {
+        const label = `dropdownDemo ${shotSpec.id}`;
+        if (typeof shotSpec.id !== 'string' || !/^D\d+$/.test(shotSpec.id) || ids.has(shotSpec.id)) {
+            found.push(`${label}: the id is missing, not Dn or duplicate`);
+        }
+        ids.add(shotSpec.id);
+        if (!DROPDOWN_ACTIONS.includes(shotSpec.action)) {
+            found.push(`${label}: unknown action ${shotSpec.action}`);
+        }
+        if (typeof shotSpec.file !== 'string' || !/^[\w-]+\.png$/.test(shotSpec.file) || files.has(shotSpec.file)) {
+            found.push(`${label}: the file is missing, not a plain .png name or duplicate`);
+        }
+        files.add(shotSpec.file);
+        if (typeof shotSpec.caption !== 'string' || shotSpec.caption === '') {
+            found.push(`${label}: no caption`);
+        }
+        if (shotSpec.action === 'choose' || shotSpec.action === 'busy') {
+            const target = steps.find((s) => s.id === shotSpec.scenario);
+            if (!target || target.kind !== 'fee') {
+                found.push(`${label}: scenario ${shotSpec.scenario} is not a fee step of scenarios.json`);
+            } else if (!DEMO_IDS.has(target.id)) {
+                found.push(`${label}: scenario ${shotSpec.scenario} is not in the module's demo_scenarios.json`);
+            }
+            if (shotSpec.replaces !== undefined && !steps.some((s) => s.id === shotSpec.replaces && s.kind === 'fee')) {
+                found.push(`${label}: replaces ${shotSpec.replaces}, which is not a fee step`);
+            }
+        }
+        if (shotSpec.action === 'busy' && shotSpec.optional !== true) {
+            found.push(`${label}: a busy shot must be optional (it may not be capturable)`);
+        }
+    }
+    return found;
+}
 
 function validateConfig() {
     const problems = [];
@@ -125,10 +202,29 @@ function validateConfig() {
         if ((step.codes ?? []).some((line) => line.siteLocal === true) && !config.siteLocalCode) {
             problems.push(`${step.id}: a site-local code is used but scenarios.json has no siteLocalCode`);
         }
+        if (step.kind === 'fee' || step.id === 'replay-late-1') {
+            const hasExpected = step.expected !== undefined && step.expected !== null;
+            if (hasExpected === (step.reportOnly === true)) {
+                problems.push(`${step.id}: a fee step has either an expected block or reportOnly true with expected null, not both and not neither`);
+            }
+            if (!hasExpected && step.expected !== null) {
+                problems.push(`${step.id}: a reportOnly step says expected null`);
+            }
+            if ((step.group === 'I' || step.group === 'J') && step.reportOnly !== true && (typeof step.expectedSource !== 'string' || step.expectedSource === '')) {
+                problems.push(`${step.id}: the expectation has no expectedSource`);
+            }
+        }
     }
-    const order = steps.filter((s) => s.group !== 'H').map((s) => FILE_ORDER.indexOf(s.group));
+    problems.push(...validateDropdownDemo());
+    const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
-        problems.push('the steps (leaving out group H) are not in group order A, B, C, D, E, G, F');
+        problems.push(`the steps (leaving out groups ${OUT_OF_FILE_ORDER.join(', ')}) are not in group order ${FILE_ORDER.join(', ')}`);
+    }
+    // Groups I and J are appended after the last original step, so steps 01 to 40 keep their numbers.
+    const appended = steps.map((s, index) => ({ s, index })).filter(({ s }) => s.group === 'I' || s.group === 'J');
+    const firstAppended = appended.length > 0 ? appended[0].index : steps.length;
+    if (appended.some(({ index }, i) => index !== firstAppended + i) || firstAppended + appended.length !== steps.length) {
+        problems.push('the steps of groups I and J are not the last rows of scenarios.json, in one block');
     }
     return [...problems, ...checkScenarioCodes(loadCatalogue(config.siteLocalCode ?? null), steps)];
 }
@@ -147,6 +243,10 @@ const groups = parseGroups(argv, process.env);
 const baseUrl = (process.env.OPENEMR_BASE_URL ?? '').replace(/\/+$/, '');
 if (baseUrl === '') {
     fail2('OPENEMR_BASE_URL is not set.');
+}
+const fillMode = (process.env.CAPTURE_FILL ?? 'dropdown').trim().toLowerCase();
+if (!FILL_MODES.includes(fillMode)) {
+    fail2(`CAPTURE_FILL must be ${FILL_MODES.join(' or ')}, not ${fillMode === '' ? 'empty' : 'that value'}.`);
 }
 const demoPassword = process.env.OPENEMR_DEMO_PASSWORD ?? 'demo';
 const adminUser = process.env.OPENEMR_ADMIN_USER ?? '';
@@ -170,6 +270,7 @@ if (configProblems.length > 0) {
 const { chromium } = await import('playwright-core');
 const catalogue = loadCatalogue(config.siteLocalCode ?? null);
 mkdirSync(SHOTS, { recursive: true });
+mkdirSync(SHOTS_DROPDOWN, { recursive: true });
 
 const problems = [];
 let web = null;
@@ -186,7 +287,45 @@ function record(step, fields) {
     if (step.scenario) {
         base.scenario = step.scenario;
     }
+    // observed.json also carries top-level facts that are not step records (dropdownDemo, styling): mergeRecords
+    // rewrites the file from the records, so they are put back after it.
+    const extras = readExtras();
     mergeRecords(VERSION, [{ ...base, ...fields }]);
+    if (Object.keys(extras).length > 0) {
+        writeExtras(extras);
+    }
+}
+
+const RECORD_KEYS = ['captured_on', 'version', 'observed'];
+const MERGED_EXTRAS = ['styling'];
+
+/** The top-level keys of observed.json that are not the records, of this capture version only. */
+function readExtras() {
+    if (!existsSync(OBSERVED_FILE)) {
+        return {};
+    }
+    const file = JSON.parse(readFileSync(OBSERVED_FILE, 'utf8'));
+    if (file.version !== VERSION) {
+        return {};
+    }
+    return Object.fromEntries(Object.entries(file).filter(([key]) => !RECORD_KEYS.includes(key)));
+}
+
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** Adds top-level facts to observed.json. A key of MERGED_EXTRAS is merged one level deep, any other key is replaced. */
+function writeExtras(patch) {
+    let file = { captured_on: new Date().toISOString().slice(0, 10), version: VERSION, observed: [] };
+    if (existsSync(OBSERVED_FILE)) {
+        const current = JSON.parse(readFileSync(OBSERVED_FILE, 'utf8'));
+        if (current.version === VERSION) {
+            file = current;
+        }
+    }
+    for (const [key, value] of Object.entries(patch)) {
+        file[key] = MERGED_EXTRAS.includes(key) && isPlainObject(value) && isPlainObject(file[key]) ? { ...file[key], ...value } : value;
+    }
+    writeFileSync(OBSERVED_FILE, JSON.stringify(file, null, 2) + '\n');
 }
 
 async function pause(page, ms) {
@@ -201,6 +340,16 @@ async function shot(page, step, kind, fit = false) {
     if (step.system !== 'openemr-clerk') {
         await assertNoSecrets(page, secrets(), step.id);
     }
+    await takeShot(page, file, fit);
+    return file;
+}
+
+/**
+ * Writes the PNG. With fit the window grows to the height of the fee sheet first, so nothing needs scrolling.
+ * beforeShot (optional) runs after that growing and the scroll to the top, right before the screenshot, so a measurement
+ * taken there describes what the picture shows.
+ */
+async function takeShot(page, file, fit, beforeShot = null) {
     if (fit) {
         // Grow the window to the height of the fee sheet so nothing needs scrolling, then restore it.
         const sheet = await frameBy(page, 'fee_sheet');
@@ -210,12 +359,14 @@ async function shot(page, step, kind, fit = false) {
         await page.waitForTimeout(500);
         await sheet.evaluate(() => window.scrollTo(0, 0));
     }
+    if (beforeShot !== null) {
+        await beforeShot();
+    }
     await page.screenshot({ path: file });
     if (fit) {
         await page.setViewportSize(VIEWPORT);
         await page.waitForTimeout(300);
     }
-    return file;
 }
 
 async function frameBy(page, part, timeoutMs = 30000) {
@@ -635,18 +786,490 @@ async function watchSubmit(sheet) {
     });
 }
 
+// ---- The Demo scenario dropdown ----
+
+const lineKey = (type, code) => `${type}|${dotless(code)}`;
+
+/**
+ * What the fee sheet page shows right now: the dropdown, the busy text, the toolbar values, the oncology rows and
+ * the code lines (with the state of their Delete box). One evaluate, so the values belong together.
+ */
+async function readPageState(sheet) {
+    return sheet.evaluate(() => {
+        const select = document.getElementById('omnisyn-demo-scenario');
+        const toolbar = document.getElementById('omnisyn-toolbar');
+        const valueOf = (selector) => {
+            const el = document.querySelector(selector);
+            return el ? el.value : null;
+        };
+        const extra = {};
+        document.querySelectorAll('#omnisyn-toolbar [data-omnisyn-key]').forEach((el) => {
+            extra[el.getAttribute('data-omnisyn-key')] = el.value;
+        });
+        const oncology = [...document.querySelectorAll('#omnisyn-toolbar .omnisyn-line-rows .omnisyn-line-row')].map((row) => {
+            const type = row.querySelector('[data-omnisyn-line="type"]');
+            const amount = row.querySelector('[data-omnisyn-line="amount"]');
+            return { type: type ? type.value : '', amount: amount ? amount.value : '' };
+        });
+        const form = document.getElementById('fee_sheet_form');
+        const lines = [...document.querySelectorAll('#fee_sheet_form input[name$="[code]"]')].map((input) => {
+            const type = form.elements.namedItem(input.name.replace(/\[code\]$/, '[code_type]'));
+            const del = form.elements.namedItem(input.name.replace(/\[code\]$/, '[del]'));
+            return { type: type ? type.value : '', code: input.value, deleted: del ? del.checked === true : false };
+        });
+        const busy = document.querySelector('.omnisyn-scenario-busy');
+        const placeholder = select ? [...select.options].find((o) => o.value === '') : null;
+        return {
+            toolbar: toolbar !== null,
+            select: select === null ? { present: false } : {
+                present: true,
+                value: select.value,
+                disabled: select.disabled,
+                placeholder: placeholder ? placeholder.textContent.trim() : null,
+                optionIds: [...select.options].map((o) => o.value).filter((v) => v !== ''),
+            },
+            busyText: busy ? busy.textContent.trim() : null,
+            ariaBusy: toolbar !== null && toolbar.getAttribute('aria-busy') === 'true',
+            claimType: valueOf('#omnisyn-claim-type'),
+            careSetting: valueOf('#omnisyn-care-setting'),
+            gross: valueOf('#omnisyn-gross'),
+            extra,
+            oncology,
+            lines,
+        };
+    });
+}
+
+/** The differences between the page (after a dropdown fill) and the scenario of scenarios.json, as key names. */
+function diffAgainstStep(state, step) {
+    const diffs = [];
+    const panel = step.panel ?? {};
+    const extra = step.extra ?? {};
+    if (state.claimType !== (panel.claimType ?? '')) {
+        diffs.push('claimType');
+    }
+    if (state.careSetting !== (panel.careSetting ?? '')) {
+        diffs.push('careSetting');
+    }
+    if (state.gross !== (panel.gross ?? '')) {
+        diffs.push('gross');
+    }
+    for (const key of new Set([...Object.keys(state.extra), ...Object.keys(extra)])) {
+        if ((state.extra[key] ?? '') !== (extra[key] ?? '')) {
+            diffs.push(`extra.${key}`);
+        }
+    }
+    const wantRows = (step.oncologyLines ?? []).map((row) => `${row.type}:${row.amount}`).join(',');
+    if (state.oncology.map((row) => `${row.type}:${row.amount}`).join(',') !== wantRows) {
+        diffs.push('oncologyLines');
+    }
+    const wantCodes = (step.codes ?? []).map((line) => lineKey(line.type, line.code)).sort().join(',');
+    const haveCodes = state.lines.filter((line) => !line.deleted).map((line) => lineKey(line.type, line.code)).sort().join(',');
+    if (haveCodes !== wantCodes) {
+        diffs.push('codes');
+    }
+    if (state.lines.some((line) => line.deleted)) {
+        diffs.push('linesMarkedForDeletion');
+    }
+    return diffs;
+}
+
+/** Waits for the confirm() dialog of the next scenario choice, accepts it and returns its type and text. */
+function acceptNextDialog(page) {
+    return new Promise((resolve, reject) => {
+        const handler = async (dialog) => {
+            clearTimeout(timer);
+            const info = { type: dialog.type(), message: dialog.message() };
+            try {
+                await dialog.accept();
+                resolve(info);
+            } catch (error) {
+                reject(error);
+            }
+        };
+        const timer = setTimeout(() => {
+            page.off('dialog', handler);
+            reject(new Error(`no confirm dialog appeared within ${DIALOG_WAIT_MS / 1000} s after choosing the scenario`));
+        }, DIALOG_WAIT_MS);
+        page.once('dialog', handler);
+    });
+}
+
+/**
+ * Waits until the dropdown choice is over: the toolbar is there, the busy text and the lock are gone and the
+ * dropdown is back on the placeholder. When the choice needs a reload the page must have been replaced first (the
+ * marker the capture put on the old page is gone): until then the same old page can look idle after its lock timer.
+ */
+async function waitScenarioSettled(page, scenarioId, expectReload) {
+    const end = Date.now() + SCENARIO_SETTLE_MS;
+    while (Date.now() < end) {
+        const state = await (async () => {
+            try {
+                const sheet = await feeFrame(page);
+                const idle = await sheet.evaluate(() => ({
+                    marker: window.__walkthroughNav === true,
+                    toolbar: document.getElementById('omnisyn-toolbar') !== null,
+                    busy: document.querySelector('.omnisyn-scenario-busy') !== null || document.getElementById('omnisyn-toolbar')?.getAttribute('aria-busy') === 'true',
+                    select: document.getElementById('omnisyn-demo-scenario') ? { value: document.getElementById('omnisyn-demo-scenario').value, disabled: document.getElementById('omnisyn-demo-scenario').disabled } : null,
+                }));
+                return idle;
+            } catch {
+                return null;
+            }
+        })();
+        if (state && state.toolbar && !state.busy && state.select && !state.select.disabled && state.select.value === '' && (!expectReload || !state.marker)) {
+            return;
+        }
+        await page.waitForTimeout(300);
+    }
+    throw new Error(`${scenarioId}: the dropdown choice did not finish within ${SCENARIO_SETTLE_MS / 1000} s (a reload was ${expectReload ? '' : 'not '}expected)`);
+}
+
+/**
+ * Polls until every CPT4 and HCPCS line on the page shows a description (the core page may fill it a moment after
+ * the reload); throws naming the lines that never got one. An ICD10 line is not waited for: core's code-adding path
+ * (newcodes) adds a diagnosis row without looking its description up, so it stays blank (see judgeFeeLines).
+ */
+async function waitLineDescriptions(page, scenarioId) {
+    const end = Date.now() + LINE_DESCRIPTION_WAIT_MS;
+    let empty = [];
+    do {
+        await page.waitForTimeout(400);
+        empty = (await readLines(await feeFrame(page))).filter((line) => line.description === '' && line.type !== 'ICD10');
+    } while (empty.length > 0 && Date.now() < end);
+    if (empty.length > 0) {
+        throw new Error(`${scenarioId}: no description appeared within ${LINE_DESCRIPTION_WAIT_MS / 1000} s for ${empty.map((line) => `${line.type} ${line.code}`).join(', ')}`);
+    }
+}
+
+/** Polls until the page shows the scenario of scenarios.json; returns the last state read and its differences. */
+async function waitFillMatches(page, step) {
+    const end = Date.now() + FILL_READBACK_MS;
+    let state = null;
+    let diffs = [];
+    do {
+        await page.waitForTimeout(500);
+        state = await readPageState(await feeFrame(page));
+        diffs = diffAgainstStep(state, step);
+    } while (diffs.length > 0 && Date.now() < end);
+    return { state, diffs };
+}
+
+/**
+ * Chooses a scenario in the Demo scenario dropdown like a clerk: selects the option, accepts the native confirm()
+ * (its text is returned), waits until the lock is gone (and the reload is over), then reads the page back and
+ * compares it with the scenario of scenarios.json. onBusy runs right after the confirm, while the page is locked.
+ */
+async function chooseScenario(page, step, onBusy = null) {
+    const sheet = await feeFrame(page);
+    const before = await readPageState(sheet);
+    if (!before.select.present) {
+        throw new Error(`${step.id}: the fee sheet has no Demo scenario dropdown (${DEMO_SELECT})`);
+    }
+    if (before.select.disabled || before.select.value !== '') {
+        throw new Error(`${step.id}: the dropdown was not idle on the placeholder before the choice`);
+    }
+    if (!before.select.optionIds.includes(step.id)) {
+        throw new Error(`${step.id}: the dropdown has no option with this id`);
+    }
+    const option = await sheet.evaluate((id) => {
+        const el = [...document.getElementById('omnisyn-demo-scenario').options].find((o) => o.value === id);
+        let codes = [];
+        try {
+            codes = JSON.parse(el.getAttribute('data-fill') || '{}').codes ?? [];
+        } catch {
+            codes = [];
+        }
+        return { label: el.textContent.replace(/\s+/g, ' ').trim(), codes };
+    }, step.id);
+    const onPage = new Set(before.lines.map((line) => `${line.type}|${line.code}`));
+    const expectReload = option.codes.some((item) => !onPage.has(`${item.type}|${item.code}`));
+    await sheet.evaluate(() => {
+        window.__walkthroughNav = true;
+    });
+    const dialogPromise = acceptNextDialog(page);
+    dialogPromise.catch(() => {});
+    const selecting = sheet.selectOption(DEMO_SELECT, step.id).then(() => null, (error) => error);
+    const dialog = await dialogPromise;
+    if (dialog.type !== 'confirm') {
+        throw new Error(`${step.id}: the dialog after the choice is a ${dialog.type}, not a confirm`);
+    }
+    if (onBusy !== null) {
+        await onBusy();
+    }
+    const selectError = await selecting;
+    // A reload that starts right after the click can cut the click's own call short: that is not a failure.
+    if (selectError !== null && !/context was destroyed|frame was detached|navigat/i.test(selectError.message)) {
+        throw selectError;
+    }
+    await waitScenarioSettled(page, step.id, expectReload);
+    await waitLineDescriptions(page, step.id);
+    const { state, diffs } = await waitFillMatches(page, step);
+    log(`${step.id}: chosen in the dropdown (${expectReload ? 'page reloaded' : 'filled in place'}), fill ${diffs.length === 0 ? 'matches scenarios.json' : `differs in ${diffs.join(', ')}`}`);
+    return { label: option.label, confirmText: scrub(dialog.message), reloaded: expectReload, before, state, diffs };
+}
+
+/** True when the fee step is filled through the dropdown; throws when it must be but the page does not offer it. */
+async function listedInDropdown(sheet, step) {
+    if (fillMode !== 'dropdown' || !DEMO_IDS.has(step.id)) {
+        return false;
+    }
+    const state = await readPageState(sheet);
+    if (state.select.present && state.select.optionIds.includes(step.id)) {
+        return true;
+    }
+    if ((step.codes ?? []).some((line) => line.siteLocal === true)) {
+        // Listed only once the site-local code exists: said in the log and in the record, never silent.
+        log(`${step.id}: not listed in the dropdown (it needs the site-local code), filled by hand`);
+        return false;
+    }
+    throw new Error(`${step.id}: the module's demo scenarios list it, but the fee sheet's dropdown does not offer it${state.select.present ? '' : ' (no dropdown on the page)'}`);
+}
+
+/** Computed style of the OmniSyn toolbar parts, to show by data that the page carries the Bootstrap classes. */
+async function readToolbarStyling(sheet) {
+    return sheet.evaluate(() => {
+        const describe = (selector) => {
+            const el = document.querySelector(selector);
+            if (!el) {
+                return null;
+            }
+            const style = window.getComputedStyle(el);
+            return { classes: el.className, backgroundColor: style.backgroundColor, color: style.color, borderRadius: style.borderTopLeftRadius, fontSize: style.fontSize };
+        };
+        return {
+            checkButton: describe('#omnisyn-toolbar .omnisyn-check-button'),
+            demoSelect: describe('#omnisyn-demo-scenario'),
+            claimTypeSelect: describe('#omnisyn-claim-type'),
+            grossInput: describe('#omnisyn-gross'),
+        };
+    });
+}
+
+/** Computed style of the first badge in the result area (the status badge of an answer). */
+async function readBadgeStyling(sheet) {
+    return sheet.evaluate(() => {
+        const el = document.querySelector('#omnisyn-status .badge');
+        if (!el) {
+            return null;
+        }
+        const style = window.getComputedStyle(el);
+        return { classes: el.className, text: el.textContent.trim(), backgroundColor: style.backgroundColor, color: style.color, borderRadius: style.borderTopLeftRadius, fontSize: style.fontSize };
+    });
+}
+
+const hasClass = (entry, name) => entry !== null && typeof entry.classes === 'string' && entry.classes.split(/\s+/).includes(name);
+
+/**
+ * Photographs the dropdown (group A, on the visit of dropdownDemo.patient, after the toolbar step). Nothing here
+ * presses Check, so no OmniSyn usage is drawn. Every shot is described in scenarios.json (dropdownDemo); what the
+ * page showed goes to observed.json (dropdownDemo). The confirm text is recorded as text: a native dialog cannot be
+ * photographed.
+ */
+async function runDropdownDemo(page) {
+    const demo = config.dropdownDemo;
+    const out = { patient: demo.patient, fillMode, shots: [] };
+    try {
+        const first = await readPageState(await feeFrame(page));
+        if (!first.select.present) {
+            throw new Error('the fee sheet has no Demo scenario dropdown');
+        }
+        out.optionCount = first.select.optionIds.length;
+        out.optionIds = first.select.optionIds;
+        for (const spec of demo.shots) {
+            const entry = await takeDropdownShot(page, spec);
+            out.shots.push(entry);
+            log(`dropdown demo ${spec.id}: ${entry.captured ? 'captured' : `not captured (${entry.reason})`}`);
+        }
+        const confirms = out.shots.map((entry) => entry.confirmText).filter((text) => typeof text === 'string');
+        out.confirmText = confirms.length > 0 ? confirms[0] : null;
+        const busyEntry = out.shots.find((entry) => entry.action === 'busy');
+        if (busyEntry !== undefined) {
+            // busyShot: the locked-state picture exists and shows the busy text and the toolbar (measured, not assumed).
+            out.busyShot = busyEntry.captured === true;
+            out.busyTextInViewport = busyEntry.busyTextInViewport === true;
+            if (busyEntry.captured !== true) {
+                out.busyShotReason = busyEntry.reason;
+            }
+        }
+        writeExtras({ dropdownDemo: out });
+    } catch (error) {
+        out.failed = true;
+        out.error = scrub(error instanceof Error ? error.message : 'unknown error');
+        writeExtras({ dropdownDemo: out });
+        error.stepId = 'dropdown-demo';
+        throw error;
+    }
+}
+
+/**
+ * Whether each element of the fee sheet lies inside what a screenshot of the page shows right now: inside the frame's own
+ * viewport and, placed by the frame's box, inside the page's viewport. A selector that matches nothing reads as false.
+ */
+async function measureVisible(page, selectors) {
+    const sheet = await feeFrame(page);
+    const frameBox = await (await sheet.frameElement()).boundingBox();
+    const view = page.viewportSize();
+    const rects = await sheet.evaluate((list) => list.map((selector) => {
+        const el = document.querySelector(selector);
+        if (el === null) {
+            return null;
+        }
+        const r = el.getBoundingClientRect();
+        const style = window.getComputedStyle(el);
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, shown: r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none', frameHeight: window.innerHeight, frameWidth: window.innerWidth };
+    }), selectors);
+    const result = {};
+    selectors.forEach((selector, index) => {
+        const r = rects[index];
+        const inFrame = r !== null && r.shown && r.top >= 0 && r.bottom <= r.frameHeight && r.left >= 0 && r.right <= r.frameWidth;
+        const inPage = r !== null && frameBox !== null && view !== null && frameBox.y + r.top >= 0 && frameBox.y + r.bottom <= view.height && frameBox.x + r.left >= 0 && frameBox.x + r.right <= view.width;
+        result[selector] = { visible: inFrame && inPage, rect: r === null ? null : { top: Math.round(r.top), bottom: Math.round(r.bottom) } };
+    });
+    return { viewport: view, frameBox: frameBox === null ? null : { x: Math.round(frameBox.x), y: Math.round(frameBox.y), width: Math.round(frameBox.width), height: Math.round(frameBox.height) }, elements: result };
+}
+
+async function takeDropdownShot(page, spec) {
+    const file = join(SHOTS_DROPDOWN, spec.file);
+    const entry = { id: spec.id, action: spec.action, file: spec.file, captured: false };
+    if (spec.action === 'placeholder') {
+        const state = await readPageState(await feeFrame(page));
+        const empty = state.claimType === '' && state.careSetting === '' && state.gross === '' && state.oncology.length === 0 && state.lines.length === 0;
+        if (state.select.value !== '' || state.select.placeholder !== DEMO_PLACEHOLDER || !empty) {
+            throw new Error(`${spec.id}: the dropdown is not closed on the placeholder "${DEMO_PLACEHOLDER}" with an empty toolbar and no lines (placeholder "${state.select.placeholder}", value "${state.select.value}")`);
+        }
+        await takeShot(page, file, true);
+        return { ...entry, captured: true, placeholderText: state.select.placeholder, toolbarEmpty: true, lineCount: 0 };
+    }
+    if (spec.action === 'open-list') {
+        const sheet = await feeFrame(page);
+        const count = (await readPageState(sheet)).select.optionIds.length + 1;
+        const rows = Math.min(count, OPEN_LIST_MAX_ROWS);
+        await sheet.evaluate((size) => {
+            document.getElementById('omnisyn-demo-scenario').size = size;
+        }, rows);
+        await page.waitForTimeout(400);
+        await takeShot(page, file, true);
+        await (await feeFrame(page)).evaluate(() => document.getElementById('omnisyn-demo-scenario').removeAttribute('size'));
+        return { ...entry, captured: true, expandedInPlace: true, rowsShown: rows, optionCount: count - 1 };
+    }
+    const target = steps.find((s) => s.id === spec.scenario);
+    if (spec.action === 'choose') {
+        const result = await chooseScenario(page, target);
+        const note = checkChoice(spec, target, result);
+        await page.waitForTimeout(800);
+        await takeShot(page, file, true);
+        return { ...entry, ...note, captured: true, scenario: target.id, optionLabel: result.label, confirmText: result.confirmText, reloaded: result.reloaded, fillMatches: result.diffs.length === 0, fillDiff: result.diffs };
+    }
+    // busy: the form post of the reload is slowed down so the locked state stays on screen long enough to photograph.
+    const delayed = async (route) => {
+        if (route.request().method() === 'POST') {
+            await new Promise((resolve) => setTimeout(resolve, BUSY_DELAY_MS));
+        }
+        await route.continue();
+    };
+    const pattern = /fee_sheet/;
+    await page.route(pattern, delayed);
+    let busy = { seen: false, text: null, measured: null, error: null };
+    try {
+        const result = await chooseScenario(page, target, async () => {
+            const end = Date.now() + BUSY_LOOK_MS;
+            while (Date.now() < end) {
+                const text = await (async () => {
+                    try {
+                        return (await readPageState(await feeFrame(page))).busyText;
+                    } catch {
+                        return null;
+                    }
+                })();
+                if (text) {
+                    // The window grows to the height of the page and the frame is at its top, so the toolbar and the
+                    // status area below it are both in the picture; what the picture shows is measured right before it.
+                    try {
+                        let measured = null;
+                        await takeShot(page, file, true, async () => {
+                            measured = await measureVisible(page, ['.omnisyn-scenario-busy', '#omnisyn-toolbar', '#omnisyn-status']);
+                        });
+                        busy = { seen: true, text, measured, error: null };
+                    } catch (error) {
+                        // The reload can arrive while the window is being resized: the shot is then not taken, with the reason recorded.
+                        busy = { seen: false, text, measured: null, error: scrub(error instanceof Error ? error.message : 'unknown error') };
+                    }
+                    return;
+                }
+                await page.waitForTimeout(150);
+            }
+        });
+        checkChoice(spec, target, result);
+        const base = { ...entry, scenario: target.id, optionLabel: result.label, confirmText: result.confirmText, reloaded: result.reloaded, fillMatches: result.diffs.length === 0, fillDiff: result.diffs, delayMs: BUSY_DELAY_MS };
+        if (!busy.seen) {
+            const why = busy.error !== null ? `the picture could not be taken while the lines were being added (${busy.error})` : `the busy text "Adding scenario lines..." was not visible within ${BUSY_LOOK_MS / 1000} s of the confirm${result.reloaded ? '' : ' (every code was already on the page, so there was no reload to wait for)'}`;
+            return { ...base, captured: false, busyTextInViewport: false, reason: why };
+        }
+        const busyVisible = busy.measured.elements['.omnisyn-scenario-busy'].visible;
+        const toolbarVisible = busy.measured.elements['#omnisyn-toolbar'].visible;
+        const measured = { busyTextInViewport: busyVisible, toolbarInViewport: toolbarVisible, statusAreaInViewport: busy.measured.elements['#omnisyn-status'].visible, viewport: busy.measured.viewport, frameBox: busy.measured.frameBox, busyRect: busy.measured.elements['.omnisyn-scenario-busy'].rect };
+        if (!busyVisible || !toolbarVisible) {
+            // A picture that does not show the busy text and the toolbar is no evidence of the locked state: it is removed.
+            unlinkSync(file);
+            return { ...base, ...measured, captured: false, reason: `the busy text or the toolbar was outside the visible area of the picture (busy text ${busyVisible ? 'inside' : 'outside'}, toolbar ${toolbarVisible ? 'inside' : 'outside'}); the picture was not kept` };
+        }
+        return { ...base, ...measured, captured: true, busyText: busy.text };
+    } finally {
+        await page.unroute(pattern, delayed);
+    }
+}
+
+/**
+ * What a choice must have done to the page, besides filling it: no line may be ticked for deletion, a replaced
+ * scenario's line must be gone from the page (removed, not struck through), the dropdown is on the placeholder.
+ * A difference is a PROBLEM line (exit 1); the shot is still taken so the page can be looked at.
+ */
+function checkChoice(spec, target, result) {
+    const note = {};
+    if (result.diffs.length > 0) {
+        problems.push(`${spec.id}: the dropdown fill of ${target.id} differs from scenarios.json in ${result.diffs.join(', ')}`);
+    }
+    note.selectValueAfter = result.state.select.value;
+    note.linesAfter = result.state.lines;
+    if (spec.replaces !== undefined) {
+        const previous = steps.find((s) => s.id === spec.replaces);
+        const keep = new Set((target.codes ?? []).map((line) => lineKey(line.type, line.code)));
+        const stillThere = result.state.lines.filter((line) => (previous.codes ?? []).some((p) => lineKey(p.type, p.code) === lineKey(line.type, line.code)) && !keep.has(lineKey(line.type, line.code)));
+        note.replaced = spec.replaces;
+        note.linesBefore = result.before.lines;
+        note.replacedLineGone = stillThere.length === 0;
+        if (stillThere.length > 0) {
+            problems.push(`${spec.id}: after choosing ${target.id} the line(s) of ${spec.replaces} are still on the page: ${stillThere.map((line) => `${line.type} ${line.code}${line.deleted ? ' (ticked for deletion)' : ''}`).join(', ')}`);
+        }
+    }
+    return note;
+}
+
 async function runFeeStep(page, step) {
     const started = Date.now();
     let sheet = await feeFrame(page);
     const missing = [];
-    for (const line of step.codes ?? []) {
-        if (!(await addCode(page, line))) {
-            missing.push(`${line.type} ${line.code}`);
+    const viaDropdown = await listedInDropdown(sheet, step);
+    let dropdown = null;
+    if (viaDropdown) {
+        // The dropdown adds the lines (through the fee sheet's own code search) and fills the toolbar.
+        dropdown = await chooseScenario(page, step);
+        if (dropdown.diffs.length > 0) {
+            problems.push(`${step.id}: the dropdown fill differs from scenarios.json in ${dropdown.diffs.join(', ')}`);
+        }
+    } else {
+        for (const line of step.codes ?? []) {
+            if (!(await addCode(page, line))) {
+                missing.push(`${line.type} ${line.code}`);
+            }
         }
     }
     sheet = await feeFrame(page);
-    const shown = judgeLines(catalogue, step.id, await readLines(sheet));
-    await fillPanel(sheet, step);
+    const shown = judgeFeeLines(step.id, await readLines(sheet), viaDropdown);
+    if (!viaDropdown) {
+        await fillPanel(sheet, step);
+    }
     const save = step.action === 'save';
     if (save) {
         await selectProvider(sheet, config.demoProvider);
@@ -662,11 +1285,14 @@ async function runFeeStep(page, step) {
     await page.waitForTimeout(800);
     await shot(page, step, 'output', true);
     sheet = await feeFrame(page);
+    await recordBadgeStyling(sheet, step, answer);
     const submitted = save ? await sheet.evaluate(() => window.__walkthroughSubmitted === true).catch(() => null) : null;
     const result = {
         klass: step.klass,
         patient: step.patient,
         expected: step.expected,
+        ...(step.reportOnly === true ? { reportOnly: true } : {}),
+        ...(typeof step.expectedSource === 'string' ? { expectedSource: step.expectedSource } : {}),
         recordedLive: step.recordedLive ?? null,
         observedStatus: answer ? answer.status : null,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
@@ -675,24 +1301,75 @@ async function runFeeStep(page, step) {
         saveSubmitted: submitted,
         lines: shown.lines,
         codesNotFound: missing,
+        filledBy: viaDropdown ? 'dropdown' : 'manual',
+        ...(viaDropdown ? {
+            dropdownOption: dropdown.label,
+            dropdownConfirmText: dropdown.confirmText,
+            dropdownReloaded: dropdown.reloaded,
+            dropdownFillMatches: dropdown.diffs.length === 0,
+            dropdownFillDiff: dropdown.diffs,
+        } : {}),
         seconds: Math.round((Date.now() - started) / 1000),
     };
     judge(step, result, shown.problems, answer ? answer.fullText : '');
-    log(`${step.id}: expected ${step.expected.status}, observed ${result.observedStatus ?? 'no answer'}`);
+    log(`${step.id}: ${step.reportOnly === true ? 'no recorded expectation (reported, not asserted)' : `expected ${step.expected.status}`}, observed ${result.observedStatus ?? 'no answer'}`);
     await pause(page, PAUSE_BETWEEN_CHECKS_MS);
     return result;
 }
 
+/**
+ * judgeLines for the lines read from the fee sheet. On the dropdown path an ICD10 line with an empty description is
+ * accepted and marked descriptionBlank: core's newcodes path adds a diagnosis row without a description lookup (the
+ * manual search fills it from the picked result). Everything else, a non-empty ICD10 description included, is judged
+ * as before: the seeded description and fee.
+ */
+function judgeFeeLines(stepId, read, viaDropdown) {
+    const blank = (line) => viaDropdown && line.type === 'ICD10' && line.description === '';
+    const judged = judgeLines(catalogue, stepId, read.filter((line) => !blank(line)));
+    const queue = [...judged.lines];
+    const lines = read.map((line) => (blank(line) ? { ...line, descriptionOk: null, feeOk: null, descriptionBlank: true } : queue.shift()));
+    return { lines, problems: judged.problems };
+}
+
+let badgeStylingRecorded = false;
+
+/** Once per capture process: the computed style of the status badge of the first answer, for observed.json styling. */
+async function recordBadgeStyling(sheet, step, answer) {
+    if (answer === null) {
+        return;
+    }
+    const badge = await readBadgeStyling(sheet);
+    if (badge === null) {
+        problems.push(`${step.id}: the answer panel shows no badge`);
+        return;
+    }
+    if (!badgeStylingRecorded) {
+        badgeStylingRecorded = true;
+        writeExtras({ styling: { badge: { step: step.id, ...badge, hasBadgeClass: hasClass(badge, 'badge') } } });
+    }
+}
+
 function judge(step, result, lineProblems, fullText) {
+    for (const problem of lineProblems) {
+        problems.push(problem);
+    }
+    if (step.reportOnly === true) {
+        // No expectation is recorded anywhere for this step: the observed status is reported, nothing is asserted.
+        result.matchesExpectation = null;
+        if (result.codesNotFound.length > 0) {
+            problems.push(`${step.id}: the code search found nothing for ${result.codesNotFound.join(', ')}`);
+        }
+        if (result.lines.length < (step.codes ?? []).length) {
+            problems.push(`${step.id}: ${(step.codes ?? []).length} code lines expected on the fee sheet, ${result.lines.length} found`);
+        }
+        return;
+    }
     const want = step.expected;
     const statusOk = result.observedStatus === want.status;
     const saveOk = want.saveBlocked === undefined || result.saveSubmitted === !want.saveBlocked;
     const wantAmounts = want.amounts ?? {};
     const amountsOk = Object.entries(wantAmounts).every(([key, value]) => result.observedAmounts !== null && result.observedAmounts[key] === value);
     result.matchesExpectation = statusOk && saveOk && amountsOk;
-    for (const problem of lineProblems) {
-        problems.push(problem);
-    }
     if (result.codesNotFound.length > 0) {
         problems.push(`${step.id}: the code search found nothing for ${result.codesNotFound.join(', ')}`);
     }
@@ -735,7 +1412,7 @@ async function runGapStep(page, step) {
         problems.push(`${step.id}: an identity input exists in the panel`);
     }
     log(`${step.id}: identity inputs found in the panel: ${identity.length}`);
-    return { klass: step.klass, patient: step.patient, identityInputs: identity, inputCount: names.length };
+    return { klass: step.klass, patient: step.patient, identityInputs: identity, inputCount: names.length, filledBy: 'manual' };
 }
 
 /**
@@ -845,7 +1522,7 @@ async function runSetupGroup(browser, setupSteps) {
         encounter: bySlug['new-encounter'],
         toolbar: bySlug['fee-sheet-toolbar'],
     };
-    const patient = 'SYN-P01';
+    const patient = config.dropdownDemo.patient;
     const context = await browser.newContext({ viewport: VIEWPORT });
     const page = await context.newPage();
     let current = setup.login;
@@ -862,6 +1539,14 @@ async function runSetupGroup(browser, setupSteps) {
         await openFeeSheet(page, encounterFrame, setup.toolbar);
         record(setup.toolbar, { patient, toolbarShown: true });
         log('group A: 4 steps captured');
+        current = { id: 'dropdown-demo' };
+        const styling = await readToolbarStyling(await feeFrame(page));
+        writeExtras({ styling: { toolbar: { ...styling, checkButtonHasBtnClass: hasClass(styling.checkButton, 'btn'), demoSelectHasFormControlClass: hasClass(styling.demoSelect, 'form-control') } } });
+        if (!hasClass(styling.checkButton, 'btn') || !hasClass(styling.demoSelect, 'form-control')) {
+            problems.push('styling: the Check button lacks the class btn or the dropdown lacks form-control');
+        }
+        await runDropdownDemo(page);
+        log(`dropdown demo: ${config.dropdownDemo.shots.length} shots handled`);
     } catch (error) {
         error.stepId = current.id;
         throw error;

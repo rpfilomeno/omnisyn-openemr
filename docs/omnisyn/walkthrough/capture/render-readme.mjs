@@ -6,7 +6,8 @@
  *
  * Usage: node render-readme.mjs            fill the blocks
  *        node render-readme.mjs --check    verify the README (links, images, steps, coverage); exit 0 or 1
- *        node render-readme.mjs --prune-stale   delete PNG files no step refers to, then fill the blocks
+ *        node render-readme.mjs --prune-stale   delete PNG files no step (screenshots/) or dropdown shot
+ *                                          (screenshots-dropdown/) refers to, then fill the blocks
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -18,13 +19,16 @@ import { existsSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileS
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCatalogue } from './catalogue.mjs';
-import { readObserved } from './observed.mjs';
+import { OBSERVED_FILE, readObserved } from './observed.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WALKTHROUGH = join(HERE, '..');
 const README = join(WALKTHROUGH, 'README.md');
 const SHOTS = join(WALKTHROUGH, 'screenshots');
+const SHOTS_DROPDOWN = join(WALKTHROUGH, 'screenshots-dropdown');
+const DEMO_DATA = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
 const PARITY = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'CLERK_PARITY.md');
+const EVIDENCE = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'evidence', 'clerk-parity-live-2026-12-14.json');
 const MAX_PNG_BYTES = 400 * 1024;
 const PHRASES = [
     /^Captured, steps? \d/,
@@ -33,7 +37,6 @@ const PHRASES = [
     /^Partly performed, steps? \d/,
     /^Not performed \(module has no such call\): /,
     /^Gap by design, step \d/,
-    /^In the dropdown, checked live, not screenshotted/,
 ];
 const SCREEN_NAMES = { 2: 'External Registries', 3: 'Governance and Audit Trail', 6: 'Human-in-the-Loop Work Queue', 7: 'e-LOG Payer Desk' };
 const EXTRA_LABELS = {
@@ -56,6 +59,8 @@ const EXTRA_LABELS = {
     accident_status: 'Accident status',
     mc_days: 'MC days',
     light_duty_days: 'Light duty days',
+    panel_specialist: 'Panel specialist',
+    scan_type: 'Scan type',
 };
 const PANEL_LABELS = { claimType: 'Claim type', careSetting: 'Care setting', gross: 'Gross SGD' };
 const LINE_KINDS = { CPT4: 'a TOSP procedure', HCPCS: 'an OmniSyn service line', ICD10: 'a diagnosis' };
@@ -69,11 +74,29 @@ steps.forEach((step, index) => {
 });
 const records = new Map(readObserved(scenarios.version).map((r) => [r.id, r]));
 const catalogue = loadCatalogue();
+const demoIds = JSON.parse(readFileSync(DEMO_DATA, 'utf8')).scenarios.map((scenario) => scenario.id);
+const demo = scenarios.dropdownDemo;
+/** The module's recorded live run of 2026-12-14, by scenario id: status and error codes as that file records them. */
+const evidence = new Map(JSON.parse(readFileSync(EVIDENCE, 'utf8')).scenarios.map((row) => [row.id, { status: row.claim_status ?? null, errors: row.err_codes ?? [] }]));
+
+/** observed.json also holds facts that are not step records (dropdownDemo, styling) of the same capture version. */
+function readExtras() {
+    try {
+        const file = JSON.parse(readFileSync(OBSERVED_FILE, 'utf8'));
+        return file.version === scenarios.version ? file : {};
+    } catch {
+        return {};
+    }
+}
+const extras = readExtras();
+const dropdownRecord = extras.dropdownDemo ?? null;
+const styling = extras.styling ?? null;
 
 const tick = (value) => `\`${value}\``;
 const yesNo = (value) => (value === 'true' ? 'Yes' : value === 'false' ? 'No' : value);
 const imageName = (step, kind) => `${step.n}-${step.slug}-${kind}.png`;
 const sentence = (parts) => parts.filter((p) => p !== '').join(' ');
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function systemLine(step) {
     if (step.system === 'openemr-clerk') {
@@ -93,10 +116,13 @@ function codeLine(line) {
     return `${line.type} ${tick(line.code)}${extra}, ${LINE_KINDS[line.type]}`;
 }
 
-function feeInput(step) {
+function feeInput(step, record) {
     const parts = [`Patient ${tick(step.patient)}.`];
     if (step.encounterDate) {
         parts.push(`Visit date (Date of Service on the New Encounter form): ${tick(step.encounterDate)}.`);
+    }
+    if (record && record.filledBy === 'dropdown') {
+        parts.push(`Chosen in the Demo scenario dropdown: "${record.dropdownOption}". After you confirm, the fee sheet adds the code lines and fills the toolbar. The capture read the page back after the fill and it equals the values below (the scenario of \`capture/scenarios.json\`).`);
     }
     if ((step.codes ?? []).length > 0) {
         parts.push(`Fee-sheet line${step.codes.length > 1 ? 's' : ''}: ${step.codes.map(codeLine).join('; ')}.`);
@@ -127,12 +153,18 @@ function expectedAmounts(amounts) {
 
 function expectedLine(step) {
     const want = step.expected;
+    if (step.reportOnly === true || want === null || want === undefined) {
+        return `No expectation is recorded for this step (class ${step.klass}): the status that OmniSyn answers is reported below, not asserted.`;
+    }
     let text = `Expected (class ${step.klass}): ${tick(want.status)}${expectedErrors(want.errors)}${expectedAmounts(want.amounts)}.`;
     if (want.saveBlocked === true) {
         text += ' Save is blocked and the page stays.';
     }
     if (want.saveBlocked === false) {
         text += ' Save is not blocked.';
+    }
+    if (typeof step.expectedSource === 'string') {
+        text += ` Source of the expectation: ${step.expectedSource}.`;
     }
     if (step.divergent) {
         const errors = step.recordedLive.errors.length > 0 ? ` (${step.recordedLive.errors.join(', ')})` : '';
@@ -145,12 +177,37 @@ function linesTable(record) {
     if (!Array.isArray(record.lines) || record.lines.length === 0) {
         return '';
     }
-    const rows = record.lines.map((l) => `| ${l.type} | ${tick(l.code)} | ${l.description} | ${l.fee ?? 'not shown'} |`);
+    const rows = record.lines.map((l) => `| ${l.type} | ${tick(l.code)} | ${l.descriptionBlank ? '(blank: added by the dropdown, see "The dropdown in screenshots")' : l.description} | ${l.fee ?? 'not shown'} |`);
     return ['Code lines as the fee sheet showed them (description and fee come from the seeded code lists):', '', '| Type | Code | Description shown | Fee shown |', '|---|---|---|---|', ...rows].join('\n');
 }
 
+/** The steps added after the first 40 (groups I and J): the only ones whose column is derived from the evidence file. */
+const isAdded = (step) => step.group === 'I' || step.group === 'J';
+
+/** Where the 2026-12-14 recorded run and the engine fixture status differ: [{ s, live }], from the evidence file. */
+function liveDifferences() {
+    return feeSteps().filter((s) => isAdded(s) && s.expected && evidence.has(s.id) && evidence.get(s.id).status !== s.expected.status).map((s) => ({ s, live: evidence.get(s.id) }));
+}
+
+const liveText = (live) => `${live.status ?? 'no status'}${live.errors.length > 0 ? ` (${live.errors.join(', ')})` : ''}`;
+
+/** The "Recorded live" cell: the evidence file against the fixture status the walkthrough expects. */
+function liveCell(step) {
+    if (step.divergent && step.recordedLive) {
+        return liveText(step.recordedLive);
+    }
+    if (!isAdded(step)) {
+        return 'same as expected';
+    }
+    if (!evidence.has(step.id)) {
+        return 'not recorded';
+    }
+    const live = evidence.get(step.id);
+    return !step.expected || live.status === step.expected.status ? 'same as expected' : `${liveText(live)} (fixture ${step.expected.status})`;
+}
+
 function feeObserved(step, record) {
-    const wantCodes = step.expected.errors ?? [];
+    const wantCodes = step.expected ? step.expected.errors ?? [] : [];
     const seen = record.observedErrors ?? [];
     let text = `Observed in the capture of ${record.capturedOn}: ${record.observedStatus ? tick(record.observedStatus) : 'no OmniSyn answer'}`;
     if (seen.length > 0) {
@@ -159,7 +216,7 @@ function feeObserved(step, record) {
         text += ` (no error code was read from the panel text; the expected codes are ${wantCodes.join(', ')})`;
     }
     const amounts = record.observedAmounts;
-    if (amounts && (amounts.corporate !== null || amounts.cash !== null) && step.expected.amounts) {
+    if (amounts && (amounts.corporate !== null || amounts.cash !== null) && step.expected && step.expected.amounts) {
         text += `; corporate ${amounts.corporate}, cash ${amounts.cash}`;
     }
     if (record.encounterDate) {
@@ -167,6 +224,9 @@ function feeObserved(step, record) {
     }
     if (record.saveSubmitted !== null && record.saveSubmitted !== undefined) {
         text += record.saveSubmitted ? '; the Save button was pressed and the submit was not blocked' : '; Save was blocked (not submitted)';
+    }
+    if (step.reportOnly === true) {
+        text += '; no expectation is recorded for this step, so the status is reported and not asserted';
     }
     return `${text}.`;
 }
@@ -196,7 +256,7 @@ function backofficeObserved(step, record) {
     } else {
         lines.push(`- Chain status: ${record.chain || 'not shown'}.`);
         lines.push(record.notCheckedListed
-            ? `- "Checks that did not run" is listed with ${record.notCheckedItems} entries (integration id hidden): the original "not checked" entries, not the late delivery.`
+            ? `- "Checks that did not run" is listed with ${plural(record.notCheckedItems, 'entry', 'entries')} (integration id hidden): the original "not checked" ${record.notCheckedItems === 1 ? 'entry' : 'entries'}, not the late delivery.`
             : '- "Checks that did not run" is not visible in the UI for this capture.');
     }
     return `Observed in the capture of ${record.capturedOn}:\n\n${lines.join('\n')}`;
@@ -249,23 +309,68 @@ function observedText(step, record) {
     return `Observed in the capture of ${record.capturedOn}: the step completed.`;
 }
 
+/**
+ * Numbers and ids that hand-written step text quotes from the capture ({waitedSeconds}, {resetRows}, ...): read from
+ * observed.json at render time, so they cannot go stale. A value that is not recorded renders as "not recorded".
+ */
+function textTokens() {
+    const of = (id) => records.get(id) ?? {};
+    const reset = String(of('reset-demo').text ?? '');
+    const audit = String(of('replay-audit').notCheckedText ?? '');
+    const number = (text, pattern) => (pattern.exec(text) ?? [])[1];
+    // The timestamp is taken whole (fraction and Z included), never cut to the second.
+    const entry = /ENC-([0-9a-f]{8})[0-9a-f]*: ([A-Z_]+) \(.*?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?)/.exec(audit) ?? [];
+    const billingRows = number(reset, /Rows deleted per table.*?\bbilling (\d+)/);
+    const counted = (value, one, many) => (typeof value === 'number' ? plural(value, one, many) : undefined);
+    return {
+        waitedSeconds: of('replay-late-2').waitedSeconds,
+        outbox1Waiting: (of('replay-late-1').outbox ?? {}).waiting,
+        outbox1WaitingEvents: counted((of('replay-late-1').outbox ?? {}).waiting, 'waiting event', 'waiting events'),
+        outbox2Waiting: (of('replay-late-2').outbox ?? {}).waiting,
+        outbox2Delivered: (of('replay-late-2').outbox ?? {}).delivered,
+        outbox2Failed: (of('replay-late-2').outbox ?? {}).failed,
+        auditItems: of('replay-audit').notCheckedItems,
+        auditEntries: counted(of('replay-audit').notCheckedItems, 'entry', 'entries'),
+        auditEncounter: entry[1],
+        auditReason: entry[2],
+        auditOccurred: entry[3],
+        resetPatients: number(reset, /Demo patients deleted (\d+)/),
+        resetRows: number(reset, /Rows deleted (\d+)/),
+        resetQueued: number(reset, /Queued events removed (\d+)/),
+        resetBilling: billingRows,
+        resetBillingRows: billingRows === undefined ? undefined : plural(Number(billingRows), 'billing row', 'billing rows'),
+    };
+}
+
+function fillTokens(paragraph) {
+    const tokens = textTokens();
+    // {step:S15} is the README step number of the step with that id.
+    const withSteps = paragraph.replace(/\{step:([\w-]+)\}/g, (whole, id) => {
+        const hit = steps.find((s) => s.id === id);
+        return hit ? hit.n : whole;
+    });
+    return withSteps.replace(/\{(\w+)\}/g, (whole, name) => (name in tokens ? String(tokens[name] ?? 'not recorded') : whole));
+}
+
 function stepBlock(step) {
     const record = records.get(step.id);
     const text = texts[step.slug] ?? {};
     const parts = [`### Step ${step.n}: ${step.title}`, '', `**System:** ${systemLine(step)}.`, ''];
+    // {capturedOn} in a text is the date of this step's record, so a hand-written sentence never carries a stale date.
+    const dated = (paragraph) => fillTokens(paragraph.replaceAll('{capturedOn}', record && record.capturedOn ? record.capturedOn : 'the latest capture'));
     for (const paragraph of text.preface ?? []) {
-        parts.push(paragraph, '');
+        parts.push(dated(paragraph), '');
     }
     if (text.description) {
-        parts.push(text.description, '');
+        parts.push(dated(text.description), '');
     } else if (step.kind === 'fee') {
-        parts.push(feeInput(step), '');
+        parts.push(feeInput(step, record), '');
     }
     if (step.kind === 'fee') {
         parts.push(expectedLine(step), '');
     }
     for (const note of text.notes ?? []) {
-        parts.push(note, '');
+        parts.push(dated(note), '');
     }
     if (step.id === 'replay-late-1') {
         parts.push('Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.', '');
@@ -282,6 +387,20 @@ function pngFiles() {
     return existsSync(SHOTS) ? readdirSync(SHOTS).filter((f) => f.endsWith('.png')).sort() : [];
 }
 
+function dropdownPngFiles() {
+    return existsSync(SHOTS_DROPDOWN) ? readdirSync(SHOTS_DROPDOWN).filter((f) => f.endsWith('.png')).sort() : [];
+}
+
+const lastCaptureDate = () => [...records.values()].map((r) => r.capturedOn).filter(Boolean).sort().at(-1) ?? 'not captured yet';
+
+/** The record of a dropdown shot of the last capture, or null. */
+const dropdownEntry = (spec) => (dropdownRecord && Array.isArray(dropdownRecord.shots) ? dropdownRecord.shots.find((e) => e.id === spec.id) ?? null : null);
+
+/** An optional shot that the last capture recorded as not taken: it has no file and the README says why. */
+const skippedShot = (spec) => spec.optional === true && dropdownEntry(spec) !== null && dropdownEntry(spec).captured === false;
+
+const joinWords = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items.join(''));
+
 function shotsSummary() {
     const files = pngFiles();
     const sizes = files.map((f) => statSync(join(SHOTS, f)).size);
@@ -290,7 +409,132 @@ function shotsSummary() {
     const last = dates.at(-1);
     const when = !first ? 'No capture of this redo has been recorded yet' : first === last ? `Screenshots were captured on ${first}` : `Screenshots were captured between ${first} and ${last}`;
     const kb = (bytes) => Math.round(bytes / 1024);
-    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes).`;
+    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above.`;
+}
+
+function pdfNote() {
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded) after the capture of ${lastCaptureDate()}. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.`;
+}
+
+/** The counts of the "Fill a scenario" paragraph, from the module's scenario data file and scenarios.json. */
+function dropdownCounts() {
+    const rows = parityRows();
+    const workbook = rows.filter((r) => /^S\d\d$/.test(r.id));
+    const listedS = demoIds.filter((id) => /^S\d\d$/.test(id));
+    const presets = demoIds.filter((id) => !/^S\d\d$/.test(id));
+    return {
+        listed: `${listedS.length} of the ${workbook.length}, plus the presets ${joinWords(presets)}`,
+        withSteps: String(demoIds.filter((id) => steps.some((s) => s.kind === 'fee' && s.id === id)).length),
+        total: String(demoIds.length),
+    };
+}
+
+/** Why a step was not filled through the dropdown, from the facts of scenarios.json and the module's scenario list. */
+function manualReason(step) {
+    if (step.kind === 'gap') {
+        return 'the gap step: it is not in the dropdown by design, and the capture only sets the claim type and opens "More OmniSyn fields" by hand';
+    }
+    if (!demoIds.includes(step.id)) {
+        return 'a failure-injection step that the dropdown does not list';
+    }
+    return 'listed by the dropdown only once the site-local code exists';
+}
+
+function fillSummary() {
+    const fee = feeSteps().map((s) => ({ s, r: records.get(s.id) })).filter(({ r }) => r && !r.failed);
+    if (fee.length === 0) {
+        return 'No fee-sheet step has been captured yet.';
+    }
+    const via = fee.filter(({ r }) => r.filledBy === 'dropdown');
+    // The by-hand steps: every captured fee step the dropdown did not fill, plus the gap step (kind gap, S41).
+    const hand = [
+        ...fee.filter(({ r }) => r.filledBy !== 'dropdown').map(({ s }) => s),
+        ...steps.filter((s) => s.kind === 'gap' && records.has(s.id) && !records.get(s.id).failed),
+    ];
+    const matched = via.filter(({ r }) => r.dropdownFillMatches === true);
+    const withFill = via.length + hand.length;
+    const handText = hand.length > 0 ? `${hand.length} by hand (${hand.map((s) => `${s.id}: ${manualReason(s)}`).join('; ')})` : '0 by hand';
+    return `${plural(withFill, 'step', 'steps')} with a fill: ${via.length} through the dropdown (${via.map(({ s }) => s.id).join(', ')}), ${handText}. For ${matched.length === via.length ? (via.length === 1 ? 'that step' : `all ${via.length} dropdown steps`) : `${matched.length} of the ${via.length} dropdown steps`} the page read back after the fill equals the scenario of \`capture/scenarios.json\` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines).`;
+}
+
+function stylingSentence() {
+    if (!styling) {
+        return '';
+    }
+    const parts = [];
+    if (styling.toolbar && styling.toolbar.checkButton) {
+        parts.push(`the Check button has the classes ${tick(styling.toolbar.checkButton.classes)}`);
+    }
+    if (styling.toolbar && styling.toolbar.demoSelect) {
+        parts.push(`the dropdown ${tick(styling.toolbar.demoSelect.classes)}`);
+    }
+    if (styling.badge) {
+        parts.push(`the status badge of ${styling.badge.step} ${tick(styling.badge.classes)} (${styling.badge.text})`);
+    }
+    return parts.length > 0 ? `Styling, read from the page by the capture (\`styling\` in \`capture/observed.json\`): ${parts.join('; ')}. These are the Bootstrap classes of the OpenEMR theme.` : '';
+}
+
+function dropdownBlock() {
+    const intro = `These pictures show the dropdown itself. They were taken in group A on the visit of \`${demo.patient}\`, right after step 04, and no check was pressed, so they draw no OmniSyn usage. They are not among the ${steps.length * 2} step screenshots; the files are in [\`screenshots-dropdown/\`](screenshots-dropdown/).`;
+    if (!dropdownRecord) {
+        return `${intro}\n\nNot captured yet.`;
+    }
+    if (dropdownRecord.failed) {
+        return `${intro}\n\nThe dropdown capture stopped (${dropdownRecord.error}).`;
+    }
+    const lines = [intro, ''];
+    for (const spec of demo.shots) {
+        const entry = dropdownEntry(spec);
+        lines.push(`**${spec.id}.** ${spec.caption}`, '');
+        if (skippedShot(spec)) {
+            lines.push(`This picture was not taken: ${entry.reason}.`, '');
+            continue;
+        }
+        lines.push(`![${spec.id}: ${spec.action}](screenshots-dropdown/${spec.file})`, '');
+        if (entry && spec.action === 'busy' && typeof entry.busyTextInViewport === 'boolean') {
+            lines.push(`Measured on the page right before the picture: the busy text is ${entry.busyTextInViewport ? 'inside' : 'NOT inside'} the visible area, and so is the toolbar (${entry.toolbarInViewport ? 'yes' : 'no'}) and the status area (${entry.statusAreaInViewport ? 'yes' : 'no'}).`, '');
+        }
+        if (entry && entry.replaced) {
+            const codes = (list) => (list.length > 0 ? list.map((l) => `${l.type} ${l.code}${l.deleted ? ' (ticked for deletion)' : ''}`).join(', ') : 'none');
+            lines.push(`Read back from the page: before the choice the code lines were ${codes(entry.linesBefore)}; after it ${codes(entry.linesAfter)}. The line of ${entry.replaced} ${entry.replacedLineGone ? 'is no longer on the page' : 'IS STILL on the page'}.`, '');
+        }
+    }
+    if (dropdownRecord.confirmText) {
+        lines.push(`The browser asks for a confirmation after each choice (a native dialog, which a screenshot cannot show). Its text in this capture: "${dropdownRecord.confirmText}"`, '');
+    }
+    if ([...records.values()].some((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true))) {
+        lines.push(`**Diagnosis lines.** A diagnosis added by the dropdown shows its code but a blank description; core's code-adding path does not look diagnosis descriptions up. Add it by search if you need the description on screen. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
+    }
+    lines.push(`The list has ${dropdownRecord.optionCount} scenarios (the options of the module's \`data/demo_scenarios.json\`).`, '', fillSummary());
+    const style = stylingSentence();
+    if (style !== '') {
+        lines.push('', style);
+    }
+    return lines.join('\n');
+}
+
+/** The sentence about the code descriptions in the screenshots, from the code lines the capture read. */
+function lineDescriptionSentence() {
+    const lines = [...records.values()].filter((r) => !r.failed && Array.isArray(r.lines)).flatMap((r) => r.lines.map((l) => ({ ...l, step: r.id })));
+    const blank = (l) => l.descriptionBlank === true || l.description === '';
+    const shown = lines.filter((l) => !blank(l));
+    const base = 'The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.';
+    if (lines.length === 0) {
+        return `${base} No code line has been recorded yet.`;
+    }
+    const kinds = ['CPT4', 'HCPCS', 'ICD10'].map((type) => ({ type, n: shown.filter((l) => l.type === type).length })).filter(({ n }) => n > 0);
+    const blanks = lines.filter(blank);
+    const blankText = blanks.length === 0 ? 'No line shows an empty description.' : `${plural(blanks.length, 'line shows', 'lines show')} no description, only the code: ${blanks.map((l) => `${l.type} ${l.code} of ${l.step}`).join(', ')} (a diagnosis added through the dropdown shows its code only, see "Diagnosis lines" under "The dropdown in screenshots").`;
+    return `${base} In this capture ${plural(shown.length, 'line', 'lines')} show a description (${kinds.map(({ type, n }) => `${n} ${type}`).join(', ')}). ${blankText}`;
+}
+
+/** The steps added after the first 40 (groups I and J): their count and range, from scenarios.json. */
+function moreStepsSentence() {
+    const added = steps.filter((s) => s.group === 'I' || s.group === 'J');
+    if (added.length === 0) {
+        return 'no scenario';
+    }
+    return `${added.length} scenarios (steps ${added[0].n} to ${added.at(-1).n})`;
 }
 
 function seedCounts() {
@@ -305,23 +549,25 @@ function statusBlock() {
     if (rows.length === 0) {
         return 'No fee-sheet step of this redo has been captured yet.';
     }
-    const plain = rows.filter(({ s }) => !s.divergent);
+    const reported = rows.filter(({ s }) => s.reportOnly === true);
+    const plain = rows.filter(({ s }) => !s.divergent && s.reportOnly !== true);
     const matched = plain.filter(({ r }) => r.matchesExpectation);
     const differ = plain.filter(({ r }) => !r.matchesExpectation).map(({ s }) => s.id);
     const noAnswer = rows.filter(({ r }) => r.observedStatus === null).map(({ s }) => s.id);
-    const divergent = rows.filter(({ s }) => s.divergent);
+    const divergent = rows.filter(({ s }) => s.divergent && s.reportOnly !== true);
     const reproduced = divergent.filter(({ r }) => r.divergenceConfirmed).map(({ s }) => s.id);
     const notReproduced = divergent.filter(({ r }) => !r.divergenceConfirmed).map(({ s }) => `${s.id} (observed ${r_status(rows, s.id)})`);
     const amountDiffs = plain.filter(({ s, r }) => r.observedStatus === s.expected.status && !r.matchesExpectation && s.expected.amounts).map(({ s }) => s.id);
     const statusDiffs = differ.filter((id) => !amountDiffs.includes(id));
     const divergentText = divergent.length === 1 ? 'is a recorded divergence' : 'are recorded divergences';
     const differText = differ.length > 0
-        ? `${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. The cause of each difference is in "Divergence notes".`
+        ? `${statusDiffs.length > 0 ? `the status differs for ${statusDiffs.join(', ')}` : 'no status differs'}${amountDiffs.length > 0 ? `; ${amountDiffs.join(', ')} matches on the status and differs on the amounts` : ''}. "Divergence notes" lists each with the status OmniSyn answered; a cause is given there only where one is recorded.`
         : 'no status differs.';
+    const reportedText = reported.length > 0 ? ` No expectation is recorded for ${reported.map(({ s }) => s.id).join(', ')}; the status OmniSyn answered is reported, not asserted (${reported.map(({ s, r }) => `${s.id}: ${r.observedStatus ?? 'no answer'}`).join(', ')}).` : '';
     return [
-        `Fee-sheet steps captured: ${rows.length}${divergent.length > 0 ? `, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}` : `. Of these ${plain.length}`}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.`,
+        `Fee-sheet steps captured: ${rows.length}${divergent.length > 0 ? `, of which ${divergent.length} ${divergentText} of the live run. Of the other ${plain.length}` : `. Of these ${plain.length}`}, ${plain.length - differ.length} match the fixture and ${differ.length} differ: ${differText} No OmniSyn status returned: ${noAnswer.join(', ') || 'none'}.${reportedText}`,
         `Recorded divergences reproduced: ${reproduced.join(', ') || 'none'}. Recorded divergences that answered differently: ${notReproduced.join(', ') || 'none'}.`,
-        'The "Expected (walkthrough)" column is the walkthrough\'s own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture\'s (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture\'s); for S33 and the other steps it equals the fixture.',
+        'The "Expected (walkthrough)" column is the walkthrough\'s own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture\'s (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture\'s); for S33 and the other steps, including steps 41 and later (the scenarios added after the first 40), it equals the fixture status.',
         'The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".',
     ].join('\n\n');
 }
@@ -335,11 +581,13 @@ function divergenceBlock() {
     const lines = ['All dates below are the capture dates recorded in `capture/observed.json`.', '', '| Step | Id | Class | Expected (walkthrough) | Recorded live (2026-12-14) | Observed in this capture |', '|---|---|---|---|---|---|'];
     for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1')) {
         const r = records.get(s.id);
-        const recorded = s.recordedLive ? `${s.recordedLive.status}${s.recordedLive.errors.length > 0 ? ` (${s.recordedLive.errors.join(', ')})` : ''}` : 'same as expected';
-        const observed = !r || r.failed ? 'not captured' : `${tick(r.observedStatus ?? 'no answer')}${(r.observedErrors ?? []).length > 0 ? `, error codes ${r.observedErrors.join(', ')}` : ''}${s.expected.amounts ? amountsOf(r) : ''}`;
-        lines.push(`| ${s.n} | ${s.id} | ${s.klass} | ${s.expected.status}${expectedAmounts(s.expected.amounts)} | ${recorded} | ${observed} |`);
+        const recorded = liveCell(s);
+        const observed = !r || r.failed ? 'not captured' : `${tick(r.observedStatus ?? 'no answer')}${(r.observedErrors ?? []).length > 0 ? `, error codes ${r.observedErrors.join(', ')}` : ''}${s.expected && s.expected.amounts ? amountsOf(r) : ''}`;
+        lines.push(`| ${s.n} | ${s.id} | ${s.klass} | ${s.expected ? `${s.expected.status}${expectedAmounts(s.expected.amounts)}` : 'none recorded'} | ${recorded} | ${observed} |`);
     }
     lines.push('');
+    const differing = liveDifferences();
+    lines.push(`The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (\`docs/evidence/clerk-parity-live-2026-12-14.json\`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. ${differing.length === 0 ? 'No row differs.' : `The recorded run differs from the fixture for ${differing.map(({ s }) => s.id).join(', ')}.`} These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (${lastCaptureDate()}) observed ${differing.length === 0 ? 'the fixture status for every row' : differing.map(({ s }) => { const r = records.get(s.id); return `${s.id} ${r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured'}`; }).join(', ')}.`, '');
     for (const s of steps.filter((x) => !x.divergent && texts[x.slug] && texts[x.slug].divergence)) {
         const r = records.get(s.id);
         const observed = r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured';
@@ -362,7 +610,7 @@ function amountsOf(r) {
 
 function checkedBlock() {
     const lines = ['| Step | Id | Status word observed | Expected codes (fixture) | Codes printed on the panel |', '|---|---|---|---|---|'];
-    for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1' && (x.expected.errors ?? []).length > 0)) {
+    for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1' && (x.expected && (x.expected.errors ?? []).length > 0))) {
         const r = records.get(s.id);
         const seen = r && !r.failed ? ((r.observedErrors ?? []).join(', ') || 'none read from the panel') : 'not captured';
         lines.push(`| ${s.n} | ${s.id} | ${r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured'} | ${s.expected.errors.join(', ')} | ${seen} |`);
@@ -382,11 +630,26 @@ function parityRows() {
     return rows;
 }
 
+/** How the rows are covered, counted from coverage.json and scenarios.json, never typed. */
+function coverageSummary(rows) {
+    const kinds = [
+        [/^Captured, steps? \d/, 'captured in a step of their own'],
+        [/^Performed with the OmniSyn back-office/, 'performed with the OmniSyn back-office'],
+        [/^Partly performed/, 'partly performed'],
+        [/^Gap by design/, 'gaps by design'],
+        [/^Same mechanism as/, 'covered by the mechanism of another captured row, without screenshots of their own'],
+    ];
+    const counts = kinds.map(([pattern, label]) => ({ label, n: rows.filter((r) => pattern.test(coverage[r.id] ?? '')).length })).filter(({ n }) => n > 0);
+    const uncaptured = demoIds.filter((id) => !steps.some((s) => s.id === id));
+    const dropdown = uncaptured.length === 0 ? `Every scenario that the Demo scenario dropdown lists (${demoIds.length}) has a step with screenshots in this walkthrough.` : `The dropdown scenarios without a step of their own: ${uncaptured.join(', ')}.`;
+    return `Of the ${rows.length} rows, ${counts.map(({ n, label }) => `${n} ${label}`).join(', ')}. ${dropdown}`;
+}
+
 function coverageBlock() {
     const rows = parityRows();
     const count = (k) => rows.filter((r) => r.klass === k).length;
     const lines = [
-        `[\`CLERK_PARITY.md\`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) has ${rows.length} scenario rows (${count('R')} R reproducible, ${count('P')} P partial, ${count('G')} G gap). One representative per mechanism is captured; the rest are mapped here. Every id appears once, with the class of that file.`,
+        `[\`CLERK_PARITY.md\`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) has ${rows.length} scenario rows (${count('R')} R reproducible, ${count('P')} P partial, ${count('G')} G gap). ${coverageSummary(rows)} Every id appears once, with the class of that file.`,
         '',
         '| Id | Patient | Class | Coverage |',
         '|---|---|---|---|',
@@ -411,6 +674,16 @@ function expectedImages() {
 function render() {
     let text = readFileSync(README, 'utf8');
     text = replaceBlock(text, 'shots-summary', shotsSummary());
+    text = replaceBlock(text, 'pdf-note', pdfNote());
+    text = replaceBlock(text, 'line-descriptions', lineDescriptionSentence());
+    text = replaceBlock(text, 'capture-date', lastCaptureDate());
+    text = replaceBlock(text, 'capture-date-2', lastCaptureDate());
+    text = replaceBlock(text, 'dropdown-listed', dropdownCounts().listed);
+    text = replaceBlock(text, 'dropdown-with-steps', dropdownCounts().withSteps);
+    text = replaceBlock(text, 'dropdown-total', dropdownCounts().total);
+    text = replaceBlock(text, 'dropdown-demo', dropdownBlock());
+    text = replaceBlock(text, 'more-steps', moreStepsSentence());
+    text = replaceBlock(text, 'live-differences', liveDifferences().map(({ s, live }) => `${s.id} (${live.status ?? 'no status'})`).join(', '));
     text = replaceBlock(text, 'seed-counts', seedCounts());
     text = replaceBlock(text, 'seed-counts-2', seedCounts());
     text = replaceBlock(text, 'status', statusBlock());
@@ -421,6 +694,42 @@ function render() {
         text = replaceBlock(text, `step:${step.id}`, stepBlock(step));
     }
     return text;
+}
+
+function checkDropdownImages(text) {
+    const found = [];
+    const files = dropdownPngFiles();
+    const referenced = [...text.matchAll(/!\[[^\]]*\]\(screenshots-dropdown\/([^)]+)\)/g)].map((m) => m[1]);
+    for (const spec of demo.shots) {
+        if (skippedShot(spec)) {
+            if (files.includes(spec.file)) {
+                found.push(`${spec.file} exists in screenshots-dropdown/ but observed.json says the shot was not taken`);
+            }
+            if (referenced.includes(spec.file)) {
+                found.push(`${spec.file} is referenced in the README but observed.json says the shot was not taken`);
+            }
+            continue;
+        }
+        const count = referenced.filter((r) => r === spec.file).length;
+        if (count !== 1) {
+            found.push(`${spec.file} is referenced ${count} times in the README`);
+        }
+        if (!files.includes(spec.file)) {
+            found.push(`${spec.file} does not exist in screenshots-dropdown/`);
+            continue;
+        }
+        const bytes = readFileSync(join(SHOTS_DROPDOWN, spec.file));
+        if (bytes.length === 0 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+            found.push(`${spec.file} is not a valid PNG`);
+        }
+        if (bytes.length > MAX_PNG_BYTES) {
+            found.push(`${spec.file} is larger than 400 KiB`);
+        }
+    }
+    for (const name of files.filter((f) => !demo.shots.some((spec) => spec.file === f))) {
+        found.push(`${name} is in screenshots-dropdown/ but no dropdownDemo shot refers to it`);
+    }
+    return found;
 }
 
 function check(text) {
@@ -448,17 +757,35 @@ function check(text) {
     for (const name of files.filter((f) => !expected.includes(f))) {
         problems.push(`${name} is in screenshots/ but no step refers to it`);
     }
+    problems.push(...checkDropdownImages(text));
     for (const step of steps) {
         if (!text.includes(`### Step ${step.n}: `)) {
             problems.push(`heading of step ${step.n} is missing`);
         }
     }
     const ids = parityRows().map((r) => r.id);
+    const normal = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const s of steps.filter((x) => x.recordedLive && !x.divergent)) {
+        const live = evidence.get(s.id);
+        if (!live || live.status !== s.recordedLive.status || live.errors.join() !== s.recordedLive.errors.join()) {
+            problems.push(`${s.id}: recordedLive in scenarios.json does not equal the evidence file`);
+        }
+    }
+    for (const id of demoIds.filter((demoId) => !steps.some((s) => s.id === demoId))) {
+        problems.push(`the dropdown lists ${id} but scenarios.json has no step for it`);
+    }
     for (const id of ids) {
         const phrase = coverage[id];
         if (!phrase || !PHRASES.some((p) => p.test(phrase))) {
             problems.push(`coverage of ${id} does not use an allowed phrase`);
             continue;
+        }
+        const own = /^Captured, step (\d+)/.exec(phrase);
+        if (own !== null) {
+            const target = steps[Number(own[1]) - 1];
+            if (!target || !target.slug.startsWith(normal(id))) {
+                problems.push(`coverage of ${id} says step ${own[1]}, which is not a step of ${id}`);
+            }
         }
         for (const n of [...phrase.matchAll(/\bsteps? ([0-9][0-9 ,and-]*)/g)].flatMap((m) => m[1].match(/\d+/g) ?? [])) {
             if (Number(n) < 1 || Number(n) > steps.length) {
@@ -481,6 +808,11 @@ if (argv.includes('--prune-stale')) {
     for (const file of pngFiles().filter((f) => !expected.has(f))) {
         unlinkSync(join(SHOTS, file));
         process.stdout.write(`removed stale ${file}\n`);
+    }
+    const expectedDropdown = new Set(demo.shots.map((spec) => spec.file));
+    for (const file of dropdownPngFiles().filter((f) => !expectedDropdown.has(f))) {
+        unlinkSync(join(SHOTS_DROPDOWN, file));
+        process.stdout.write(`removed stale screenshots-dropdown/${file}\n`);
     }
 }
 const rendered = render();

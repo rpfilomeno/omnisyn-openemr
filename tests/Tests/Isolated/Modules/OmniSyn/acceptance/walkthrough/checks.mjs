@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS,
 } from './lib.mjs';
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
@@ -23,10 +23,68 @@ const VERSION = '2026-12-redo';
 const SITE_LOCAL = 'SITE-LOCAL-1';
 const SITE_LOCAL_TEXT = 'Site-local procedure (not in the MOH TOSP list)';
 const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
+// Round 2: the new steps (appended after step 40) belong to groups I and J, which may add README headings.
+const NEW_GROUPS = ['I', 'J'];
+// Steps 01 to 40 of the round-1 walkthrough; the round-2 steps are appended after them.
+const ORIGINAL_STEPS = 40;
+// Pinned size of the grown walkthrough (round 2): 40 original + 27 new steps, two PNGs per step, five dropdown pictures.
+const PINNED_STEPS = 67;
+const PINNED_PNGS = 134;
+const PINNED_DROPDOWN_PNGS = 5;
+// id:slug of steps 01 to 40 as of the round-1 commit; they must not change or move.
+const ORIGINAL_SLUGS = [
+    'login-picker:login-picker',
+    'patient-search:patient-search',
+    'new-encounter:new-encounter',
+    'fee-sheet-toolbar:fee-sheet-toolbar',
+    'S01:s01-cleared',
+    'S02:s02-screening-blocked',
+    'S03:s03-unbundling-advisory',
+    'S18:s18-statutory-override',
+    'S08:s08-minor-no-guardian',
+    'ERR-15:err15-named-doctor',
+    'ERR-18:err18-approved-log',
+    'S10:s10-cdmp',
+    'S12:s12-referral',
+    'S25:s25-exclusion',
+    'S31:s31-oncology-lines',
+    'S44:s44-accident-reference',
+    'S33:s33-diagnosis-code-match',
+    'ERR-25:err25-cob-referred',
+    'UNPRICED:unpriced-site-local',
+    'S41:s41-no-identity-fields',
+    'S34:s34-work-injury-unconfirmed',
+    'S34-answer:s34-confirm-accident-answer',
+    'S35:s35-work-injury-confirmed',
+    'S36:s36-cap-spill',
+    'S37:s37-window-expired',
+    'S36-registry:accident-records-registry',
+    'S38:s38-disputed-referred',
+    'S39:s39-chronic-referred',
+    'S38-rulings:mom-and-medical-rulings',
+    'S40:s40-late-presentation',
+    'S40-review:adjuster-review-late',
+    'S22:s22-clean-claim',
+    'S26:s26-clean-claim',
+    'S22-elog:elog-desk-evidence',
+    'settings:settings-page',
+    'test-connection:test-connection',
+    'replay-late-1:replay-late-delivery-1',
+    'replay-late-2:replay-late-delivery-2',
+    'replay-audit:audit-evidence',
+    'reset-demo:reset-demo',
+];
+const EVIDENCE_SOURCE = 'clerk-parity-live-2026-12-14.json';
+// Scenarios that were "checked live, not screenshotted" in round 1 and must now read "Captured, step NN".
+const NOW_CAPTURED = ['S04', 'S05', 'S06', 'S07', 'S09', 'S11', 'S13', 'S14', 'S15', 'S16', 'S17', 'S19', 'S20', 'S21', 'S23', 'S24', 'S27', 'S28', 'S29', 'S30', 'S32', 'S42', 'S43', 'S45', 'S46', 'S47', 'S48'];
+const DROPDOWN_PHRASE = 'In the dropdown, checked live, not screenshotted';
 // No step diverges any more: S33 matches since OmniSyn PR #27 (issue #26) made the diagnosis match code-aware.
 const DIVERGENT = new Set();
 const AS_OF = '2026-11-27';
 const DATED_STEPS = new Set(['S36', 'S44']);
+// Round 2: S29 and S46 are dated the same way (visit dated AS_OF); only their date is required, not the long round-1 prose.
+const DATED_NEW_STEPS = new Set(['S29', 'S46']);
+const ALL_DATED = new Set([...DATED_STEPS, ...DATED_NEW_STEPS]);
 const CLASS_P = ['REPLAY', 'S22', 'S26', 'S33', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-25', 'ERR-27', 'UNPRICED'];
 const TASK_TYPES = new Set(['CONFIRM_ACCIDENT', 'MOM_RULING', 'MEDICAL_OFFICER', 'ADJUSTER_REVIEW']);
 const NOT_PERFORMED = 'Not performed (module has no such call)';
@@ -99,10 +157,38 @@ export function c1_links() {
             r.fails.push(`PNG on disk but not referenced by the README: ${f}`);
         }
     }
-    if (imgRefs.length !== 80) {
-        r.fails.push(`${imgRefs.length} images referenced, plan says 80`);
+    // The step screenshots (two per scenarios.json step) stay pinned; the only other images are exactly the files of screenshots-dropdown/.
+    const ddFiles = existsSync(DROPDOWN_SHOTS) ? readdirSync(DROPDOWN_SHOTS) : [];
+    for (const f of ddFiles) {
+        if (!seen.has(`screenshots-dropdown/${f}`)) {
+            r.fails.push(`file in screenshots-dropdown/ not referenced by the README: ${f}`);
+        }
     }
-    r.notes.push(`${n} relative links/images resolved; ${imgRefs.length} images referenced, ${onDisk.length} PNGs on disk`);
+    const stepRefs = imgRefs.filter((t) => t.startsWith('screenshots/'));
+    const ddRefs = imgRefs.filter((t) => t.startsWith('screenshots-dropdown/'));
+    const otherRefs = imgRefs.filter((t) => !t.startsWith('screenshots/') && !t.startsWith('screenshots-dropdown/'));
+    if (otherRefs.length) {
+        r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
+    }
+    const wantImages = scenarioSteps().length * 2;
+    if (wantImages !== PINNED_PNGS || stepRefs.length !== PINNED_PNGS) {
+        r.fails.push(`${stepRefs.length} step images referenced, ${scenarioSteps().length} steps, pinned ${PINNED_PNGS} images`);
+    }
+    if (ddFiles.length !== PINNED_DROPDOWN_PNGS) {
+        r.fails.push(`${ddFiles.length} files in screenshots-dropdown/, pinned ${PINNED_DROPDOWN_PNGS}`);
+    }
+    if (stepRefs.length !== wantImages) {
+        r.fails.push(`${stepRefs.length} step images referenced, scenarios.json has ${scenarioSteps().length} steps = ${wantImages} images`);
+    }
+    for (const t of ddRefs) {
+        if (!ddFiles.includes(t.slice('screenshots-dropdown/'.length))) {
+            r.fails.push(`README references a missing dropdown image: ${t}`);
+        }
+    }
+    if (ddRefs.length !== ddFiles.length) {
+        r.fails.push(`${ddRefs.length} dropdown images referenced, ${ddFiles.length} files in screenshots-dropdown/`);
+    }
+    r.notes.push(`${n} relative links/images resolved; ${stepRefs.length} step images and ${ddRefs.length} dropdown images referenced, ${onDisk.length} PNGs on disk, ${ddFiles.length} dropdown files`);
     return r;
 }
 
@@ -112,11 +198,20 @@ export function c2_steps_and_screenshots() {
     const readme = text(README);
     const scen = scenarioSteps();
     const st = steps();
-    if (scen.length !== 40) {
-        r.fails.push(`scenarios.json has ${scen.length} steps, plan says 40`);
+    if (scen.length < ORIGINAL_STEPS) {
+        r.fails.push(`scenarios.json has ${scen.length} steps, fewer than the original ${ORIGINAL_STEPS}`);
     }
-    if (st.length !== 40) {
-        r.fails.push(`README has ${st.length} "### Step NN" headings, plan says 40`);
+    if (scen.length !== PINNED_STEPS) {
+        r.fails.push(`scenarios.json has ${scen.length} steps, pinned ${PINNED_STEPS}`);
+    }
+    ORIGINAL_SLUGS.forEach((want, i) => {
+        const got = scen[i] ? `${scen[i].id}:${scen[i].slug}` : 'missing';
+        if (got !== want) {
+            r.fails.push(`step ${String(i + 1).padStart(2, '0')} is ${got}, the original is ${want}`);
+        }
+    });
+    if (st.length !== scen.length) {
+        r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${scen.length} steps`);
     }
     st.forEach((s, i) => {
         if (Number(s.n) !== i + 1) {
@@ -125,8 +220,9 @@ export function c2_steps_and_screenshots() {
     });
     // group headings in order, F last
     const headings = [...readme.matchAll(/^## ([A-Z])\. /gm)].map((x) => x[1]);
-    if (headings.join('') !== GROUP_ORDER.join('')) {
-        r.fails.push(`group headings are [${headings}], expected ${GROUP_ORDER.join(',')}`);
+    // The original headings keep their order; new-group headings (I, J) are allowed anywhere, nothing else is.
+    if (headings.filter((h) => !NEW_GROUPS.includes(h)).join('') !== GROUP_ORDER.join('')) {
+        r.fails.push(`group headings are [${headings}], expected ${GROUP_ORDER.join(',')} (plus optional ${NEW_GROUPS.join(',')})`);
     }
     // each step sits under the heading of its scenarios.json group
     let group = null;
@@ -135,6 +231,9 @@ export function c2_steps_and_screenshots() {
         const g = /^## ([A-Z])\. /.exec(line);
         if (g) {
             group = g[1];
+        } else if (/^## I and J\. /.test(line)) {
+            // the one section of the new steps; their group comes from scenarios.json (I or J)
+            group = 'I and J';
         } else if (/^## /.test(line)) {
             group = null;
         }
@@ -148,14 +247,19 @@ export function c2_steps_and_screenshots() {
     if (files.length !== pngs.length) {
         r.fails.push(`non-PNG files in screenshots/: ${files.filter((f) => !f.endsWith('.png')).join(', ')}`);
     }
-    if (pngs.length !== 80) {
-        r.fails.push(`${pngs.length} PNGs, plan says 80`);
+    if (pngs.length !== PINNED_PNGS) {
+        r.fails.push(`${pngs.length} PNGs, pinned ${PINNED_PNGS}`);
+    }
+    if (pngs.length !== scen.length * 2) {
+        r.fails.push(`${pngs.length} PNGs, scenarios.json has ${scen.length} steps = ${scen.length * 2} PNGs`);
     }
     for (const s of scen) {
         // Group H (S44, S36) is captured first but stays under its narrative section C or G, so step numbers do not move.
         const placed = groupOfStep.get(s.n);
         const hOk = s.group === 'H' && ['S44', 'S36'].includes(s.id) && (placed === 'C' || placed === 'G');
-        if (placed !== s.group && !hOk) {
+        // New steps (group I or J, after step 40) sit under the README heading the generator gives them, but under some group.
+        const newOk = NEW_GROUPS.includes(s.group) && Number(s.n) > ORIGINAL_STEPS && placed === 'I and J';
+        if (placed !== s.group && !hOk && !newOk) {
             r.fails.push(`step ${s.n}: README under group ${groupOfStep.get(s.n)}, scenarios.json says ${s.group}`);
         }
         if (s.group === 'H' && !/Group H \(S44, S36\)[\s\S]*must be captured first/.test(text(README))) {
@@ -316,6 +420,10 @@ export function c3_systems_no_screen_1_or_8() {
 }
 
 // ---------------------------------------------------------------- criterion 4
+function x_startsWith(v, prefix) {
+    return typeof v === 'string' && v.startsWith(prefix);
+}
+
 export function c4_coverage() {
     const r = res();
     const parity = parityRows();
@@ -341,6 +449,8 @@ export function c4_coverage() {
         const title = titleOf.get(n) ?? '';
         return [...ids].some((i) => new RegExp(`(^|[^A-Z0-9-])${i}([^A-Z0-9-]|$)`).test(title));
     };
+    // The "checked live, not screenshotted" phrase is allowed only while a coverage.json entry still uses it.
+    const phraseInUse = Object.values(json(join(CAPTURE, 'coverage.json')).coverage ?? {}).some((v) => String(v).startsWith(DROPDOWN_PHRASE));
     const phrase = /^(Captured, step \d\d|Same mechanism as [A-Z0-9-]+ \(step \d\d\), not captured|Performed with the OmniSyn back-office, steps \d\d(?:-\d\d| and \d\d)|Partly performed, steps \d\d(?:-\d\d| and \d\d)|Not performed \(module has no such call\)|Gap by design, step 20)/;
     const seen = new Map();
     rows.forEach((x) => seen.set(x.id, (seen.get(x.id) ?? 0) + 1));
@@ -364,7 +474,7 @@ export function c4_coverage() {
         if (x.patient !== p.patient) {
             r.fails.push(`${p.id}: patient ${x.patient} != ${p.patient}`);
         }
-        if (!phrase.test(x.cov)) {
+        if (!phrase.test(x.cov) && !(phraseInUse && x_startsWith(x.cov, DROPDOWN_PHRASE))) {
             r.fails.push(`${p.id}: coverage text uses none of the allowed phrases: ${x.cov.slice(0, 60)}`);
         }
         if (/Outside OpenEMR/i.test(x.cov)) {
@@ -424,6 +534,19 @@ export function c4_coverage() {
             r.fails.push(`${x.id}: step ${n2} is not a fee-sheet step`);
         }
     }
+    // The 27 formerly uncaptured scenarios read "Captured, step NN", and NN is a step whose slug starts with the id.
+    for (const id of NOW_CAPTURED) {
+        const x = rows.find((y) => y.id === id);
+        const c = /^Captured, step (\d\d)/.exec(x?.cov ?? '');
+        if (!c) {
+            r.fails.push(`${id}: coverage is "${(x?.cov ?? 'missing').slice(0, 60)}", expected "Captured, step NN"`);
+            continue;
+        }
+        const step = scen[Number(c[1]) - 1];
+        if (!step || !step.slug.toLowerCase().startsWith(id.toLowerCase())) {
+            r.fails.push(`${id}: says captured at step ${c[1]}, whose slug is "${step?.slug}", not starting with ${id.toLowerCase()}`);
+        }
+    }
     // The 14 class P rows
     const pRows = parity.filter((p) => p.klass === 'P').map((p) => p.id).sort();
     if (pRows.join() !== [...CLASS_P].sort().join()) {
@@ -474,7 +597,7 @@ export function c5_observed_vs_readme() {
     const scen = scenarioSteps();
     const st = steps();
     const div = divergenceTable();
-    const { built } = evidenceOracle();
+    const { built, oracle } = evidenceOracle();
     const notes = section(/^## Divergence notes/);
     if (obs.version !== VERSION) {
         r.fails.push(`observed.json version "${obs.version}", expected ${VERSION}`);
@@ -523,11 +646,30 @@ export function c5_observed_vs_readme() {
                         r.fails.push(`${s.id}: scenarios.json expected ${k} ${s.expected.amounts[k]} != evidence ${b.expected[ek]}`);
                     }
                 }
-                if (s.recordedLive && s.recordedLive.status !== b.claim_status) {
-                    r.fails.push(`${s.id}: scenarios.json recordedLive ${s.recordedLive.status} != evidence ${b.claim_status}`);
-                }
             } else if (s.klass) {
                 r.notes.push(`${s.id}: no fixture expectation in the evidence JSON (module_built), expected values not cross-checked`);
+            }
+        }
+        // recordedLive: only on new steps, only when it equals the evidence's live answer and the evidence fixture equals expected
+        if (s.recordedLive !== undefined) {
+            const ev = oracle.get(s.id);
+            if (Number(s.n) <= ORIGINAL_STEPS) {
+                r.fails.push(`${s.id} (step ${s.n}): one of the original ${ORIGINAL_STEPS} steps must not carry recordedLive`);
+            } else if (!ev) {
+                r.fails.push(`${s.id}: recordedLive but the evidence file has no entry`);
+            } else {
+                if (s.recordedLive.status !== ev.plain) {
+                    r.fails.push(`${s.id}: recordedLive status ${s.recordedLive.status} != evidence claim_status ${ev.plain}`);
+                }
+                if ([...(s.recordedLive.errors ?? [])].sort().join() !== [...(ev.plainErr ?? [])].sort().join()) {
+                    r.fails.push(`${s.id}: recordedLive codes [${s.recordedLive.errors}] != evidence err_codes [${ev.plainErr}]`);
+                }
+                if (ev.fixture !== s.expected?.status) {
+                    r.fails.push(`${s.id}: evidence fixture ${ev.fixture} != expected ${s.expected?.status}, so this is not a recorded-live-versus-fixture divergence`);
+                }
+                if (s.recordedLiveSource !== EVIDENCE_SOURCE) {
+                    r.fails.push(`${s.id}: recordedLiveSource is ${JSON.stringify(s.recordedLiveSource)}, expected ${EVIDENCE_SOURCE}`);
+                }
             }
         }
         // README observed text equals observed.json
@@ -541,8 +683,8 @@ export function c5_observed_vs_readme() {
             if (s.kind === 'fee' && (!d || d.id !== s.id || !d.observed.startsWith(o.observedStatus))) {
                 r.fails.push(`step ${s.n} (${s.id}): Divergence table row "${d?.id} ${d?.observed}" does not show observed ${o.observedStatus}`);
             }
-            if (s.divergent || s.recordedLive) {
-                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent/recordedLive; no step may diverge`);
+            if (s.divergent) {
+                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent`);
             }
             if (s.expected && s.id !== 'replay-late-1') {
                 if (o.matchesExpectation !== true) {
@@ -574,8 +716,22 @@ export function c5_observed_vs_readme() {
                     if (!d.expected.startsWith(s.expected.status)) {
                         r.fails.push(`${s.id}: table expected "${d.expected}" does not start with ${s.expected.status}`);
                     }
-                    if (d.recorded !== 'same as expected') {
-                        r.fails.push(`${s.id}: table recorded "${d.recorded}", every row must read "same as expected"`);
+                    const ev = oracle.get(s.id);
+                    let want;
+                    if (Number(s.n) <= ORIGINAL_STEPS) {
+                        want = 'same as expected';
+                    } else if (s.recordedLive) {
+                        const codes = (s.recordedLive.errors ?? []).length ? ` (${s.recordedLive.errors.join(', ')})` : '';
+                        want = `${s.recordedLive.status}${codes} (fixture ${s.expected.status})`;
+                    } else if (!ev) {
+                        want = 'not recorded';
+                    } else if (ev.plain === ev.fixture) {
+                        want = 'same as expected';
+                    } else {
+                        r.fails.push(`${s.id}: evidence live ${ev.plain} differs from fixture ${ev.fixture} but scenarios.json has no recordedLive`);
+                    }
+                    if (want !== undefined && d.recorded !== want) {
+                        r.fails.push(`${s.id}: table recorded "${d.recorded}", expected "${want}"`);
                     }
                 }
             }
@@ -722,6 +878,11 @@ export function c6_c7_code_descriptions_and_payload() {
             lineCount++;
             const where = `${s.id} ${l.code}`;
             if (!l.description || !String(l.description).trim()) {
+                // Core's code-adding path does not look diagnosis descriptions up: a blank is accepted only for an
+                // ICD10 line explicitly marked descriptionBlank in a dropdown-filled record. Nothing else.
+                if (l.type === 'ICD10' && l.descriptionBlank === true && o.filledBy === 'dropdown') {
+                    continue;
+                }
                 r.fails.push(`${where}: empty description`);
                 continue;
             }
@@ -1101,9 +1262,15 @@ export function c13_divergences_closed() {
     const covRow = (id) => covRows.find((c) => c[0] === id)?.[3] ?? '';
 
     // criterion 1: no scenario is divergent
-    const divergent = steps_.filter((x) => 'divergent' in x || 'recordedLive' in x).map((x) => x.id);
+    // The original steps never diverge; a new step (after step 40) may carry recordedLive, and then needs its note in the README.
+    const divergent = steps_.filter((x, i) => 'divergent' in x || (i < ORIGINAL_STEPS && 'recordedLive' in x)).map((x) => x.id);
     if (divergent.length) {
-        r.fails.push(`steps with a divergent or recordedLive marker are [${divergent}], plan says none`);
+        r.fails.push(`steps with a divergent marker, or a recordedLive marker among the original ${ORIGINAL_STEPS}, are [${divergent}], plan says none`);
+    }
+    for (const x of steps_.slice(ORIGINAL_STEPS)) {
+        if ('recordedLive' in x && !notes.split('\n').some((l) => l.includes(x.id))) {
+            r.fails.push(`${x.id}: carries recordedLive but the Divergence notes do not mention it`);
+        }
     }
     for (const x of steps_) {
         if ('localDivergence' in x || 'rerunSensitive' in x) {
@@ -1120,7 +1287,7 @@ export function c13_divergences_closed() {
         r.fails.push(`scenarios.json omnisynAsOfDate is ${JSON.stringify(sc.omnisynAsOfDate)}, expected ${AS_OF}`);
     }
     for (const x of steps_) {
-        const want = DATED_STEPS.has(x.id) ? AS_OF : undefined;
+        const want = ALL_DATED.has(x.id) ? AS_OF : undefined;
         if (x.encounterDate !== want) {
             r.fails.push(`${x.id}: encounterDate is ${JSON.stringify(x.encounterDate)}, expected ${JSON.stringify(want)}`);
         }
@@ -1213,7 +1380,19 @@ export function c13_divergences_closed() {
 
     // criterion 6 (file part): observed records of the five ids
     const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
-    for (const id of DATED_STEPS) {
+    // the dated steps carry the date of the module's own demo_scenarios.json
+    const demoDates = new Map(json(join(MODULE_DIR, 'data', 'demo_scenarios.json')).scenarios.map((d) => [d.id, d.encounterDate]));
+    for (const id of ALL_DATED) {
+        if (demoDates.get(id) !== AS_OF) {
+            r.fails.push(`demo_scenarios.json ${id}: encounterDate is ${JSON.stringify(demoDates.get(id))}, expected ${AS_OF}`);
+        }
+    }
+    for (const id of DATED_NEW_STEPS) {
+        if (!body(id).includes(AS_OF)) {
+            r.fails.push(`README ${id} step text does not mention the visit date ${AS_OF}`);
+        }
+    }
+    for (const id of ALL_DATED) {
         if (obs.get(id)?.encounterDate !== AS_OF) {
             r.fails.push(`observed.json ${id}: encounterDate is ${JSON.stringify(obs.get(id)?.encounterDate)}, expected ${AS_OF} (waiting for the recapture if the record is old)`);
         }
@@ -1263,7 +1442,7 @@ export function c13_divergences_closed() {
         const d = div.get(x.n);
         if (!d || d.id !== x.id) {
             r.fails.push(`divergence table has no row for step ${x.n} ${x.id}`);
-        } else if (d.recorded !== 'same as expected') {
+        } else if (Number(x.n) <= ORIGINAL_STEPS && d.recorded !== 'same as expected') {
             r.fails.push(`divergence table row ${x.id}: recorded "${d.recorded}"`);
         }
     }
@@ -1471,7 +1650,7 @@ export function c14_outbox_audit_prose_backed() {
             ['patients', /demo patients deleted (\d+)/],
             ['rows', /rows deleted (\d+)/],
             ['events', /queued events removed (\d+)/],
-            ['billing', /with (\d+) billing rows/],
+            ['billing', /with (\d+) billing rows?/],
         ];
         for (const [k, re] of stated) {
             const m = resetBody.match(re);
@@ -1505,6 +1684,284 @@ export function c15_expectation_column_label() {
     return r;
 }
 
+// ---------------------------------------------------------------- dropdown recapture (plan walkthrough-dropdown-recapture)
+const DEMO_SCENARIOS = join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
+const MANUAL_ALLOWED = new Set(['S41', 'replay-late-1']);
+
+export function c16_dropdown_fill() {
+    const r = res();
+    const listed = new Set(json(DEMO_SCENARIOS).scenarios.map((s) => s.id));
+    const stepIds = new Set(scenarioSteps().map((s) => s.id));
+    const obs = observedRecords().observed;
+    let nDropdown = 0;
+    for (const o of obs) {
+        if (o.filledBy === 'dropdown') {
+            nDropdown++;
+            if (o.dropdownFillMatches !== true) {
+                r.fails.push(`${o.id}: filledBy dropdown but dropdownFillMatches is ${JSON.stringify(o.dropdownFillMatches)}`);
+            }
+            if (!listed.has(o.id)) {
+                r.fails.push(`${o.id}: filledBy dropdown but the id is not in demo_scenarios.json`);
+            }
+        } else if (o.filledBy === 'manual') {
+            if (!MANUAL_ALLOWED.has(o.id) && listed.has(o.id)) {
+                r.fails.push(`${o.id}: filledBy manual but the id is listed in demo_scenarios.json (only S41, replay-late-1 or an unlisted id may be manual)`);
+            }
+        } else if (o.filledBy !== undefined) {
+            r.fails.push(`${o.id}: filledBy is ${JSON.stringify(o.filledBy)}, expected dropdown or manual`);
+        }
+        const hasBlank = (o.lines ?? []).some((l) => l.descriptionBlank === true);
+        if (hasBlank && o.filledBy !== 'dropdown') {
+            r.fails.push(`${o.id}: a line is marked descriptionBlank but the record is not filledBy dropdown`);
+        }
+    }
+    // every listed id that has a step is dropdown-filled, except the allowed manual ones
+    const byId = new Map(obs.map((o) => [o.id, o]));
+    for (const id of listed) {
+        if (!stepIds.has(id) || MANUAL_ALLOWED.has(id)) {
+            continue;
+        }
+        const o = byId.get(id);
+        if (!o) {
+            r.fails.push(`${id}: listed in demo_scenarios.json and has a step, but there is no observed record`);
+        } else if (o.filledBy !== 'dropdown') {
+            r.fails.push(`${id}: listed in demo_scenarios.json and has a step, but filledBy is ${JSON.stringify(o.filledBy)}`);
+        }
+    }
+    for (const id of MANUAL_ALLOWED) {
+        const o = byId.get(id);
+        if (o && o.filledBy !== 'manual') {
+            r.fails.push(`${id}: expected filledBy manual, got ${JSON.stringify(o.filledBy)}`);
+        }
+    }
+    if (nDropdown === 0) {
+        r.fails.push('no record has filledBy dropdown');
+    }
+    r.notes.push(`${nDropdown} dropdown-filled records; ${listed.size} scenarios listed in demo_scenarios.json`);
+    return r;
+}
+
+export function c17_dropdown_shots() {
+    const r = res();
+    const sc = json(join(CAPTURE, 'scenarios.json')).dropdownDemo;
+    const ob = observedRecords().dropdownDemo ?? json(join(CAPTURE, 'observed.json')).dropdownDemo;
+    if (!sc || !ob) {
+        r.fails.push('scenarios.json or observed.json has no dropdownDemo');
+        return r;
+    }
+    const src = text(README);
+    const files = existsSync(DROPDOWN_SHOTS) ? readdirSync(DROPDOWN_SHOTS) : [];
+    const obsById = new Map((ob.shots ?? []).map((x) => [x.id, x]));
+    const known = new Set();
+    for (const sh of sc.shots) {
+        known.add(sh.file);
+        const o = obsById.get(sh.id);
+        if (!o) {
+            r.fails.push(`${sh.id}: in scenarios.json dropdownDemo but not in observed.json dropdownDemo`);
+            continue;
+        }
+        if (o.file !== sh.file) {
+            r.fails.push(`${sh.id}: observed file ${o.file} != scenarios.json file ${sh.file}`);
+        }
+        const refs = src.split(`screenshots-dropdown/${sh.file}`).length - 1;
+        if (o.captured === true) {
+            const path = join(DROPDOWN_SHOTS, sh.file);
+            if (!existsSync(path)) {
+                r.fails.push(`${sh.id}: captured true but ${sh.file} does not exist`);
+            } else {
+                const info = pngInfo(path);
+                if (!info || !info.ok) {
+                    r.fails.push(`${sh.id}: ${sh.file} is not a valid PNG`);
+                }
+            }
+            if (refs !== 1) {
+                r.fails.push(`${sh.id}: captured true, README references ${sh.file} ${refs} times, expected 1`);
+            }
+        } else if (o.captured === false) {
+            if (files.includes(sh.file)) {
+                r.fails.push(`${sh.id}: captured false but ${sh.file} exists`);
+            }
+            if (refs !== 0) {
+                r.fails.push(`${sh.id}: captured false but the README references ${sh.file}`);
+            }
+        } else {
+            r.fails.push(`${sh.id}: captured is ${JSON.stringify(o.captured)}, expected true or false`);
+        }
+    }
+    for (const f of files) {
+        if (!known.has(f)) {
+            r.fails.push(`screenshots-dropdown/${f} is not a file of any scenarios.json dropdownDemo shot`);
+        }
+    }
+    for (const id of obsById.keys()) {
+        if (!sc.shots.some((x) => x.id === id)) {
+            r.fails.push(`${id}: in observed.json dropdownDemo but not in scenarios.json dropdownDemo`);
+        }
+    }
+    // the second scenario replaces the first
+    const d4 = obsById.get('D4');
+    if (d4?.captured === true) {
+        if (d4.replacedLineGone !== true) {
+            r.fails.push('D4: replacedLineGone is not true');
+        }
+        if (d4.selectValueAfter !== '') {
+            r.fails.push(`D4: select value after is ${JSON.stringify(d4.selectValueAfter)}, expected the placeholder`);
+        }
+        const before = new Set((d4.linesBefore ?? []).map((l) => l.code));
+        const after = new Set((d4.linesAfter ?? []).filter((l) => !l.deleted).map((l) => l.code));
+        for (const c of before) {
+            if (after.has(c)) {
+                r.fails.push(`D4: line ${c} of the replaced scenario is still on the page`);
+            }
+        }
+    }
+    r.notes.push(`${sc.shots.length} dropdown shots in scenarios.json, ${files.length} files`);
+    return r;
+}
+
+export function c18_bootstrap_styling() {
+    const r = res();
+    const st = json(join(CAPTURE, 'observed.json')).styling;
+    if (!st) {
+        r.fails.push('observed.json has no styling');
+        return r;
+    }
+    const has = (classes, c) => String(classes ?? '').split(/\s+/).includes(c);
+    if (!has(st.toolbar?.checkButton?.classes, 'btn') || st.toolbar?.checkButtonHasBtnClass !== true) {
+        r.fails.push(`Check button classes "${st.toolbar?.checkButton?.classes}" lack btn`);
+    }
+    if (!has(st.toolbar?.demoSelect?.classes, 'form-control') || st.toolbar?.demoSelectHasFormControlClass !== true) {
+        r.fails.push(`dropdown classes "${st.toolbar?.demoSelect?.classes}" lack form-control`);
+    }
+    if (!has(st.badge?.classes, 'badge') || st.badge?.hasBadgeClass !== true) {
+        r.fails.push(`badge classes "${st.badge?.classes}" lack badge`);
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- round 2 (plan walkthrough-dropdown-recapture, section 7)
+/** D5 busy shot: recorded as inside the viewport, tall enough, and not the top-of-page default (D1). */
+export function c19_d5_busy_shot() {
+    const r = res();
+    const ob = observedRecords().dropdownDemo;
+    const shots = new Map((ob?.shots ?? []).map((x) => [x.id, x]));
+    const d1 = shots.get('D1');
+    const d5 = shots.get('D5');
+    const src = text(README);
+    if (!d1 || !d5) {
+        r.fails.push('observed.json dropdownDemo has no D1 or no D5 record');
+        return r;
+    }
+    const captured = d5.captured === true || d5.busyShot === true || ob.busyShot === true;
+    if (!captured) {
+        // not captured: the README must say why, and the record must carry a reason
+        const reason = d5.reason ?? d5.skipReason ?? d5.notCapturedReason ?? ob.busyShotReason;
+        if (typeof reason !== 'string' || reason.trim() === '') {
+            r.fails.push('D5 not captured and observed.json records no reason (reason/skipReason)');
+        }
+        if (!/\b(busy|D5)\b[^\n.]{0,200}\b(not captured|left out|could not|was not|not photograph)/i.test(src)) {
+            r.fails.push('D5 not captured and the README does not state the reason');
+        }
+        r.notes.push('D5 busy shot not captured; reason checked only');
+        return r;
+    }
+    if (d5.captured !== true || (d5.busyShot !== undefined && d5.busyShot !== true)) {
+        r.fails.push(`D5: captured ${JSON.stringify(d5.captured)}, busyShot ${JSON.stringify(d5.busyShot)}; both must be true for a busy shot`);
+    }
+    if (d5.busyTextInViewport !== true) {
+        r.fails.push(`D5: busyTextInViewport is ${JSON.stringify(d5.busyTextInViewport)}, expected true`);
+    }
+    if (typeof d5.busyText !== 'string' || d5.busyText.trim() === '') {
+        r.fails.push('D5: no busyText recorded');
+    }
+    const f1 = join(DROPDOWN_SHOTS, d1.file);
+    const f5 = join(DROPDOWN_SHOTS, d5.file);
+    if (!existsSync(f1) || !existsSync(f5)) {
+        r.fails.push(`D1 or D5 file missing (${d1.file}, ${d5.file})`);
+        return r;
+    }
+    const i1 = pngInfo(f1);
+    const i5 = pngInfo(f5);
+    if (!i1.ok || !i5.ok) {
+        r.fails.push(`D1 or D5 is not a valid PNG (${i1.why ?? 'ok'}, ${i5.why ?? 'ok'})`);
+        return r;
+    }
+    if (i5.height < i1.height) {
+        r.fails.push(`D5 height ${i5.height} is below D1 height ${i1.height}: D5 may be the top-of-page default`);
+    }
+    if (readFileSync(f1).equals(readFileSync(f5))) {
+        r.fails.push('D5 bytes equal D1 bytes');
+    }
+    r.notes.push(`D1 ${i1.width}x${i1.height}, D5 ${i5.width}x${i5.height}`);
+    return r;
+}
+
+/** New steps (after step 40): dropdown-filled unless manual; reportOnly rows carry no expectation; others match it. */
+export function c20_new_steps_expectations() {
+    const r = res();
+    const scen = scenarioSteps();
+    const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
+    const readme = text(README);
+    const handIds = new Set(MANUAL_ALLOWED);
+    for (const line of readme.split('\n')) {
+        if (/filled by hand|manual/i.test(line)) {
+            for (const m of line.matchAll(/\b(S\d\d|ERR-\d\d|replay-late-\d)\b/g)) {
+                handIds.add(m[1]);
+            }
+        }
+    }
+    const st = steps();
+    const notes = section(/^## Divergence notes/);
+    let nNew = 0;
+    for (const s of scen.slice(ORIGINAL_STEPS)) {
+        nNew++;
+        const o = obs.get(s.id);
+        if (!o) {
+            r.fails.push(`step ${s.n} (${s.id}): no observed record`);
+            continue;
+        }
+        if (s.kind === 'fee' && o.filledBy !== 'dropdown' && !handIds.has(s.id)) {
+            r.fails.push(`step ${s.n} (${s.id}): filledBy is ${JSON.stringify(o.filledBy)}; expected dropdown (or a manual step named in the README)`);
+        }
+        const body = st.find((x) => x.n === s.n)?.body ?? '';
+        // expected error codes equal the observed ones, or the README names the step as a fixture gap
+        if (s.kind === 'fee' && s.expected && !s.reportOnly) {
+            const want = [...(s.expected.errors ?? [])].sort().join();
+            const got = [...(o.observedErrors ?? [])].sort().join();
+            if (want !== got) {
+                const gap = /(?:fixture|evidence)[^\n]{0,120}\b(?:lists? no|no)\b[^\n]{0,40}code/i.test(body + notes)
+                    && (o.observedErrors ?? []).every((c) => (body + notes).includes(c))
+                    && (body + notes).includes(s.id);
+                if (!gap) {
+                    r.fails.push(`step ${s.n} (${s.id}): expected error codes [${want}] != observed [${got}] and the README names no fixture gap`);
+                }
+            }
+        }
+        if (['S21', 'S28'].includes(s.id) && (s.expected?.errors ?? []).join() !== 'ERR-17') {
+            r.fails.push(`${s.id}: expected error codes are [${s.expected?.errors}], must be [ERR-17]`);
+        }
+        if (s.reportOnly === true) {
+            if (s.expected !== null) {
+                r.fails.push(`step ${s.n} (${s.id}): reportOnly but expected is ${JSON.stringify(s.expected)}, must be null`);
+            }
+            if (!/no (?:recorded )?expectation(?: was recorded)?/i.test(body)) {
+                r.fails.push(`step ${s.n} (${s.id}): reportOnly but its README section does not say no expectation was recorded`);
+            }
+        } else if (s.expected !== null && s.expected !== undefined) {
+            if (o.matchesExpectation !== true) {
+                const named = notes.split('\n').some((l) => l.includes(s.id) && l.includes(String(o.observedStatus)));
+                if (!named) {
+                    r.fails.push(`step ${s.n} (${s.id}): matchesExpectation is ${JSON.stringify(o.matchesExpectation)} and the divergence notes do not name ${s.id} with observed ${o.observedStatus}`);
+                }
+            }
+        } else if (s.kind === 'fee') {
+            r.fails.push(`step ${s.n} (${s.id}): fee step with no expected and no reportOnly: true`);
+        }
+    }
+    r.notes.push(`${nNew} steps after step ${ORIGINAL_STEPS} checked`);
+    return r;
+}
+
 export const CHECKS = [
     ['1', 'checks.mjs:c1_links', c1_links],
     ['2', 'checks.mjs:c2_steps_and_screenshots', c2_steps_and_screenshots],
@@ -1520,6 +1977,11 @@ export const CHECKS = [
     ['div 1-4, 6-13', 'checks.mjs:c13_divergences_closed', c13_divergences_closed],
     ['div review 2', 'checks.mjs:c14_outbox_audit_prose_backed', c14_outbox_audit_prose_backed],
     ['div review 3', 'checks.mjs:c15_expectation_column_label', c15_expectation_column_label],
+    ['dropdown 7', 'checks.mjs:c16_dropdown_fill', c16_dropdown_fill],
+    ['dropdown 5, 8', 'checks.mjs:c17_dropdown_shots', c17_dropdown_shots],
+    ['dropdown 9', 'checks.mjs:c18_bootstrap_styling', c18_bootstrap_styling],
+    ['round 2: 17-21', 'checks.mjs:c19_d5_busy_shot', c19_d5_busy_shot],
+    ['round 2: 19-20', 'checks.mjs:c20_new_steps_expectations', c20_new_steps_expectations],
 ];
 
 void basename;
