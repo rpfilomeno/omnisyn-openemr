@@ -13,7 +13,7 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-import { existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
@@ -35,9 +35,14 @@ const RESET_PHRASE = 'RESET DEMO';
 const DEFAULT_OUTBOX_WAIT_S = 90;
 // The order the groups run in. H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
 // step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
-// numbers and screenshot names do not change), so the file order check below skips H.
-const GROUP_ORDER = ['H', 'A', 'B', 'C', 'D', 'E', 'G', 'F'];
-const FILE_ORDER = GROUP_ORDER.filter((g) => g !== 'H');
+// numbers and screenshot names do not change). J is the two later-added dated steps (S29, S46): they run right after
+// H, for the same reason. I is the other later-added dropdown scenarios (steps 41 and later): they run after B and
+// before C, because S11 and S09 must come before S10 and S25 of group C (CDMP balances of SYN-P03). The rows of H, I
+// and J are not in group order in the file (I and J are appended after F so that steps 01 to 40 keep their numbers),
+// so the file order check below skips them.
+const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'F'];
+const OUT_OF_FILE_ORDER = ['H', 'I', 'J'];
+const FILE_ORDER = GROUP_ORDER.filter((g) => !OUT_OF_FILE_ORDER.includes(g));
 const BACKOFFICE_GROUPS = ['G', 'F'];
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
 const BACKOFFICE_SCREENS = [2, 3, 6, 7];
@@ -59,10 +64,14 @@ const USAGE = [
     'Usage: OPENEMR_BASE_URL=http://localhost:PORT node capture.mjs [--group A,B,...]',
     '',
     'Groups (run in this order, each on its own): H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
-    '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core, C clerk fields,',
-    '  D edge statuses, E gap by design,',
+    '  J dated visits of the later-added scenarios (S29, S46; right after H, same reason),',
+    '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core,',
+    '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
+    '  C clerk fields, D edge statuses, E gap by design,',
     '  G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
-    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, C, G, F.',
+    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, F (I and J draw CDMP balances,',
+    '  the shared accident policy and dated visits on the OmniSyn side). The groups need no extra variable: I and J use the',
+    '  clerk login only, like B.',
     '',
     'Options:',
     '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups)',
@@ -193,11 +202,29 @@ function validateConfig() {
         if ((step.codes ?? []).some((line) => line.siteLocal === true) && !config.siteLocalCode) {
             problems.push(`${step.id}: a site-local code is used but scenarios.json has no siteLocalCode`);
         }
+        if (step.kind === 'fee' || step.id === 'replay-late-1') {
+            const hasExpected = step.expected !== undefined && step.expected !== null;
+            if (hasExpected === (step.reportOnly === true)) {
+                problems.push(`${step.id}: a fee step has either an expected block or reportOnly true with expected null, not both and not neither`);
+            }
+            if (!hasExpected && step.expected !== null) {
+                problems.push(`${step.id}: a reportOnly step says expected null`);
+            }
+            if ((step.group === 'I' || step.group === 'J') && step.reportOnly !== true && (typeof step.expectedSource !== 'string' || step.expectedSource === '')) {
+                problems.push(`${step.id}: the expectation has no expectedSource`);
+            }
+        }
     }
     problems.push(...validateDropdownDemo());
-    const order = steps.filter((s) => s.group !== 'H').map((s) => FILE_ORDER.indexOf(s.group));
+    const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
-        problems.push('the steps (leaving out group H) are not in group order A, B, C, D, E, G, F');
+        problems.push(`the steps (leaving out groups ${OUT_OF_FILE_ORDER.join(', ')}) are not in group order ${FILE_ORDER.join(', ')}`);
+    }
+    // Groups I and J are appended after the last original step, so steps 01 to 40 keep their numbers.
+    const appended = steps.map((s, index) => ({ s, index })).filter(({ s }) => s.group === 'I' || s.group === 'J');
+    const firstAppended = appended.length > 0 ? appended[0].index : steps.length;
+    if (appended.some(({ index }, i) => index !== firstAppended + i) || firstAppended + appended.length !== steps.length) {
+        problems.push('the steps of groups I and J are not the last rows of scenarios.json, in one block');
     }
     return [...problems, ...checkScenarioCodes(loadCatalogue(config.siteLocalCode ?? null), steps)];
 }
@@ -317,8 +344,12 @@ async function shot(page, step, kind, fit = false) {
     return file;
 }
 
-/** Writes the PNG. With fit the window grows to the height of the fee sheet first, so nothing needs scrolling. */
-async function takeShot(page, file, fit) {
+/**
+ * Writes the PNG. With fit the window grows to the height of the fee sheet first, so nothing needs scrolling.
+ * beforeShot (optional) runs after that growing and the scroll to the top, right before the screenshot, so a measurement
+ * taken there describes what the picture shows.
+ */
+async function takeShot(page, file, fit, beforeShot = null) {
     if (fit) {
         // Grow the window to the height of the fee sheet so nothing needs scrolling, then restore it.
         const sheet = await frameBy(page, 'fee_sheet');
@@ -327,6 +358,9 @@ async function takeShot(page, file, fit) {
         await page.setViewportSize({ width: VIEWPORT.width, height });
         await page.waitForTimeout(500);
         await sheet.evaluate(() => window.scrollTo(0, 0));
+    }
+    if (beforeShot !== null) {
+        await beforeShot();
     }
     await page.screenshot({ path: file });
     if (fit) {
@@ -1049,6 +1083,15 @@ async function runDropdownDemo(page) {
         }
         const confirms = out.shots.map((entry) => entry.confirmText).filter((text) => typeof text === 'string');
         out.confirmText = confirms.length > 0 ? confirms[0] : null;
+        const busyEntry = out.shots.find((entry) => entry.action === 'busy');
+        if (busyEntry !== undefined) {
+            // busyShot: the locked-state picture exists and shows the busy text and the toolbar (measured, not assumed).
+            out.busyShot = busyEntry.captured === true;
+            out.busyTextInViewport = busyEntry.busyTextInViewport === true;
+            if (busyEntry.captured !== true) {
+                out.busyShotReason = busyEntry.reason;
+            }
+        }
         writeExtras({ dropdownDemo: out });
     } catch (error) {
         out.failed = true;
@@ -1057,6 +1100,33 @@ async function runDropdownDemo(page) {
         error.stepId = 'dropdown-demo';
         throw error;
     }
+}
+
+/**
+ * Whether each element of the fee sheet lies inside what a screenshot of the page shows right now: inside the frame's own
+ * viewport and, placed by the frame's box, inside the page's viewport. A selector that matches nothing reads as false.
+ */
+async function measureVisible(page, selectors) {
+    const sheet = await feeFrame(page);
+    const frameBox = await (await sheet.frameElement()).boundingBox();
+    const view = page.viewportSize();
+    const rects = await sheet.evaluate((list) => list.map((selector) => {
+        const el = document.querySelector(selector);
+        if (el === null) {
+            return null;
+        }
+        const r = el.getBoundingClientRect();
+        const style = window.getComputedStyle(el);
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, shown: r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none', frameHeight: window.innerHeight, frameWidth: window.innerWidth };
+    }), selectors);
+    const result = {};
+    selectors.forEach((selector, index) => {
+        const r = rects[index];
+        const inFrame = r !== null && r.shown && r.top >= 0 && r.bottom <= r.frameHeight && r.left >= 0 && r.right <= r.frameWidth;
+        const inPage = r !== null && frameBox !== null && view !== null && frameBox.y + r.top >= 0 && frameBox.y + r.bottom <= view.height && frameBox.x + r.left >= 0 && frameBox.x + r.right <= view.width;
+        result[selector] = { visible: inFrame && inPage, rect: r === null ? null : { top: Math.round(r.top), bottom: Math.round(r.bottom) } };
+    });
+    return { viewport: view, frameBox: frameBox === null ? null : { x: Math.round(frameBox.x), y: Math.round(frameBox.y), width: Math.round(frameBox.width), height: Math.round(frameBox.height) }, elements: result };
 }
 
 async function takeDropdownShot(page, spec) {
@@ -1100,7 +1170,7 @@ async function takeDropdownShot(page, spec) {
     };
     const pattern = /fee_sheet/;
     await page.route(pattern, delayed);
-    let busy = { seen: false, text: null };
+    let busy = { seen: false, text: null, measured: null, error: null };
     try {
         const result = await chooseScenario(page, target, async () => {
             const end = Date.now() + BUSY_LOOK_MS;
@@ -1113,8 +1183,18 @@ async function takeDropdownShot(page, spec) {
                     }
                 })();
                 if (text) {
-                    await takeShot(page, file, false);
-                    busy = { seen: true, text };
+                    // The window grows to the height of the page and the frame is at its top, so the toolbar and the
+                    // status area below it are both in the picture; what the picture shows is measured right before it.
+                    try {
+                        let measured = null;
+                        await takeShot(page, file, true, async () => {
+                            measured = await measureVisible(page, ['.omnisyn-scenario-busy', '#omnisyn-toolbar', '#omnisyn-status']);
+                        });
+                        busy = { seen: true, text, measured, error: null };
+                    } catch (error) {
+                        // The reload can arrive while the window is being resized: the shot is then not taken, with the reason recorded.
+                        busy = { seen: false, text, measured: null, error: scrub(error instanceof Error ? error.message : 'unknown error') };
+                    }
                     return;
                 }
                 await page.waitForTimeout(150);
@@ -1123,9 +1203,18 @@ async function takeDropdownShot(page, spec) {
         checkChoice(spec, target, result);
         const base = { ...entry, scenario: target.id, optionLabel: result.label, confirmText: result.confirmText, reloaded: result.reloaded, fillMatches: result.diffs.length === 0, fillDiff: result.diffs, delayMs: BUSY_DELAY_MS };
         if (!busy.seen) {
-            return { ...base, captured: false, reason: `the busy text "Adding scenario lines..." was not visible within ${BUSY_LOOK_MS / 1000} s of the confirm${result.reloaded ? '' : ' (every code was already on the page, so there was no reload to wait for)'}` };
+            const why = busy.error !== null ? `the picture could not be taken while the lines were being added (${busy.error})` : `the busy text "Adding scenario lines..." was not visible within ${BUSY_LOOK_MS / 1000} s of the confirm${result.reloaded ? '' : ' (every code was already on the page, so there was no reload to wait for)'}`;
+            return { ...base, captured: false, busyTextInViewport: false, reason: why };
         }
-        return { ...base, captured: true, busyText: busy.text };
+        const busyVisible = busy.measured.elements['.omnisyn-scenario-busy'].visible;
+        const toolbarVisible = busy.measured.elements['#omnisyn-toolbar'].visible;
+        const measured = { busyTextInViewport: busyVisible, toolbarInViewport: toolbarVisible, statusAreaInViewport: busy.measured.elements['#omnisyn-status'].visible, viewport: busy.measured.viewport, frameBox: busy.measured.frameBox, busyRect: busy.measured.elements['.omnisyn-scenario-busy'].rect };
+        if (!busyVisible || !toolbarVisible) {
+            // A picture that does not show the busy text and the toolbar is no evidence of the locked state: it is removed.
+            unlinkSync(file);
+            return { ...base, ...measured, captured: false, reason: `the busy text or the toolbar was outside the visible area of the picture (busy text ${busyVisible ? 'inside' : 'outside'}, toolbar ${toolbarVisible ? 'inside' : 'outside'}); the picture was not kept` };
+        }
+        return { ...base, ...measured, captured: true, busyText: busy.text };
     } finally {
         await page.unroute(pattern, delayed);
     }
@@ -1202,6 +1291,8 @@ async function runFeeStep(page, step) {
         klass: step.klass,
         patient: step.patient,
         expected: step.expected,
+        ...(step.reportOnly === true ? { reportOnly: true } : {}),
+        ...(typeof step.expectedSource === 'string' ? { expectedSource: step.expectedSource } : {}),
         recordedLive: step.recordedLive ?? null,
         observedStatus: answer ? answer.status : null,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
@@ -1221,7 +1312,7 @@ async function runFeeStep(page, step) {
         seconds: Math.round((Date.now() - started) / 1000),
     };
     judge(step, result, shown.problems, answer ? answer.fullText : '');
-    log(`${step.id}: expected ${step.expected.status}, observed ${result.observedStatus ?? 'no answer'}`);
+    log(`${step.id}: ${step.reportOnly === true ? 'no recorded expectation (reported, not asserted)' : `expected ${step.expected.status}`}, observed ${result.observedStatus ?? 'no answer'}`);
     await pause(page, PAUSE_BETWEEN_CHECKS_MS);
     return result;
 }
@@ -1259,15 +1350,26 @@ async function recordBadgeStyling(sheet, step, answer) {
 }
 
 function judge(step, result, lineProblems, fullText) {
+    for (const problem of lineProblems) {
+        problems.push(problem);
+    }
+    if (step.reportOnly === true) {
+        // No expectation is recorded anywhere for this step: the observed status is reported, nothing is asserted.
+        result.matchesExpectation = null;
+        if (result.codesNotFound.length > 0) {
+            problems.push(`${step.id}: the code search found nothing for ${result.codesNotFound.join(', ')}`);
+        }
+        if (result.lines.length < (step.codes ?? []).length) {
+            problems.push(`${step.id}: ${(step.codes ?? []).length} code lines expected on the fee sheet, ${result.lines.length} found`);
+        }
+        return;
+    }
     const want = step.expected;
     const statusOk = result.observedStatus === want.status;
     const saveOk = want.saveBlocked === undefined || result.saveSubmitted === !want.saveBlocked;
     const wantAmounts = want.amounts ?? {};
     const amountsOk = Object.entries(wantAmounts).every(([key, value]) => result.observedAmounts !== null && result.observedAmounts[key] === value);
     result.matchesExpectation = statusOk && saveOk && amountsOk;
-    for (const problem of lineProblems) {
-        problems.push(problem);
-    }
     if (result.codesNotFound.length > 0) {
         problems.push(`${step.id}: the code search found nothing for ${result.codesNotFound.join(', ')}`);
     }

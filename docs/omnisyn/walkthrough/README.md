@@ -5,14 +5,14 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-21 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (40 steps, an input and an output each); the largest is 339 KiB and together they are 14047 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured on 2026-12-21 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 80 PNG files (67 steps, an input and an output each); the largest is 339 KiB and together they are 14047 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
 Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all 80 step screenshots and the 5 dropdown screenshots embedded) after the capture of 2026-12-21. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.
 <!-- END pdf-note -->
 
-The fee-sheet screenshots show real code descriptions: the fee sheet lists the seeded TOSP, `OS-` service and ICD10 codes with their text and fee, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.
+<!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 28 lines show a description (13 CPT4, 15 HCPCS). 1 line shows no description, only the code: ICD10 K80.20 of S33 (a diagnosis added through the dropdown shows its code only, see "Diagnosis lines" under "The dropdown in screenshots").<!-- END line-descriptions -->
 
 ## Credentials review
 
@@ -39,7 +39,7 @@ Logins that exist on the stack:
 
 | Login | Password | Used for |
 |---|---|---|
-| `demo_clerk` | `demo` (documented default, public) | groups A to E and the module steps of group G, through the login-page dropdown |
+| `demo_clerk` | `demo` (documented default, public) | groups A to E, H, I and J, and the module steps of group G, through the login-page dropdown |
 | `demo_doctor`, `demo_billing` | `demo` | exist, not used by the capture |
 | `admin` | `pass` (documented default of the compose file) | group F only |
 | the OmniSyn web demo user | the demo password of the OmniSyn stack | the back-office steps (OmniSyn Screens 2, 3, 6 and 7), through `OMNISYN_WEB_USER` |
@@ -63,7 +63,7 @@ The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debu
 
 The module needs an OmniSyn API that knows its integration id. Two options:
 
-1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36 and S44 are captured on a visit dated 2026-11-27 because of them; see their step texts).
+1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36, S44, S29 and S46 are captured on a visit dated 2026-11-27 because of them; see their step texts).
 2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). The capture of <!-- BEGIN capture-date-2 -->2026-12-21<!-- END capture-date-2 --> used the same commit (27c1043a20e85f46e519f69faabacaeaad5e64f6, read from the clone with `git rev-parse HEAD`). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
@@ -98,10 +98,10 @@ Run the docker commands from the module's `docker/` directory (`interface/module
 
 ### Why a fresh volume for every full run
 
-Start every full run, and every capture of groups H, C, G and F, on fresh volumes:
+Start every full run, and every capture of groups H, J, I, C, G and F, on fresh volumes:
 
 - Each scenario writes rows. A patient gets one visit per day, and a code added on the fee sheet is stored as a billing line when the sheet is saved, so running the steps again on the same stack duplicates the lines and can change the status.
-- Group H (S44, S36), group C and group G draw usage of accident references on the OmniSyn side and decide Screen 6 tasks (a decided task is gone), so repeat them only on a fresh stack. S36 and S44 use a New Encounter dated 2026-11-27 and form group H, which must be captured first, on a fresh stack, before group A: OpenEMR opens the existing visit instead of the form when the patient already has a visit today, and a visit dated 2026-11-27 is not today's, so the form still opens for the other groups afterwards. A second run adds a second draw on the same key.
+- Groups H (S44, S36), J (S29, S46), I (steps 41 and later, except S29 and S46), C and G draw usage on the OmniSyn side (accident references, the shared accident policy, CDMP balances) and group G decides Screen 6 tasks (a decided task is gone), so repeat them only on a fresh stack. S36 and S44 use a New Encounter dated 2026-11-27 and form group H, which must be captured first, on a fresh stack, before group A; S29 and S46 are dated the same way and form group J, captured right after H: OpenEMR opens the existing visit instead of the form when the patient already has a visit today, and a visit dated 2026-11-27 is not today's, so the form still opens for the other groups afterwards. A second run adds a second draw on the same key.
 - Group F changes the stored base URL and ends with "Reset demo", which deletes the demo patients.
 - Step 03 assumes the patient has no visit yet (otherwise OpenEMR opens the existing visit and shows no New Encounter form); the capture stops there when the form does not open.
 - The seed sets ages, birth dates and so the birthday popup relative to the day it ran.
@@ -145,12 +145,12 @@ Fee-sheet steps captured: 25. Of these 25, 25 match the fixture and 0 differ: no
 
 Recorded divergences reproduced: none. Recorded divergences that answered differently: none.
 
-The "Expected (walkthrough)" column is the walkthrough's own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture's (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture's); for S33 and the other steps it equals the fixture.
+The "Expected (walkthrough)" column is the walkthrough's own expectation. For ERR-25 and UNPRICED it is not the OmniSyn fixture's (see their sections: the fixture says BLOCKED for ERR-25, and UNPRICED uses a site-local code, not the fixture's); for S33 and the other steps, including steps 41 and later (the scenarios added after the first 40), it equals the fixture status.
 
 The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to point at"). All observed statuses are listed under "Divergence notes".
 <!-- END status -->
 
-Note on expected error codes: after the 2026-12-19 run, the expected error codes of S03 (order only), S31, S36, S37 and S40 in `capture/scenarios.json` were revised to the codes the panel printed, because the panel now prints the engine's codes and the capture now reads them from the full panel text. The engine fixture has no error-code list for these steps. For S31 the earlier notes list ERR-23 and ERR-22 from the engine; the panel printed ERR-23 only, so ERR-22 is not confirmed by this capture. The per-record `expected` blocks in `capture/observed.json` show the values the run started with.
+Note on expected error codes: after the 2026-12-19 run, the expected error codes of S03 (order only), S31, S36, S37 and S40 in `capture/scenarios.json` were revised to the codes the panel printed, because the panel now prints the engine's codes and the capture now reads them from the full panel text. The engine fixture has no error-code list for these steps. The steps 41 and later (the scenarios added after the first 40) take their expected status and error codes from the engine fixture (`expect.s` and `expect.err`, no codes where it lists none); the table "What was and was not checked" compares them with the codes printed on the panel. For S31 the earlier notes list ERR-23 and ERR-22 from the engine; the panel printed ERR-23 only, so ERR-22 is not confirmed by this capture. The per-record `expected` blocks in `capture/observed.json` show the values the run started with.
 
 ## A. Setup
 
@@ -228,18 +228,18 @@ Notes for all steps of groups B to D and G:
 
 ### Fill a scenario from the fee sheet
 
-On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists the scenarios of that patient for every workbook scenario except S41 (<!-- BEGIN dropdown-listed -->47 of the 48, plus the presets ERR-15, ERR-18, ERR-25 and UNPRICED<!-- END dropdown-listed -->; S41 sends a name and an NRIC, which the module refuses by design). Together that is <!-- BEGIN dropdown-total -->51<!-- END dropdown-total --> entries, and <!-- BEGIN dropdown-with-steps -->24<!-- END dropdown-with-steps --> of them have a step with screenshots in this walkthrough (the capture fills those steps through the dropdown); the others are checked live and listed in the coverage table below. Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
+On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic patient (`SYN-P01` to `SYN-P16`) has a "Demo scenario" dropdown in the OmniSyn toolbar. It lists the scenarios of that patient for every workbook scenario except S41 (<!-- BEGIN dropdown-listed -->47 of the 48, plus the presets ERR-15, ERR-18, ERR-25 and UNPRICED<!-- END dropdown-listed -->; S41 sends a name and an NRIC, which the module refuses by design). Together that is <!-- BEGIN dropdown-total -->51<!-- END dropdown-total --> entries, and <!-- BEGIN dropdown-with-steps -->51<!-- END dropdown-with-steps --> of them have a step with screenshots in this walkthrough (the capture fills those steps through the dropdown; steps 41 to 67 are the ones added after the first 40, and the coverage table below gives the step of each scenario). Choose one and confirm: the page reloads with the scenario's code lines added by the fee sheet's own code search (so descriptions and fees are the seeded ones), and the toolbar is filled with its claim type, care setting, gross SGD, "More OmniSyn fields" and oncology line items. Press **Check with OmniSyn** (or Save) to see the answer. Notes:
 
 - **Lines added by the choice are not stored yet.** The reload only shows them on the page; they become billing lines when you press Save.
 - **Lines of an earlier scenario: unsaved ones are removed, saved ones are marked.** Every billing line that is not one of the scenario's codes is dealt with when you confirm. A line that exists only on the page (not saved yet, for example the lines an earlier choice added) is removed from the page at once, with its inputs, so nothing of it is posted; this also happens when the choice needs no reload. A line that is already saved gets its Delete box ticked and is struck through until you press Save: Save then deletes the ticked ones, and unticking a Delete box keeps that line (the confirm text says so; nothing is deleted before Save). A line that is one of the scenario's codes is unticked. The check ignores lines marked for deletion, so it judges exactly the scenario's lines, whatever scenarios you chose before on the same visit. Lines already billed have no Delete box and are not touched.
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario. Whenever an attempt ends without a reload (the lock timer, the cleanup timer, a page restored from the browser's back-forward cache, a failed submit), the dropdown goes back to the placeholder, so the same scenario can be chosen again.
-- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the live run answered CLEARED with this value.
+- S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the recorded live run of 2026-12-14 answered CLEARED with this value (step 42 shows what the capture of this walkthrough observed).
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
-- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-21<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (eight of the nine codes appear in captured steps; SA804B appears in no captured step). The fee is not sent to OmniSyn, so no status depends on it.
+- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-21<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (the line tables of the steps that add these codes show them). The fee is not sent to OmniSyn, so no status depends on it.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
-- It does not set the visit date. S36, S44, S29 and S46 show the date the visit must have (2026-11-27, the as-of date of the seeded usage); S46 answered ADVISORY in an undated run on its own, and CLEARED in the dated chain after S29 (visit dated 2026-11-27); the dropdown therefore dates S46 as the live-checked chain does; S45 and S48 answer the fixture status on an undated visit, and S35 follows the back-office answer of its predecessor step.
-- Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run.
+- It does not set the visit date. S36, S44, S29 and S46 carry the date the visit must have (2026-11-27, the as-of date of the seeded usage): the capture sets it on the New Encounter form (S44 and S36 in group H, S29 and S46 in group J). The module's scenario data says that S46 answers ADVISORY when it is undated and is meant for the dated visit after S29; the capture runs it only dated. S45 and S48 are run on an undated visit (the engine fixture status is the expectation), and S35 follows the back-office answer of its predecessor step (step 22).
+- Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run. The capture runs the groups in the order H, J, A, B, I, C, D, E, G, F, so for one patient it departs from id order in these places: `SYN-P01` (S44 first, because its visit is dated; S45 before S22 and S26), `SYN-P03` (S21 and S28 before S10 and S25), `SYN-P05` (S12 after S29, S46, S47 and S48) and `SYN-P14` (S32 before S31). The exception named above is kept: S11, then S09, before S10 and S25.
 - The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (see the table below).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
@@ -248,7 +248,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 #### The dropdown in screenshots
 
 <!-- BEGIN dropdown-demo -->
-These pictures show the dropdown itself. They were taken in group A on the visit of `SYN-P01`, right after step 04, and no check was pressed, so they draw no OmniSyn usage. They are not among the 80 step screenshots; the files are in [`screenshots-dropdown/`](screenshots-dropdown/).
+These pictures show the dropdown itself. They were taken in group A on the visit of `SYN-P01`, right after step 04, and no check was pressed, so they draw no OmniSyn usage. They are not among the 134 step screenshots; the files are in [`screenshots-dropdown/`](screenshots-dropdown/).
 
 **D1.** The fee sheet toolbar with the dropdown closed: the placeholder "Demo scenario" is shown, the toolbar inputs are empty and no code line is on the sheet.
 
@@ -268,7 +268,7 @@ These pictures show the dropdown itself. They were taken in group A on the visit
 
 Read back from the page: before the choice the code lines were CPT4 SA710B; after it CPT4 SA706B, CPT4 SA701B. The line of S01 is no longer on the page.
 
-**D5.** Right after the confirm, while the lines are being added: the dropdown and the buttons are locked and the status area reads "Adding scenario lines...". The state lasts a moment, so the capture slows the form submit down by about four seconds to photograph it; nothing else is changed.
+**D5.** Right after the confirm, while the lines are being added: the dropdown and the buttons are locked and the status area reads "Adding scenario lines...". The state lasts a moment, so the capture slows the form submit down by about four seconds to photograph it, and grows the window to the height of the page first, so that the toolbar and the status area are both inside the picture (the capture checks that the busy text lies inside the visible area and records it); nothing else is changed.
 
 ![D5: busy](screenshots-dropdown/D5-busy.png)
 
@@ -278,14 +278,14 @@ The browser asks for a confirmation after each choice (a native dialog, which a 
 
 The list has 14 scenarios (the options of the module's `data/demo_scenarios.json`).
 
-Of the 25 fee-sheet steps captured, 24 were filled through the dropdown (S01, S02, S03, S18, S08, ERR-15, ERR-18, S10, S12, S25, S31, S44, S33, ERR-25, UNPRICED, S34, S35, S36, S37, S38, S39, S40, S22, S26); for 24 of them the page read back after the fill equals the scenario of `capture/scenarios.json` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines). The other 1 (replay-late-1) are filled by hand through the code search, because the dropdown does not list them (S41 by design) or the step is a failure-injection step.
+25 fee-sheet steps were captured; 24 were filled through the dropdown (S01, S02, S03, S18, S08, ERR-15, ERR-18, S10, S12, S25, S31, S44, S33, ERR-25, UNPRICED, S34, S35, S36, S37, S38, S39, S40, S22, S26). For all 24 of them the page read back after the fill equals the scenario of `capture/scenarios.json` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines). Not filled through the dropdown (2 steps): replay-late-1 (a failure-injection step that the dropdown does not list); S41 (the gap step: it is not in the dropdown by design, and the capture only sets the claim type and opens "More OmniSyn fields" by hand).
 
 Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S33 `badge badge-success` (OmniSyn: OK). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
 
-The dropdown checks the status of the engine fixture, not the free text of the workbook (OmniSyn_Master_Data_v12.xlsx, sheet "Scenarios"). For five rows the two differ: the workbook text describes a correction, an interception or a gate, while the engine fixture and the live run return CLEARED.
+The dropdown checks the status of the engine fixture, not the free text of the workbook (OmniSyn_Master_Data_v12.xlsx, sheet "Scenarios"). For five rows the two differ: the workbook text describes a correction, an interception or a gate, while the engine fixture and the recorded live run of 2026-12-14 return CLEARED. The steps that capture them (S04, S05, S06 and S27 in steps 41, 42, 43 and 57, S22 in step 32) report what OmniSyn answered in this capture.
 
 | Scenario | Workbook text | Engine fixture and live run |
 |---|---|---|
@@ -1088,7 +1088,7 @@ Put the original Base URL back on the settings page (the input screenshot shows 
 
 What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reason, `occurred_at`, the same Idempotency-Key, actor and facility token). It carries no patient identity and no fee-sheet lines. A same-key replay of the original check, which resends the check itself, is Not performed (module has no such call).
 
-Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event(s) (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
+Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
 Observed in the capture of 2026-12-21: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
@@ -1102,12 +1102,12 @@ Observed in the capture of 2026-12-21: after 420 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry(ies) in this capture: `ENC-d57a06ac...`, NETWORK_ERROR, occurred at 2026-12-21T06:56:10Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-d57a06ac...`, NETWORK_ERROR, occurred at 2026-12-21T06:56:10.487Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
 Observed in the capture of 2026-12-21:
 
 - Chain status: Chain intact.
-- "Checks that did not run" is listed with 1 entries (integration id hidden): the original "not checked" entries, not the late delivery.
+- "Checks that did not run" is listed with 1 entry (integration id hidden): the original "not checked" entry, not the late delivery.
 
 ![input](screenshots/39-audit-evidence-input.png)
 
@@ -1119,7 +1119,7 @@ Observed in the capture of 2026-12-21:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 39, queued events removed 1, with 1 billing rows among them) are read from the result page and recorded in `observed.json`.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 39, queued events removed 1, with 1 billing row among them) are read from the result page and recorded in `observed.json`.
 
 Observed in the capture of 2026-12-21: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
 
@@ -1128,47 +1128,537 @@ Observed in the capture of 2026-12-21: "Reset demo The demo was reset. Demo pati
 ![output](screenshots/40-reset-demo-output.png)
 <!-- END step:reset-demo -->
 
+## I and J. More scenarios of the dropdown
+
+The Demo scenario dropdown lists scenarios that earlier had no step of their own; each now has one: <!-- BEGIN more-steps -->27 scenarios (steps 41 to 67)<!-- END more-steps -->. They are numbered after step 40, so the numbers and picture names of steps 01 to 40 stay as they were; this section is therefore in README order, not in run order. The capture runs the dated scenarios (S29 and S46, group J, visit dated 2026-11-27) right after group H and before group A, and the others (group I) after group B and before group C, because S11 and then S09 must come before S10 and S25 of group C (the CDMP balances of `SYN-P03`). Every step is filled through the dropdown of the patient's own fee sheet (the dropdown lists only the scenarios of that patient), then **Check with OmniSyn** is pressed; the system is the OpenEMR module, logged in as `demo_clerk`.
+
+<!-- BEGIN step:S04 -->
+### Step 41: S04: surgical band 4A, employer pays first
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `5500`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s); the README table "Workbook v12 versus the engine fixture" names it too.
+
+The workbook text of S04 is "CORRECTED"; the engine fixture, and so this step, expects `CLEARED` (see "Workbook v12 versus the engine fixture").
+
+Observed: not captured yet.
+
+![input](screenshots/41-s04-band-4a-employer-pays-input.png)
+
+![output](screenshots/41-s04-band-4a-employer-pays-output.png)
+<!-- END step:S04 -->
+
+<!-- BEGIN step:S05 -->
+### Step 42: S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SA701B` (TOSP band 3A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `INPATIENT`, Gross SGD `6800`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s); the README table "Workbook v12 versus the engine fixture" names it too.
+
+The workbook text of S05 is "Intercepted (Setting Alert)"; the engine fixture expects `CLEARED`. The claim type `DAY_SURGERY` with the care setting `INPATIENT` is a stand-in: the fixture has no claim type for this scenario.
+
+Observed: not captured yet.
+
+![input](screenshots/42-s05-band-3a-inpatient-clean-input.png)
+
+![output](screenshots/42-s05-band-3a-inpatient-clean-output.png)
+<!-- END step:S05 -->
+
+<!-- BEGIN step:S06 -->
+### Step 43: S06: panel specialist, employer pays first
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `8900`. "More OmniSyn fields": Panel specialist = `Yes`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s); the README table "Workbook v12 versus the engine fixture" names it too.
+
+The workbook text of S06 is "Settlement Gate"; the engine fixture expects `CLEARED`.
+
+Observed: not captured yet.
+
+![input](screenshots/43-s06-panel-specialist-input.png)
+
+![output](screenshots/43-s06-panel-specialist-output.png)
+<!-- END step:S06 -->
+
+<!-- BEGIN step:S07 -->
+### Step 44: S07: superficial excision ranks MSP (ERR-05)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: CPT4 `OSD-MSP-SKIN` (TOSP band MSP), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `1100`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-05. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`OSD-MSP-SKIN` is a seeded demo code of the band `MSP`.
+
+Observed: not captured yet.
+
+![input](screenshots/44-s07-superficial-excision-msp-input.png)
+
+![output](screenshots/44-s07-superficial-excision-msp-output.png)
+<!-- END step:S07 -->
+
+<!-- BEGIN step:S11 -->
+### Step 45: S11: CDMP complex with lab, MediSave used up
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P03`. Fee-sheet lines: HCPCS `OS-CDMP-CX`, an OmniSyn service line; HCPCS `OS-LAB-CHR`, an OmniSyn service line. Panel: Claim type `CDMP`, Care setting `OUTPATIENT`, Gross SGD `420`. "More OmniSyn fields": Scheme = `CDMP`, CDMP chronicity = `COMPLEX`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `CLEARED` for this scenario (history, shown in "Divergence notes").
+
+Captured before S09 (step 46), S10 (step 12) and S25 (step 14), on purpose: each of them draws on the CDMP balances of `SYN-P03` (see "Order and usage"). The gross 420 is the sum of the two lines (135 + 285).
+
+Observed: not captured yet.
+
+![input](screenshots/45-s11-cdmp-complex-lab-input.png)
+
+![output](screenshots/45-s11-cdmp-complex-lab-output.png)
+<!-- END step:S11 -->
+
+<!-- BEGIN step:S09 -->
+### Step 46: S09: CDMP complex chronicity, CHAS plus MediSave
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P03`. Fee-sheet line: HCPCS `OS-CDMP-CX`, an OmniSyn service line. Panel: Claim type `CDMP`, Care setting `OUTPATIENT`, Gross SGD `135`. "More OmniSyn fields": Scheme = `CDMP`, CDMP chronicity = `COMPLEX`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Captured after S11 (step 45) on purpose, because of the CDMP balances of `SYN-P03` (see "Order and usage").
+
+Observed: not captured yet.
+
+![input](screenshots/46-s09-cdmp-complex-chas-input.png)
+
+![output](screenshots/46-s09-cdmp-complex-chas-output.png)
+<!-- END step:S09 -->
+
+<!-- BEGIN step:S13 -->
+### Step 47: S13: plain X-ray excluded from the scan bucket (ERR-06)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P02`. Fee-sheet line: HCPCS `OS-XR-PLAIN`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `85`. "More OmniSyn fields": Referral source = `POLYCLINIC`, Scan type = `PLAIN_XRAY`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-06. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`OS-XR-PLAIN` is a plain X-ray, which the scan bucket excludes (the fixture error code is ERR-06).
+
+Observed: not captured yet.
+
+![input](screenshots/47-s13-xray-excluded-from-scan-input.png)
+
+![output](screenshots/47-s13-xray-excluded-from-scan-output.png)
+<!-- END step:S13 -->
+
+<!-- BEGIN step:S14 -->
+### Step 48: S14: specialist follow-up with polyclinic referral
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P04`. Fee-sheet line: HCPCS `OS-SOC-FU`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `240`. "More OmniSyn fields": Referral source = `POLYCLINIC`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `ADVISORY` (ERR-36) for this scenario (history, shown in "Divergence notes").
+
+`SYN-P04` is used again by S15 (step 49) and ERR-15 (step 10).
+
+Observed: not captured yet.
+
+![input](screenshots/48-s14-specialist-followup-referral-input.png)
+
+![output](screenshots/48-s14-specialist-followup-referral-output.png)
+<!-- END step:S14 -->
+
+<!-- BEGIN step:S15 -->
+### Step 49: S15: named doctor voids the subsidy (ERR-36)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P04`. Fee-sheet line: HCPCS `OS-SOC-NEW`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `210`. "More OmniSyn fields": Referral source = `POLYCLINIC`, Named doctor = `Yes`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+The "Named doctor" field is the one of step 10, in another scenario: the fixture expects `ADVISORY` with ERR-36 here and `BLOCKED` with ERR-15 there.
+
+Observed: not captured yet.
+
+![input](screenshots/49-s15-named-doctor-voids-subsidy-input.png)
+
+![output](screenshots/49-s15-named-doctor-voids-subsidy-output.png)
+<!-- END step:S15 -->
+
+<!-- BEGIN step:S16 -->
+### Step 50: S16: non-CHAS private GP referral (ERR-36)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P07`. Fee-sheet line: HCPCS `OS-SOC-NEW`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `210`. "More OmniSyn fields": Referral source = `PRIVATE_GP_NON_CHAS`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`SYN-P07` is used again by S27 (step 57).
+
+Observed: not captured yet.
+
+![input](screenshots/50-s16-non-chas-gp-referral-input.png)
+
+![output](screenshots/50-s16-non-chas-gp-referral-output.png)
+<!-- END step:S16 -->
+
+<!-- BEGIN step:S17 -->
+### Step 51: S17: acute visit with the chronic scheme (ERR-04)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P08`. Fee-sheet line: HCPCS `OS-GP-ACUTE`, an OmniSyn service line. Panel: Claim type `ACUTE_GP`, Care setting `OUTPATIENT`, Gross SGD `65`. "More OmniSyn fields": Scheme = `CDMP`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-04. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `CLEARED` for this scenario (history, shown in "Divergence notes").
+
+An acute GP visit (claim type `ACUTE_GP`) with the chronic scheme `CDMP` set in "More OmniSyn fields".
+
+Observed: not captured yet.
+
+![input](screenshots/51-s17-acute-visit-chronic-scheme-input.png)
+
+![output](screenshots/51-s17-acute-visit-chronic-scheme-output.png)
+<!-- END step:S17 -->
+
+<!-- BEGIN step:S19 -->
+### Step 52: S19: personal accident inside the 72 hour window
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `480`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `1`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `ADVISORY` (ERR-41) for this scenario (history, shown in "Divergence notes").
+
+The shared accident policy of `SYN-P01` (S19, S20 and S44 to S48 in "Order and usage") can make an answer depend on the order. S44 (step 16) is captured earlier than S19, in group H, because its visit is dated.
+
+Observed: not captured yet.
+
+![input](screenshots/52-s19-accident-72h-window-input.png)
+
+![output](screenshots/52-s19-accident-72h-window-output.png)
+<!-- END step:S19 -->
+
+<!-- BEGIN step:S20 -->
+### Step 53: S20: personal accident after the first-treatment window (ERR-34)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `350`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `10`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Shares the accident policy of `SYN-P01` with S19 (step 52), S44 (step 16) and S45 (step 64).
+
+Observed: not captured yet.
+
+![input](screenshots/53-s20-accident-window-missed-input.png)
+
+![output](screenshots/53-s20-accident-window-missed-output.png)
+<!-- END step:S20 -->
+
+<!-- BEGIN step:S21 -->
+### Step 54: S21: two scopes, tiered cap (3B and 2B)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P03`. Fee-sheet lines: CPT4 `SA711B` (TOSP band 3B), a TOSP procedure; CPT4 `OSD-2B-UMBH` (TOSP band 2B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `6500`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Captured after S11 and S09 (steps 45 and 46) on the same patient, `SYN-P03`.
+
+Observed: not captured yet.
+
+![input](screenshots/54-s21-two-scopes-3b-2b-input.png)
+
+![output](screenshots/54-s21-two-scopes-3b-2b-output.png)
+<!-- END step:S21 -->
+
+<!-- BEGIN step:S23 -->
+### Step 55: S23: work injury, domestic worker statutory split
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P12`. Fee-sheet line: CPT4 `SA711B` (TOSP band 3B), a TOSP procedure. Panel: Claim type `WORK_INJURY`, Care setting `INPATIENT`, Gross SGD `22000`. "More OmniSyn fields": Accident flag = `WORKPLACE`, Accident status = `CONFIRMED`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `BLOCKED` (ERR-27) for this scenario (history, shown in "Divergence notes").
+
+This walkthrough gives no OmniSyn back-office answer for `SYN-P12`: the accident status is the one the fee sheet sends.
+
+Observed: not captured yet.
+
+![input](screenshots/55-s23-work-injury-domestic-worker-input.png)
+
+![output](screenshots/55-s23-work-injury-domestic-worker-output.png)
+<!-- END step:S23 -->
+
+<!-- BEGIN step:S24 -->
+### Step 56: S24: depleted MediSave, shortfall to a social worker
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P11`. Fee-sheet line: HCPCS `OS-SOC-FU`, an OmniSyn service line. Panel: Claim type `SOC_OUTPATIENT`, Care setting `OUTPATIENT`, Gross SGD `240`. "More OmniSyn fields": Referral source = `POLYCLINIC`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`SYN-P11` has no other step in this walkthrough.
+
+Observed: not captured yet.
+
+![input](screenshots/56-s24-depleted-medisave-input.png)
+
+![output](screenshots/56-s24-depleted-medisave-output.png)
+<!-- END step:S24 -->
+
+<!-- BEGIN step:S27 -->
+### Step 57: S27: 140 day tenure clears the claim wait
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P07`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `5500`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s); the README table "Workbook v12 versus the engine fixture" names it too.
+
+The workbook text of S27 is "Claim Covered, e-LOG Declined (Pre-Check #7)"; the engine fixture expects `CLEARED`. The e-LOG side is Not performed (module has no such call). `SYN-P07` was used by S16 (step 50) before.
+
+Observed: not captured yet.
+
+![input](screenshots/57-s27-tenure-clears-wait-input.png)
+
+![output](screenshots/57-s27-tenure-clears-wait-output.png)
+<!-- END step:S27 -->
+
+<!-- BEGIN step:S28 -->
+### Step 58: S28: dual scope, tiered cap (2B and 1B)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P03`. Fee-sheet lines: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure; CPT4 `SA710B` (TOSP band 1B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `4200`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Captured after S21 (step 54) on the same patient, `SYN-P03`.
+
+Observed: not captured yet.
+
+![input](screenshots/58-s28-dual-scope-2b-1b-input.png)
+
+![output](screenshots/58-s28-dual-scope-2b-1b-output.png)
+<!-- END step:S28 -->
+
+<!-- BEGIN step:S29 -->
+### Step 59: S29: repeat screening inside 10 years (ERR-35), visit dated 2026-11-27
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P05`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: CPT4 `OSD-1C-SCRCOL` (TOSP band 1C), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `1600`. "More OmniSyn fields": Screening = `Yes`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-35. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `CLEARED` for this scenario (history, shown in "Divergence notes").
+
+The visit is dated 2026-11-27 (the as-of date of the seeded usage; the scenario carries this date in the module's `data/demo_scenarios.json`): the capture sets the Date of Service field of the New Encounter form to that date before it presses Save, the same way as for S44 (step 16). It runs in group J, right after the dated group H and before group A, on a patient with no visit yet. S46 (step 65) uses the same patient and the same date after it.
+
+Observed: not captured yet.
+
+![input](screenshots/59-s29-repeat-screening-input.png)
+
+![output](screenshots/59-s29-repeat-screening-output.png)
+<!-- END step:S29 -->
+
+<!-- BEGIN step:S30 -->
+### Step 60: S30: band 5B day surgery is advisory
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P13`. Fee-sheet line: CPT4 `SA804B` (TOSP band 5B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `22000`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`SYN-P13` has no other step in this walkthrough.
+
+Observed: not captured yet.
+
+![input](screenshots/60-s30-band-5b-day-surgery-input.png)
+
+![output](screenshots/60-s30-band-5b-day-surgery-output.png)
+<!-- END step:S30 -->
+
+<!-- BEGIN step:S32 -->
+### Step 61: S32: coordination of benefits to exactly 100%
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P14`. Fee-sheet line: HCPCS `OS-SPEC-CI`, an OmniSyn service line. Panel: Claim type `COB`, Care setting `OUTPATIENT`, Gross SGD `5200`. "More OmniSyn fields": Service class = `SPECIALIST`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+The same service line `OS-SPEC-CI` and gross as ERR-25 (step 18) on the same patient `SYN-P14`; here no "Other payer paid SGD" is entered.
+
+Observed: not captured yet.
+
+![input](screenshots/61-s32-cob-exactly-100-input.png)
+
+![output](screenshots/61-s32-cob-exactly-100-output.png)
+<!-- END step:S32 -->
+
+<!-- BEGIN step:S42 -->
+### Step 62: S42: tenure inside the specified-condition wait (ERR-07)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P10`. Fee-sheet line: CPT4 `SA705B` (TOSP band 4A), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `5500`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-07. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+`SYN-P10` has no other step in this walkthrough.
+
+Observed: not captured yet.
+
+![input](screenshots/62-s42-tenure-inside-wait-input.png)
+
+![output](screenshots/62-s42-tenure-inside-wait-output.png)
+<!-- END step:S42 -->
+
+<!-- BEGIN step:S43 -->
+### Step 63: S43: work injury strips the CHAS subsidy
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P16`. Fee-sheet line: HCPCS `OS-WI-CONS`, an OmniSyn service line. Panel: Claim type `WORK_INJURY`, Care setting `OUTPATIENT`, Gross SGD `380`. "More OmniSyn fields": Accident reference = `WICA-P16-SCALD`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `BLOCKED` (ERR-27) for this scenario (history, shown in "Divergence notes").
+
+The accident reference `WICA-P16-SCALD` comes from the scenario; this walkthrough gives no OmniSyn back-office answer for `SYN-P16`.
+
+Observed: not captured yet.
+
+![input](screenshots/63-s43-work-injury-strips-chas-input.png)
+
+![output](screenshots/63-s43-work-injury-strips-chas-output.png)
+<!-- END step:S43 -->
+
+<!-- BEGIN step:S45 -->
+### Step 64: S45: personal accident, two policies, sub-limit exhausted (ERR-37)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P01`. Fee-sheet line: HCPCS `OS-ACC-PROC`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `11000`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `1`, Accident reference = `PA-ACC-P01-S45`, Service type = `CONSULT`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+The gross 11000 is the fixture's gross, not the fee of the single code line (see "Fill a scenario from the fee sheet"). Shares the accident policy of `SYN-P01` with S19, S20 (steps 52 and 53) and S44 (step 16).
+
+Observed: not captured yet.
+
+![input](screenshots/64-s45-two-policies-exhausted-input.png)
+
+![output](screenshots/64-s45-two-policies-exhausted-output.png)
+<!-- END step:S45 -->
+
+<!-- BEGIN step:S46 -->
+### Step 65: S46: physiotherapy inside the physio sub-limit, visit dated 2026-11-27
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P05`. Visit date (Date of Service on the New Encounter form): `2026-11-27`. Fee-sheet line: HCPCS `OS-ACC-PHYS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `1200`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `0.5`, Accident reference = `PA-ACC-P05-S46`, Service type = `PHYSIO`. Press **Check with OmniSyn**.
+
+Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s). The recorded live run of 2026-12-14 answered `ADVISORY` (ERR-41) for this scenario (history, shown in "Divergence notes").
+
+Dated 2026-11-27 like S29 (step 59), which ran before it on the same patient `SYN-P05`, in group J. The module's scenario data says that undated this scenario answers `ADVISORY`; this capture does not run it undated.
+
+Observed: not captured yet.
+
+![input](screenshots/65-s46-physio-inside-sublimit-input.png)
+
+![output](screenshots/65-s46-physio-inside-sublimit-output.png)
+<!-- END step:S46 -->
+
+<!-- BEGIN step:S47 -->
+### Step 66: S47: 24 hour policy window missed on day 2 (ERR-34)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P05`. Fee-sheet line: HCPCS `OS-ACC-CONS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `480`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `2`, Accident reference = `PA-ACC-P05-S47`, Service type = `CONSULT`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Shares the accident policy of `SYN-P05` with S46 (step 65) and S48 (step 67).
+
+Observed: not captured yet.
+
+![input](screenshots/66-s47-window-24h-missed-input.png)
+
+![output](screenshots/66-s47-window-24h-missed-output.png)
+<!-- END step:S47 -->
+
+<!-- BEGIN step:S48 -->
+### Step 67: S48: physiotherapy above the physio sub-limit (ERR-37)
+
+**System:** OpenEMR module (logged in as `demo_clerk`).
+
+Patient `SYN-P05`. Fee-sheet line: HCPCS `OS-ACC-PHYS`, an OmniSyn service line. Panel: Claim type `PERSONAL_ACCIDENT`, Care setting `OUTPATIENT`, Gross SGD `2400`. "More OmniSyn fields": Accident flag = `NON_WORKPLACE`, Days since accident = `0.5`, Accident reference = `PA-ACC-P05-S48`, Service type = `PHYSIO`. Press **Check with OmniSyn**.
+
+Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+
+Shares the accident policy of `SYN-P05` with S46 (step 65) and S47 (step 66).
+
+Observed: not captured yet.
+
+![input](screenshots/67-s48-physio-above-sublimit-input.png)
+
+![output](screenshots/67-s48-physio-above-sublimit-output.png)
+<!-- END step:S48 -->
+
 ## Coverage of CLERK_PARITY.md
 
 **Not captured.** Two behaviours that the module [README](../../../interface/modules/custom_modules/oe-module-omnisyn/README.md) describes were not captured and are not shown by any screenshot here: (1) role refusal: a user with no mapped role (including a superuser) gets no request and no event; (2) the "Reset demo" refusal (HTTP 409) while logged in as a demo user: step 40 was run as `admin` only. Step 20 (S41 and ERR-28) is a gap by design and has no OmniSyn result.
 
 <!-- BEGIN coverage -->
-[`CLERK_PARITY.md`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) has 57 scenario rows (41 R reproducible, 14 P partial, 2 G gap). One representative per mechanism is captured; the rest are mapped here. Every id appears once, with the class of that file.
+[`CLERK_PARITY.md`](../../../interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md) has 57 scenario rows (41 R reproducible, 14 P partial, 2 G gap). Of the 57 rows, 43 captured in a step of their own, 7 performed with the OmniSyn back-office, 3 partly performed, 2 gaps by design, 2 covered by the mechanism of another captured row, without screenshots of their own. Every scenario that the Demo scenario dropdown lists (51) has a step with screenshots in this walkthrough. Every id appears once, with the class of that file.
 
 | Id | Patient | Class | Coverage |
 |---|---|---|---|
 | S01 | SYN-P01 | R | Captured, step 05 |
 | S02 | SYN-P01 | R | Captured, step 06 |
 | S03 | SYN-P01 | R | Captured, step 07 |
-| S04 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S05 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S06 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S07 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
+| S04 | SYN-P01 | R | Captured, step 41 |
+| S05 | SYN-P01 | R | Captured, step 42 |
+| S06 | SYN-P01 | R | Captured, step 43 |
+| S07 | SYN-P01 | R | Captured, step 44 |
 | S08 | SYN-P09 | R | Captured, step 09 (also covers ERR-14) |
-| S09 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
+| S09 | SYN-P03 | R | Captured, step 46 |
 | S10 | SYN-P03 | R | Captured, step 12 |
-| S11 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
+| S11 | SYN-P03 | R | Captured, step 45 |
 | S12 | SYN-P05 | R | Captured, step 13 |
-| S13 | SYN-P02 | R | In the dropdown, checked live, not screenshotted |
-| S14 | SYN-P04 | R | In the dropdown, checked live, not screenshotted |
-| S15 | SYN-P04 | R | In the dropdown, checked live, not screenshotted |
-| S16 | SYN-P07 | R | In the dropdown, checked live, not screenshotted |
-| S17 | SYN-P08 | R | In the dropdown, checked live, not screenshotted |
+| S13 | SYN-P02 | R | Captured, step 47 |
+| S14 | SYN-P04 | R | Captured, step 48 |
+| S15 | SYN-P04 | R | Captured, step 49 |
+| S16 | SYN-P07 | R | Captured, step 50 |
+| S17 | SYN-P08 | R | Captured, step 51 |
 | S18 | SYN-P06 | R | Captured, step 08 |
-| S19 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S20 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S21 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
+| S19 | SYN-P01 | R | Captured, step 52 |
+| S20 | SYN-P01 | R | Captured, step 53 |
+| S21 | SYN-P03 | R | Captured, step 54 |
 | S22 | SYN-P01 | P | Partly performed, steps 32 and 34, the e-LOG request, approval and final bill are Not performed (module has no such call): the fee-sheet check is step 32 and step 34 only shows the e-LOG desk read only |
-| S23 | SYN-P12 | R | In the dropdown, checked live, not screenshotted |
-| S24 | SYN-P11 | R | In the dropdown, checked live, not screenshotted |
+| S23 | SYN-P12 | R | Captured, step 55 |
+| S24 | SYN-P11 | R | Captured, step 56 |
 | S25 | SYN-P03 | R | Captured, step 14 |
 | S26 | SYN-P01 | P | Partly performed, steps 33 and 34, the e-LOG request, approval and final bill are Not performed (module has no such call): the fee-sheet check is step 33 and step 34 only shows the e-LOG desk read only |
-| S27 | SYN-P07 | R | In the dropdown, checked live, not screenshotted |
-| S28 | SYN-P03 | R | In the dropdown, checked live, not screenshotted |
-| S29 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
-| S30 | SYN-P13 | R | In the dropdown, checked live, not screenshotted |
+| S27 | SYN-P07 | R | Captured, step 57 |
+| S28 | SYN-P03 | R | Captured, step 58 |
+| S29 | SYN-P05 | R | Captured, step 59 |
+| S30 | SYN-P13 | R | Captured, step 60 |
 | S31 | SYN-P14 | R | Captured, step 15 |
-| S32 | SYN-P14 | R | In the dropdown, checked live, not screenshotted |
+| S32 | SYN-P14 | R | Captured, step 61 |
 | S33 | SYN-P15 | P | Captured, step 17 |
 | S34 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 21-22 |
 | S35 | SYN-P06 | P | Captured, step 23 (it relies on the confirm-accident answer of step 22) |
@@ -1178,13 +1668,13 @@ Observed in the capture of 2026-12-21: "Reset demo The demo was reset. Demo pati
 | S39 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 28 and 29 |
 | S40 | SYN-P06 | P | Performed with the OmniSyn back-office, steps 30-31 |
 | S41 | SYN-P06 | G | Gap by design, step 20 |
-| S42 | SYN-P10 | R | In the dropdown, checked live, not screenshotted |
-| S43 | SYN-P16 | R | In the dropdown, checked live, not screenshotted |
+| S42 | SYN-P10 | R | Captured, step 62 |
+| S43 | SYN-P16 | R | Captured, step 63 |
 | S44 | SYN-P01 | R | Captured, step 16 (now matches the fixture) |
-| S45 | SYN-P01 | R | In the dropdown, checked live, not screenshotted |
-| S46 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
-| S47 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
-| S48 | SYN-P05 | R | In the dropdown, checked live, not screenshotted |
+| S45 | SYN-P01 | R | Captured, step 64 |
+| S46 | SYN-P05 | R | Captured, step 65 |
+| S47 | SYN-P05 | R | Captured, step 66 |
+| S48 | SYN-P05 | R | Captured, step 67 |
 | ERR-03 | SYN-P01 | R | Same mechanism as S02 (step 06), not captured |
 | ERR-14 | SYN-P09 | R | Same mechanism as S08 (step 09), not captured |
 | ERR-15 | SYN-P04 | R | Captured, step 10 |
@@ -1229,6 +1719,33 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 30 | S40 | P | ADVISORY (corporate 180) | same as expected | `ADVISORY`, error codes ERR-33, corporate 180, cash 0 |
 | 32 | S22 | P | CLEARED | same as expected | `CLEARED` |
 | 33 | S26 | P | CLEARED | same as expected | `CLEARED` |
+| 41 | S04 | R | CLEARED | same as expected | not captured |
+| 42 | S05 | R | CLEARED | same as expected | not captured |
+| 43 | S06 | R | CLEARED | same as expected | not captured |
+| 44 | S07 | R | ADVISORY | same as expected | not captured |
+| 45 | S11 | R | ADVISORY | CLEARED | not captured |
+| 46 | S09 | R | CLEARED | same as expected | not captured |
+| 47 | S13 | R | ADVISORY | same as expected | not captured |
+| 48 | S14 | R | CLEARED | ADVISORY (ERR-36) | not captured |
+| 49 | S15 | R | ADVISORY | same as expected | not captured |
+| 50 | S16 | R | ADVISORY | same as expected | not captured |
+| 51 | S17 | R | ADVISORY | CLEARED | not captured |
+| 52 | S19 | R | CLEARED | ADVISORY (ERR-41) | not captured |
+| 53 | S20 | R | ADVISORY | same as expected | not captured |
+| 54 | S21 | R | ADVISORY | same as expected | not captured |
+| 55 | S23 | R | CLEARED | BLOCKED (ERR-27) | not captured |
+| 56 | S24 | R | ADVISORY | same as expected | not captured |
+| 57 | S27 | R | CLEARED | same as expected | not captured |
+| 58 | S28 | R | ADVISORY | same as expected | not captured |
+| 59 | S29 | R | ADVISORY | CLEARED | not captured |
+| 60 | S30 | R | ADVISORY | same as expected | not captured |
+| 61 | S32 | R | CLEARED | same as expected | not captured |
+| 62 | S42 | R | ADVISORY | same as expected | not captured |
+| 63 | S43 | R | CLEARED | BLOCKED (ERR-27) | not captured |
+| 64 | S45 | R | ADVISORY | same as expected | not captured |
+| 65 | S46 | R | CLEARED | ADVISORY (ERR-41) | not captured |
+| 66 | S47 | R | ADVISORY | same as expected | not captured |
+| 67 | S48 | R | ADVISORY | same as expected | not captured |
 
 - **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and, as recorded by the person running the capture (not preserved in observed.json or the screenshots), a capture earlier on 2026-12-15 on a stack built from OmniSyn main at efa07c5 answered `ADVISORY` ERR-21; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 (commit recorded by the person running the capture, not by the script) and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.
@@ -1256,6 +1773,17 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 27 | S38 | `REFERRED` | ERR-31 | ERR-31 |
 | 28 | S39 | `REFERRED` | ERR-32 | ERR-32 |
 | 30 | S40 | `ADVISORY` | ERR-33 | ERR-33 |
+| 44 | S07 | not captured | ERR-05 | not captured |
+| 47 | S13 | not captured | ERR-06 | not captured |
+| 49 | S15 | not captured | ERR-36 | not captured |
+| 50 | S16 | not captured | ERR-36 | not captured |
+| 51 | S17 | not captured | ERR-04 | not captured |
+| 53 | S20 | not captured | ERR-34 | not captured |
+| 59 | S29 | not captured | ERR-35 | not captured |
+| 62 | S42 | not captured | ERR-07 | not captured |
+| 64 | S45 | not captured | ERR-37 | not captured |
+| 66 | S47 | not captured | ERR-34 | not captured |
+| 67 | S48 | not captured | ERR-37 | not captured |
 
 The capture reads the status word on the panel (`data-omnisyn-status`) for every fee-sheet step and the error codes from the full text of the panel, which prints the codes of the answer ("OmniSyn codes: ..."). The last column lists the codes read from the panel; "none read from the panel" would mean the panel text held no code.
 <!-- END checked -->
@@ -1289,7 +1817,7 @@ The failure injection of step 37 temporarily changes the stored base URL and the
 
 ## Regenerate the screenshots
 
-Run on a fresh stack (see "Every re-run (fresh volumes)"), from the capture folder. The groups run on their own, in this order: H, A, B, C, D, E, G, F (H first, on a fresh stack, before any other group):
+Run on a fresh stack (see "Every re-run (fresh volumes)"), from the capture folder. The groups run on their own, in this order: H, J, A, B, I, C, D, E, G, F (H and J first, on a fresh stack, before any other group):
 
 ```bash
 cd docs/omnisyn/walkthrough/capture
@@ -1298,19 +1826,19 @@ export PLAYWRIGHT_CHROMIUM_PATH=/path/to/chrome      # optional
 export OPENEMR_BASE_URL=http://localhost:3102
 export OPENEMR_ADMIN_USER=admin OPENEMR_ADMIN_PASSWORD=<the stack's admin password>
 export OMNISYN_WEB_URL=<the OmniSyn web app> OMNISYN_WEB_USER=<demo user> OMNISYN_WEB_PASSWORD=<only without the dropdown>
-for g in H A B C D E G F; do node capture.mjs --group "$g" || break; done      # or CAPTURE_GROUPS=B node capture.mjs
+for g in H J A B I C D E G F; do node capture.mjs --group "$g" || break; done      # or CAPTURE_GROUPS=B node capture.mjs
 node render-readme.mjs --prune-stale     # fills the observed values of this README from observed.json
 node render-readme.mjs --check           # verifies links, images and coverage
 ```
 
-- Groups: H the two dated visits (S44 step 16 and S36 step 24 by their place in this README; run first, before A), A setup (steps 01 to 04), B core (05 to 08), C clerk fields (09 to 16), D edge statuses (17 to 19), E gap (20), G class P extras (21 to 34), F admin (35 to 40). Re-runnable on the same stack state: A, B, D (step 19 creates its site-local code only when it is missing), E. Not re-runnable without fresh volumes: H (S44, S36), C, G (accident references, decided tasks) and F (base URL, reset).
-- Group letters changed in this revision: S44 and S36 moved from groups C and G to group H (the dated visits). Anything keyed on the group letter of those two steps must follow `capture/scenarios.json`. Group D needs `OPENEMR_ADMIN_PASSWORD` (with `OPENEMR_ADMIN_USER`) as well as group F, because step 19 creates its site-local code as admin.
+- Groups: H the two dated visits (S44 step 16 and S36 step 24 by their place in this README; run first, before A), J the two dated visits of the later-added scenarios (S29 step 59 and S46 step 65; run right after H), A setup (steps 01 to 04), B core (05 to 08), I the other later-added dropdown scenarios (steps 41 to 67 except 59 and 65; run after B and before C, because S11 and then S09 must come before S10 and S25), C clerk fields (09 to 16), D edge statuses (17 to 19), E gap (20), G class P extras (21 to 34), F admin (35 to 40). Re-runnable on the same stack state: A, B, D (step 19 creates its site-local code only when it is missing), E. Not re-runnable without fresh volumes: H (S44, S36), J (dated visits, the shared accident policy), I (CDMP balances, the shared accident policy), C, G (accident references, decided tasks) and F (base URL, reset). Groups I and J need only the clerk login, like B.
+- Group letters changed in this revision: S44 and S36 moved from groups C and G to group H (the dated visits); steps 41 and later are new groups I and J, appended after step 40 so that steps 01 to 40 keep their numbers. Anything keyed on the group letter of those two steps must follow `capture/scenarios.json`. Group D needs `OPENEMR_ADMIN_PASSWORD` (with `OPENEMR_ADMIN_USER`) as well as group F, because step 19 creates its site-local code as admin.
 - `node capture.mjs --check` validates `scenarios.json` against the seeded catalogue with no network call.
-- **How the fee sheet is filled.** For every fee step whose id the "Demo scenario" dropdown lists (the ids of the module's `data/demo_scenarios.json`), the capture chooses the scenario in the dropdown like a clerk: it selects the option, accepts the browser's confirm dialog (the text is recorded), waits until the lock and the reload are over, then reads the page back (claim type, care setting, gross, "More OmniSyn fields", oncology rows, code lines) and compares it with `capture/scenarios.json`. A difference is a `PROBLEM` line and exit code 1. A step the dropdown does not list (S41, the failure-injection step 37, and UNPRICED while the site-local code does not exist) is filled by hand through the code search; `filledBy` in `observed.json` says which way each step went. `CAPTURE_FILL=manual` forces the by-hand way for every step, as the earlier captures did; the default is `CAPTURE_FILL=dropdown`. A listed scenario that the page does not offer is an error, never a silent fall back.
-- **The dropdown shots.** Group A also photographs the dropdown itself on the visit of `SYN-P01` (closed, expanded list, S01 chosen, S03 chosen after it, and the locked state with a slowed-down form submit) into `screenshots-dropdown/`, as listed under `dropdownDemo` in `capture/scenarios.json`; nothing is checked there. The confirm text, the lines before and after each choice and the toolbar styling (`dropdownDemo` and `styling`) are recorded at the top level of `capture/observed.json`, next to the step records. A group A run needs the stack to offer the dropdown (`OMNISYN_SEED_DEMO=1`); a missing dropdown stops the run with exit code 1. The locked-state shot is optional: if the busy text cannot be seen, the run records why and the README says so.
+- **How the fee sheet is filled.** For every fee step whose id the "Demo scenario" dropdown lists (the ids of the module's `data/demo_scenarios.json`), the capture chooses the scenario in the dropdown like a clerk: it selects the option, accepts the browser's confirm dialog (the text is recorded), waits until the lock and the reload are over, then reads the page back (claim type, care setting, gross, "More OmniSyn fields", oncology rows, code lines) and compares it with `capture/scenarios.json`. A difference is a `PROBLEM` line and exit code 1. A step the dropdown does not list (the failure-injection step 37, and UNPRICED while the site-local code does not exist) is filled by hand through the code search, and S41, the gap step, adds no code at all (the capture only sets a claim type and opens "More OmniSyn fields"); `filledBy` in `observed.json` says which way each step went. `CAPTURE_FILL=manual` forces the by-hand way for every step, as the earlier captures did; the default is `CAPTURE_FILL=dropdown`. A listed scenario that the page does not offer is an error, never a silent fall back.
+- **The dropdown shots.** Group A also photographs the dropdown itself on the visit of `SYN-P01` (closed, expanded list, S01 chosen, S03 chosen after it, and the locked state with a slowed-down form submit) into `screenshots-dropdown/`, as listed under `dropdownDemo` in `capture/scenarios.json`; nothing is checked there. The confirm text, the lines before and after each choice and the toolbar styling (`dropdownDemo` and `styling`) are recorded at the top level of `capture/observed.json`, next to the step records. A group A run needs the stack to offer the dropdown (`OMNISYN_SEED_DEMO=1`); a missing dropdown stops the run with exit code 1. The locked-state shot (D5) is taken with the window grown to the height of the page, so that the toolbar and the status area are both in the picture; the run measures that the busy text and the toolbar lie inside the visible area and records it (`busyShot`, `busyTextInViewport` in `dropdownDemo`). The shot is optional: if the busy text cannot be seen, or lies outside the picture, the picture is not kept, the run records why and the README says so.
 - Without `OPENEMR_BASE_URL` the script prints its usage and exits 2 before any network call. It also exits 2 for an unknown group, for group G or F without `OMNISYN_WEB_URL` and `OMNISYN_WEB_USER`, and for group F without the admin login.
 - Every group merges its records into `capture/observed.json` by step id, so a run of one group never drops another group's records. A step that fails stops the run with the step id and a non-zero exit code; the other groups are untouched.
-- Exit codes: 0 every step matched, 1 a step differed or failed, 2 missing configuration. The script exits 1 when the observed status of a non-divergent step differs from the expected one (S36 and S44 are checked strictly, on a visit dated 2026-11-27); a step marked divergent in `scenarios.json` (none now) would record the observed status instead. It also exits 1 when the panel text of step 18 does not contain the ERR-25 message "Another payer has already settled this bill in full", when the Date of Service of a dated visit cannot be set or does not show after the save, and when the site-local code of step 19 cannot be created. It also exits 1 when the description or fee shown on the fee sheet for a code is not the seeded one, when a code is not found, and when a task of group G is not found.
+- Exit codes: 0 every step matched, 1 a step differed or failed, 2 missing configuration. The script exits 1 when the observed status of a non-divergent step differs from the expected one (S36, S44, S29 and S46 are checked strictly, on a visit dated 2026-11-27); a step marked divergent in `scenarios.json` (none now) would record the observed status instead, and a step marked `reportOnly` (none now: it would be a step with no recorded expectation anywhere) records the observed status and asserts nothing. It also exits 1 when the panel text of step 18 does not contain the ERR-25 message "Another payer has already settled this bill in full", when the Date of Service of a dated visit cannot be set or does not show after the save, and when the site-local code of step 19 cannot be created. It also exits 1 when the description or fee shown on the fee sheet for a code is not the seeded one, when a code is not found, and when a task of group G is not found.
 - The outbox row counts of steps 37 and 38 are read with SQL by whoever runs the capture (counts only) and recorded with `node record-outbox.mjs --step replay-late-1 --waiting 1` (also `--delivered`, `--failed`); run `render-readme.mjs` again afterwards.
 - Verification: the acceptance checker validates this README text against `capture/observed.json` and the recorded oracles and validates the PNG structure; the image content (what each screenshot shows) is verified by reviewers opening the images, not by an automated check.
 - The scenario facts are in `capture/scenarios.json`; the record of the last run is `capture/observed.json` (statuses, error codes, panel text, code lines, task references, counts; no secret).
