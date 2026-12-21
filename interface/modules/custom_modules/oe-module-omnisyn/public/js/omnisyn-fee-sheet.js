@@ -449,9 +449,9 @@
     // ICD rows and manually added lines are ticked too on purpose: the scenario is meant to reproduce one exact
     // claim, and a leftover row of any type would change what the check sees. The confirm text tells the clerk
     // that saved lines are removed on Save. This is only offered for seeded synthetic demo patients.
-    // Nothing is removed: the module's server-side parser skips rows marked for deletion, the core fee sheet drops
-    // unsaved ones on the next re-render, and saved ones are deleted only when the clerk presses Save. Rows
-    // without a Delete box (billed) are left alone.
+    // Saved rows are only ticked: they are deleted when the clerk presses Save. An unsaved row (the core fee sheet
+    // writes no bill[n][id] field for it) is not in the database, so it is removed from the page at once, with its
+    // inputs, and nothing of it is posted. Rows without a Delete box (billed) are left alone.
     function markOtherLines(fill, feeForm) {
         var wanted = {};
         fill.codes.forEach(function (item) {
@@ -459,6 +459,7 @@
                 wanted[item.type + '|' + item.code] = true;
             }
         });
+        var unsaved = [];
         Array.prototype.forEach.call(feeForm.elements, function (el) {
             var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
             var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
@@ -467,6 +468,11 @@
                 return;
             }
             var shouldDelete = !wanted[type.value + '|' + el.value];
+            var id = feeForm.elements['bill[' + match[1] + '][id]'];
+            if (shouldDelete && (!id || id.value === '')) {
+                unsaved.push(match[1]);
+                return;
+            }
             if (del.checked === shouldDelete) {
                 return;
             }
@@ -475,6 +481,20 @@
             if (typeof window.toggleDeleteStrike === 'function') {
                 window.toggleDeleteStrike(del);
             }
+        });
+        // After the pass: feeForm.elements is live. A line can span several table rows (the NDC row).
+        unsaved.forEach(function (lino) {
+            var prefix = 'bill[' + lino + '][';
+            var rows = [];
+            Array.prototype.forEach.call(feeForm.elements, function (el) {
+                var row = el.name && el.name.indexOf(prefix) === 0 && el.closest ? el.closest('tr') : null;
+                if (row && rows.indexOf(row) === -1) {
+                    rows.push(row);
+                }
+            });
+            rows.forEach(function (row) {
+                row.remove();
+            });
         });
     }
 
@@ -514,6 +534,8 @@
         var select = demoSelect();
         if (select) {
             select.disabled = false;
+            // The attempt ended without a navigation: back to the placeholder so the same scenario can be chosen again.
+            select.value = '';
         }
         var button = toolbarEl ? toolbarEl.querySelector('.omnisyn-check-button') : null;
         if (button) {

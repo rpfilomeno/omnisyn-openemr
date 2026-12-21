@@ -74,13 +74,15 @@ function toolbarHtml() {
 <div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>`;
 }
 
-// Rows: 0 = CPT4|X unsaved (no id), 1 = CPT4|Y saved (has id), 2 = CPT4|W billed (no del box).
+// Rows: 0 = CPT4|X saved (has id), 1 = CPT4|Y saved (has id), 2 = CPT4|W billed (no del box). A saved row carries a
+// bill[n][id] input, as new.php renders it; an unsaved row has none and is removed, not ticked, by a scenario choice.
 const FORM_HTML = `
 <form id="fee_sheet_form" method="post" action="/fee_sheet.php">
     <input type="hidden" name="csrf_token_form" value="csrf-unit-test">
     <input type="hidden" name="newcodes" value="">
     <input type="hidden" name="bill[0][code_type]" value="CPT4">
     <input type="hidden" name="bill[0][code]" value="X">
+    <input type="hidden" name="bill[0][id]" value="10">
     <input type="checkbox" name="bill[0][del]" value="1">
     <input type="hidden" name="bill[1][code_type]" value="CPT4">
     <input type="hidden" name="bill[1][code]" value="Y">
@@ -704,6 +706,7 @@ describe('R2c the Delete boxes of every kind of row', () => {
         form.insertAdjacentHTML('afterbegin', html);
     }
     const row = (n, type, code, checkedBox) =>
+        '<input type="hidden" name="bill[' + n + '][id]" value="' + (20 + n) + '">' +
         '<input type="hidden" name="bill[' + n + '][code_type]" value="' + type + '">' +
         '<input type="hidden" name="bill[' + n + '][code]" value="' + code + '">' +
         '<input type="checkbox" name="bill[' + n + '][del]" value="1"' + (checkedBox ? ' checked' : '') + '>';
@@ -766,6 +769,46 @@ describe('R2c the Delete boxes of every kind of row', () => {
 
         expect(del(3).checked).toBe(false);
         expect(del(4).checked).toBe(true);
+    });
+});
+
+describe('R2c2 unsaved rows of every kind are removed by the choice instead of ticked', () => {
+    // As new.php renders it, every row is a table row.
+    const unsaved = (n, type, code, checkedBox) =>
+        '<table><tbody><tr><td><input type="hidden" name="bill[' + n + '][code_type]" value="' + type + '">' +
+        '<input type="hidden" name="bill[' + n + '][code]" value="' + code + '">' +
+        '<input type="checkbox" name="bill[' + n + '][del]" value="1"' + (checkedBox ? ' checked' : '') + '></td></tr></tbody></table>';
+
+    test('an unsaved ICD row and an unsaved manual row are gone from the form and from the Check payload', async () => {
+        form.insertAdjacentHTML('afterbegin', unsaved(3, 'ICD10', 'J45.909', false) + unsaved(4, 'CPT4', 'MANUAL', true));
+        await ready();
+
+        choose('SYZ');
+        persistedPageshow();
+        click(checkButton());
+        await flush();
+
+        [3, 4].forEach((n) => {
+            expect(form.elements['bill[' + n + '][code]']).toBeUndefined();
+            expect(form.elements['bill[' + n + '][code_type]']).toBeUndefined();
+            expect(form.elements['bill[' + n + '][del]']).toBeUndefined();
+        });
+        const calls = checkPosts();
+        expect(calls).toHaveLength(1);
+        expect(calls[0].entries.filter(([name]) => /^bill\[[34]\]/.test(name))).toEqual([]);
+        expect(delEntriesOf(calls[0]).map((e) => e[0])).toEqual(['bill[0][del]']);
+    });
+
+    test('an unsaved row whose code equals a scenario code stays and is not ticked, an unsaved ICD row with the same code is removed', async () => {
+        form.insertAdjacentHTML('afterbegin', unsaved(3, 'CPT4', 'Z', true) + unsaved(4, 'ICD10', 'Z', false));
+        await ready();
+
+        choose('SYZ');
+
+        expect(form.elements['bill[3][code]'].value).toBe('Z');
+        expect(del(3).checked).toBe(false);
+        expect(form.elements['bill[4][code]']).toBeUndefined();
+        expect(form.elements['bill[4][del]']).toBeUndefined();
     });
 });
 
