@@ -34,6 +34,9 @@ const DROPDOWN_PHRASE = 'In the dropdown, checked live, not screenshotted';
 const DIVERGENT = new Set();
 const AS_OF = '2026-11-27';
 const DATED_STEPS = new Set(['S36', 'S44']);
+// Round 2: S29 and S46 are dated the same way (visit dated AS_OF); only their date is required, not the long round-1 prose.
+const DATED_NEW_STEPS = new Set(['S29', 'S46']);
+const ALL_DATED = new Set([...DATED_STEPS, ...DATED_NEW_STEPS]);
 const CLASS_P = ['REPLAY', 'S22', 'S26', 'S33', 'S34', 'S35', 'S36', 'S37', 'S38', 'S39', 'S40', 'ERR-25', 'ERR-27', 'UNPRICED'];
 const TASK_TYPES = new Set(['CONFIRM_ACCIDENT', 'MOM_RULING', 'MEDICAL_OFFICER', 'ADJUSTER_REVIEW']);
 const NOT_PERFORMED = 'Not performed (module has no such call)';
@@ -165,6 +168,9 @@ export function c2_steps_and_screenshots() {
         const g = /^## ([A-Z])\. /.exec(line);
         if (g) {
             group = g[1];
+        } else if (/^## I and J\. /.test(line)) {
+            // the one section of the new steps; their group comes from scenarios.json (I or J)
+            group = 'I and J';
         } else if (/^## /.test(line)) {
             group = null;
         }
@@ -186,7 +192,7 @@ export function c2_steps_and_screenshots() {
         const placed = groupOfStep.get(s.n);
         const hOk = s.group === 'H' && ['S44', 'S36'].includes(s.id) && (placed === 'C' || placed === 'G');
         // New steps (group I or J, after step 40) sit under the README heading the generator gives them, but under some group.
-        const newOk = NEW_GROUPS.includes(s.group) && Number(s.n) > ORIGINAL_STEPS && typeof placed === 'string';
+        const newOk = NEW_GROUPS.includes(s.group) && Number(s.n) > ORIGINAL_STEPS && placed === 'I and J';
         if (placed !== s.group && !hOk && !newOk) {
             r.fails.push(`step ${s.n}: README under group ${groupOfStep.get(s.n)}, scenarios.json says ${s.group}`);
         }
@@ -1176,7 +1182,7 @@ export function c13_divergences_closed() {
         r.fails.push(`scenarios.json omnisynAsOfDate is ${JSON.stringify(sc.omnisynAsOfDate)}, expected ${AS_OF}`);
     }
     for (const x of steps_) {
-        const want = DATED_STEPS.has(x.id) ? AS_OF : undefined;
+        const want = ALL_DATED.has(x.id) ? AS_OF : undefined;
         if (x.encounterDate !== want) {
             r.fails.push(`${x.id}: encounterDate is ${JSON.stringify(x.encounterDate)}, expected ${JSON.stringify(want)}`);
         }
@@ -1269,7 +1275,19 @@ export function c13_divergences_closed() {
 
     // criterion 6 (file part): observed records of the five ids
     const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
-    for (const id of DATED_STEPS) {
+    // the dated steps carry the date of the module's own demo_scenarios.json
+    const demoDates = new Map(json(join(MODULE_DIR, 'data', 'demo_scenarios.json')).scenarios.map((d) => [d.id, d.encounterDate]));
+    for (const id of ALL_DATED) {
+        if (demoDates.get(id) !== AS_OF) {
+            r.fails.push(`demo_scenarios.json ${id}: encounterDate is ${JSON.stringify(demoDates.get(id))}, expected ${AS_OF}`);
+        }
+    }
+    for (const id of DATED_NEW_STEPS) {
+        if (!body(id).includes(AS_OF)) {
+            r.fails.push(`README ${id} step text does not mention the visit date ${AS_OF}`);
+        }
+    }
+    for (const id of ALL_DATED) {
         if (obs.get(id)?.encounterDate !== AS_OF) {
             r.fails.push(`observed.json ${id}: encounterDate is ${JSON.stringify(obs.get(id)?.encounterDate)}, expected ${AS_OF} (waiting for the recapture if the record is old)`);
         }
@@ -1527,7 +1545,7 @@ export function c14_outbox_audit_prose_backed() {
             ['patients', /demo patients deleted (\d+)/],
             ['rows', /rows deleted (\d+)/],
             ['events', /queued events removed (\d+)/],
-            ['billing', /with (\d+) billing rows/],
+            ['billing', /with (\d+) billing rows?/],
         ];
         for (const [k, re] of stated) {
             const m = resetBody.match(re);

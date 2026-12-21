@@ -163,10 +163,6 @@ function expectedLine(step) {
     if (typeof step.expectedSource === 'string') {
         text += ` Source of the expectation: ${step.expectedSource}.`;
     }
-    if (!step.divergent && step.recordedLive) {
-        const errors = step.recordedLive.errors.length > 0 ? ` (${step.recordedLive.errors.join(', ')})` : '';
-        text += ` The recorded live run of 2026-12-14 answered ${tick(step.recordedLive.status)}${errors} for this scenario (history, shown in "Divergence notes").`;
-    }
     if (step.divergent) {
         const errors = step.recordedLive.errors.length > 0 ? ` (${step.recordedLive.errors.join(', ')})` : '';
         text += ` **Recorded live divergence:** the OmniSyn fixture expects ${tick(step.expected.status)}; the live API answered ${tick(step.recordedLive.status)}${errors} on 2026-12-14 (see "Divergence notes").`;
