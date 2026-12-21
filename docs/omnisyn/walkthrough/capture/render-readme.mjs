@@ -28,6 +28,7 @@ const SHOTS = join(WALKTHROUGH, 'screenshots');
 const SHOTS_DROPDOWN = join(WALKTHROUGH, 'screenshots-dropdown');
 const DEMO_DATA = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
 const PARITY = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'CLERK_PARITY.md');
+const EVIDENCE = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'evidence', 'clerk-parity-live-2026-12-14.json');
 const MAX_PNG_BYTES = 400 * 1024;
 const PHRASES = [
     /^Captured, steps? \d/,
@@ -75,6 +76,8 @@ const records = new Map(readObserved(scenarios.version).map((r) => [r.id, r]));
 const catalogue = loadCatalogue();
 const demoIds = JSON.parse(readFileSync(DEMO_DATA, 'utf8')).scenarios.map((scenario) => scenario.id);
 const demo = scenarios.dropdownDemo;
+/** The module's recorded live run of 2026-12-14, by scenario id: status and error codes as that file records them. */
+const evidence = new Map(JSON.parse(readFileSync(EVIDENCE, 'utf8')).scenarios.map((row) => [row.id, { status: row.claim_status ?? null, errors: row.err_codes ?? [] }]));
 
 /** observed.json also holds facts that are not step records (dropdownDemo, styling) of the same capture version. */
 function readExtras() {
@@ -176,6 +179,31 @@ function linesTable(record) {
     }
     const rows = record.lines.map((l) => `| ${l.type} | ${tick(l.code)} | ${l.descriptionBlank ? '(blank: added by the dropdown, see "The dropdown in screenshots")' : l.description} | ${l.fee ?? 'not shown'} |`);
     return ['Code lines as the fee sheet showed them (description and fee come from the seeded code lists):', '', '| Type | Code | Description shown | Fee shown |', '|---|---|---|---|', ...rows].join('\n');
+}
+
+/** The steps added after the first 40 (groups I and J): the only ones whose column is derived from the evidence file. */
+const isAdded = (step) => step.group === 'I' || step.group === 'J';
+
+/** Where the 2026-12-14 recorded run and the engine fixture status differ: [{ s, live }], from the evidence file. */
+function liveDifferences() {
+    return feeSteps().filter((s) => isAdded(s) && s.expected && evidence.has(s.id) && evidence.get(s.id).status !== s.expected.status).map((s) => ({ s, live: evidence.get(s.id) }));
+}
+
+const liveText = (live) => `${live.status ?? 'no status'}${live.errors.length > 0 ? ` (${live.errors.join(', ')})` : ''}`;
+
+/** The "Recorded live" cell: the evidence file against the fixture status the walkthrough expects. */
+function liveCell(step) {
+    if (step.divergent && step.recordedLive) {
+        return liveText(step.recordedLive);
+    }
+    if (!isAdded(step)) {
+        return 'same as expected';
+    }
+    if (!evidence.has(step.id)) {
+        return 'not recorded';
+    }
+    const live = evidence.get(step.id);
+    return !step.expected || live.status === step.expected.status ? 'same as expected' : `${liveText(live)} (fixture ${step.expected.status})`;
 }
 
 function feeObserved(step, record) {
@@ -424,8 +452,9 @@ function fillSummary() {
         ...steps.filter((s) => s.kind === 'gap' && records.has(s.id) && !records.get(s.id).failed),
     ];
     const matched = via.filter(({ r }) => r.dropdownFillMatches === true);
-    const handText = hand.length > 0 ? ` Not filled through the dropdown (${plural(hand.length, 'step', 'steps')}): ${hand.map((s) => `${s.id} (${manualReason(s)})`).join('; ')}.` : '';
-    return `${plural(fee.length, 'fee-sheet step', 'fee-sheet steps')} ${fee.length === 1 ? 'was' : 'were'} captured; ${via.length} ${via.length === 1 ? 'was' : 'were'} filled through the dropdown (${via.map(({ s }) => s.id).join(', ')}). ${matched.length === via.length ? (via.length === 1 ? 'For that step' : `For all ${via.length} of them`) : `For ${matched.length} of those ${via.length}`} the page read back after the fill equals the scenario of \`capture/scenarios.json\` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines).${handText}`;
+    const withFill = via.length + hand.length;
+    const handText = hand.length > 0 ? `${hand.length} by hand (${hand.map((s) => `${s.id}: ${manualReason(s)}`).join('; ')})` : '0 by hand';
+    return `${plural(withFill, 'step', 'steps')} with a fill: ${via.length} through the dropdown (${via.map(({ s }) => s.id).join(', ')}), ${handText}. For ${matched.length === via.length ? (via.length === 1 ? 'that step' : `all ${via.length} dropdown steps`) : `${matched.length} of the ${via.length} dropdown steps`} the page read back after the fill equals the scenario of \`capture/scenarios.json\` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines).`;
 }
 
 function stylingSentence() {
@@ -552,11 +581,13 @@ function divergenceBlock() {
     const lines = ['All dates below are the capture dates recorded in `capture/observed.json`.', '', '| Step | Id | Class | Expected (walkthrough) | Recorded live (2026-12-14) | Observed in this capture |', '|---|---|---|---|---|---|'];
     for (const s of feeSteps().filter((x) => x.id !== 'replay-late-1')) {
         const r = records.get(s.id);
-        const recorded = s.recordedLive ? `${s.recordedLive.status}${s.recordedLive.errors.length > 0 ? ` (${s.recordedLive.errors.join(', ')})` : ''}` : 'same as expected';
+        const recorded = liveCell(s);
         const observed = !r || r.failed ? 'not captured' : `${tick(r.observedStatus ?? 'no answer')}${(r.observedErrors ?? []).length > 0 ? `, error codes ${r.observedErrors.join(', ')}` : ''}${s.expected && s.expected.amounts ? amountsOf(r) : ''}`;
         lines.push(`| ${s.n} | ${s.id} | ${s.klass} | ${s.expected ? `${s.expected.status}${expectedAmounts(s.expected.amounts)}` : 'none recorded'} | ${recorded} | ${observed} |`);
     }
     lines.push('');
+    const differing = liveDifferences();
+    lines.push(`The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (\`docs/evidence/clerk-parity-live-2026-12-14.json\`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. ${differing.length === 0 ? 'No row differs.' : `The recorded run differs from the fixture for ${differing.map(({ s }) => s.id).join(', ')}.`} These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (${lastCaptureDate()}) observed ${differing.length === 0 ? 'the fixture status for every row' : differing.map(({ s }) => { const r = records.get(s.id); return `${s.id} ${r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured'}`; }).join(', ')}.`, '');
     for (const s of steps.filter((x) => !x.divergent && texts[x.slug] && texts[x.slug].divergence)) {
         const r = records.get(s.id);
         const observed = r && !r.failed ? tick(r.observedStatus ?? 'no answer') : 'not captured';
@@ -652,6 +683,7 @@ function render() {
     text = replaceBlock(text, 'dropdown-total', dropdownCounts().total);
     text = replaceBlock(text, 'dropdown-demo', dropdownBlock());
     text = replaceBlock(text, 'more-steps', moreStepsSentence());
+    text = replaceBlock(text, 'live-differences', liveDifferences().map(({ s, live }) => `${s.id} (${live.status ?? 'no status'})`).join(', '));
     text = replaceBlock(text, 'seed-counts', seedCounts());
     text = replaceBlock(text, 'seed-counts-2', seedCounts());
     text = replaceBlock(text, 'status', statusBlock());
@@ -733,6 +765,12 @@ function check(text) {
     }
     const ids = parityRows().map((r) => r.id);
     const normal = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const s of steps.filter((x) => x.recordedLive && !x.divergent)) {
+        const live = evidence.get(s.id);
+        if (!live || live.status !== s.recordedLive.status || live.errors.join() !== s.recordedLive.errors.join()) {
+            problems.push(`${s.id}: recordedLive in scenarios.json does not equal the evidence file`);
+        }
+    }
     for (const id of demoIds.filter((demoId) => !steps.some((s) => s.id === demoId))) {
         problems.push(`the dropdown lists ${id} but scenarios.json has no step for it`);
     }

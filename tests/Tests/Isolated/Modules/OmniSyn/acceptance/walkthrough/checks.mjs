@@ -27,6 +27,54 @@ const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
 const NEW_GROUPS = ['I', 'J'];
 // Steps 01 to 40 of the round-1 walkthrough; the round-2 steps are appended after them.
 const ORIGINAL_STEPS = 40;
+// Pinned size of the grown walkthrough (round 2): 40 original + 27 new steps, two PNGs per step, five dropdown pictures.
+const PINNED_STEPS = 67;
+const PINNED_PNGS = 134;
+const PINNED_DROPDOWN_PNGS = 5;
+// id:slug of steps 01 to 40 as of the round-1 commit; they must not change or move.
+const ORIGINAL_SLUGS = [
+    'login-picker:login-picker',
+    'patient-search:patient-search',
+    'new-encounter:new-encounter',
+    'fee-sheet-toolbar:fee-sheet-toolbar',
+    'S01:s01-cleared',
+    'S02:s02-screening-blocked',
+    'S03:s03-unbundling-advisory',
+    'S18:s18-statutory-override',
+    'S08:s08-minor-no-guardian',
+    'ERR-15:err15-named-doctor',
+    'ERR-18:err18-approved-log',
+    'S10:s10-cdmp',
+    'S12:s12-referral',
+    'S25:s25-exclusion',
+    'S31:s31-oncology-lines',
+    'S44:s44-accident-reference',
+    'S33:s33-diagnosis-code-match',
+    'ERR-25:err25-cob-referred',
+    'UNPRICED:unpriced-site-local',
+    'S41:s41-no-identity-fields',
+    'S34:s34-work-injury-unconfirmed',
+    'S34-answer:s34-confirm-accident-answer',
+    'S35:s35-work-injury-confirmed',
+    'S36:s36-cap-spill',
+    'S37:s37-window-expired',
+    'S36-registry:accident-records-registry',
+    'S38:s38-disputed-referred',
+    'S39:s39-chronic-referred',
+    'S38-rulings:mom-and-medical-rulings',
+    'S40:s40-late-presentation',
+    'S40-review:adjuster-review-late',
+    'S22:s22-clean-claim',
+    'S26:s26-clean-claim',
+    'S22-elog:elog-desk-evidence',
+    'settings:settings-page',
+    'test-connection:test-connection',
+    'replay-late-1:replay-late-delivery-1',
+    'replay-late-2:replay-late-delivery-2',
+    'replay-audit:audit-evidence',
+    'reset-demo:reset-demo',
+];
+const EVIDENCE_SOURCE = 'clerk-parity-live-2026-12-14.json';
 // Scenarios that were "checked live, not screenshotted" in round 1 and must now read "Captured, step NN".
 const NOW_CAPTURED = ['S04', 'S05', 'S06', 'S07', 'S09', 'S11', 'S13', 'S14', 'S15', 'S16', 'S17', 'S19', 'S20', 'S21', 'S23', 'S24', 'S27', 'S28', 'S29', 'S30', 'S32', 'S42', 'S43', 'S45', 'S46', 'S47', 'S48'];
 const DROPDOWN_PHRASE = 'In the dropdown, checked live, not screenshotted';
@@ -123,6 +171,12 @@ export function c1_links() {
         r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
     }
     const wantImages = scenarioSteps().length * 2;
+    if (wantImages !== PINNED_PNGS || stepRefs.length !== PINNED_PNGS) {
+        r.fails.push(`${stepRefs.length} step images referenced, ${scenarioSteps().length} steps, pinned ${PINNED_PNGS} images`);
+    }
+    if (ddFiles.length !== PINNED_DROPDOWN_PNGS) {
+        r.fails.push(`${ddFiles.length} files in screenshots-dropdown/, pinned ${PINNED_DROPDOWN_PNGS}`);
+    }
     if (stepRefs.length !== wantImages) {
         r.fails.push(`${stepRefs.length} step images referenced, scenarios.json has ${scenarioSteps().length} steps = ${wantImages} images`);
     }
@@ -147,6 +201,15 @@ export function c2_steps_and_screenshots() {
     if (scen.length < ORIGINAL_STEPS) {
         r.fails.push(`scenarios.json has ${scen.length} steps, fewer than the original ${ORIGINAL_STEPS}`);
     }
+    if (scen.length !== PINNED_STEPS) {
+        r.fails.push(`scenarios.json has ${scen.length} steps, pinned ${PINNED_STEPS}`);
+    }
+    ORIGINAL_SLUGS.forEach((want, i) => {
+        const got = scen[i] ? `${scen[i].id}:${scen[i].slug}` : 'missing';
+        if (got !== want) {
+            r.fails.push(`step ${String(i + 1).padStart(2, '0')} is ${got}, the original is ${want}`);
+        }
+    });
     if (st.length !== scen.length) {
         r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${scen.length} steps`);
     }
@@ -183,6 +246,9 @@ export function c2_steps_and_screenshots() {
     const pngs = files.filter((f) => f.endsWith('.png'));
     if (files.length !== pngs.length) {
         r.fails.push(`non-PNG files in screenshots/: ${files.filter((f) => !f.endsWith('.png')).join(', ')}`);
+    }
+    if (pngs.length !== PINNED_PNGS) {
+        r.fails.push(`${pngs.length} PNGs, pinned ${PINNED_PNGS}`);
     }
     if (pngs.length !== scen.length * 2) {
         r.fails.push(`${pngs.length} PNGs, scenarios.json has ${scen.length} steps = ${scen.length * 2} PNGs`);
@@ -531,7 +597,7 @@ export function c5_observed_vs_readme() {
     const scen = scenarioSteps();
     const st = steps();
     const div = divergenceTable();
-    const { built } = evidenceOracle();
+    const { built, oracle } = evidenceOracle();
     const notes = section(/^## Divergence notes/);
     if (obs.version !== VERSION) {
         r.fails.push(`observed.json version "${obs.version}", expected ${VERSION}`);
@@ -580,11 +646,30 @@ export function c5_observed_vs_readme() {
                         r.fails.push(`${s.id}: scenarios.json expected ${k} ${s.expected.amounts[k]} != evidence ${b.expected[ek]}`);
                     }
                 }
-                if (s.recordedLive && s.recordedLive.status !== b.claim_status) {
-                    r.fails.push(`${s.id}: scenarios.json recordedLive ${s.recordedLive.status} != evidence ${b.claim_status}`);
-                }
             } else if (s.klass) {
                 r.notes.push(`${s.id}: no fixture expectation in the evidence JSON (module_built), expected values not cross-checked`);
+            }
+        }
+        // recordedLive: only on new steps, only when it equals the evidence's live answer and the evidence fixture equals expected
+        if (s.recordedLive !== undefined) {
+            const ev = oracle.get(s.id);
+            if (Number(s.n) <= ORIGINAL_STEPS) {
+                r.fails.push(`${s.id} (step ${s.n}): one of the original ${ORIGINAL_STEPS} steps must not carry recordedLive`);
+            } else if (!ev) {
+                r.fails.push(`${s.id}: recordedLive but the evidence file has no entry`);
+            } else {
+                if (s.recordedLive.status !== ev.plain) {
+                    r.fails.push(`${s.id}: recordedLive status ${s.recordedLive.status} != evidence claim_status ${ev.plain}`);
+                }
+                if ([...(s.recordedLive.errors ?? [])].sort().join() !== [...(ev.plainErr ?? [])].sort().join()) {
+                    r.fails.push(`${s.id}: recordedLive codes [${s.recordedLive.errors}] != evidence err_codes [${ev.plainErr}]`);
+                }
+                if (ev.fixture !== s.expected?.status) {
+                    r.fails.push(`${s.id}: evidence fixture ${ev.fixture} != expected ${s.expected?.status}, so this is not a recorded-live-versus-fixture divergence`);
+                }
+                if (s.recordedLiveSource !== EVIDENCE_SOURCE) {
+                    r.fails.push(`${s.id}: recordedLiveSource is ${JSON.stringify(s.recordedLiveSource)}, expected ${EVIDENCE_SOURCE}`);
+                }
             }
         }
         // README observed text equals observed.json
@@ -598,8 +683,8 @@ export function c5_observed_vs_readme() {
             if (s.kind === 'fee' && (!d || d.id !== s.id || !d.observed.startsWith(o.observedStatus))) {
                 r.fails.push(`step ${s.n} (${s.id}): Divergence table row "${d?.id} ${d?.observed}" does not show observed ${o.observedStatus}`);
             }
-            if (s.divergent || s.recordedLive) {
-                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent/recordedLive; no step may diverge`);
+            if (s.divergent) {
+                r.fails.push(`${s.id} (step ${s.n}): scenarios.json carries divergent`);
             }
             if (s.expected && s.id !== 'replay-late-1') {
                 if (o.matchesExpectation !== true) {
@@ -631,8 +716,22 @@ export function c5_observed_vs_readme() {
                     if (!d.expected.startsWith(s.expected.status)) {
                         r.fails.push(`${s.id}: table expected "${d.expected}" does not start with ${s.expected.status}`);
                     }
-                    if (d.recorded !== 'same as expected') {
-                        r.fails.push(`${s.id}: table recorded "${d.recorded}", every row must read "same as expected"`);
+                    const ev = oracle.get(s.id);
+                    let want;
+                    if (Number(s.n) <= ORIGINAL_STEPS) {
+                        want = 'same as expected';
+                    } else if (s.recordedLive) {
+                        const codes = (s.recordedLive.errors ?? []).length ? ` (${s.recordedLive.errors.join(', ')})` : '';
+                        want = `${s.recordedLive.status}${codes} (fixture ${s.expected.status})`;
+                    } else if (!ev) {
+                        want = 'not recorded';
+                    } else if (ev.plain === ev.fixture) {
+                        want = 'same as expected';
+                    } else {
+                        r.fails.push(`${s.id}: evidence live ${ev.plain} differs from fixture ${ev.fixture} but scenarios.json has no recordedLive`);
+                    }
+                    if (want !== undefined && d.recorded !== want) {
+                        r.fails.push(`${s.id}: table recorded "${d.recorded}", expected "${want}"`);
                     }
                 }
             }
@@ -1163,9 +1262,15 @@ export function c13_divergences_closed() {
     const covRow = (id) => covRows.find((c) => c[0] === id)?.[3] ?? '';
 
     // criterion 1: no scenario is divergent
-    const divergent = steps_.filter((x) => 'divergent' in x || 'recordedLive' in x).map((x) => x.id);
+    // The original steps never diverge; a new step (after step 40) may carry recordedLive, and then needs its note in the README.
+    const divergent = steps_.filter((x, i) => 'divergent' in x || (i < ORIGINAL_STEPS && 'recordedLive' in x)).map((x) => x.id);
     if (divergent.length) {
-        r.fails.push(`steps with a divergent or recordedLive marker are [${divergent}], plan says none`);
+        r.fails.push(`steps with a divergent marker, or a recordedLive marker among the original ${ORIGINAL_STEPS}, are [${divergent}], plan says none`);
+    }
+    for (const x of steps_.slice(ORIGINAL_STEPS)) {
+        if ('recordedLive' in x && !notes.split('\n').some((l) => l.includes(x.id))) {
+            r.fails.push(`${x.id}: carries recordedLive but the Divergence notes do not mention it`);
+        }
     }
     for (const x of steps_) {
         if ('localDivergence' in x || 'rerunSensitive' in x) {
@@ -1337,7 +1442,7 @@ export function c13_divergences_closed() {
         const d = div.get(x.n);
         if (!d || d.id !== x.id) {
             r.fails.push(`divergence table has no row for step ${x.n} ${x.id}`);
-        } else if (d.recorded !== 'same as expected') {
+        } else if (Number(x.n) <= ORIGINAL_STEPS && d.recorded !== 'same as expected') {
             r.fails.push(`divergence table row ${x.id}: recorded "${d.recorded}"`);
         }
     }
@@ -1819,6 +1924,22 @@ export function c20_new_steps_expectations() {
             r.fails.push(`step ${s.n} (${s.id}): filledBy is ${JSON.stringify(o.filledBy)}; expected dropdown (or a manual step named in the README)`);
         }
         const body = st.find((x) => x.n === s.n)?.body ?? '';
+        // expected error codes equal the observed ones, or the README names the step as a fixture gap
+        if (s.kind === 'fee' && s.expected && !s.reportOnly) {
+            const want = [...(s.expected.errors ?? [])].sort().join();
+            const got = [...(o.observedErrors ?? [])].sort().join();
+            if (want !== got) {
+                const gap = /(?:fixture|evidence)[^\n]{0,120}\b(?:lists? no|no)\b[^\n]{0,40}code/i.test(body + notes)
+                    && (o.observedErrors ?? []).every((c) => (body + notes).includes(c))
+                    && (body + notes).includes(s.id);
+                if (!gap) {
+                    r.fails.push(`step ${s.n} (${s.id}): expected error codes [${want}] != observed [${got}] and the README names no fixture gap`);
+                }
+            }
+        }
+        if (['S21', 'S28'].includes(s.id) && (s.expected?.errors ?? []).join() !== 'ERR-17') {
+            r.fails.push(`${s.id}: expected error codes are [${s.expected?.errors}], must be [ERR-17]`);
+        }
         if (s.reportOnly === true) {
             if (s.expected !== null) {
                 r.fails.push(`step ${s.n} (${s.id}): reportOnly but expected is ${JSON.stringify(s.expected)}, must be null`);

@@ -176,7 +176,8 @@
     },
     "s11-cdmp-complex-lab": {
       "notes": [
-        "Captured before S09 (step {step:S09}), S10 (step {step:S10}) and S25 (step {step:S25}), on purpose: each of them draws on the CDMP balances of `SYN-P03` (see \"Order and usage\"). The gross 420 is the sum of the two lines (135 + 285)."
+        "Captured before S09 (step {step:S09}), S10 (step {step:S10}) and S25 (step {step:S25}), on purpose: each of them draws on the CDMP balances of `SYN-P03` (see \"Order and usage\"). The gross 420 is the sum of the two lines (135 + 285).",
+        "The panel printed ERR-11 in this capture's observed text (see the observed line). The engine fixture lists no error code for S11 and the recorded run of 2026-12-14 lists none either (it answered `CLEARED`), so the expected codes stay empty: this is a gap of the fixture, not a difference of this capture."
       ]
     },
     "s09-cdmp-complex-chas": {

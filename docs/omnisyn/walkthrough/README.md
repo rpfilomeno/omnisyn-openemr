@@ -240,7 +240,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36, S44, S29 and S46 carry the date the visit must have (2026-11-27, the as-of date of the seeded usage): the capture sets it on the New Encounter form (S44 and S36 in group H, S29 and S46 in group J). The module's scenario data says that S46 answers ADVISORY when it is undated and is meant for the dated visit after S29; the capture runs it only dated. S45 and S48 are run on an undated visit (the engine fixture status is the expectation), and S35 follows the back-office answer of its predecessor step (step 22).
 - Order and usage: a patient has one visit a day and OmniSyn keeps usage between checks. Test one patient's scenarios in one visit, in id order, except that S11 comes before S09, S10 and S25 (CDMP balances); the shared accident policy (S19, S20, S44 to S48) can also make an answer depend on the order. Start from fresh stacks to repeat a run. The capture runs the groups in the order H, J, A, B, I, C, D, E, G, F, so for one patient it departs from id order in these places: `SYN-P01` (S44 first, because its visit is dated; S45 before S22 and S26), `SYN-P03` (S21 and S28 before S10 and S25), `SYN-P05` (S12 after S29, S46, S47 and S48) and `SYN-P14` (S32 before S31). The exception named above is kept: S11, then S09, before S10 and S25.
-- The recorded live run of 2026-12-14 (`docs/evidence/clerk-parity-live-2026-12-14.json` of the module) answered a status other than the fixture's for S11 (CLEARED), S14 (ADVISORY), S17 (CLEARED), S19 (ADVISORY), S23 (BLOCKED), S29 (CLEARED), S43 (BLOCKED) and S46 (ADVISORY). That is history of an earlier run on the shared demo API, not an open divergence: the steps of this walkthrough expect the fixture status and report what the capture observed.
+- The recorded live run of 2026-12-14 (`docs/evidence/clerk-parity-live-2026-12-14.json` of the module) answered a status other than the engine fixture's for: <!-- BEGIN live-differences -->S11 (CLEARED), S14 (ADVISORY), S17 (CLEARED), S19 (ADVISORY), S23 (BLOCKED), S29 (CLEARED), S43 (BLOCKED), S46 (ADVISORY)<!-- END live-differences -->. That is history of an earlier run on the shared demo API, shown in the "Recorded live" column of "Divergence notes"; the steps of this walkthrough expect the fixture status and report what this capture observed.
 - The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (see the table below).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
@@ -281,7 +281,7 @@ The browser asks for a confirmation after each choice (a native dialog, which a 
 
 The list has 14 scenarios (the options of the module's `data/demo_scenarios.json`).
 
-52 fee-sheet steps were captured; 51 were filled through the dropdown (S01, S02, S03, S18, S08, ERR-15, ERR-18, S10, S12, S25, S31, S44, S33, ERR-25, UNPRICED, S34, S35, S36, S37, S38, S39, S40, S22, S26, S04, S05, S06, S07, S11, S09, S13, S14, S15, S16, S17, S19, S20, S21, S23, S24, S27, S28, S29, S30, S32, S42, S43, S45, S46, S47, S48). For all 51 of them the page read back after the fill equals the scenario of `capture/scenarios.json` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines). Not filled through the dropdown (2 steps): replay-late-1 (a failure-injection step that the dropdown does not list); S41 (the gap step: it is not in the dropdown by design, and the capture only sets the claim type and opens "More OmniSyn fields" by hand).
+53 steps with a fill: 51 through the dropdown (S01, S02, S03, S18, S08, ERR-15, ERR-18, S10, S12, S25, S31, S44, S33, ERR-25, UNPRICED, S34, S35, S36, S37, S38, S39, S40, S22, S26, S04, S05, S06, S07, S11, S09, S13, S14, S15, S16, S17, S19, S20, S21, S23, S24, S27, S28, S29, S30, S32, S42, S43, S45, S46, S47, S48), 2 by hand (replay-late-1: a failure-injection step that the dropdown does not list; S41: the gap step: it is not in the dropdown by design, and the capture only sets the claim type and opens "More OmniSyn fields" by hand). For all 51 dropdown steps the page read back after the fill equals the scenario of `capture/scenarios.json` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines).
 
 Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of replay-late-1 `badge badge-warning` (OmniSyn: not checked). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
@@ -1242,6 +1242,8 @@ Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenar
 
 Captured before S09 (step 46), S10 (step 12) and S25 (step 14), on purpose: each of them draws on the CDMP balances of `SYN-P03` (see "Order and usage"). The gross 420 is the sum of the two lines (135 + 285).
 
+The panel printed ERR-11 in this capture's observed text (see the observed line). The engine fixture lists no error code for S11 and the recorded run of 2026-12-14 lists none either (it answered `CLEARED`), so the expected codes stay empty: this is a gap of the fixture, not a difference of this capture.
+
 Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-11.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
@@ -1455,7 +1457,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S21: two scopes, tiered cap (3B and 2B)". After you confirm, the fee sheet adds the code lines and fills the toolbar. The capture read the page back after the fill and it equals the values below (the scenario of `capture/scenarios.json`). Fee-sheet lines: CPT4 `SA711B` (TOSP band 3B), a TOSP procedure; CPT4 `OSD-2B-UMBH` (TOSP band 2B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `6500`. Press **Check with OmniSyn**.
 
-Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: engine fixture scenarios_43.json, expect.s (it lists no error code); the code ERR-17 is the one the recorded run of 2026-12-14 lists (err_codes in docs/evidence/clerk-parity-live-2026-12-14.json) (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
 
 Captured after S11 and S09 (steps 45 and 46) on the same patient, `SYN-P03`.
 
@@ -1552,7 +1554,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S28: dual scope, tiered cap (2B and 1B)". After you confirm, the fee sheet adds the code lines and fills the toolbar. The capture read the page back after the fill and it equals the values below (the scenario of `capture/scenarios.json`). Fee-sheet lines: CPT4 `OSD-2B-POLYP` (TOSP band 2B), a TOSP procedure; CPT4 `SA710B` (TOSP band 1B), a TOSP procedure. Panel: Claim type `DAY_SURGERY`, Care setting `DAY_SURGERY`, Gross SGD `4200`. Press **Check with OmniSyn**.
 
-Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenarios_43.json, expect.s (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
+Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: engine fixture scenarios_43.json, expect.s (it lists no error code); the code ERR-17 is the one the recorded run of 2026-12-14 lists (err_codes in docs/evidence/clerk-parity-live-2026-12-14.json) (the same status in docs/evidence/clerk-parity-live-2026-12-14.json, expected.s).
 
 Captured after S21 (step 54) on the same patient, `SYN-P03`.
 
@@ -1891,29 +1893,31 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 42 | S05 | R | CLEARED | same as expected | `CLEARED` |
 | 43 | S06 | R | CLEARED | same as expected | `CLEARED` |
 | 44 | S07 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-05 |
-| 45 | S11 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-11 |
+| 45 | S11 | R | ADVISORY | CLEARED (fixture ADVISORY) | `ADVISORY`, error codes ERR-11 |
 | 46 | S09 | R | CLEARED | same as expected | `CLEARED` |
 | 47 | S13 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-06 |
-| 48 | S14 | R | CLEARED | same as expected | `CLEARED` |
+| 48 | S14 | R | CLEARED | ADVISORY (ERR-36) (fixture CLEARED) | `CLEARED` |
 | 49 | S15 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-36 |
 | 50 | S16 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-36 |
-| 51 | S17 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-04 |
-| 52 | S19 | R | CLEARED | same as expected | `CLEARED` |
+| 51 | S17 | R | ADVISORY | CLEARED (fixture ADVISORY) | `ADVISORY`, error codes ERR-04 |
+| 52 | S19 | R | CLEARED | ADVISORY (ERR-41) (fixture CLEARED) | `CLEARED` |
 | 53 | S20 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-34 |
 | 54 | S21 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-17 |
-| 55 | S23 | R | CLEARED | same as expected | `CLEARED` |
+| 55 | S23 | R | CLEARED | BLOCKED (ERR-27) (fixture CLEARED) | `CLEARED` |
 | 56 | S24 | R | ADVISORY | same as expected | `ADVISORY` |
 | 57 | S27 | R | CLEARED | same as expected | `CLEARED` |
 | 58 | S28 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-17 |
-| 59 | S29 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-35 |
+| 59 | S29 | R | ADVISORY | CLEARED (fixture ADVISORY) | `ADVISORY`, error codes ERR-35 |
 | 60 | S30 | R | ADVISORY | same as expected | `ADVISORY` |
 | 61 | S32 | R | CLEARED | same as expected | `CLEARED` |
 | 62 | S42 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-07 |
-| 63 | S43 | R | CLEARED | same as expected | `CLEARED` |
+| 63 | S43 | R | CLEARED | BLOCKED (ERR-27) (fixture CLEARED) | `CLEARED` |
 | 64 | S45 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-37 |
-| 65 | S46 | R | CLEARED | same as expected | `CLEARED` |
+| 65 | S46 | R | CLEARED | ADVISORY (ERR-41) (fixture CLEARED) | `CLEARED` |
 | 66 | S47 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-34 |
 | 67 | S48 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-37 |
+
+The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (`docs/evidence/clerk-parity-live-2026-12-14.json`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. The recorded run differs from the fixture for S11, S14, S17, S19, S23, S29, S43, S46. These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (2026-12-21) observed S11 `ADVISORY`, S14 `CLEARED`, S17 `ADVISORY`, S19 `CLEARED`, S23 `CLEARED`, S29 `ADVISORY`, S43 `CLEARED`, S46 `CLEARED`.
 
 - **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and, as recorded by the person running the capture (not preserved in observed.json or the screenshots), a capture earlier on 2026-12-15 on a stack built from OmniSyn main at efa07c5 answered `ADVISORY` ERR-21; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 (commit recorded by the person running the capture, not by the script) and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.
@@ -1947,6 +1951,8 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 50 | S16 | `ADVISORY` | ERR-36 | ERR-36 |
 | 51 | S17 | `ADVISORY` | ERR-04 | ERR-04 |
 | 53 | S20 | `ADVISORY` | ERR-34 | ERR-34 |
+| 54 | S21 | `ADVISORY` | ERR-17 | ERR-17 |
+| 58 | S28 | `ADVISORY` | ERR-17 | ERR-17 |
 | 59 | S29 | `ADVISORY` | ERR-35 | ERR-35 |
 | 62 | S42 | `ADVISORY` | ERR-07 | ERR-07 |
 | 64 | S45 | `ADVISORY` | ERR-37 | ERR-37 |
