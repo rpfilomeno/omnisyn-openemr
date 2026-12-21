@@ -503,7 +503,7 @@ function dropdownBlock() {
         lines.push(`The browser asks for a confirmation after each choice (a native dialog, which a screenshot cannot show). Its text in this capture: "${dropdownRecord.confirmText}"`, '');
     }
     if ([...records.values()].some((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true))) {
-        lines.push(`**Diagnosis lines.** A diagnosis added by the dropdown shows its code but a blank description; core's code-adding path does not look diagnosis descriptions up. Add it by search if you need the description on screen. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
+        lines.push(`**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); these screenshots predate that change and the next capture refreshes them. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
     }
     lines.push(`The list has ${dropdownRecord.optionCount} scenarios (the options of the module's \`data/demo_scenarios.json\`).`, '', fillSummary());
     const style = stylingSentence();
@@ -524,7 +524,7 @@ function lineDescriptionSentence() {
     }
     const kinds = ['CPT4', 'HCPCS', 'ICD10'].map((type) => ({ type, n: shown.filter((l) => l.type === type).length })).filter(({ n }) => n > 0);
     const blanks = lines.filter(blank);
-    const blankText = blanks.length === 0 ? 'No line shows an empty description.' : `${plural(blanks.length, 'line shows', 'lines show')} no description, only the code: ${blanks.map((l) => `${l.type} ${l.code} of ${l.step}`).join(', ')} (a diagnosis added through the dropdown shows its code only, see "Diagnosis lines" under "The dropdown in screenshots").`;
+    const blankText = blanks.length === 0 ? 'No line shows an empty description.' : `${plural(blanks.length, 'line shows', 'lines show')} no description, only the code: ${blanks.map((l) => `${l.type} ${l.code} of ${l.step}`).join(', ')} (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, and the next capture refreshes the screenshots, see "Diagnosis lines" under "The dropdown in screenshots").`;
     return `${base} In this capture ${plural(shown.length, 'line', 'lines')} show a description (${kinds.map(({ type, n }) => `${n} ${type}`).join(', ')}). ${blankText}`;
 }
 
