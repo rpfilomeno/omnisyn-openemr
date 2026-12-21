@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS,
 } from './lib.mjs';
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
@@ -99,10 +99,31 @@ export function c1_links() {
             r.fails.push(`PNG on disk but not referenced by the README: ${f}`);
         }
     }
-    if (imgRefs.length !== 80) {
-        r.fails.push(`${imgRefs.length} images referenced, plan says 80`);
+    // The 80 step screenshots stay pinned; the only other images are exactly the files of screenshots-dropdown/.
+    const ddFiles = existsSync(DROPDOWN_SHOTS) ? readdirSync(DROPDOWN_SHOTS) : [];
+    for (const f of ddFiles) {
+        if (!seen.has(`screenshots-dropdown/${f}`)) {
+            r.fails.push(`file in screenshots-dropdown/ not referenced by the README: ${f}`);
+        }
     }
-    r.notes.push(`${n} relative links/images resolved; ${imgRefs.length} images referenced, ${onDisk.length} PNGs on disk`);
+    const stepRefs = imgRefs.filter((t) => t.startsWith('screenshots/'));
+    const ddRefs = imgRefs.filter((t) => t.startsWith('screenshots-dropdown/'));
+    const otherRefs = imgRefs.filter((t) => !t.startsWith('screenshots/') && !t.startsWith('screenshots-dropdown/'));
+    if (otherRefs.length) {
+        r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
+    }
+    if (stepRefs.length !== 80) {
+        r.fails.push(`${stepRefs.length} step images referenced, plan says 80`);
+    }
+    for (const t of ddRefs) {
+        if (!ddFiles.includes(t.slice('screenshots-dropdown/'.length))) {
+            r.fails.push(`README references a missing dropdown image: ${t}`);
+        }
+    }
+    if (ddRefs.length !== ddFiles.length) {
+        r.fails.push(`${ddRefs.length} dropdown images referenced, ${ddFiles.length} files in screenshots-dropdown/`);
+    }
+    r.notes.push(`${n} relative links/images resolved; ${stepRefs.length} step images and ${ddRefs.length} dropdown images referenced, ${onDisk.length} PNGs on disk, ${ddFiles.length} dropdown files`);
     return r;
 }
 
@@ -722,6 +743,11 @@ export function c6_c7_code_descriptions_and_payload() {
             lineCount++;
             const where = `${s.id} ${l.code}`;
             if (!l.description || !String(l.description).trim()) {
+                // Core's code-adding path does not look diagnosis descriptions up: a blank is accepted only for an
+                // ICD10 line explicitly marked descriptionBlank in a dropdown-filled record. Nothing else.
+                if (l.type === 'ICD10' && l.descriptionBlank === true && o.filledBy === 'dropdown') {
+                    continue;
+                }
                 r.fails.push(`${where}: empty description`);
                 continue;
             }
@@ -1505,6 +1531,161 @@ export function c15_expectation_column_label() {
     return r;
 }
 
+// ---------------------------------------------------------------- dropdown recapture (plan walkthrough-dropdown-recapture)
+const DEMO_SCENARIOS = join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
+const MANUAL_ALLOWED = new Set(['S41', 'replay-late-1']);
+
+export function c16_dropdown_fill() {
+    const r = res();
+    const listed = new Set(json(DEMO_SCENARIOS).scenarios.map((s) => s.id));
+    const stepIds = new Set(scenarioSteps().map((s) => s.id));
+    const obs = observedRecords().observed;
+    let nDropdown = 0;
+    for (const o of obs) {
+        if (o.filledBy === 'dropdown') {
+            nDropdown++;
+            if (o.dropdownFillMatches !== true) {
+                r.fails.push(`${o.id}: filledBy dropdown but dropdownFillMatches is ${JSON.stringify(o.dropdownFillMatches)}`);
+            }
+            if (!listed.has(o.id)) {
+                r.fails.push(`${o.id}: filledBy dropdown but the id is not in demo_scenarios.json`);
+            }
+        } else if (o.filledBy === 'manual') {
+            if (!MANUAL_ALLOWED.has(o.id) && listed.has(o.id)) {
+                r.fails.push(`${o.id}: filledBy manual but the id is listed in demo_scenarios.json (only S41, replay-late-1 or an unlisted id may be manual)`);
+            }
+        } else if (o.filledBy !== undefined) {
+            r.fails.push(`${o.id}: filledBy is ${JSON.stringify(o.filledBy)}, expected dropdown or manual`);
+        }
+        const hasBlank = (o.lines ?? []).some((l) => l.descriptionBlank === true);
+        if (hasBlank && o.filledBy !== 'dropdown') {
+            r.fails.push(`${o.id}: a line is marked descriptionBlank but the record is not filledBy dropdown`);
+        }
+    }
+    // every listed id that has a step is dropdown-filled, except the allowed manual ones
+    const byId = new Map(obs.map((o) => [o.id, o]));
+    for (const id of listed) {
+        if (!stepIds.has(id) || MANUAL_ALLOWED.has(id)) {
+            continue;
+        }
+        const o = byId.get(id);
+        if (!o) {
+            r.fails.push(`${id}: listed in demo_scenarios.json and has a step, but there is no observed record`);
+        } else if (o.filledBy !== 'dropdown') {
+            r.fails.push(`${id}: listed in demo_scenarios.json and has a step, but filledBy is ${JSON.stringify(o.filledBy)}`);
+        }
+    }
+    for (const id of MANUAL_ALLOWED) {
+        const o = byId.get(id);
+        if (o && o.filledBy !== 'manual') {
+            r.fails.push(`${id}: expected filledBy manual, got ${JSON.stringify(o.filledBy)}`);
+        }
+    }
+    if (nDropdown === 0) {
+        r.fails.push('no record has filledBy dropdown');
+    }
+    r.notes.push(`${nDropdown} dropdown-filled records; ${listed.size} scenarios listed in demo_scenarios.json`);
+    return r;
+}
+
+export function c17_dropdown_shots() {
+    const r = res();
+    const sc = json(join(CAPTURE, 'scenarios.json')).dropdownDemo;
+    const ob = observedRecords().dropdownDemo ?? json(join(CAPTURE, 'observed.json')).dropdownDemo;
+    if (!sc || !ob) {
+        r.fails.push('scenarios.json or observed.json has no dropdownDemo');
+        return r;
+    }
+    const src = text(README);
+    const files = existsSync(DROPDOWN_SHOTS) ? readdirSync(DROPDOWN_SHOTS) : [];
+    const obsById = new Map((ob.shots ?? []).map((x) => [x.id, x]));
+    const known = new Set();
+    for (const sh of sc.shots) {
+        known.add(sh.file);
+        const o = obsById.get(sh.id);
+        if (!o) {
+            r.fails.push(`${sh.id}: in scenarios.json dropdownDemo but not in observed.json dropdownDemo`);
+            continue;
+        }
+        if (o.file !== sh.file) {
+            r.fails.push(`${sh.id}: observed file ${o.file} != scenarios.json file ${sh.file}`);
+        }
+        const refs = src.split(`screenshots-dropdown/${sh.file}`).length - 1;
+        if (o.captured === true) {
+            const path = join(DROPDOWN_SHOTS, sh.file);
+            if (!existsSync(path)) {
+                r.fails.push(`${sh.id}: captured true but ${sh.file} does not exist`);
+            } else {
+                const info = pngInfo(path);
+                if (!info || !info.ok) {
+                    r.fails.push(`${sh.id}: ${sh.file} is not a valid PNG`);
+                }
+            }
+            if (refs !== 1) {
+                r.fails.push(`${sh.id}: captured true, README references ${sh.file} ${refs} times, expected 1`);
+            }
+        } else if (o.captured === false) {
+            if (files.includes(sh.file)) {
+                r.fails.push(`${sh.id}: captured false but ${sh.file} exists`);
+            }
+            if (refs !== 0) {
+                r.fails.push(`${sh.id}: captured false but the README references ${sh.file}`);
+            }
+        } else {
+            r.fails.push(`${sh.id}: captured is ${JSON.stringify(o.captured)}, expected true or false`);
+        }
+    }
+    for (const f of files) {
+        if (!known.has(f)) {
+            r.fails.push(`screenshots-dropdown/${f} is not a file of any scenarios.json dropdownDemo shot`);
+        }
+    }
+    for (const id of obsById.keys()) {
+        if (!sc.shots.some((x) => x.id === id)) {
+            r.fails.push(`${id}: in observed.json dropdownDemo but not in scenarios.json dropdownDemo`);
+        }
+    }
+    // the second scenario replaces the first
+    const d4 = obsById.get('D4');
+    if (d4?.captured === true) {
+        if (d4.replacedLineGone !== true) {
+            r.fails.push('D4: replacedLineGone is not true');
+        }
+        if (d4.selectValueAfter !== '') {
+            r.fails.push(`D4: select value after is ${JSON.stringify(d4.selectValueAfter)}, expected the placeholder`);
+        }
+        const before = new Set((d4.linesBefore ?? []).map((l) => l.code));
+        const after = new Set((d4.linesAfter ?? []).filter((l) => !l.deleted).map((l) => l.code));
+        for (const c of before) {
+            if (after.has(c)) {
+                r.fails.push(`D4: line ${c} of the replaced scenario is still on the page`);
+            }
+        }
+    }
+    r.notes.push(`${sc.shots.length} dropdown shots in scenarios.json, ${files.length} files`);
+    return r;
+}
+
+export function c18_bootstrap_styling() {
+    const r = res();
+    const st = json(join(CAPTURE, 'observed.json')).styling;
+    if (!st) {
+        r.fails.push('observed.json has no styling');
+        return r;
+    }
+    const has = (classes, c) => String(classes ?? '').split(/\s+/).includes(c);
+    if (!has(st.toolbar?.checkButton?.classes, 'btn') || st.toolbar?.checkButtonHasBtnClass !== true) {
+        r.fails.push(`Check button classes "${st.toolbar?.checkButton?.classes}" lack btn`);
+    }
+    if (!has(st.toolbar?.demoSelect?.classes, 'form-control') || st.toolbar?.demoSelectHasFormControlClass !== true) {
+        r.fails.push(`dropdown classes "${st.toolbar?.demoSelect?.classes}" lack form-control`);
+    }
+    if (!has(st.badge?.classes, 'badge') || st.badge?.hasBadgeClass !== true) {
+        r.fails.push(`badge classes "${st.badge?.classes}" lack badge`);
+    }
+    return r;
+}
+
 export const CHECKS = [
     ['1', 'checks.mjs:c1_links', c1_links],
     ['2', 'checks.mjs:c2_steps_and_screenshots', c2_steps_and_screenshots],
@@ -1520,6 +1701,9 @@ export const CHECKS = [
     ['div 1-4, 6-13', 'checks.mjs:c13_divergences_closed', c13_divergences_closed],
     ['div review 2', 'checks.mjs:c14_outbox_audit_prose_backed', c14_outbox_audit_prose_backed],
     ['div review 3', 'checks.mjs:c15_expectation_column_label', c15_expectation_column_label],
+    ['dropdown 7', 'checks.mjs:c16_dropdown_fill', c16_dropdown_fill],
+    ['dropdown 5, 8', 'checks.mjs:c17_dropdown_shots', c17_dropdown_shots],
+    ['dropdown 9', 'checks.mjs:c18_bootstrap_styling', c18_bootstrap_styling],
 ];
 
 void basename;

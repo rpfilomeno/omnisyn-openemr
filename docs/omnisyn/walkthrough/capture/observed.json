@@ -1,5 +1,159 @@
 {
-  "captured_on": "2026-12-19",
+  "styling": {
+    "badge": {
+      "step": "S33",
+      "classes": "badge badge-success",
+      "text": "OmniSyn: OK",
+      "backgroundColor": "rgb(40, 167, 69)",
+      "color": "rgb(255, 255, 255)",
+      "borderRadius": "4px",
+      "fontSize": "12px",
+      "hasBadgeClass": true
+    },
+    "toolbar": {
+      "checkButton": {
+        "classes": "btn btn-primary btn-sm omnisyn-check-button",
+        "backgroundColor": "rgb(0, 123, 255)",
+        "color": "rgb(255, 255, 255)",
+        "borderRadius": "3.2px",
+        "fontSize": "14px"
+      },
+      "demoSelect": {
+        "classes": "form-control form-control-sm omnisyn-demo-scenario",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(17, 24, 39)",
+        "borderRadius": "3.2px",
+        "fontSize": "14px"
+      },
+      "claimTypeSelect": {
+        "classes": "form-control form-control-sm omnisyn-claim-type",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(17, 24, 39)",
+        "borderRadius": "3.2px",
+        "fontSize": "14px"
+      },
+      "grossInput": {
+        "classes": "form-control form-control-sm omnisyn-gross",
+        "backgroundColor": "rgb(255, 255, 255)",
+        "color": "rgb(17, 24, 39)",
+        "borderRadius": "3.2px",
+        "fontSize": "14px"
+      },
+      "checkButtonHasBtnClass": true,
+      "demoSelectHasFormControlClass": true
+    }
+  },
+  "dropdownDemo": {
+    "patient": "SYN-P01",
+    "fillMode": "dropdown",
+    "shots": [
+      {
+        "id": "D1",
+        "action": "placeholder",
+        "file": "D1-placeholder-closed.png",
+        "captured": true,
+        "placeholderText": "Demo scenario",
+        "toolbarEmpty": true,
+        "lineCount": 0
+      },
+      {
+        "id": "D2",
+        "action": "open-list",
+        "file": "D2-open-list.png",
+        "captured": true,
+        "expandedInPlace": true,
+        "rowsShown": 12,
+        "optionCount": 14
+      },
+      {
+        "id": "D3",
+        "action": "choose",
+        "file": "D3-s01-chosen.png",
+        "captured": true,
+        "selectValueAfter": "",
+        "linesAfter": [
+          {
+            "type": "CPT4",
+            "code": "SA710B",
+            "deleted": false
+          }
+        ],
+        "scenario": "S01",
+        "optionLabel": "S01: cleared with no corrections",
+        "confirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+        "reloaded": true,
+        "fillMatches": true,
+        "fillDiff": []
+      },
+      {
+        "id": "D4",
+        "action": "choose",
+        "file": "D4-s03-replaces-s01.png",
+        "captured": true,
+        "selectValueAfter": "",
+        "linesAfter": [
+          {
+            "type": "CPT4",
+            "code": "SA706B",
+            "deleted": false
+          },
+          {
+            "type": "CPT4",
+            "code": "SA701B",
+            "deleted": false
+          }
+        ],
+        "replaced": "S01",
+        "linesBefore": [
+          {
+            "type": "CPT4",
+            "code": "SA710B",
+            "deleted": false
+          }
+        ],
+        "replacedLineGone": true,
+        "scenario": "S03",
+        "optionLabel": "S03: unbundling pair, two corrections",
+        "confirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+        "reloaded": true,
+        "fillMatches": true,
+        "fillDiff": []
+      },
+      {
+        "id": "D5",
+        "action": "busy",
+        "file": "D5-busy.png",
+        "captured": true,
+        "scenario": "S02",
+        "optionLabel": "S02: screening colonoscopy under the age gate (ERR-03)",
+        "confirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+        "reloaded": true,
+        "fillMatches": true,
+        "fillDiff": [],
+        "delayMs": 4000,
+        "busyText": "Adding scenario lines..."
+      }
+    ],
+    "optionCount": 14,
+    "optionIds": [
+      "S01",
+      "S02",
+      "S03",
+      "ERR-18",
+      "S44",
+      "S22",
+      "S26",
+      "S04",
+      "S05",
+      "S06",
+      "S07",
+      "S19",
+      "S20",
+      "S45"
+    ],
+    "confirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
+  },
+  "captured_on": "2026-12-21",
   "version": "2026-12-redo",
   "observed": [
     {
@@ -10,7 +164,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "pickerShown": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -21,7 +175,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "found": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -32,7 +186,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "formShown": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -43,7 +197,7 @@
       "system": "openemr-clerk",
       "patient": "SYN-P01",
       "toolbarShown": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -78,9 +232,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S01: cleared with no corrections",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -120,9 +280,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S02: screening colonoscopy under the age gate (ERR-03)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -136,8 +302,8 @@
       "expected": {
         "status": "ADVISORY",
         "errors": [
-          "ERR-01",
-          "ERR-17"
+          "ERR-17",
+          "ERR-01"
         ]
       },
       "recordedLive": null,
@@ -171,9 +337,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 7,
+      "filledBy": "dropdown",
+      "dropdownOption": "S03: unbundling pair, two corrections",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -212,9 +384,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S18: statutory override (claim type stays empty on purpose)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -253,9 +431,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S08 and ERR-14: minor without a guardian",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -294,9 +478,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "ERR-15: named doctor",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -335,9 +525,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "ERR-18: approved e-LOG amount",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -376,9 +572,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S10: CDMP scheme, single chronicity, not the enrolled clinic",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -413,9 +615,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S12: specialist outpatient with a polyclinic referral",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -454,9 +662,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S25: pre-existing exclusion",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -470,8 +684,7 @@
       "expected": {
         "status": "ADVISORY",
         "errors": [
-          "ERR-23",
-          "ERR-22"
+          "ERR-23"
         ]
       },
       "recordedLive": null,
@@ -512,9 +725,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 9,
+      "filledBy": "dropdown",
+      "dropdownOption": "S31: oncology with three line items",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -549,10 +768,16 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S44: personal accident with an accident reference (visit must be dated 2026-11-27)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -570,7 +795,7 @@
       "recordedLive": null,
       "observedStatus": "CLEARED",
       "observedErrors": [],
-      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-243d/180d,post=237d/365d + POL-AIA-01(window OK) Refresh",
+      "observedText": "OmniSyn: OK Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Claim CLM-334 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-245d/180d,post=239d/365d + POL-AIA-01(window OK) Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -578,26 +803,33 @@
       "saveSubmitted": null,
       "lines": [
         {
+          "type": "ICD10",
+          "code": "K80.20",
+          "description": "",
+          "fee": null,
+          "descriptionOk": null,
+          "feeOk": null,
+          "descriptionBlank": true
+        },
+        {
           "type": "HCPCS",
           "code": "OS-POSTOP",
           "description": "Post-hospitalisation follow-up consultation with imaging",
           "fee": "640",
           "descriptionOk": true,
           "feeOk": true
-        },
-        {
-          "type": "ICD10",
-          "code": "K80.20",
-          "description": "Calculus of gallbladder without cholecystitis without obstruction",
-          "fee": null,
-          "descriptionOk": true,
-          "feeOk": null
         }
       ],
       "codesNotFound": [],
-      "seconds": 7,
+      "filledBy": "dropdown",
+      "dropdownOption": "S33: pre and post admission (bare diagnosis code)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -620,7 +852,7 @@
       "observedErrors": [
         "ERR-25"
       ],
-      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-25 Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. ERR-25 Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. NON-DUPLICATION-BREACH Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-25 Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. ERR-25 Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. NON-DUPLICATION-BREACH Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Claim CLM-335 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -637,9 +869,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "ERR-25: other payer paid in full",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -661,7 +899,7 @@
       "observedErrors": [
         "ERR-05"
       ],
-      "observedText": "NOT PRICED OmniSyn codes: ERR-05 NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Corporate 4800 Subsidy 0 Insurance 0 MediSave Not assessed Cash Not assessed Total Not assessed Known total 4800 Prevented leakage 480 Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "NOT PRICED OmniSyn codes: ERR-05 NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Corporate 4800 Subsidy 0 Insurance 0 MediSave Not assessed Cash Not assessed Total Not assessed Known total 4800 Prevented leakage 480 Claim CLM-336 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": null
@@ -678,10 +916,16 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "UNPRICED: a site-local code with no published cap",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
       "siteLocalCode": "created",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -694,7 +938,8 @@
       "patient": "SYN-P06",
       "identityInputs": [],
       "inputCount": 25,
-      "capturedOn": "2026-12-19",
+      "filledBy": "manual",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -716,7 +961,7 @@
       "observedErrors": [
         "ERR-27"
       ],
-      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-27 OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 45 Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=UNCONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=22 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedText": "OmniSyn: BLOCKED OmniSyn codes: ERR-27 OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 45 Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=UNCONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=24 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -733,9 +978,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S34 and ERR-27: work injury, accident not confirmed",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -749,16 +1000,16 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-WRIST",
-          "taskRef": "HITL-20261220-0001",
+          "taskRef": "HITL-20261221-0001",
           "taskType": "CONFIRM_ACCIDENT",
           "patient": "SYN-P06",
           "accidentStatus": "UNCONFIRMED",
           "answer": "Yes - work accident",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261221-0001. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -779,7 +1030,7 @@
       "recordedLive": null,
       "observedStatus": "CLEARED",
       "observedErrors": [],
-      "observedText": "OmniSyn: CLEARED Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Corporate 450 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 450 Known total 450 Prevented leakage 0 Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=22 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_STP:within cap, within window Refresh",
+      "observedText": "OmniSyn: CLEARED Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Corporate 450 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 450 Known total 450 Prevented leakage 0 Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=24 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_STP:within cap, within window Refresh",
       "observedAmounts": {
         "corporate": 450,
         "cash": 0
@@ -796,9 +1047,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S35: work injury confirmed, clean claim (after OmniSyn Screen 6 answer)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -811,7 +1068,9 @@
       "patient": "SYN-P06",
       "expected": {
         "status": "ADVISORY",
-        "errors": [],
+        "errors": [
+          "ERR-29"
+        ],
         "amounts": {
           "corporate": 3500,
           "cash": 1500
@@ -839,10 +1098,16 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S36: work injury over the remaining cap (visit must be dated 2026-11-27)",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -855,7 +1120,9 @@
       "patient": "SYN-P06",
       "expected": {
         "status": "ADVISORY",
-        "errors": [],
+        "errors": [
+          "ERR-30"
+        ],
         "amounts": {
           "corporate": 0
         }
@@ -865,7 +1132,7 @@
       "observedErrors": [
         "ERR-30"
       ],
-      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-30 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied 1-Year WICA Window Expired — 392 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. WICA-WINDOW-EXPIRED I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. ERR-30 Corporate 0 Subsidy 0 Insurance 1530 MediSave 0 Cash 1670 Total 3200 Known total 3200 Prevented leakage 320 Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WINDOW|status=CONFIRMED + WICA:cap=53000|drawn=20000|remaining=33000 + DAYS_SINCE_ACCIDENT=392 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_WINDOW_EXPIRED=392d>365d Refresh",
+      "observedText": "OmniSyn: ADVISORY OmniSyn codes: ERR-30 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied 1-Year WICA Window Expired — 394 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. WICA-WINDOW-EXPIRED I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. ERR-30 Corporate 0 Subsidy 0 Insurance 1530 MediSave 0 Cash 1670 Total 3200 Known total 3200 Prevented leakage 320 Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WINDOW|status=CONFIRMED + WICA:cap=53000|drawn=20000|remaining=33000 + DAYS_SINCE_ACCIDENT=394 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_WINDOW_EXPIRED=394d>365d Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1670
@@ -882,9 +1149,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S37: work injury after the statutory window",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1043,7 +1316,7 @@
         }
       ],
       "missingRefs": [],
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1066,7 +1339,7 @@
       "observedErrors": [
         "ERR-31"
       ],
-      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-31 Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. ERR-31 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 80 Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-DISPUTED|status=DISPUTED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=31 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-31 Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. ERR-31 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 80 Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-DISPUTED|status=DISPUTED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=33 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1083,9 +1356,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S38: disputed work injury, Save is not blocked",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1107,7 +1386,7 @@
       "observedErrors": [
         "ERR-32"
       ],
-      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-32 Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. ERR-32 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 25 Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CHRONIC|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=39 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
+      "observedText": "OmniSyn: REFERRED OmniSyn codes: ERR-32 Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. ERR-32 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. WICA-SUBSIDY-STRIPPED PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover. Refresh tasks Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 25 Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CHRONIC|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=41 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1124,9 +1403,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S39: chronic degeneration, medical officer needed",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1140,26 +1425,26 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-DISPUTED",
-          "taskRef": "HITL-20261220-0002",
+          "taskRef": "HITL-20261221-0002",
           "taskType": "MOM_RULING",
           "patient": "SYN-P06",
           "accidentStatus": "DISPUTED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261221-0002. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         },
         {
           "accidentRef": "WICA-P06-CHRONIC",
-          "taskRef": "HITL-20261220-0003",
+          "taskRef": "HITL-20261221-0003",
           "taskType": "MEDICAL_OFFICER",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261221-0003. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1172,7 +1457,9 @@
       "patient": "SYN-P06",
       "expected": {
         "status": "ADVISORY",
-        "errors": [],
+        "errors": [
+          "ERR-33"
+        ],
         "amounts": {
           "corporate": 180
         }
@@ -1199,9 +1486,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S40: late presentation, priced with an adjuster check",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1215,16 +1508,16 @@
       "tasks": [
         {
           "accidentRef": "WICA-P06-LATE",
-          "taskRef": "HITL-20261220-0004",
+          "taskRef": "HITL-20261221-0004",
           "taskType": "ADJUSTER_REVIEW",
           "patient": "SYN-P06",
           "accidentStatus": "CONFIRMED",
           "answer": "Approve",
           "decision": "APPROVED",
-          "notice": "Dismiss Recorded: APPROVED on HITL-20261220-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
+          "notice": "Dismiss Recorded: APPROVED on HITL-20261221-0004. Decided by superuser.sg (taken from your session). Accident confirmed — revalidate the claim to bill the employer / WICA insurer."
         }
       ],
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1259,9 +1552,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S22: clean claim after an e-LOG variance",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1296,9 +1595,15 @@
         }
       ],
       "codesNotFound": [],
-      "seconds": 5,
+      "filledBy": "dropdown",
+      "dropdownOption": "S26: clean claim, final bill above the e-LOG approval",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "seconds": 4,
       "matchesExpectation": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1312,7 +1617,7 @@
       "pendingRequests": "1",
       "episodeRows": 4,
       "episodesText": "EPISODES WITH AN E-LOG Search episodes Status All PENDING APPROVED PARTIALLY_APPROVED DECLINED WITHDRAWN Clear filters Episodes with an e-LOG E-LOG REF + EPISODE + STATUS + REQUESTED + APPROVED + FINAL BILL + HELD + AUTO-CLEARED + LOG-2026-0193 OMN-EP-DEMO-S22 APPROVED S$4,800.00 S$4,800.00 Not assessed S$1,400.00 S$4,800.00 LOG-2026-0194 OMN-EP-DEMO-S26 APPROVED S$8,500.00 S$8,500.00 Not assessed S$0.00 S$8,750.00 LOG-2026-0195 OMN-EP-DEMO-S27-PENDING PENDING S$5,500.00 Not assessed Not assessed S$0.00 S$0.00 LOG-2026-0196 OMN-EP-DEMO-S27-DECLINED DECLINED S$5,500.00 S$0.00 Not assessed S$0.00 S$0.00",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1324,7 +1629,7 @@
       "keyFieldEmpty": true,
       "baseUrlHidden": true,
       "integrationIdHidden": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1335,7 +1640,7 @@
       "system": "openemr-admin",
       "text": "Connected to OmniSyn",
       "ok": true,
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1372,11 +1677,12 @@
         }
       ],
       "codesNotFound": [],
+      "filledBy": "manual",
       "seconds": 5,
       "matchesExpectation": true,
       "pageEventsWaiting": 1,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo",
       "outbox": {
         "waiting": 1,
@@ -1391,12 +1697,12 @@
       "slug": "replay-late-delivery-2",
       "system": "openemr-admin",
       "scenario": "REPLAY",
-      "waitedSeconds": 400,
+      "waitedSeconds": 420,
       "pageEventsWaiting": 0,
       "text": "Connected to OmniSyn",
       "ok": true,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
-      "capturedOn": "2026-12-19",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo",
       "outbox": {
         "waiting": 0,
@@ -1415,8 +1721,8 @@
       "chain": "Chain intact",
       "notCheckedListed": true,
       "notCheckedItems": 1,
-      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-8ede68a762dba30e3501b0c4: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-19T22:52:42.175Z)",
-      "capturedOn": "2026-12-19",
+      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-d57a06aca3b6d59cd3673320: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-21T06:56:10.487Z)",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     },
     {
@@ -1425,8 +1731,8 @@
       "group": "F",
       "slug": "reset-demo",
       "system": "openemr-admin",
-      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 135 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 8 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 8 billing 29 clinical_rules_log 27 patien",
-      "capturedOn": "2026-12-19",
+      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b",
+      "capturedOn": "2026-12-21",
       "version": "2026-12-redo"
     }
   ]

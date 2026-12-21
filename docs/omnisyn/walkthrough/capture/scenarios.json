@@ -5,6 +5,17 @@
   "omnisynAsOfDate": "2026-11-27",
   "omnisynAsOfDateSource": "the as-of date of the OmniSyn demo data, probed on 2026-12-15 through the debug simulator; OmniSyn records the seeded usage draws of S36 and S44 under this date, and keys a draw by patient, accident reference, service date and gross",
   "siteLocalCode": { "type": "CPT4", "code": "SITE-LOCAL-1", "text": "Site-local procedure (not in the MOH TOSP list)", "fee": "4800" },
+  "dropdownDemo": {
+    "_comment": "The shots of the Demo scenario dropdown itself, taken once in group A on the visit of patient (after the toolbar step, nothing is checked, so no OmniSyn usage is drawn). They are outside the 80 step screenshots: files go to screenshots-dropdown/. action: placeholder (closed, empty toolbar), open-list (the select is expanded in place by its size attribute, because a headless browser cannot photograph the native pop-up), choose (scenario is picked and confirmed; replaces names the scenario chosen before, whose unsaved line must be gone), busy (the form post is slowed down to photograph the locked state; optional, it is left out and the reason recorded when it cannot be captured). The confirm text is recorded in observed.json, a native dialog cannot be photographed.",
+    "patient": "SYN-P01",
+    "shots": [
+      { "id": "D1", "action": "placeholder", "file": "D1-placeholder-closed.png", "caption": "The fee sheet toolbar with the dropdown closed: the placeholder \"Demo scenario\" is shown, the toolbar inputs are empty and no code line is on the sheet." },
+      { "id": "D2", "action": "open-list", "file": "D2-open-list.png", "caption": "The list of scenarios. A headless browser cannot photograph the native pop-up of a dropdown, so for this picture the capture expands the select in place (it sets the select's size to the number of rows shown); the page and the entries are the real ones, nothing is edited in the image. The list scrolls for the rest." },
+      { "id": "D3", "action": "choose", "scenario": "S01", "file": "D3-s01-chosen.png", "caption": "After choosing S01 and confirming: the scenario's code line is on the fee sheet, the toolbar is filled with its claim type, care setting and gross SGD, and the dropdown is back on the placeholder." },
+      { "id": "D4", "action": "choose", "scenario": "S03", "replaces": "S01", "file": "D4-s03-replaces-s01.png", "caption": "After then choosing S03 (two lines): the unsaved line of S01 is gone from the page (it is removed, not struck through), and only S03's two lines and toolbar values are shown." },
+      { "id": "D5", "action": "busy", "scenario": "S02", "optional": true, "file": "D5-busy.png", "caption": "Right after the confirm, while the lines are being added: the dropdown and the buttons are locked and the status area reads \"Adding scenario lines...\". The state lasts a moment, so the capture slows the form submit down by about four seconds to photograph it; nothing else is changed." }
+    ]
+  },
   "steps": [
     { "kind": "setup", "group": "A", "slug": "login-picker", "id": "login-picker", "system": "openemr-clerk", "title": "Log in as demo_clerk" },
     { "kind": "setup", "group": "A", "slug": "patient-search", "id": "patient-search", "system": "openemr-clerk", "title": "Find the patient" },

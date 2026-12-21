@@ -1,6 +1,6 @@
 /**
  * Writes capture/observed.json. A record is merged by its step id, so a run of one group never drops the
- * records of another group; records of an older capture version are dropped, because they describe steps
+ * records of another group, and every other top-level key of the file is kept; records of an older capture version are dropped, because they describe steps
  * that no longer exist under the same number. The file holds statuses, counts and masked page text only.
  *
  * @package   OpenEMR
@@ -26,6 +26,19 @@ export function readObserved(version) {
     }
 }
 
+/** The top-level keys of the file other than the records (dropdownDemo, styling), kept as they are; same version only. */
+function otherKeys(version) {
+    try {
+        const file = JSON.parse(readFileSync(OBSERVED_FILE, 'utf8'));
+        if (file.version !== version) {
+            return {};
+        }
+        return Object.fromEntries(Object.entries(file).filter(([key]) => !['captured_on', 'version', 'observed'].includes(key)));
+    } catch {
+        return {};
+    }
+}
+
 /** Merges records into observed.json (by id), keeps the step order, and returns the merged list. */
 export function mergeRecords(version, fresh, patch = false) {
     const byId = new Map(readObserved(version).map((record) => [record.id, record]));
@@ -35,7 +48,7 @@ export function mergeRecords(version, fresh, patch = false) {
         byId.set(record.id, patch ? { ...(byId.get(record.id) ?? {}), ...stamped, version } : { ...stamped, version });
     }
     const merged = [...byId.values()].sort((a, b) => Number(a.step ?? 0) - Number(b.step ?? 0));
-    const report = { captured_on: new Date().toISOString().slice(0, 10), version, observed: merged };
+    const report = { ...otherKeys(version), captured_on: new Date().toISOString().slice(0, 10), version, observed: merged };
     writeFileSync(OBSERVED_FILE, JSON.stringify(report, null, 2) + '\n');
     return merged;
 }
