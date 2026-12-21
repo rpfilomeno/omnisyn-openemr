@@ -12,7 +12,7 @@ Screenshots were captured on 2026-12-21 with the script in [`capture/`](capture/
 Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all 134 step screenshots and the 5 dropdown screenshots embedded) after the capture of 2026-12-21. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.
 <!-- END pdf-note -->
 
-<!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 58 lines show a description (26 CPT4, 32 HCPCS). 1 line shows no description, only the code: ICD10 K80.20 of S33 (a diagnosis added through the dropdown shows its code only, see "Diagnosis lines" under "The dropdown in screenshots").<!-- END line-descriptions -->
+<!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 58 lines show a description (26 CPT4, 32 HCPCS). 1 line shows no description, only the code: ICD10 K80.20 of S33 (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, and the next capture refreshes the screenshots, see "Diagnosis lines" under "The dropdown in screenshots").<!-- END line-descriptions -->
 
 ## Credentials review
 
@@ -277,7 +277,7 @@ Measured on the page right before the picture: the busy text is inside the visib
 
 The browser asks for a confirmation after each choice (a native dialog, which a screenshot cannot show). Its text in this capture: "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
 
-**Diagnosis lines.** A diagnosis added by the dropdown shows its code but a blank description; core's code-adding path does not look diagnosis descriptions up. Add it by search if you need the description on screen. Steps affected in this capture: S33.
+**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); these screenshots predate that change and the next capture refreshes them. Steps affected in this capture: S33.
 
 The list has 14 scenarios (the options of the module's `data/demo_scenarios.json`).
 

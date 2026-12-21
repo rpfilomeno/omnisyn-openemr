@@ -441,6 +441,37 @@
         });
     }
 
+    // The core form adds a diagnosis line from "TYPE|code|" without a description (it looks one up only in the
+    // codes table). The fill carries the stored description; it is written as text into an empty description cell
+    // (the third cell of the line's first table row) of the row with the same type and code. A cell that already
+    // has text, rows of other codes and a row or cell that is missing are left alone. Display only: no input is
+    // created, so nothing is posted and Save is unchanged.
+    function fillDescriptions(fill, feeForm) {
+        if (!feeForm || !Array.isArray(fill.codes)) {
+            return;
+        }
+        var wanted = {};
+        fill.codes.forEach(function (item) {
+            if (item && typeof item.type === 'string' && typeof item.code === 'string'
+                && typeof item.description === 'string' && item.description !== '') {
+                wanted[item.type + '|' + item.code] = item.description;
+            }
+        });
+        Array.prototype.forEach.call(feeForm.elements, function (el) {
+            var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
+            var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
+            if (!match || !type || !el.closest) {
+                return;
+            }
+            var text = wanted[type.value + '|' + el.value];
+            var row = text ? el.closest('tr') : null;
+            var cell = row && row.cells ? row.cells[2] : null;
+            if (cell && cell.textContent.trim() === '') {
+                cell.textContent = text;
+            }
+        });
+    }
+
     function currentStatusEl() {
         return statusEl || document.getElementById('omnisyn-status');
     }
@@ -594,6 +625,7 @@
         markOtherLines(fill, form);
         if (missing.length === 0) {
             applyFill(fill);
+            fillDescriptions(fill, form);
             select.value = '';
             releaseScenarioLock();
             return;
@@ -741,6 +773,7 @@
             var fill = option.value === id ? parseFill(option) : null;
             if (fill) {
                 applyFill(fill);
+                fillDescriptions(fill, form);
             }
         });
     }
@@ -1109,6 +1142,7 @@
         module.exports = {
             missingCodes: missingCodes,
             applyFill: applyFill,
+            fillDescriptions: fillDescriptions,
             parseFill: parseFill,
             writeDemoFlag: writeDemoFlag,
             readDemoFlag: readDemoFlag,

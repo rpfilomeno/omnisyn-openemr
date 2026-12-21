@@ -37,6 +37,7 @@ use OpenEMR\Modules\OmniSyn\Client\RequestLogger;
 use OpenEMR\Modules\OmniSyn\Client\ResponseDecoder;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenarios;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenarioSelector;
+use OpenEMR\Modules\OmniSyn\Demo\QueryUtilsDiagnosisDescriptions;
 use OpenEMR\Modules\OmniSyn\Demo\QueryUtilsPubpidReader;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginMode;
 use OpenEMR\Modules\OmniSyn\Login\DemoLoginPickerListener;
@@ -177,6 +178,7 @@ final class ServiceFactory
             DemoScenarios::fromFile(dirname(__DIR__) . '/data/demo_scenarios.json', ServiceContainer::getLogger()),
             new QueryUtilsPubpidReader(),
             new QueryUtilsCodeStore(),
+            new QueryUtilsDiagnosisDescriptions(ServiceContainer::getLogger()),
         );
     }
 

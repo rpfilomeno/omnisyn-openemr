@@ -39,11 +39,32 @@ final readonly class DemoScenario
     }
 
     /**
-     * What the browser needs to apply the scenario. Codes and amounts only: no patient data.
+     * @param list<DemoScenarioCode> $codes
+     */
+    public function withCodes(array $codes): self
+    {
+        return new self(
+            $this->id,
+            $this->title,
+            $this->patient,
+            $codes,
+            $this->claimType,
+            $this->careSetting,
+            $this->gross,
+            $this->extra,
+            $this->oncologyLines,
+            $this->encounterDate,
+            $this->afterBackoffice,
+            $this->provider,
+        );
+    }
+
+    /**
+     * What the browser needs to apply the scenario. Codes, their stored descriptions and amounts only: no patient data.
      *
      * @return array{
      *     id: string,
-     *     codes: list<array{type: string, code: string}>,
+     *     codes: list<array{type: string, code: string, description: string}>,
      *     claimType: string,
      *     careSetting: string,
      *     gross: string,
@@ -57,7 +78,7 @@ final readonly class DemoScenario
         return [
             'id' => $this->id,
             'codes' => array_map(
-                static fn(DemoScenarioCode $code): array => ['type' => $code->type, 'code' => $code->code],
+                static fn(DemoScenarioCode $code): array => ['type' => $code->type, 'code' => $code->code, 'description' => $code->description],
                 $this->codes,
             ),
             'claimType' => $this->claimType ?? '',

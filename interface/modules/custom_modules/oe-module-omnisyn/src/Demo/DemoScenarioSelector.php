@@ -25,6 +25,7 @@ final readonly class DemoScenarioSelector
         private DemoScenarios $scenarios,
         private PubpidReader $pubpids,
         private CodeStore $codes,
+        private ?DiagnosisDescriptions $descriptions = null,
     ) {
     }
 
@@ -42,9 +43,27 @@ final readonly class DemoScenarioSelector
         if ($pubpid === null || !in_array($pubpid, DemoPatients::pubpids(), true)) {
             return [];
         }
-        return array_values(array_filter(
-            $this->scenarios->forPatient($pubpid),
-            $this->usable(...),
+        return array_values(array_map(
+            $this->described(...),
+            array_filter($this->scenarios->forPatient($pubpid), $this->usable(...)),
+        ));
+    }
+
+    /**
+     * Adds the stored description to each diagnosis code, so the fee sheet can show it on the line the core
+     * form adds without one.
+     */
+    private function described(DemoScenario $scenario): DemoScenario
+    {
+        if ($this->descriptions === null) {
+            return $scenario;
+        }
+        $descriptions = $this->descriptions;
+        return $scenario->withCodes(array_map(
+            static fn(DemoScenarioCode $code): DemoScenarioCode => $code->withDescription(
+                $descriptions->describe($code->type, $code->code),
+            ),
+            $scenario->codes,
         ));
     }
 
