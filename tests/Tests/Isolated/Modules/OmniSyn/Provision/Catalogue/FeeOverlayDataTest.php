@@ -300,12 +300,21 @@ final class FeeOverlayDataTest extends TestCase
     #[Test]
     public function everyScenarioGrossAndExpectedBlockIsAsOnMaster(): void
     {
-        $gross = '';
+        // Hashed in id order: reordering the data file (S09 and S11 of SYN-P03 swapped to match the capture order of
+        // steps 45 and 46) changes the file-order hash de2a617b... but not one gross value. Both orders were shown to
+        // give the values below: the old file (git HEAD before the swap) and the new file hash to fa011e31... sorted by id.
+        $byId = [];
         foreach ($this->scenarios() as $scenario) {
-            $gross .= $scenario['id'] . '=' . $scenario['gross'] . "\n";
+            $byId[$scenario['id']] = $scenario['gross'];
+        }
+        ksort($byId);
+        $gross = '';
+        foreach ($byId as $id => $value) {
+            $gross .= $id . '=' . $value . "\n";
         }
         $this->assertCount(51, $this->scenarios());
-        $this->assertSame('de2a617b2da25ce72fb2b614793adfe34954a04537fb59c1e297fbb0bc452ec3', hash('sha256', $gross), 'gross values');
+        $this->assertCount(51, $byId);
+        $this->assertSame('fa011e31cdf518e3af4561ebd0bbc8e000338a60b772af0670cdc01adfa8b580', hash('sha256', $gross), 'gross values');
 
         $expected = [];
         foreach ($this->arrayOf($this->json(dirname(__DIR__, 7) . '/docs/omnisyn/walkthrough/capture/scenarios.json')['steps'] ?? null) as $step) {
@@ -313,11 +322,22 @@ final class FeeOverlayDataTest extends TestCase
                 $expected[] = [$step['id'], $step['expected']];
             }
         }
-        $this->assertCount(25, $expected);
+        // PR #28 (419bfc2e7d..954df3913d) turned 27 dropdown-only scenarios into capture steps 41-67, each with an
+        // expected block: 25 + 27 = 52. The pairs of the 25 steps that existed before keep the original pin (shown
+        // unchanged against `git show 419bfc2e7d^:docs/omnisyn/walkthrough/capture/scenarios.json`), so no earlier
+        // expectation was altered; the pin of all 52 pairs then guards the new ones against later edits.
+        $added = [
+            'S04', 'S05', 'S06', 'S07', 'S09', 'S11', 'S13', 'S14', 'S15', 'S16', 'S17', 'S19', 'S20', 'S21', 'S23', 'S24',
+            'S27', 'S28', 'S29', 'S30', 'S32', 'S42', 'S43', 'S45', 'S46', 'S47', 'S48',
+        ];
+        $earlier = array_values(array_filter($expected, static fn(array $pair): bool => !in_array($pair[0], $added, true)));
+        $this->assertCount(25, $earlier);
         // The hash covers the [id, expected] pairs of the walkthrough steps in capture/scenarios.json. The 2026-12-19
         // recapture (PR #25, the panel now prints the error codes) revised the expected error codes of S03, S31, S36,
         // S37 and S40; nothing else in the expected blocks changed since it was first pinned.
-        $this->assertSame('e4044e85fa458d68fe0f418694ccb8326c4c9443214e9e80b905393b07e5cd68', hash('sha256', json_encode($expected, JSON_THROW_ON_ERROR)), 'expected blocks');
+        $this->assertSame('e4044e85fa458d68fe0f418694ccb8326c4c9443214e9e80b905393b07e5cd68', hash('sha256', json_encode($earlier, JSON_THROW_ON_ERROR)), 'expected blocks of the 25 earlier steps');
+        $this->assertCount(52, $expected);
+        $this->assertSame('adac13f7f936ea747302d46fd9df874baf33e65add6a64713dece74695f34f04', hash('sha256', json_encode($expected, JSON_THROW_ON_ERROR)), 'expected blocks of all 52 steps');
     }
 
     #[Test]

@@ -284,8 +284,8 @@ final class DemoScenarioPanelValuesTest extends TestCase
      */
     public static function readmeScenarioIds(): array
     {
-        // Plan all-48-scenarios 2.7: the dropdown-only scenarios are not capture steps, so the README has no step block
-        // for them (their coverage row is checked by AllScenariosDataTest). Every capture step keeps its check.
+        // Every kind "fee" capture step has a step block in the README (PR #28 made the former dropdown-only scenarios
+        // steps 41-67); an id that is not a fee step would have none. Every capture step keeps its check.
         $capture = self::readJson(self::root() . '/docs/omnisyn/walkthrough/capture/scenarios.json');
         $fee = [];
         foreach (self::arr($capture['steps'] ?? null) as $step) {

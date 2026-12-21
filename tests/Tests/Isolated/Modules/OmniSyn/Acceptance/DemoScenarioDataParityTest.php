@@ -32,16 +32,6 @@ use PHPUnit\Framework\TestCase;
 #[Group('omnisyn-acceptance')]
 final class DemoScenarioDataParityTest extends TestCase
 {
-    /**
-     * Plan all-48-scenarios 2.7: dropdown-only scenarios. They are not steps of capture/scenarios.json (that would be 54
-     * new screenshots and a full recapture); the live run checks them and AllScenariosDataTest pins their values.
-     * Every other id of the data file must still be a capture fee step.
-     */
-    private const DROPDOWN_ONLY = [
-        'S04', 'S05', 'S06', 'S07', 'S09', 'S11', 'S13', 'S14', 'S15', 'S16', 'S17', 'S19', 'S20', 'S21', 'S23', 'S24',
-        'S27', 'S28', 'S29', 'S30', 'S32', 'S42', 'S43', 'S45', 'S46', 'S47', 'S48',
-    ];
-
     private static function root(): string
     {
         return dirname(__DIR__, 6);
@@ -155,14 +145,13 @@ final class DemoScenarioDataParityTest extends TestCase
     public function dataFileListsNothingThatIsNotAFeeStep(): void
     {
         $source = self::source();
-        $this->assertCount(27, array_intersect(self::DROPDOWN_ONLY, array_keys(self::data())), 'dropdown-only ids present in the data file');
-        foreach (self::DROPDOWN_ONLY as $id) {
-            $this->assertArrayNotHasKey($id, $source, $id . ' is on the allowlist but is a capture step: remove it from the list');
-        }
+        // PR #28 (419bfc2e7d..954df3913d) made the 27 formerly dropdown-only scenarios capture steps 41-67, so no id of
+        // the data file is exempt any more: every one must be a kind "fee" step of capture/scenarios.json.
+        $dataIds = array_keys(self::data());
+        $this->assertCount(count($source), $dataIds, 'one data entry per capture fee step');
+        $this->assertSame($dataIds, array_values(array_unique($dataIds)), 'data ids are unique');
+        $this->assertSame([], array_values(array_diff(array_keys($source), $dataIds)), 'every capture fee step has a data entry');
         foreach (array_keys(self::data()) as $id) {
-            if (in_array($id, self::DROPDOWN_ONLY, true)) {
-                continue;
-            }
             $this->assertArrayHasKey($id, $source, $id . ' is not a kind "fee" step of capture/scenarios.json');
         }
     }
@@ -196,9 +185,6 @@ final class DemoScenarioDataParityTest extends TestCase
         }
         $actual = [];
         foreach (self::data() as $id => $row) {
-            if (in_array($id, self::DROPDOWN_ONLY, true)) {
-                continue;
-            }
             $actual[self::str($row['patient'] ?? null)][] = $id;
         }
         ksort($expected);

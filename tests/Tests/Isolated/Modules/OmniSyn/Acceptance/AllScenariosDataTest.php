@@ -570,7 +570,10 @@ final class AllScenariosDataTest extends TestCase
         $this->assertCount(57, $rows, 'one row per CLERK_PARITY.md id');
         $this->assertSame('Gap by design, step 20', $rows['S41'] ?? null);
         foreach (self::NEW_IDS as $id) {
-            $this->assertSame('In the dropdown, checked live, not screenshotted', $rows[$id] ?? null, $id);
+            // PR #28 turned these dropdown-only ids into capture steps 41-67: the row names the step whose
+            // "### Step NN: <id>:" heading is in the same README.
+            $this->assertSame(1, preg_match('/^### Step (\d+): ' . preg_quote($id, '/') . ':/m', self::readme(), $step), $id . ' has a step heading');
+            $this->assertSame('Captured, step ' . (int) $step[1], $rows[$id] ?? null, $id);
         }
     }
 

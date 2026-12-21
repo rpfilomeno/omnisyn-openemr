@@ -563,26 +563,6 @@
             }
         },
         {
-            "id": "S09",
-            "title": "S09: CDMP complex chronicity, CHAS plus MediSave",
-            "patient": "SYN-P03",
-            "codes": [
-                {
-                    "type": "HCPCS",
-                    "code": "OS-CDMP-CX"
-                }
-            ],
-            "panel": {
-                "claimType": "CDMP",
-                "careSetting": "OUTPATIENT",
-                "gross": "135"
-            },
-            "extra": {
-                "scheme": "CDMP",
-                "cdmp_chronicity": "COMPLEX"
-            }
-        },
-        {
             "id": "S11",
             "title": "S11: CDMP complex with lab, MediSave used up",
             "patient": "SYN-P03",
@@ -600,6 +580,26 @@
                 "claimType": "CDMP",
                 "careSetting": "OUTPATIENT",
                 "gross": "420"
+            },
+            "extra": {
+                "scheme": "CDMP",
+                "cdmp_chronicity": "COMPLEX"
+            }
+        },
+        {
+            "id": "S09",
+            "title": "S09: CDMP complex chronicity, CHAS plus MediSave",
+            "patient": "SYN-P03",
+            "codes": [
+                {
+                    "type": "HCPCS",
+                    "code": "OS-CDMP-CX"
+                }
+            ],
+            "panel": {
+                "claimType": "CDMP",
+                "careSetting": "OUTPATIENT",
+                "gross": "135"
             },
             "extra": {
                 "scheme": "CDMP",
