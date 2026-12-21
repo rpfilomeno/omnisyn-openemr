@@ -6,6 +6,13 @@
  * It returns the same field as core's lookup_code_descriptions() does by default (the long description), under
  * the same filters, so the text on screen is the text the core fee sheet stores on Save.
  *
+ * Mirrors, so a change there must be repeated here: the ICD10 entry of the external code table definitions
+ * (define_external_table(... 1, 'icd10_dx_order_code', 'formatted_dx_code', 'long_desc', 'short_desc', filters,
+ * 'revision DESC') in custom/code_types.inc.php) and lookup_code_descriptions() in the same file, which
+ * FeeSheet::save() (library/FeeSheet.class.php) calls to store the description of a new line.
+ *
+ * Each type and code is read once per instance: the toolbar asks for the same codes for every scenario.
+ *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
  * @author    OmniSyn module contributors
@@ -21,9 +28,12 @@ use Doctrine\DBAL\Exception as DbalException;
 use OpenEMR\Common\Database\QueryUtils;
 use Psr\Log\LoggerInterface;
 
-final readonly class QueryUtilsDiagnosisDescriptions implements DiagnosisDescriptions
+final class QueryUtilsDiagnosisDescriptions implements DiagnosisDescriptions
 {
-    public function __construct(private LoggerInterface $logger)
+    /** @var array<string, string> description by 'type|code' */
+    private array $cache = [];
+
+    public function __construct(private readonly LoggerInterface $logger)
     {
     }
 
@@ -32,6 +42,12 @@ final readonly class QueryUtilsDiagnosisDescriptions implements DiagnosisDescrip
         if ($type !== 'ICD10' || $code === '') {
             return '';
         }
+        $key = $type . '|' . $code;
+        return $this->cache[$key] ??= $this->read($code);
+    }
+
+    private function read(string $code): string
+    {
         try {
             $text = QueryUtils::fetchSingleValue(
                 <<<'SQL'
