@@ -1573,7 +1573,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 <!-- END step:S28 -->
 
 <!-- BEGIN step:S29 -->
-### Step 59: S29: repeat screening inside 10 years (ERR-35), visit dated 2026-11-27
+### Step 59: S29: repeat screening inside 10 years (ERR-35), dated 2026-11-27
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
@@ -1717,7 +1717,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 <!-- END step:S45 -->
 
 <!-- BEGIN step:S46 -->
-### Step 65: S46: physiotherapy inside the physio sub-limit, visit dated 2026-11-27
+### Step 65: S46: physiotherapy inside the physio sub-limit, dated 2026-11-27 (undated it answers ADVISORY)
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
