@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Display facts of the patient printout. Pure: it picks, orders and words things. Every amount is passed through
- * exactly as OmniSyn returned it (or, for an item, as stored in OpenEMR); the item fees are never summed here.
+ * Display facts of the patient printout. Pure: it picks, orders and words things. Every amount keeps its digits as
+ * OmniSyn returned them (for an item, as stored in OpenEMR) and is written by PrintMoney: whole amounts without decimals,
+ * others with at least two, never rounded; the item fees are never summed here.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org

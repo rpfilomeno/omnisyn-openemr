@@ -1,6 +1,7 @@
 {#
  # Patient cost estimate, printed at the counter. A complete standalone document, loaded into a hidden frame.
- # Every amount is printed exactly as returned by OmniSyn (the item fees exactly as stored in OpenEMR).
+ # Every amount keeps its digits (OmniSyn's, or for items the stored fee) and is written in one format:
+ # whole amounts without decimals, others with at least two, never rounded, no thousands separator.
  # The patient name appears here and nowhere else.
  #
  # @package   OpenEMR
