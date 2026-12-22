@@ -11,8 +11,8 @@
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, relative, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
     REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
@@ -285,17 +285,14 @@ export function k3_allow_list_helper() {
 export function k14_existing_untouched() {
     const r = res();
     if (sh(['cat-file', '-e', `${PLAN_COMMIT}^{commit}`]) === null) {
-        r.notes.push(`git cannot read ${PLAN_COMMIT}: untouched PNGs/PDF NOT verified`);
+        r.notes.push(`git cannot read ${PLAN_COMMIT}: untouched PNGs NOT verified`);
         return r;
     }
-    const out = sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', 'docs/omnisyn/walkthrough/screenshots', 'docs/omnisyn/walkthrough/screenshots-dropdown', 'docs/omnisyn/walkthrough/omnisyn-walkthrough.pdf']) ?? '';
+    const out = sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', 'docs/omnisyn/walkthrough/screenshots', 'docs/omnisyn/walkthrough/screenshots-dropdown']) ?? '';
     for (const l of out.split('\n').filter(Boolean)) {
         const [st, p] = l.split('\t');
         if (st !== 'A') {
             r.fails.push(`${st} ${p}: an existing walkthrough file is modified or deleted (only additions are allowed; a dropdown retake must be stated in the PR)`);
-        }
-        if (p.endsWith('.pdf')) {
-            r.fails.push(`${p} changed; the default is to leave the PDF untouched`);
         }
     }
     const untracked = (sh(['ls-files', '--others', '--exclude-standard', 'docs/omnisyn/walkthrough/screenshots-dropdown']) ?? '').split('\n').filter(Boolean);
@@ -383,18 +380,6 @@ export function k5_readme_structure() {
     }
     if (!/until (the clerk presses )?\*{0,2}Save|not (yet )?(stored|saved)/i.test(ddSec)) {
         r.fails.push('"Fill a scenario from the fee sheet" does not say the lines the dropdown adds are not stored until Save');
-    }
-    // the PDF note keeps its fixed figures and says it stops before the first K step
-    const pdf = /<!-- BEGIN pdf-note -->([\s\S]*?)<!-- END pdf-note -->/.exec(src)?.[1] ?? '';
-    const first = k[0]?.n;
-    if (!/134/.test(pdf) || !/\b5 dropdown/.test(pdf)) {
-        r.fails.push('pdf-note lost the fixed figures of the PDF (134 step screenshots, 5 dropdown screenshots)');
-    }
-    if (first && !new RegExp(`\\b${first}\\b`).test(pdf)) {
-        r.fails.push(`pdf-note does not say the PDF lacks step ${first} and later`);
-    }
-    if (!/does not contain|not contain|lacks|without/i.test(pdf)) {
-        r.fails.push('pdf-note does not say the PDF does not contain the new steps');
     }
     if (!/recapture/i.test(src) || !/stale|still show/i.test(src)) {
         r.fails.push('README lost the "recapture" and "stale/still show" wording');
@@ -1471,6 +1456,168 @@ export function k_no_hidden_actor_label() {
     return r;
 }
 
+// ---------------------------------------------------------------- the PDF is regenerated from the README by capture/make-pdf.mjs
+const SECRET_ENV = ['OMNISYN_INTEGRATION_KEY', 'OMNISYN_INTEGRATION_ID', 'OMNISYN_WEB_PASSWORD', 'OMNISYN_WEB_USER', 'OPENEMR_ADMIN_PASSWORD', 'OPENEMR_ADMIN_USER'];
+
+function tool(cmd, args) {
+    try {
+        return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
+    } catch {
+        return null;
+    }
+}
+
+const alnum = (s) => s.replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase();
+
+/** Page count of a PDF, or null when pdfinfo cannot read it. */
+function pdfPages(path) {
+    const m = /^Pages:\s+(\d+)/m.exec(tool('pdfinfo', [path]) ?? '');
+    return m ? Number(m[1]) : null;
+}
+
+/**
+ * paths (all optional, for tests on copies): readme, pdf, makePdf, shots, dropdownShots, minPages (default 78).
+ */
+export function k_pdf_regenerated(paths = {}) {
+    const r = res();
+    const readmePath = paths.readme ?? README;
+    const pdfPath = paths.pdf ?? join(WALK, 'omnisyn-walkthrough.pdf');
+    const makePdf = paths.makePdf ?? join(CAPTURE, 'make-pdf.mjs');
+    const shotsDir = paths.shots ?? SHOTS;
+    const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
+    const src = readFileSync(readmePath, 'utf8');
+
+    // (a) the script
+    if (!existsSync(makePdf)) {
+        r.fails.push('capture/make-pdf.mjs does not exist');
+    } else {
+        const code = readFileSync(makePdf, 'utf8');
+        if (!/(from\s+|import\s*\(\s*|require\s*\(\s*)['"]playwright-core['"]/.test(code)) {
+            r.fails.push('make-pdf.mjs does not import playwright-core');
+        }
+        if (!/['"]--check['"]/.test(code)) {
+            r.fails.push('make-pdf.mjs has no --check mode');
+        }
+        for (const name of SECRET_ENV) {
+            if (code.includes(name)) {
+                r.fails.push(`make-pdf.mjs references the secret env name ${name}`);
+            }
+        }
+        if (/process\.env\.\w*(KEY|PASSWORD|SECRET|TOKEN)\w*|process\.env\[[^\]]*(KEY|PASSWORD|SECRET|TOKEN)/i.test(code)) {
+            r.fails.push('make-pdf.mjs reads an environment variable whose name looks secret');
+        }
+    }
+
+    // (b) the PDF
+    const haveTools = tool('pdfinfo', ['-v']) !== null || existsSync('/usr/bin/pdfinfo');
+    const pngs = (d) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.png')).length : 0);
+    const pages = haveTools && existsSync(pdfPath) ? pdfPages(pdfPath) : null;
+    if (!existsSync(pdfPath)) {
+        r.fails.push('omnisyn-walkthrough.pdf does not exist');
+    } else if (!haveTools || tool('pdftotext', ['-v']) === null && !existsSync('/usr/bin/pdftotext')) {
+        r.notes.push('pdfinfo/pdftotext are not installed on this host: the PDF content, page count and pdf-note figures are NOT verified');
+    } else if (pages === null) {
+        r.fails.push('pdfinfo cannot read omnisyn-walkthrough.pdf (not a valid PDF)');
+    } else {
+        const info = tool('pdfinfo', [pdfPath]) ?? '';
+        if (!/^Title:\s+OmniSyn walkthrough\s*$/m.test(info)) {
+            r.fails.push('PDF title is not "OmniSyn walkthrough"');
+        }
+        const minPages = paths.minPages ?? 78;
+        if (pages < minPages) {
+            r.fails.push(`PDF has ${pages} pages, fewer than ${minPages} (one per step at minimum)`);
+        }
+        const txt = tool('pdftotext', ['-layout', pdfPath, '-']) ?? '';
+        const flat = alnum(txt);
+        const kHead = /^## K\.\s*(.+)$/m.exec(src)?.[1];
+        if (!kHead) {
+            r.fails.push('README has no "## K." heading');
+        } else if (!flat.includes(alnum(kHead))) {
+            r.fails.push(`PDF text lacks the group K heading "${kHead}"`);
+        }
+        if (!flat.includes(alnum('CLM-310'))) {
+            r.fails.push('PDF text lacks CLM-310');
+        }
+        const readmeSteps = [...src.matchAll(/^### Step (\d\d): (.*)$/gm)];
+        const last = readmeSteps.find((m) => m[1] === '78');
+        if (!last) {
+            r.fails.push('README has no step 78');
+        } else if (!flat.includes(alnum(last[2]))) {
+            r.fails.push(`PDF text lacks the title of step 78: ${last[2]}`);
+        }
+        if (readmeSteps.length !== 78) {
+            r.fails.push(`README has ${readmeSteps.length} step headings, expected 78`);
+        }
+        const missing = readmeSteps.filter((m) => !flat.includes(alnum(`Step ${m[1]} ${m[2]}`).replace(/^step/, 'step')) && !flat.includes(alnum(m[2]))).map((m) => m[1]);
+        if (missing.length > 0) {
+            r.fails.push(`PDF text lacks the heading of step(s) ${missing.join(', ')}`);
+        }
+        // size against the referenced PNGs
+        const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
+        let total = 0;
+        for (const f of refs) {
+            const abs = join(dirname(readmePath), f);
+            if (existsSync(abs)) {
+                total += statSync(abs).size;
+            }
+        }
+        const size = statSync(pdfPath).size;
+        if (refs.size === 0 || size < 0.6 * total) {
+            r.fails.push(`PDF is ${size} bytes, below 60 percent of the ${total} bytes of the ${refs.size} PNGs the README references`);
+        }
+        r.notes.push(`PDF: ${pages} pages, ${size} bytes; ${refs.size} referenced PNGs, ${total} bytes`);
+    }
+
+    // (c) the pdf-note
+    const note = /<!-- BEGIN pdf-note -->([\s\S]*?)<!-- END pdf-note -->/.exec(src)?.[1] ?? '';
+    if (note === '') {
+        r.fails.push('README has no pdf-note block');
+    } else {
+        const nSteps = pngs(shotsDir);
+        const nDrop = pngs(ddDir);
+        if (!new RegExp(`\\b${nSteps} step (screenshots|PNG)`).test(note)) {
+            r.fails.push(`pdf-note does not say "${nSteps} step screenshots" (screenshots/ holds ${nSteps} PNGs)`);
+        }
+        if (!new RegExp(`\\b${nDrop} dropdown (screenshots|PNG)`).test(note)) {
+            r.fails.push(`pdf-note does not say "${nDrop} dropdown screenshots" (screenshots-dropdown/ holds ${nDrop} PNGs)`);
+        }
+        for (const m of note.matchAll(/\b(\d+) (step|dropdown) (screenshots|PNG)/g)) {
+            const want = m[2] === 'step' ? nSteps : nDrop;
+            if (Number(m[1]) !== want) {
+                r.fails.push(`pdf-note says "${m[0]}", the folder holds ${want}`);
+            }
+        }
+        if (pages !== null) {
+            if (!new RegExp(`\\b${pages} pages`).test(note)) {
+                r.fails.push(`pdf-note does not say "${pages} pages" (pdfinfo says ${pages})`);
+            }
+            for (const m of note.matchAll(/\b(\d+) pages/g)) {
+                if (Number(m[1]) !== pages) {
+                    r.fails.push(`pdf-note says "${m[0]}", pdfinfo says ${pages}`);
+                }
+            }
+        }
+        if (!/steps? (0?1|1) to 78\b/i.test(note)) {
+            r.fails.push('pdf-note does not say "steps 1 to 78"');
+        }
+        if (!note.includes('make-pdf.mjs')) {
+            r.fails.push('pdf-note does not name make-pdf.mjs');
+        }
+        for (const bad of [/one-off/i, /stale/i, /no script/i]) {
+            if (bad.test(note)) {
+                r.fails.push(`pdf-note still contains the old wording ${bad}`);
+            }
+        }
+    }
+
+    // (d) the regenerate section
+    const reg = src.split(/^## Regenerate the screenshots$/m)[1]?.split(/^## /m)[0] ?? '';
+    if (!reg.includes('make-pdf.mjs')) {
+        r.fails.push('"Regenerate the screenshots" does not mention make-pdf.mjs');
+    }
+    return r;
+}
+
 export const K_CHECKS = [
     ['K 2', 'checks-k.mjs:k2_rows', k2_rows],
     ['K 3', 'checks-k.mjs:k3_allow_list_helper', k3_allow_list_helper],
@@ -1483,6 +1630,7 @@ export const K_CHECKS = [
     ['K 12', 'checks-k.mjs:k12_readme_text', k12_readme_text],
     ['K 13', 'checks-k.mjs:k13_new_png_secrets', k13_new_png_secrets],
     ['K 14', 'checks-k.mjs:k14_existing_untouched', k14_existing_untouched],
+    ['K PDF', 'checks-k.mjs:k_pdf_regenerated', () => k_pdf_regenerated()],
     ['K static', 'checks-k.mjs:k_static_capture', k_static_capture],
     ['K R2-1', 'checks-k.mjs:k_readme_no_placeholders_and_complete_lines', k_readme_no_placeholders_and_complete_lines],
     ['K R2-2', 'checks-k.mjs:k_held_task_is_the_created_one', k_held_task_is_the_created_one],

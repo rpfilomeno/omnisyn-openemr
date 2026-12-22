@@ -9,7 +9,7 @@ Screenshots were captured between 2026-12-21 and 2026-12-22 with the script in [
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all 134 step screenshots and the 5 dropdown screenshots embedded) after the capture of 2026-12-21. These figures are facts of that file; the folder now holds more. It does not contain step 68 and the later steps (group K); read them here. Steps 05 to 67 were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change (it is stale for everything added since), and the links in it are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 78; all 156 step screenshots and the 5 dropdown screenshots embedded; 142 pages), printed on 2026-12-22 from the README of that day. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Steps 05 to 67 were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button. The links in the PDF are not clickable between files.
 
 Note: the fee column in the screenshots and `observed.json` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").
 <!-- END pdf-note -->
@@ -2285,3 +2285,18 @@ node render-readme.mjs --check           # verifies links, images and coverage
 - The outbox row counts of steps 37 and 38 are read with SQL by whoever runs the capture (counts only) and recorded with `node record-outbox.mjs --step replay-late-1 --waiting 1` (also `--delivered`, `--failed`); run `render-readme.mjs` again afterwards.
 - Verification: the acceptance checker validates this README text against `capture/observed.json` and the recorded oracles and validates the PNG structure; the image content (what each screenshot shows) is verified by reviewers opening the images, not by an automated check.
 - The scenario facts are in `capture/scenarios.json`; the record of the last run is `capture/observed.json` (statuses, error codes, panel text, code lines, task references, counts; no secret).
+
+### Regenerate the PDF
+
+<!-- BEGIN pdf-regenerate -->
+Run from the capture folder (no stack and no secret needed; it reads only `PLAYWRIGHT_CHROMIUM_PATH`, default `~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome`). The script stops with a non-zero exit code when a picture the README names is missing; `--check` only verifies that every picture exists.
+
+```bash
+cd docs/omnisyn/walkthrough/capture
+node render-readme.mjs --prune-stale   # refresh the README first
+node make-pdf.mjs --check              # every referenced picture exists
+node make-pdf.mjs                      # writes ../omnisyn-walkthrough.pdf
+```
+
+After a print, put the page count and the date in the `pdf` key of `readme-text.json` and run `node render-readme.mjs` again (`pdfinfo omnisyn-walkthrough.pdf` shows the page count).
+<!-- END pdf-regenerate -->

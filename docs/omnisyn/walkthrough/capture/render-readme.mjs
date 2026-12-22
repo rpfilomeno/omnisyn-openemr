@@ -594,11 +594,25 @@ function shotsSummary() {
 const pdfFacts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).pdf;
 
 function pdfNote() {
-    const trailFirst = steps.find((s) => s.group === 'K');
-    const lastBefore = steps.filter((s) => s.group !== 'K').at(-1);
     const firstFee = steps.find((s) => s.kind === 'fee');
-    const later = trailFirst === undefined ? '' : ` It does not contain step ${trailFirst.n} and the later steps (group K); read them here. Steps ${firstFee.n} to ${lastBefore.n} were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button.`;
-    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pdfFacts.stepScreenshots} step screenshots and the ${pdfFacts.dropdownScreenshots} dropdown screenshots embedded) after the capture of ${pdfFacts.capturedOn}. These figures are facts of that file; the folder now holds more.${later} It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change (it is stale for everything added since), and the links in it are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
+    const lastBefore = steps.filter((s) => s.group !== 'K').at(-1);
+    const early = ` Steps ${firstFee.n} to ${lastBefore.n} were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button.`;
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pdfFacts.stepScreenshots} step screenshots and the ${pdfFacts.dropdownScreenshots} dropdown screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
+}
+
+function pdfRegenerate() {
+    return [
+        'Run from the capture folder (no stack and no secret needed; it reads only `PLAYWRIGHT_CHROMIUM_PATH`, default `~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome`). The script stops with a non-zero exit code when a picture the README names is missing; `--check` only verifies that every picture exists.',
+        '',
+        '```bash',
+        'cd docs/omnisyn/walkthrough/capture',
+        'node render-readme.mjs --prune-stale   # refresh the README first',
+        'node make-pdf.mjs --check              # every referenced picture exists',
+        'node make-pdf.mjs                      # writes ../omnisyn-walkthrough.pdf',
+        '```',
+        '',
+        'After a print, put the page count and the date in the `pdf` key of `readme-text.json` and run `node render-readme.mjs` again (`pdfinfo omnisyn-walkthrough.pdf` shows the page count).',
+    ].join('\n');
 }
 
 /** The counts of the "Fill a scenario" paragraph, from the module's scenario data file and scenarios.json. */
@@ -867,6 +881,7 @@ function render() {
     let text = readFileSync(README, 'utf8');
     text = replaceBlock(text, 'shots-summary', shotsSummary());
     text = replaceBlock(text, 'pdf-note', pdfNote());
+    text = replaceBlock(text, 'pdf-regenerate', pdfRegenerate());
     text = replaceBlock(text, 'line-descriptions', lineDescriptionSentence());
     text = replaceBlock(text, 'capture-date', lastCaptureDate());
     text = replaceBlock(text, 'capture-date-2', lastCaptureDate());
