@@ -89,6 +89,7 @@ final class DemoResetStaticTest extends TestCase
             'src/Provision/QueryUtilsDemoPatientPurger.php',
             'src/Provision/QueryUtilsDemoModuleRowStore.php',
             'src/Provision/QueryUtilsDemoUserStore.php',
+            'src/Panel/QueryUtilsEncounterPanelRepository.php',
         ])), 'DELETE statements are only for the stores');
     }
 

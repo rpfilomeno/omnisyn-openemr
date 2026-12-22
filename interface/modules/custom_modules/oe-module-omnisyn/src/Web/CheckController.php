@@ -14,8 +14,11 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Web;
 
+use Doctrine\DBAL\Exception as DbalException;
+use OpenEMR\Common\Database\SqlQueryException;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUser;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
+use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\OmniSynClientInterface;
 use OpenEMR\Modules\OmniSyn\Client\SkipReason;
@@ -27,10 +30,15 @@ use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Modules\OmniSyn\Mapping\PatientTokenFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
 use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
+use OpenEMR\Modules\OmniSyn\Panel\EncounterPanelRepositoryInterface;
+use OpenEMR\Modules\OmniSyn\Panel\SavedSheet;
+use OpenEMR\Modules\OmniSyn\Panel\SavedSheetPanel;
+use OpenEMR\Modules\OmniSyn\Panel\StoredPanel;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncOutcome;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Patient\SetupIssue;
 use Psr\Clock\ClockInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -54,6 +62,9 @@ final readonly class CheckController
         private ?DemoScenarioSelector $demoScenarios = null,
         private ?PatientTokenFactory $tokens = null,
         private ?ClockInterface $clock = null,
+        private ?EncounterPanelRepositoryInterface $panels = null,
+        private ?SavedSheetPanel $savedSheet = null,
+        private ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -141,7 +152,57 @@ final readonly class CheckController
             $snapshot->claimType,
             $startedAt === null ? null : $this->elapsedMs($startedAt),
         );
+        if ($outcome instanceof Checked) {
+            $this->remember($pid, $encounter, $claimType, $careSetting, $acting);
+        }
         return $this->json($this->presenter->present($outcome, $notes, $context));
+    }
+
+    /**
+     * Remembers the values of a completed check for the encounter. A failed write is logged and changes nothing
+     * else: the check result must not be lost because the memory could not be written.
+     */
+    private function remember(int $pid, int $encounter, ?string $claimType, ?string $careSetting, ActingUser $acting): void
+    {
+        if ($this->panels === null) {
+            return;
+        }
+        $at = $this->clock?->now();
+        if ($at === null) {
+            $this->logger?->warning('OmniSyn: a completed check was not remembered because no clock is configured', [
+                'pid' => $pid,
+                'encounter' => $encounter,
+            ]);
+            return;
+        }
+        $panel = StoredPanel::parse($claimType, $careSetting);
+        try {
+            $this->panels->remember(
+                $pid,
+                $encounter,
+                $panel->claimType,
+                $panel->careSetting,
+                $acting->userId,
+                $at,
+            );
+        } catch (SqlQueryException | DbalException $e) {
+            $this->logger?->warning('OmniSyn: could not remember the claim type and care setting', [
+                'pid' => $pid,
+                'encounter' => $encounter,
+                'exception' => $e,
+            ]);
+        }
+    }
+
+    /**
+     * The locked values of a saved sheet; a failed read is logged by SavedSheetPanel and behaves as if nothing was saved.
+     */
+    private function savedSheetFor(int $pid, int $encounter): ?SavedSheet
+    {
+        if ($this->savedSheet === null || $pid <= 0 || $encounter <= 0) {
+            return null;
+        }
+        return $this->savedSheet->forEncounter($pid, $encounter);
     }
 
     /**
@@ -166,7 +227,7 @@ final readonly class CheckController
         $encounter = $this->gate->activeEncounter();
         return [
             'state' => 'init',
-            'html' => $this->presenter->toolbar($this->demoScenarios?->forPatient($pid) ?? []),
+            'html' => $this->presenter->toolbar($this->demoScenarios?->forPatient($pid) ?? [], $this->savedSheetFor($pid, $encounter)),
             'check_timeout_ms' => $this->budget->abortMs(),
             'encounter_key' => $pid > 0 && $encounter > 0 ? $this->encounterRefs->forEncounter($pid, $encounter) : '',
         ];

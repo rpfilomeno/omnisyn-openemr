@@ -31,4 +31,13 @@ interface DemoModuleRowStore
      * @return int rows removed
      */
     public function removePatientSync(array $pids): int;
+
+    /**
+     * Removes remembered claim type and care setting rows by pid. Opens no transaction. Does nothing
+     * and returns 0 when the table does not exist yet. The reset does not report the count.
+     *
+     * @param list<int> $pids
+     * @return int rows removed
+     */
+    public function removeEncounterPanels(array $pids): int;
 }

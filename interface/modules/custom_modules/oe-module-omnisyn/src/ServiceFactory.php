@@ -58,6 +58,8 @@ use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
 use OpenEMR\Modules\OmniSyn\Outbox\OutboxRepository;
 use OpenEMR\Modules\OmniSyn\Outbox\OutboxRunner;
 use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
+use OpenEMR\Modules\OmniSyn\Panel\QueryUtilsEncounterPanelRepository;
+use OpenEMR\Modules\OmniSyn\Panel\SavedSheetPanel;
 use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
@@ -165,6 +167,7 @@ final class ServiceFactory
     {
         $settings = $this->settings();
         $gateway = new EncounterGateway();
+        $panels = new QueryUtilsEncounterPanelRepository();
         return new CheckController(
             $this->guard(),
             $this->accessGate(),
@@ -182,6 +185,9 @@ final class ServiceFactory
             $this->demoScenarioSelector(),
             new PatientTokenFactory($settings->salt, $settings->siteId, $settings->patientTokenOverrides),
             $this->clock,
+            $panels,
+            new SavedSheetPanel(new QueryUtilsBillingLineReader(), $panels, ServiceContainer::getLogger()),
+            ServiceContainer::getLogger(),
         );
     }
 

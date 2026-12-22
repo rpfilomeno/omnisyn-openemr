@@ -65,4 +65,25 @@ final readonly class QueryUtilsDemoModuleRowStore implements DemoModuleRowStore
         }
         return $removed;
     }
+
+    public function removeEncounterPanels(array $pids): int
+    {
+        // A site upgraded without provisioning has no such table yet: nothing to remove, and the reset must go on.
+        if (!QueryUtils::existsTable('omnisyn_encounter_panel')) {
+            return 0;
+        }
+        $removed = 0;
+        foreach ($pids as $pid) {
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                DELETE FROM omnisyn_encounter_panel
+                WHERE pid = ?
+                SQL,
+                [$pid]
+            );
+            $affected = QueryUtils::affectedRows();
+            $removed += is_int($affected) ? $affected : 0;
+        }
+        return $removed;
+    }
 }

@@ -44,7 +44,7 @@ final readonly class FeeTotalMatcher
     /**
      * Whole cents of a plain non-negative decimal text, or null when the text is not one or has a fraction of a cent.
      */
-    private static function cents(string $text): ?int
+    public static function cents(string $text): ?int
     {
         if (preg_match('/^(\d{1,12})(?:\.(\d+))?$/D', trim($text), $m) !== 1) {
             return null;

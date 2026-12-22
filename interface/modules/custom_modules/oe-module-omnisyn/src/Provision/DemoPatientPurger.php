@@ -72,6 +72,7 @@ interface DemoPatientPurger
         'medex_recalls',
         'notification_log',
         'oe_faxsms_queue',
+        'omnisyn_encounter_panel',
         'omnisyn_outbox',
         'omnisyn_patient_sync',
         'onetime_auth',
