@@ -10,6 +10,8 @@ Screenshots were captured on 2026-12-21 with the script in [`capture/`](capture/
 
 <!-- BEGIN pdf-note -->
 Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all 134 step screenshots and the 5 dropdown screenshots embedded) after the capture of 2026-12-21. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.
+
+Note: the fee column in the screenshots and `observed.json` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").
 <!-- END pdf-note -->
 
 <!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 58 lines show a description (26 CPT4, 32 HCPCS). 1 line shows no description, only the code: ICD10 K80.20 of S33 (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, and the next capture refreshes the screenshots, see "Diagnosis lines" under "The dropdown in screenshots").<!-- END line-descriptions -->

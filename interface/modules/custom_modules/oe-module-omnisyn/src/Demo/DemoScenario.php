@@ -64,7 +64,7 @@ final readonly class DemoScenario
      *
      * @return array{
      *     id: string,
-     *     codes: list<array{type: string, code: string, description: string}>,
+     *     codes: list<array{type: string, code: string, description: string, fee: string}>,
      *     claimType: string,
      *     careSetting: string,
      *     gross: string,
@@ -78,7 +78,7 @@ final readonly class DemoScenario
         return [
             'id' => $this->id,
             'codes' => array_map(
-                static fn(DemoScenarioCode $code): array => ['type' => $code->type, 'code' => $code->code, 'description' => $code->description],
+                static fn(DemoScenarioCode $code): array => ['type' => $code->type, 'code' => $code->code, 'description' => $code->description, 'fee' => $code->fee],
                 $this->codes,
             ),
             'claimType' => $this->claimType ?? '',

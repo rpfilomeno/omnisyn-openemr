@@ -413,7 +413,7 @@ function shotsSummary() {
 }
 
 function pdfNote() {
-    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded) after the capture of ${lastCaptureDate()}. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.`;
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded) after the capture of ${lastCaptureDate()}. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
 }
 
 /** The counts of the "Fill a scenario" paragraph, from the module's scenario data file and scenarios.json. */
