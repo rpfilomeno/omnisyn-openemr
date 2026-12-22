@@ -21,6 +21,7 @@ use OpenEMR\Common\Session\SessionWrapperFactory;
 use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\Core\TemplatePageEvent;
 use OpenEMR\Events\Core\TwigEnvironmentEvent;
+use OpenEMR\Modules\OmniSyn\Assets\AssetVersioner;
 use OpenEMR\Modules\OmniSyn\Auth\AclGroupTitleProvider;
 use OpenEMR\Modules\OmniSyn\Auth\ActingUserResolver;
 use OpenEMR\Modules\OmniSyn\Auth\ActorRoleLookup;
@@ -134,12 +135,20 @@ final class ServiceFactory
     /**
      * @param ClientInterface|null $httpClient replaced in tests; the default is built from settings
      * @param EnvReader|null $env replaced in tests; the default reads the process environment
+     * @param AssetVersioner|null $assets shared with Bootstrap so a request hashes each file once; the default
+     *     is built over the module's public directory
      */
     public function __construct(
         private readonly ?ClientInterface $httpClient = null,
         private readonly ClockInterface $clock = new SystemClock(),
         private readonly ?EnvReader $env = null,
+        private ?AssetVersioner $assets = null,
     ) {
+    }
+
+    private function assetVersioner(): AssetVersioner
+    {
+        return $this->assets ??= new AssetVersioner(dirname(__DIR__) . '/public', ServiceContainer::getLogger());
     }
 
     public function settings(): OmniSynSettings
@@ -199,8 +208,12 @@ final class ServiceFactory
             $auditor,
             $this->twig(),
             $this->clock,
-            $globals->getWebRoot() . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY
-                . '/public/css/omnisyn-print.css?v=' . rawurlencode($globals->getString('v_js_includes')),
+            $this->assetVersioner()->versionedUrl(
+                $globals->getWebRoot() . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY
+                    . '/public/css/omnisyn-print.css',
+                'css/omnisyn-print.css',
+                $globals->getString('v_js_includes'),
+            ),
             new OpenEmrPatientNameAccess(),
             $auditor,
         );
@@ -242,7 +255,9 @@ final class ServiceFactory
             new OutboxRepository($this->clock),
             $this->twig(),
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
-            OEGlobalsBag::getInstance()->getString('v_js_includes'),
+            // The page script URL has a single v slot: the content hash fills it, the build counter is the fallback.
+            $this->assetVersioner()->hashFor('js/omnisyn-settings.js')
+                ?? OEGlobalsBag::getInstance()->getString('v_js_includes'),
             StartupStatus::failed(),
             DemoResetMode::fromEnv($this->envReader()),
         );
@@ -359,9 +374,12 @@ final class ServiceFactory
             $mode,
             new QueryUtilsDemoLoginUserProvider(ServiceContainer::getLogger()),
             $env,
-            static fn(): string => OEGlobalsBag::getInstance()->getWebRoot()
-                . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY . '/public/js/omnisyn-demo-login.js'
-                . '?v=' . rawurlencode(OEGlobalsBag::getInstance()->getString('v_js_includes')),
+            fn(): string => $this->assetVersioner()->versionedUrl(
+                OEGlobalsBag::getInstance()->getWebRoot()
+                    . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY . '/public/js/omnisyn-demo-login.js',
+                'js/omnisyn-demo-login.js',
+                OEGlobalsBag::getInstance()->getString('v_js_includes'),
+            ),
         );
         $dispatcher->addListener(TemplatePageEvent::RENDER_EVENT, $listener->onTemplatePage(...));
         $dispatcher->addListener(
