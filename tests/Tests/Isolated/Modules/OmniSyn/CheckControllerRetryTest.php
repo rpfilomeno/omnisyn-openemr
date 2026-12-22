@@ -73,7 +73,7 @@ final class CheckControllerRetryTest extends TestCase
         $this->assertSame('checked', $body['state']);
         $this->assertFalse($body['blocks']);
         $this->assertIsString($body['html']);
-        $this->assertStringContainsString('OmniSyn: OK', $body['html']);
+        $this->assertStringContainsString('omnisyn-pill--CLEARED', $body['html']);
         $this->assertSame([], $rig->outboxRepo->rows, 'a recovered check queues nothing');
     }
 

@@ -181,7 +181,7 @@ final class ResultPresenterErrCodesTest extends TestCase
         $view = $this->view('CLEARED', ['ERR-14']);
         $xp = self::xpath($view['html']);
 
-        $this->assertStringContainsString('OmniSyn: OK', $view['html']);
+        $this->assertStringContainsString('omnisyn-pill--CLEARED', $view['html']);
         $this->assertSame(['ERR-14'], self::chips($view['html']));
         $this->assertFalse($view['blocks']);
         $this->assertFalse($view['needs_confirm']);
@@ -487,14 +487,16 @@ final class ResultPresenterErrCodesTest extends TestCase
     }
 
     /**
-     * Renders the same outcome with the templates as they were before the change (kept in fixtures/baseline) and
-     * with the current ones, removes the new elements from the current output, and compares the rest.
+     * Renders the same outcome with the templates as they were before the redesign (kept in fixtures/baseline) and
+     * with the current ones. The layout changed on purpose (plan omnisyn-result-panel-design), so the markup is no
+     * longer compared; every piece of data the old panel showed (reasons, recommendations, codes, task text, numbers,
+     * notes) must still be shown by the new one, with the same blocking and confirm flags.
      *
      * @param array<string, mixed> $extra
      */
     #[Test]
     #[DataProvider('equivalenceProvider')]
-    public function everythingExceptTheNewElementsIsUnchanged(string $status, array $extra): void
+    public function everythingTheOldPanelShowedIsStillShown(string $status, array $extra): void
     {
         $h = PresenterRig::harness($this);
         $view = PresenterRig::present($h, FakeHttpClient::json(200, Fixtures::claim($status, $extra)));
@@ -506,11 +508,25 @@ final class ResultPresenterErrCodesTest extends TestCase
 
         $this->assertSame($baseline->blocks, $current->blocks);
         $this->assertSame($baseline->needsConfirm, $current->needsConfirm);
-        $this->assertSame(
-            self::normalise($baseline->html, false),
-            self::normalise($current->html, true),
-            'only the code elements may differ',
-        );
+        $this->assertSame([], self::missingData($baseline->html, $current->html), 'data of the old panel that the new one no longer shows');
+        $this->assertNotSame('', $baseline->html);
+        if ($outcome instanceof \OpenEMR\Modules\OmniSyn\Client\Dto\Checked) {
+            // A response the decoder refuses is shown as "not checked", whose markup did not change.
+            $this->assertNotSame($baseline->html, $current->html, 'the redesign changed the markup');
+            $this->assertStringContainsString('data-omnisyn-status="' . $status . '"', $current->html);
+            $codes = $extra['err_codes'] ?? [];
+            $this->assertIsArray($codes);
+            $expected = [];
+            foreach ($codes as $code) {
+                if (is_string($code) && $code !== '' && !in_array($code, $expected, true)) {
+                    $expected[] = $code;
+                }
+            }
+            $this->assertSame($expected, self::chips($current->html), 'the code chips are still shown');
+        } else {
+            $this->assertSame($baseline->html, $current->html, 'a skipped check renders as before');
+        }
+        $this->assertStringContainsString('A note', $current->html);
     }
 
     private static function baselineTwig(): Environment
@@ -527,133 +543,72 @@ final class ResultPresenterErrCodesTest extends TestCase
     }
 
     /**
-     * A tampered copy of the current panel must NOT normalise to the baseline, so the normaliser cannot be hiding
-     * differences: extra text in a referred item-meta, a stray item-code in the summary area, and an extra
-     * element in the dialog meta line are each still visible after stripping.
+     * The data texts of the baseline panel (text nodes that are not fixed labels of the old templates and not the
+     * old status badge) that do not occur in the visible text of the current panel.
+     *
+     * @return list<string>
+     */
+    private static function missingData(string $baselineHtml, string $currentHtml): array
+    {
+        $labels = (string) file_get_contents(__DIR__ . '/fixtures/baseline/omnisyn/result_panel.html.twig')
+            . (string) file_get_contents(__DIR__ . '/fixtures/baseline/omnisyn/blocking_dialog.html.twig');
+        $xp = self::xpath($baselineHtml);
+        $currentText = self::visibleText($currentHtml);
+        $missing = [];
+        foreach (self::find($xp, '//*[not(self::script)]') as $element) {
+            if (preg_match('/(^|\s)badge(\s|$)/', $element->getAttribute('class')) === 1) {
+                continue;
+            }
+            foreach ($element->childNodes as $child) {
+                if ($child->nodeType !== XML_TEXT_NODE) {
+                    continue;
+                }
+                $text = trim((string) preg_replace('/\s+/', ' ', $child->textContent));
+                if ($text === '' || str_contains($labels, $text) || str_contains($currentText, $text)) {
+                    continue;
+                }
+                $missing[] = $text;
+            }
+        }
+        return $missing;
+    }
+
+    private static function visibleText(string $html): string
+    {
+        $xp = self::xpath($html);
+        $body = $xp->document->getElementsByTagName('body')->item(0);
+        return trim((string) preg_replace('/\s+/', ' ', $body instanceof DOMNode ? $body->textContent : ''));
+    }
+
+    /**
+     * The comparison must see a changed or dropped value: a reason with one letter changed, a dropped recommendation
+     * and a dropped task text are each reported as missing data.
      */
     #[Test]
-    public function theNormaliserDoesNotHideOtherDifferences(): void
+    public function theComparisonDoesNotHideChangedOrDroppedData(): void
     {
         $item = Fixtures::clerkItem('ERR-27', 'Reason', 'Rec', 'BLOCK', 1);
+        $task = ['task_id' => '9', 'task_ref' => 'T-9', 'task_type' => 'MEDICAL_OFFICER', 'state' => 'PENDING', 'reason' => 'Task reason', 'recommendation' => 'Task rec'];
         $h = PresenterRig::harness($this);
-        $view = PresenterRig::present($h, FakeHttpClient::json(200, Fixtures::claim('REFERRED', ['err_codes' => ['ERR-27'], 'blocking' => [$item]])));
+        $view = PresenterRig::present($h, FakeHttpClient::json(200, Fixtures::claim('REFERRED', ['err_codes' => ['ERR-27'], 'blocking' => [$item], 'hitl_task' => $task])));
         $outcome = $view['outcome'];
         $this->assertInstanceOf(\OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome::class, $outcome);
-        $baseline = self::normalise((new ResultPresenter(self::baselineTwig()))->present($outcome, ['A note'])->html, false);
+        $baseline = (new ResultPresenter(self::baselineTwig()))->present($outcome, ['A note'])->html;
         $current = (new ResultPresenter(TwigFactory::create()))->present($outcome, ['A note'])->html;
 
-        $this->assertSame($baseline, self::normalise($current, true), 'untampered output matches');
-        $this->assertNotSame(self::normalise($current, false), $baseline, 'the new elements are real differences before stripping');
+        $this->assertSame([], self::missingData($baseline, $current), 'untampered output shows every old datum');
+        $this->assertNotSame($current, str_replace('Reason', 'Rxason', $current), 'tamper applied');
 
         $tampered = [
-            'text in item-meta' => str_replace('</span></div>', '</span> extra</div>', $current),
-            'extra element in item-meta' => str_replace('</span></div>', '</span><em>x</em></div>', $current),
-            'changed reason text' => str_replace('Reason', 'Reasonx', $current),
-            'extra item-code elsewhere' => str_replace('<ul>', '<span class="omnisyn-item-code">STRAY</span><ul>', $current),
-            'unlisted class added to the panel' => str_replace('p-2 omnisyn-result', 'p-2 shadow omnisyn-result', $current),
-            'second item-meta with text' => str_replace('</li>', '<div class="omnisyn-item-meta small">junk</div></li>', $current),
+            'changed reason text' => str_replace('Reason', 'Rxason', $current),
+            'dropped recommendation' => str_replace('Rec</div>', '</div>', $current),
+            'dropped task text' => str_replace('Task reason', 'Other', $current),
+            'dropped note' => str_replace('A note', '', $current),
         ];
         foreach ($tampered as $what => $html) {
             $this->assertNotSame($current, $html, $what . ' tamper applied');
-            $this->assertNotSame($baseline, self::normalise($html, true), $what);
+            $this->assertNotSame([], self::missingData($baseline, $html), $what);
         }
-    }
-
-    /**
-     * Structure-and-text view of the panel with whitespace collapsed. With $stripNew, only the known additions are
-     * removed: the top-level err-code summary block, the item-code spans in corrections and advisories, the
-     * item-meta div under referred rows when it holds nothing but one item-code span, and the item-code span
-     * wrapper in the blocking dialog meta line (the code text stays, as it was a bare text node before). Anything
-     * else that differs is left in place so the comparison fails on it.
-     */
-    private static function normalise(string $html, bool $stripNew): string
-    {
-        $xp = self::xpath($html);
-        if ($stripNew) {
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-panel') . ']/*[' . self::cls('omnisyn-err-codes') . ']') as $node) {
-                $node->parentNode?->removeChild($node);
-            }
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-referred-items') . ']//li/*[' . self::cls('omnisyn-item-meta') . ']') as $node) {
-                if (self::holdsOnlyOneItemCode($node)) {
-                    $node->parentNode?->removeChild($node);
-                }
-            }
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-correction') . ']/*[' . self::cls('omnisyn-item-code') . '] | //*[' . self::cls('omnisyn-advisory') . ']/*[' . self::cls('omnisyn-item-code') . ']') as $node) {
-                $node->parentNode?->removeChild($node);
-            }
-            // The dialog meta line used to print the bare code as text; unwrap it so the text matches.
-            foreach (self::find($xp, '//*[' . self::cls('omnisyn-blocking-dialog') . ']//*[' . self::cls('omnisyn-item-meta') . ']/*[' . self::cls('omnisyn-item-code') . ']') as $node) {
-                $node->parentNode?->replaceChild($xp->document->createTextNode($node->textContent), $node);
-            }
-        }
-        self::undoStylingClasses($xp);
-        $body = $xp->document->getElementsByTagName('body')->item(0);
-        $out = $xp->document->saveHTML($body) ?: '';
-        $out = (string) preg_replace('/>\s+</', '><', $out);
-        $out = (string) preg_replace('/\s+/', ' ', $out);
-        $out = (string) preg_replace('/\s*(<\/?[a-z0-9]+[^>]*>)\s*/i', '$1', $out);
-        return trim($out);
-    }
-
-    /**
-     * Applied to both sides (the badge template is not part of the recorded baseline, so it carries the new classes there too). Removes exactly the Bootstrap styling additions of plan omnisyn-form-styling so the comparison with the
-     * recorded pre-change templates still proves that nothing else moved. Listed, and nothing else: the panel
-     * utility classes, btn-sm on the Go back and Continue buttons, the alert classes on the corrections block, and the
-     * confirm checkbox moving from a wrapping label to a form-check wrapper with a separate for/id label.
-     */
-    private static function undoStylingClasses(DOMXPath $xp): void
-    {
-        $drop = static function (DOMElement $node, array $tokens): void {
-            $kept = array_filter(
-                preg_split('/\s+/', trim($node->getAttribute('class')), -1, PREG_SPLIT_NO_EMPTY) ?: [],
-                static fn (string $t): bool => !in_array($t, $tokens, true),
-            );
-            $node->setAttribute('class', implode(' ', $kept));
-        };
-        foreach (self::find($xp, '//*[' . self::cls('omnisyn-panel') . ']') as $node) {
-            $drop($node, ['border', 'rounded', 'p-2']);
-        }
-        foreach (self::find($xp, '//button[' . self::cls('omnisyn-go-back') . ' or ' . self::cls('omnisyn-continue') . ']') as $node) {
-            $drop($node, ['btn-sm']);
-        }
-        foreach (self::find($xp, '//*[' . self::cls('omnisyn-corrections') . ']') as $node) {
-            $drop($node, ['alert', 'alert-secondary', 'p-2']);
-        }
-        foreach (self::find($xp, '//div[' . self::cls('omnisyn-confirm-label') . ' and ' . self::cls('form-check') . ']') as $wrapper) {
-            $boxes = self::find($xp, './input[' . self::cls('form-check-input') . ']', $wrapper);
-            $labels = self::find($xp, './label[' . self::cls('form-check-label') . ']', $wrapper);
-            \PHPUnit\Framework\Assert::assertCount(1, $boxes, 'the confirm wrapper holds exactly one form-check-input checkbox');
-            \PHPUnit\Framework\Assert::assertCount(1, $labels, 'the confirm wrapper holds exactly one form-check-label');
-            \PHPUnit\Framework\Assert::assertSame('omnisyn-confirm-box', $boxes[0]->getAttribute('id'), 'the checkbox id');
-            \PHPUnit\Framework\Assert::assertSame('omnisyn-confirm-box', $labels[0]->getAttribute('for'), 'the label points at the checkbox');
-            $box = $boxes[0];
-            $box->removeAttribute('id');
-            $drop($box, ['form-check-input']);
-            $label = $xp->document->createElement('label');
-            $label->setAttribute('class', 'omnisyn-confirm-label');
-            $label->appendChild($box);
-            $label->appendChild($xp->document->createTextNode(' ' . $labels[0]->textContent));
-            $wrapper->parentNode?->replaceChild($label, $wrapper);
-        }
-    }
-
-    /**
-     * True when the element's only content is a single item-code span (whitespace around it allowed).
-     */
-    private static function holdsOnlyOneItemCode(DOMElement $meta): bool
-    {
-        $spans = 0;
-        foreach ($meta->childNodes as $child) {
-            if ($child instanceof DOMElement) {
-                if ($child->tagName !== 'span' || !preg_match('/(^|\s)omnisyn-item-code(\s|$)/', $child->getAttribute('class'))) {
-                    return false;
-                }
-                $spans++;
-            } elseif (trim($child->textContent) !== '') {
-                return false;
-            }
-        }
-        return $spans === 1;
     }
 
     // ---- criterion 10

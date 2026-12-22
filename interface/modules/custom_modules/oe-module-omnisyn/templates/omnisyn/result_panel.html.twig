@@ -15,14 +15,36 @@
     </tr>
 {% endmacro %}
 {% import _self as m %}
-<div class="omnisyn-panel border rounded p-2 omnisyn-result omnisyn-status-{{ result.status|attr }}" data-omnisyn-state="checked" data-omnisyn-status="{{ result.status|attr }}">
-    {% if result.status == 'CLEARED' and result.advisories is empty and result.corrections is empty %}
-        <span class="badge badge-success">{{ 'OmniSyn: OK'|xlt }}</span>
-    {% elseif result.status == 'UNPRICED' %}
-        <span class="badge badge-warning">{{ 'NOT PRICED'|xlt }}</span>
-    {% else %}
-        <span class="badge badge-info">{{ 'OmniSyn'|xlt }}: {{ result.status|text }}</span>
-    {% endif %}
+<div class="omnisyn-panel omnisyn-result omnisyn-status-{{ result.status|attr }}" data-omnisyn-state="checked" data-omnisyn-status="{{ result.status|attr }}">
+    <div class="omnisyn-appbar">
+        <span class="omnisyn-brand"><span class="omnisyn-brand-name">OMNISYN</span> <span class="omnisyn-brand-sg">SG</span></span>
+        <span class="omnisyn-appbar-meta">
+            {% if view.encounterDate is not null %}<span class="omnisyn-appbar-part omnisyn-appbar-date">{{ 'Encounter'|xlt }} {{ view.encounterDate|text }}</span>{% endif %}
+            {% if view.patientToken is not null %}<span class="omnisyn-appbar-part omnisyn-appbar-token">{{ 'patient token'|xlt }} {{ view.patientToken|text }}</span>{% endif %}
+            {% if view.claimType is not null %}<span class="omnisyn-appbar-part omnisyn-appbar-claim-type">{{ 'claim type'|xlt }} {{ view.claimType|text }}</span>{% endif %}
+        </span>
+        {% if view.responseSeconds is not null %}<span class="omnisyn-appbar-time">{{ 'Checked in'|xlt }} {{ view.responseSeconds|text }} s</span>{% endif %}
+    </div>
+
+    <div class="omnisyn-card">
+        <div class="omnisyn-card-main">
+            <div class="omnisyn-card-head">
+                <span class="omnisyn-pill omnisyn-pill--{{ view.status|attr }}">{{ view.statusLabel|xlt }}</span>
+                {% if result.siTemplate is not empty %}<span class="omnisyn-si-id">{{ result.siTemplate|text }}</span>{% endif %}
+            </div>
+            {% if view.message is not null %}<p class="omnisyn-message">{{ view.message|text }}</p>{% endif %}
+        </div>
+        <div class="omnisyn-card-figures">
+            <div class="omnisyn-figure">
+                <span class="omnisyn-figure-label">{{ 'Bill'|xlt }}</span>
+                <span class="omnisyn-figure-value omnisyn-bill">{% if result.settlement.total is null %}&mdash;{% else %}<span class="omnisyn-currency">S$</span>{{ result.settlement.total }}{% endif %}</span>
+            </div>
+            <div class="omnisyn-figure omnisyn-figure--pays">
+                <span class="omnisyn-figure-label">{{ 'Patient pays'|xlt }}</span>
+                <span class="omnisyn-figure-value omnisyn-patient-pays">{% if result.settlement.cash is null %}&mdash;{% else %}<span class="omnisyn-currency">S$</span>{{ result.settlement.cash }}{% endif %}</span>
+            </div>
+        </div>
+    </div>
 
     {% if errCodes is not empty %}
         <div class="omnisyn-err-codes small" data-omnisyn-err-codes="{{ errCodes|length|attr }}">
@@ -60,78 +82,121 @@
         </div>
     {% endif %}
 
-    {% if result.advisories is not empty %}
-        <div class="omnisyn-advisory-banner alert alert-warning">
-            {% for advisory in result.advisories %}
-                <div class="omnisyn-advisory">
-                    <strong>{{ advisory.message|text }}</strong>
-                    {% if advisory.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ advisory.code|attr }}">{{ advisory.code|text }}</span>{% endif %}
-                    {% if advisory.checklist is not empty %}
-                        <ul class="omnisyn-checklist">
-                            {% for entry in advisory.checklist %}
-                                <li>{{ entry|text }}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
-                    {% if advisory.recommendation is not null %}
-                        <div class="omnisyn-recommendation">{{ advisory.recommendation|text }}</div>
-                    {% endif %}
+    <div class="omnisyn-body">
+        <div class="omnisyn-main">
+            {% if view.segments is not empty %}
+                <div class="omnisyn-split" role="img" aria-label="{{ 'Payer split of the bill'|xla }}: {% for segment in view.segments %}{{ segment.label|xla }} {{ segment.width|attr }}%{% if not loop.last %}, {% endif %}{% endfor %}">
+                    {% for segment in view.segments %}
+                        <span class="omnisyn-split-seg omnisyn-seg--{{ segment.key|attr }}" data-omnisyn-segment="{{ segment.key|attr }}" data-omnisyn-width="{{ segment.width|attr }}" style="width: {{ segment.width|attr }}%"></span>
+                    {% endfor %}
                 </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    {% if needsConfirm %}
-        <div class="omnisyn-confirm-block alert alert-warning">
-            {% if result.advisories is empty %}
-                <div class="omnisyn-advisory">{{ 'OmniSyn reported an advisory for this claim.'|xlt }}</div>
             {% endif %}
-            <div class="form-check omnisyn-confirm-label">
-                <input type="checkbox" class="form-check-input omnisyn-confirm" id="omnisyn-confirm-box">
-                <label class="form-check-label" for="omnisyn-confirm-box">{{ 'I have reviewed this advisory'|xlt }}</label>
+
+            <table class="omnisyn-settlement">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ 'Payer'|xlt }}</th>
+                        <th scope="col" class="omnisyn-amount-head">{{ 'Amount'|xlt }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in view.rows %}
+                        <tr class="omnisyn-payer-row omnisyn-payer--{{ row.key|attr }}">
+                            <th scope="row">{{ row.label|xlt }}</th>
+                            <td class="omnisyn-amount">{% if row.value is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ row.value }}{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                    <tr class="omnisyn-total-row">
+                        <th scope="row">{{ 'Total'|xlt }}</th>
+                        <td class="omnisyn-amount">{% if result.settlement.total is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ result.settlement.total }}{% endif %}</td>
+                    </tr>
+                    {{ m.amount('Known total', result.settlement.knownTotalSgd) }}
+                    {{ m.amount('Prevented leakage', result.settlement.preventedLeakageSgd) }}
+                </tbody>
+            </table>
+
+            {% if view.chips is not empty %}
+                <div class="omnisyn-chips">
+                    <span class="omnisyn-chips-label">{{ 'Advisories'|xlt }}</span>
+                    {% for chip in view.chips %}<span class="omnisyn-chip">{{ chip|text }}</span>{% endfor %}
+                </div>
+            {% endif %}
+
+            {% if result.advisories is not empty %}
+                <div class="omnisyn-advisory-banner alert alert-warning">
+                    {% for advisory in result.advisories %}
+                        <div class="omnisyn-advisory">
+                            <strong>{{ advisory.message|text }}</strong>
+                            {% if advisory.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ advisory.code|attr }}">{{ advisory.code|text }}</span>{% endif %}
+                            {% if advisory.recommendation is not null %}
+                                <div class="omnisyn-recommendation">{{ advisory.recommendation|text }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            {% if needsConfirm %}
+                <div class="omnisyn-confirm-block alert alert-warning">
+                    {% if result.advisories is empty %}
+                        <div class="omnisyn-advisory">{{ 'OmniSyn reported an advisory for this claim.'|xlt }}</div>
+                    {% endif %}
+                    <div class="form-check omnisyn-confirm-label">
+                        <input type="checkbox" class="form-check-input omnisyn-confirm" id="omnisyn-confirm-box">
+                        <label class="form-check-label" for="omnisyn-confirm-box">{{ 'I have reviewed this advisory'|xlt }}</label>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-primary omnisyn-continue" disabled>{{ 'Continue'|xlt }}</button>
+                </div>
+            {% endif %}
+
+            {% if result.corrections is not empty %}
+                <div class="omnisyn-corrections alert alert-secondary p-2 small">
+                    <strong>{{ 'OmniSyn corrections'|xlt }}</strong>
+                    <ul>
+                        {% for item in result.corrections %}
+                            <li class="omnisyn-correction">
+                                <span class="omnisyn-reason">{{ item.reason|text }}</span>
+                                <span class="omnisyn-recommendation">{{ item.recommendation|text }}</span>
+                                {% if item.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            {% if result.hitlTask is not null %}
+                <div class="omnisyn-hitl small">
+                    <strong>{{ 'Review task'|xlt }}</strong>
+                    {{ result.hitlTask.taskType|text }} {{ result.hitlTask.state|text }}
+                    <div>{{ result.hitlTask.reason|text }}</div>
+                    <div>{{ result.hitlTask.recommendation|text }}</div>
+                    <button type="button" class="btn btn-sm btn-secondary omnisyn-refresh-tasks" data-claim-ref="{{ result.claimRef|attr }}">{{ 'Refresh tasks'|xlt }}</button>
+                    <div class="omnisyn-tasks"></div>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if view.checklist is not empty %}
+            <aside class="omnisyn-checklist-card">
+                <h4 class="omnisyn-checklist-title">{{ 'Counter checklist'|xlt }}</h4>
+                <ul class="omnisyn-checklist">
+                    {% for entry in view.checklist %}
+                        <li class="omnisyn-checklist-item">
+                            <label><input type="checkbox" class="omnisyn-checklist-box"> <span>{{ entry|text }}</span></label>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <button type="button" class="omnisyn-checklist-complete" disabled>{{ 'Mark checklist complete'|xlt }}</button>
+            </aside>
+        {% endif %}
+        {% if view.canPrint and result.claimRef is not empty %}
+            <div class="omnisyn-print-actions">
+                <button type="button" class="omnisyn-print-estimate" data-claim-ref="{{ result.claimRef|attr }}" data-omnisyn-print-error="{{ 'The estimate could not be printed.'|xla }}">{{ 'Print patient cost estimate'|xlt }}</button>
+                <div class="omnisyn-print-status" role="status"></div>
+                <p class="omnisyn-privacy">{{ 'OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR.'|xlt }}</p>
             </div>
-            <button type="button" class="btn btn-sm btn-primary omnisyn-continue" disabled>{{ 'Continue'|xlt }}</button>
-        </div>
-    {% endif %}
-
-    {% if result.corrections is not empty %}
-        <div class="omnisyn-corrections alert alert-secondary p-2 small">
-            <strong>{{ 'OmniSyn corrections'|xlt }}</strong>
-            <ul>
-                {% for item in result.corrections %}
-                    <li class="omnisyn-correction">
-                        <span class="omnisyn-reason">{{ item.reason|text }}</span>
-                        <span class="omnisyn-recommendation">{{ item.recommendation|text }}</span>
-                        {% if item.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ item.code|attr }}">{{ item.code|text }}</span>{% endif %}
-                    </li>
-                {% endfor %}
-            </ul>
-        </div>
-    {% endif %}
-
-    {% if result.hitlTask is not null %}
-        <div class="omnisyn-hitl small">
-            <strong>{{ 'Review task'|xlt }}</strong>
-            {{ result.hitlTask.taskType|text }} {{ result.hitlTask.state|text }}
-            <div>{{ result.hitlTask.reason|text }}</div>
-            <div>{{ result.hitlTask.recommendation|text }}</div>
-            <button type="button" class="btn btn-sm btn-secondary omnisyn-refresh-tasks" data-claim-ref="{{ result.claimRef|attr }}">{{ 'Refresh tasks'|xlt }}</button>
-            <div class="omnisyn-tasks"></div>
-        </div>
-    {% endif %}
-
-    <table class="table table-sm omnisyn-settlement">
-        <tbody>
-            {{ m.amount('Corporate', result.settlement.corp) }}
-            {{ m.amount('Subsidy', result.settlement.subsidy) }}
-            {{ m.amount('Insurance', result.settlement.ip) }}
-            {{ m.amount('MediSave', result.settlement.medisave) }}
-            {{ m.amount('Cash', result.settlement.cash) }}
-            {{ m.amount('Total', result.settlement.total) }}
-            {{ m.amount('Known total', result.settlement.knownTotalSgd) }}
-            {{ m.amount('Prevented leakage', result.settlement.preventedLeakageSgd) }}
-        </tbody>
-    </table>
+        {% endif %}
+    </div>
 
     <div class="omnisyn-meta small">
         {{ 'Claim'|xlt }} {{ result.claimRef|text }} {{ result.asOf|text }} {{ result.provenance|text }}

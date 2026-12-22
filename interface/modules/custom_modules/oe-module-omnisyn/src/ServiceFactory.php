@@ -61,6 +61,10 @@ use OpenEMR\Modules\OmniSyn\Patient\AgeCalculator;
 use OpenEMR\Modules\OmniSyn\Patient\PatientFactsReader;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncRepository;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
+use OpenEMR\Modules\OmniSyn\Patient\QueryUtilsPatientNameReader;
+use OpenEMR\Modules\OmniSyn\Print\EventAuditPrintAuditor;
+use OpenEMR\Modules\OmniSyn\Print\QueryUtilsBillingLineReader;
+use OpenEMR\Modules\OmniSyn\Print\QueryUtilsFacilityReader;
 use OpenEMR\Modules\OmniSyn\Provision\AccessGrantingGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AclDemoAccessGroupStore;
 use OpenEMR\Modules\OmniSyn\Provision\AuthHashPasswordHasher;
@@ -104,6 +108,7 @@ use OpenEMR\Modules\OmniSyn\Web\CheckController;
 use OpenEMR\Modules\OmniSyn\Web\DemoResetController;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAclBackend;
+use OpenEMR\Modules\OmniSyn\Web\PrintController;
 use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
 use OpenEMR\Modules\OmniSyn\Web\SettingsController;
@@ -165,6 +170,35 @@ final class ServiceFactory
             $this->presenter(),
             new ClerkFieldParser(),
             $this->demoScenarioSelector(),
+            new PatientTokenFactory($settings->salt, $settings->siteId, $settings->patientTokenOverrides),
+            $this->clock,
+        );
+    }
+
+    /**
+     * The patient estimate printout. The facility, patient name and saved fee-sheet lines are read from OpenEMR
+     * for the response only; none of them is passed to the OmniSyn client.
+     */
+    public function printController(): PrintController
+    {
+        $settings = $this->settings();
+        $globals = OEGlobalsBag::getInstance();
+        return new PrintController(
+            $this->guard(),
+            $this->accessGate(),
+            $this->actingUsers(),
+            new EncounterGateway(),
+            new EncounterRefFactory($settings->salt, $settings->siteId),
+            $this->client(),
+            new PatientTokenFactory($settings->salt, $settings->siteId, $settings->patientTokenOverrides),
+            new QueryUtilsPatientNameReader(),
+            new QueryUtilsFacilityReader(),
+            new QueryUtilsBillingLineReader(),
+            new EventAuditPrintAuditor(),
+            $this->twig(),
+            $this->clock,
+            $globals->getWebRoot() . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY
+                . '/public/css/omnisyn-print.css?v=' . rawurlencode($globals->getString('v_js_includes')),
         );
     }
 

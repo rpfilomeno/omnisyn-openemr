@@ -1,6 +1,6 @@
 # oe-module-omnisyn
 
-Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is billed, and shows the answer without reinterpreting it. The module only transports, authenticates and displays. Every rule, cap and amount comes from OmniSyn.
+Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is billed, and shows the answer without reinterpreting it. For the check, the module transports, authenticates and displays: every rule, cap and amount in the settlement, the payer split and the bill total comes from OmniSyn. The one addition is the patient printout (below), which also lists items, the clinic and the patient name read from OpenEMR.
 
 **Synthetic data only.** Do not connect this module to real patient data.
 
@@ -13,6 +13,8 @@ Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is b
 - Shows OmniSyn ERR codes as returned: as code chips under the status badge, and as the per-item code on blocking, referred, correction and advisory rows.
 - Fails open and visibly: when OmniSyn cannot answer, billing continues, the badge reads "OmniSyn: not checked", and a CHECK_SKIPPED event is queued and retried with the same Idempotency-Key until OmniSyn records it.
 - Never edits or resolves OmniSyn tasks and never sends a decision. The claim and task refresh is accepted only for a claim whose `encounter_ref` matches the encounter open in the session.
+- Shows the result as a panel: status pill, settlement instruction id, the first advisory message (or first blocking reason), the bill and what the patient pays, a payer split bar and table, advisory chips and a counter checklist, all taken from the response. Amounts are shown as returned (no rounding, no thousands separator, `Not assessed` for a null). The checklist is a counter aid kept in the browser only; it does not affect Save, the confirm box or anything sent to OmniSyn. It is shown only when OmniSyn returns checklist entries.
+- Prints a patient cost estimate ("Print patient cost estimate", shown with the checklist for a result that is not `BLOCKED` or `UNPRICED`). The module re-reads the stored claim result for the open encounter and renders a standalone A4 document into a hidden frame. The printout shows the bill total, what the patient pays and each payer amount exactly as OmniSyn returned them. Read from OpenEMR and shown on the printout only: the clinic name, address and phone (facility of the encounter), the patient's name (`patient_data`, with the patient token and a blank name line when it is empty) and the saved fee-sheet items (`billing` rows of the encounter, not diagnoses, with their stored fee). They are never sent to OmniSyn, never written to a log, the outbox or the check response, and never shown on the on-screen panel. The response is sent `no-store` and one audit event is written for the print, without the name. The items are listed only when their fees add up (in cents) to the OmniSyn bill total; otherwise the printout shows the total bill alone and the clerk is told to save the fee sheet and check again. The sum is used for that comparison only and is never printed.
 
 ## Install
 
