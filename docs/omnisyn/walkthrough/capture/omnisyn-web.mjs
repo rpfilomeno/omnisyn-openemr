@@ -176,12 +176,12 @@ export class OmniSynWeb {
         await this.page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('Work Queue'), null, { timeout: 30000 });
     }
 
-    /** The pending task of an accident reference, read from the queue answer the screen itself loaded. */
-    async findTask(accidentRef, timeoutMs = 30000) {
+    /** The pending task of an accident reference (and of one task reference, when given), read from the queue answer the screen itself loaded. */
+    async findTask(accidentRef, timeoutMs = 30000, taskRef = null) {
         const end = Date.now() + timeoutMs;
         while (Date.now() < end) {
             const latest = this.queueSnapshots.at(-1) ?? [];
-            const hit = latest.find((task) => task.accident_ref === accidentRef);
+            const hit = latest.find((task) => task.accident_ref === accidentRef && (taskRef === null || task.task_ref === taskRef));
             if (hit) {
                 return {
                     taskRef: hit.task_ref,

@@ -882,6 +882,7 @@ async function readPageState(sheet) {
                 disabled: select.disabled,
                 placeholder: placeholder ? placeholder.textContent.trim() : null,
                 optionIds: [...select.options].map((o) => o.value).filter((v) => v !== ''),
+                optionLabels: [...select.options].filter((o) => o.value !== '').map((o) => o.textContent.replace(/\s+/g, ' ').trim()),
             },
             busyText: busy ? busy.textContent.trim() : null,
             ariaBusy: toolbar !== null && toolbar.getAttribute('aria-busy') === 'true',
@@ -2064,7 +2065,7 @@ const checkedFacts = (checked) => ({
     claimType: checked.toolbar.claimType,
     careSetting: checked.toolbar.careSetting,
     gross: checked.toolbar.gross,
-    lines: checked.lines.map((line) => ({ type: line.type, code: line.code, fee: line.fee })),
+    lines: checked.lines.map((line) => ({ type: line.type, code: line.code, description: line.description, fee: line.fee })),
 });
 
 /**
@@ -2205,6 +2206,7 @@ async function runTrailDropdown(page, step) {
         patient: step.patient,
         dropdownPresentOnNewSheet: true,
         dropdownOptionIds: before.select.optionIds,
+        dropdownOptionLabels: before.select.optionLabels,
         dropdownOptionCount: before.select.optionIds.length,
         filledBy: 'dropdown',
         dropdownOption: result.label,
@@ -2244,8 +2246,12 @@ async function runTrailCheck(page, step) {
         patientToken: checked.patientToken,
         printButtonPresent: checked.printButton,
         matchesExpectation: checked.status === want,
+        // What the Check actually sent: the claim type and care setting of the toolbar at the moment of the press.
+        claimTypeSent: checked.toolbar.claimType,
+        careSettingSent: checked.toolbar.careSetting,
         savedFeeCents: sumFeeCents(checked.lines),
-        lines: checked.lines.map((line) => ({ type: line.type, code: line.code, fee: line.fee })),
+        // Same fields as steps 68 and 71 (type, code, description, fee).
+        lines: checked.lines.map((line) => ({ type: line.type, code: line.code, description: line.description, fee: line.fee })),
     };
 }
 
@@ -2669,6 +2675,8 @@ async function runTrailHeld(browser, step) {
             patientToken: checked.patientToken,
             printButtonPresent: checked.printButton,
             matchesExpectation: checked.status === want,
+            claimTypeSent: checked.toolbar.claimType,
+            careSettingSent: checked.toolbar.careSetting,
             accidentRef: trail.held.accidentRef,
         };
     } finally {
@@ -2813,11 +2821,18 @@ async function runClaimDetailStep(site, step) {
     if (confirm.length === 0) {
         problems.push(`${step.id}: the claim ${held.claimRef} has no pending CONFIRM_ACCIDENT task`);
     }
+    // The page can also list older pending tasks for the same accident (seeded demo tasks). The task that the Check of
+    // step 74 created is the newest one: task references are HITL-<date>-<sequence>, fixed width, so they sort in creation order.
+    const created = [...confirm].sort((a, b) => (a.taskRef < b.taskRef ? 1 : a.taskRef > b.taskRef ? -1 : 0))[0] ?? null;
+    if (created === null) {
+        throw new Error(`${step.id}: no task created by the check of step 74 can be selected`);
+    }
+    trail.heldTask = created;
     const accidentRef = detail.accident === null || detail.accident === undefined ? null : detail.accident.accident_ref;
     if (held.accidentRef !== null && accidentRef !== held.accidentRef) {
         problems.push(`${step.id}: the accident of the claim is not the accident reference of scenario ${step.scenario}`);
     }
-    const listedOnPage = await owed.count() > 0 && confirm.length > 0 ? (await owed.innerText()).includes(confirm[0].taskRef) : false;
+    const listedOnPage = await owed.count() > 0 ? (await owed.innerText()).includes(created.taskRef) : false;
     trail.heldTasks = tasks;
     log(`${step.id}: ${tasks.length} task(s) on the claim, ${confirm.length} pending CONFIRM_ACCIDENT`);
     return {
@@ -2827,6 +2842,8 @@ async function runClaimDetailStep(site, step) {
         accidentRef,
         accidentStatus: detail.accident === null || detail.accident === undefined ? null : detail.accident.status,
         tasks,
+        createdTask: created,
+        olderPendingTasks: confirm.filter((task) => task.taskRef !== created.taskRef),
         taskListedOnPage: listedOnPage,
         decisionRecorded: detail.adjudication !== null && detail.adjudication !== undefined,
     };
@@ -2838,9 +2855,10 @@ async function runQueueHeldStep(site, step) {
         throw new Error(`${step.id}: scenario ${step.scenario} carries no accident reference`);
     }
     await site.openQueue();
-    const found = await site.findTask(held.accidentRef);
+    const createdTask = needTrail('heldTask', step.id);
+    const found = await site.findTask(held.accidentRef, 30000, createdTask.taskRef);
     if (found === null) {
-        throw new Error(`no pending task found for the accident ${held.accidentRef}`);
+        throw new Error(`the task ${createdTask.taskRef} created by the check of step 74 is not in the pending queue for the accident ${held.accidentRef}`);
     }
     await site.page.evaluate(() => window.scrollTo(0, 0));
     await site.shot(stepFile(step, 'input'), step.id);

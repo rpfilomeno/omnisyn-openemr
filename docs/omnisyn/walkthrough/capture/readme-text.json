@@ -1,5 +1,9 @@
 {
   "_comment": "Prose of the README steps that render-readme.mjs cannot derive from scenarios.json: description replaces the generated input sentence (setup, gap, admin and back-office steps), notes follow it (fee steps). Facts that come from a capture (statuses, task references, counts, descriptions shown) are never written here; they are rendered from observed.json.",
+  "labels": {
+    "actorHiddenIntegration": "clinic user {user}, acting through the OpenEMR integration (the integration id is hidden)",
+    "actorUnknown": "not shown"
+  },
   "steps": {
     "login-picker": {
       "description": "Open the login page. Choose `demo_clerk` in the \"Demo accounts\" dropdown (it fills the user name), type the demo password and press Login. The OpenEMR main screen opens."

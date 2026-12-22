@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCatalogue } from './catalogue.mjs';
 import { OBSERVED_FILE, readObserved } from './observed.mjs';
+import { MASK_TEXT } from './secrets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WALKTHROUGH = join(HERE, '..');
@@ -67,6 +68,7 @@ const LINE_KINDS = { CPT4: 'a TOSP procedure', HCPCS: 'an OmniSyn service line',
 
 const scenarios = JSON.parse(readFileSync(join(HERE, 'scenarios.json'), 'utf8'));
 const texts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).steps;
+const labels = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).labels;
 const coverage = JSON.parse(readFileSync(join(HERE, 'coverage.json'), 'utf8')).coverage;
 const steps = scenarios.steps;
 steps.forEach((step, index) => {
@@ -176,6 +178,10 @@ function expectedLine(step) {
 function linesTable(record) {
     if (!Array.isArray(record.lines) || record.lines.length === 0) {
         return '';
+    }
+    if (record.group === 'K') {
+        // Group K prints only what was recorded: a missing field stops the render instead of printing "undefined".
+        record.lines.forEach((line, index) => needFields(line, ['type', 'code', 'description', 'fee'], `${record.id}, line ${index + 1}`));
     }
     const rows = record.lines.map((l) => `| ${l.type} | ${tick(l.code)} | ${l.descriptionBlank ? '(blank: added by the dropdown, see "The dropdown in screenshots")' : l.description} | ${l.fee ?? 'not shown'} |`);
     return ['Code lines as the fee sheet showed them (description and fee come from the seeded code lists):', '', '| Type | Code | Description shown | Fee shown |', '|---|---|---|---|', ...rows].join('\n');
@@ -314,6 +320,27 @@ function observedText(step, record) {
 
 // ---- Group K: the trail from the dropdown to the OmniSyn records. Every figure below is read from observed.json. ----
 
+/** A field that a group K table prints must be in the record (null is "not shown", undefined means the capture lacks it). */
+function needFields(row, keys, where) {
+    const missing = keys.filter((key) => row === null || typeof row !== 'object' || row[key] === undefined);
+    if (missing.length > 0) {
+        throw new MissingFieldError(`observed.json lacks ${missing.map((key) => `"${key}"`).join(', ')} in ${where}; recapture group K with the current capture.mjs`);
+    }
+}
+
+class MissingFieldError extends Error {}
+
+/** The actor of an audit row as a readable label (templates in readme-text.json, "labels"). */
+function actorLabel(row) {
+    needFields(row, ['actorUser', 'actorRole'], `the audit row of ${row?.claimRef}`);
+    if (row.actorUser === null) {
+        return labels.actorUnknown;
+    }
+    const hidden = new RegExp(`^${MASK_TEXT.replace(/[()]/g, '\\$&')}:(.+)$`).exec(row.actorUser);
+    const user = hidden === null ? row.actorUser : labels.actorHiddenIntegration.replace('{user}', hidden[1]);
+    return row.actorRole === null ? user : `${user}, role ${row.actorRole}`;
+}
+
 const yes = (value) => (value === true ? 'yes' : value === false ? 'no' : 'not recorded');
 const amount = (value) => (value === null || value === undefined ? 'not assessed' : String(value));
 const cell = (value) => String(value ?? 'not recorded').replace(/\|/g, '/');
@@ -327,7 +354,7 @@ function trailObserved(step, record) {
     switch (step.id) {
     case 'trail-dropdown':
         return line([
-            `The "Demo scenario" dropdown is offered on the new sheet: ${yes(record.dropdownPresentOnNewSheet)}; it lists ${record.dropdownOptionCount} scenarios, ${step.scenario} among them: ${yes((record.dropdownOptionIds ?? []).includes(step.scenario))}.`,
+            `The "Demo scenario" dropdown is offered on the new sheet: ${yes(record.dropdownPresentOnNewSheet)}; it lists ${record.dropdownOptionCount} scenarios, ${step.scenario} among them: ${yes((record.dropdownOptionIds ?? []).includes(step.scenario))}. The entries are: ${needList(record, 'dropdownOptionLabels').map((label) => `"${label}"`).join(', ')}.`,
             `Chosen: "${record.dropdownOption}". Confirm text: "${record.dropdownConfirmText}"`,
             `Page reloaded: ${yes(record.dropdownReloaded)}. The page read back after the fill equals the scenario of \`capture/scenarios.json\`: ${yes(record.dropdownFillMatches)}.`,
             `Toolbar after the fill: claim type ${tick(record.claimType)}, care setting ${tick(record.careSetting)}, gross ${tick(record.gross)}. After the reload the sheet counts as saved: ${yes(record.sheetSavedAfter)}; the dropdown is still offered: ${yes(record.dropdownPresentAfter)}.`,
@@ -336,6 +363,7 @@ function trailObserved(step, record) {
         return line([
             `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
             `The panel shows the claim reference ${tick(record.claimRef)}, Total ${amount(record.total)} and Known total ${amount(record.knownTotal)}, and the patient token ${tick(record.patientToken)}.`,
+            `The Check sent claim type ${tick(needValue(record, 'claimTypeSent'))} and care setting ${tick(needValue(record, 'careSettingSent'))} (the values the toolbar held when the button was pressed).`,
             `The panel offers "Print patient cost estimate": ${yes(record.printButtonPresent)}.`,
         ]);
     case 'trail-print-before-save':
@@ -370,10 +398,11 @@ function trailObserved(step, record) {
     case 'trail-held-s34':
         return line([
             `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
-            `Claim reference ${tick(record.claimRef)}, Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}, accident reference ${tick(record.accidentRef)}.`,
+            `Claim reference ${tick(record.claimRef)}, Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}, accident reference ${tick(record.accidentRef)}. The Check sent claim type ${tick(needValue(record, 'claimTypeSent'))} and care setting ${tick(needValue(record, 'careSettingSent'))}.`,
             `A "Print patient cost estimate" button on the panel: ${yes(record.printButtonPresent)}. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.`,
         ]);
     case 'omnisyn-claims-list': {
+        (record.claims ?? []).forEach((claim) => needFields(claim, ['claimRef', 'member', 'claimType', 'status', 'claimableTotal', 'knownTotal', 'source', 'matchesPanel'], `the claim row of ${claim?.claimRef}`));
         const rows = (record.claims ?? []).map((claim) => `| ${fromSteps(claim)} | ${tick(claim.claimRef)} | ${cell(claim.member)} | ${cell(claim.claimType)} | ${cell(claim.status)} | ${amount(claim.claimableTotal)} | ${amount(claim.knownTotal)} | ${cell(claim.source)} | ${yes(claim.matchesPanel)} |`);
         return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
     }
@@ -381,22 +410,39 @@ function trailObserved(step, record) {
         return line([
             `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)}; accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
             ...(record.tasks ?? []).map((task) => `Task ${tick(task.taskRef)}, type ${tick(task.taskType)}, state ${tick(task.state)}.`),
+            `The task created by the check of step ${stepNo('trail-held-s34')} is the newest pending ${tick(needValue(record, 'createdTask').taskType)} task: ${tick(needValue(record, 'createdTask').taskRef)}${needValue(record, 'olderPendingTasks').length === 0 ? '' : `; older pending tasks for the same accident (seeded demo data, not created by this check): ${needValue(record, 'olderPendingTasks').map((task) => tick(task.taskRef)).join(', ')}`}.`,
             `The task is listed under "What a human still owns" on the page: ${yes(record.taskListedOnPage)}.`,
         ]);
     case 'omnisyn-queue-held':
         return line([
-            `Accident ${tick(record.accidentRef)}: task ${tick(record.taskRef)}, type ${tick(record.taskType)}, patient ${tick(record.patient)}, accident status ${tick(record.accidentStatus)}. It is the task of the held claim on Screen 4: ${yes(record.sameTaskAsScreen4)}.`,
+            `Accident ${tick(record.accidentRef)}: task ${tick(record.taskRef)} (the task created by the check of step ${stepNo('trail-held-s34')}), type ${tick(record.taskType)}, patient ${tick(record.patient)}, accident status ${tick(record.accidentStatus)}. It is the task of the held claim on Screen 4: ${yes(record.sameTaskAsScreen4)}.`,
             `Pending tasks per patient of the trail: ${Object.entries(record.pendingTasksByPatient ?? {}).map(([token, n]) => `${token} ${n}`).join(', ') || 'none recorded'}.`,
             `Decisions sent by the capture so far: ${record.decisionsPosted}. The task was selected to show its evidence; the decision form was not used.`,
         ]);
     case 'omnisyn-audit-validations': {
-        const rows = (record.validations ?? []).map((v) => `| ${fromSteps(v)} | ${tick(v.claimRef)} | ${cell(v.patient)} | ${cell(v.action)} | ${cell(v.validationResult)} | ${amount(v.split)} | ${yes(v.viaIntegration)} | ${cell(v.actorUser)} | ${yes(v.found)} |`);
+        (record.validations ?? []).forEach((v) => needFields(v, ['claimRef', 'patient', 'action', 'validationResult', 'split', 'viaIntegration', 'found'], `the audit row of ${v?.claimRef}`));
+        const rows = (record.validations ?? []).map((v) => `| ${fromSteps(v)} | ${tick(v.claimRef)} | ${cell(v.patient)} | ${cell(v.action)} | ${cell(v.validationResult)} | ${amount(v.split)} | ${yes(v.viaIntegration)} | ${cell(actorLabel(v))} | ${yes(v.found)} |`);
         const access = record.accessLog ?? {};
-        return `${head}\n\n- Chain status: ${record.chain || 'not shown'}.\n- Rows of the Access log read: ${access.listed ? `${access.rowsRead}, of which ${access.rowsNamingTrailClaims} name a claim of the trail (reported, not asserted)` : 'the Access log is not shown to this user'}.\n- e-LOG desk before the first and after the last check of the trail: pending requests "${record.elogBefore?.pendingRequests}" and "${record.elogAfter?.pendingRequests}", episode rows ${record.elogBefore?.episodeRows} and ${record.elogAfter?.episodeRows}; unchanged: ${yes(record.elogUnchanged)}.\n- Decisions or other writes sent to OmniSyn by group K: decisions ${record.decisionsPosted}, other writes ${record.otherWrites}.\n\n| From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor user | Row found |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+        return `${head}\n\n- Chain status: ${record.chain || 'not shown'}.\n- Rows of the Access log read: ${access.listed ? `${access.rowsRead}, of which ${access.rowsNamingTrailClaims} name a claim of the trail (reported, not asserted)` : 'the Access log is not shown to this user'}.\n- e-LOG desk before the first and after the last check of the trail: pending requests "${record.elogBefore?.pendingRequests}" and "${record.elogAfter?.pendingRequests}", episode rows ${record.elogBefore?.episodeRows} and ${record.elogAfter?.episodeRows}; unchanged: ${yes(record.elogUnchanged)}.\n- Decisions or other writes sent to OmniSyn by group K: decisions ${record.decisionsPosted}, other writes ${record.otherWrites}.\n\n| From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor | Row found |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
     }
     default:
         return `${head} the step completed.`;
     }
+}
+
+/** A list field of a group K record that must be there. */
+function needList(record, key) {
+    const value = needValue(record, key);
+    if (!Array.isArray(value)) {
+        throw new MissingFieldError(`observed.json: "${key}" of ${record.id} is not a list`);
+    }
+    return value;
+}
+
+/** A field of a group K record that must be there (null is allowed, undefined is not). */
+function needValue(record, key) {
+    needFields(record, [key], `the record of ${record.id}`);
+    return record[key];
 }
 
 /** The steps whose checks one distinct claim or audit row answers, as step numbers. */
@@ -963,7 +1009,17 @@ if (argv.includes('--prune-stale')) {
         process.stdout.write(`removed stale screenshots-dropdown/${file}\n`);
     }
 }
-const rendered = render();
+let rendered;
+try {
+    rendered = render();
+} catch (error) {
+    if (!(error instanceof MissingFieldError)) {
+        throw error;
+    }
+    // Explicit and non-zero in both modes: the README is not written from a record that lacks a field.
+    process.stderr.write(`PROBLEM cannot render the README: ${error.message}\n`);
+    process.exit(1);
+}
 if (argv.includes('--check')) {
     const problems = check(rendered);
     if (readFileSync(README, 'utf8') !== rendered) {

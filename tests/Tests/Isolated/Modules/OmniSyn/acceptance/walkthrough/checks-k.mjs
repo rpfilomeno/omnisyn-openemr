@@ -24,8 +24,8 @@ const TRAIL_SCENARIO = 'S01';
 const HELD_SCENARIO = 'S34';
 const PRINT_EVENT = 'omnisyn-estimate-print';
 const KEY_ALIASES = {
-    claimType: ['claimType', 'claimTypeValue', 'claimTypeUsed', 'claimTypeSelected'],
-    careSetting: ['careSetting', 'careSettingValue', 'careSettingUsed', 'careSettingSelected'],
+    claimType: ['claimTypeSent', 'claimType', 'claimTypeValue', 'claimTypeUsed', 'claimTypeSelected'],
+    careSetting: ['careSettingSent', 'careSetting', 'careSettingValue', 'careSettingUsed', 'careSettingSelected'],
     total: ['total', 'panelTotal', 'claimableTotal'],
     known: ['knownTotal', 'known_total', 'panelKnownTotal'],
     printout: ['printoutText', 'printout', 'printText', 'printoutHtml'],
@@ -1198,6 +1198,279 @@ export function k_static_capture() {
     return r;
 }
 
+// ---------------------------------------------------------------- walkthrough refresh, round 2: README hygiene and trail records
+const TRAIL_STEPS = ['68', '69', '70', '71', '72'];
+const TASK_REF = /HITL-\d{8}-\d{4}/g;
+
+function readmeStep(n) {
+    return steps().find((s) => s.n === n);
+}
+
+/** Lines recorded by a trail step: fee-sheet lines (code, description, fee) and printout items (description, fee). */
+function recordedLines(o) {
+    const out = [];
+    for (const key of ['lines', 'savedLines']) {
+        for (const [i, l] of (Array.isArray(o[key]) ? o[key] : []).entries()) {
+            out.push({ where: `${key}[${i}]`, l, needCode: true });
+        }
+    }
+    for (const [i, l] of (Array.isArray(o.printoutItems) ? o.printoutItems : []).entries()) {
+        out.push({ where: `printoutItems[${i}]`, l, needCode: false });
+    }
+    return out;
+}
+
+function blank(v) {
+    return v === undefined || v === null || String(v).trim() === '' || /^(undefined|null|NaN|\[object Object\])$/.test(String(v).trim());
+}
+
+// requirement 1: no "undefined" / "[object Object]" / "NaN" in the README, every recorded trail line complete
+export function k_readme_no_placeholders_and_complete_lines() {
+    const r = res();
+    text(README).split('\n').forEach((line, i) => {
+        for (const re of [/\bundefined\b/, /\bNaN\b/, /\[object Object\]/]) {
+            if (re.test(line)) {
+                r.fails.push(`README.md:${i + 1}: contains "${re.exec(line)[0]}": ${line.trim().slice(0, 100)}`);
+            }
+        }
+    });
+    const obs = obsMap();
+    let checked = 0;
+    for (const n of TRAIL_STEPS) {
+        const row = scenarioSteps().find((s) => s.n === n);
+        const o = row ? obs.get(row.id) : undefined;
+        if (!o) {
+            r.fails.push(`observed.json has no record for step ${n}`);
+            continue;
+        }
+        for (const { where, l, needCode } of recordedLines(o)) {
+            checked++;
+            const missing = [];
+            if (blank(l?.description)) {
+                missing.push('description');
+            }
+            if (needCode && blank(l?.code)) {
+                missing.push('code');
+            }
+            const amount = l?.fee ?? l?.amount;
+            if (blank(amount) || num(amount) === null) {
+                missing.push('amount');
+            }
+            if (missing.length > 0) {
+                r.fails.push(`observed.json step ${n} ${where}: empty or invalid ${missing.join(', ')} (${JSON.stringify(l).slice(0, 120)})`);
+            }
+        }
+        // the README tables of these steps have no empty cell
+        const body = readmeStep(n)?.body ?? '';
+        for (const line of body.split('\n').filter((x) => /^\|/.test(x) && !/^\|[\s:|-]+$/.test(x))) {
+            if (cellsOf(line).some((c) => c === '')) {
+                r.fails.push(`README step ${n}: table row with an empty cell: ${line.slice(0, 100)}`);
+            }
+        }
+    }
+    r.notes.push(`${checked} recorded lines of steps ${TRAIL_STEPS[0]} to ${TRAIL_STEPS[TRAIL_STEPS.length - 1]} checked`);
+    return r;
+}
+
+function cellsOf(line) {
+    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+}
+
+const CREATED_FLAGS = ['createdDuringCheck', 'taskCreatedDuringCheck', 'createdByCheck', 'isNew', 'newlyCreated'];
+const AGE_FIELDS = ['taskAge', 'taskAgeDays', 'age', 'ageDays'];
+const BEFORE_LISTS = ['olderPendingTasks', 'taskRefsBefore', 'taskRefsBeforeCheck', 'pendingTaskRefsBefore', 'tasksBeforeCheck', 'tasksBefore'];
+
+/** Task reference of a record field that is either the reference string or an object with a taskRef. */
+function refOf(x) {
+    return typeof x === 'string' ? x : (x && typeof x === 'object' && typeof x.taskRef === 'string' ? x.taskRef : undefined);
+}
+
+function refsOf(list) {
+    return (Array.isArray(list) ? list : []).map((t) => (typeof t === 'string' ? t : t?.taskRef)).filter(Boolean);
+}
+
+/** Does any record show that the task `ref` was created by the S34 check (age 0, flag, or absent from a before-list)? */
+function createdByCheck(ref, records) {
+    for (const o of records) {
+        if (!o) {
+            continue;
+        }
+        const own = [o, ...(Array.isArray(o.tasks) ? o.tasks.filter((t) => t?.taskRef === ref) : [])];
+        for (const x of own) {
+            if (CREATED_FLAGS.some((f) => x[f] === true) && (x === o ? refOf(o.createdTask ?? o.taskRef ?? o.heldTaskRef ?? o.createdTaskRef) === ref || o.tasks : true)) {
+                return true;
+            }
+            if (AGE_FIELDS.some((f) => x[f] === 0) && (x !== o ? true : refOf(o.createdTask ?? o.taskRef ?? o.heldTaskRef ?? o.createdTaskRef) === ref)) {
+                return true;
+            }
+        }
+        for (const f of BEFORE_LISTS) {
+            if (Array.isArray(o[f]) && !refsOf(o[f]).includes(ref)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// requirement 2: steps 76 and 77 name the task created by the SYN-P06 (S34) check, the same id on both
+export function k_held_task_is_the_created_one() {
+    const r = res();
+    const obs = obsMap();
+    const rows = scenarioSteps();
+    const held = rows.find((s) => s.n === '74');
+    const detail = rows.find((s) => s.n === '76');
+    const queue = rows.find((s) => s.n === '77');
+    const o74 = held && obs.get(held.id);
+    const o76 = detail && obs.get(detail.id);
+    const o77 = queue && obs.get(queue.id);
+    for (const [n, o] of [['74', o74], ['76', o76], ['77', o77]]) {
+        if (!o) {
+            r.fails.push(`observed.json has no record for step ${n}`);
+        }
+    }
+    if (!o76 || !o77) {
+        return r;
+    }
+    const named = (o) => refOf(o.createdTask ?? o.taskRef ?? o.heldTaskRef ?? o.createdTaskRef);
+    let id76 = named(o76);
+    const tasks = Array.isArray(o76.tasks) ? o76.tasks : [];
+    if (id76 === undefined) {
+        const flagged = tasks.filter((t) => CREATED_FLAGS.some((f) => t[f] === true) || AGE_FIELDS.some((f) => t[f] === 0));
+        if (flagged.length === 1) {
+            id76 = flagged[0].taskRef;
+        } else if (tasks.length === 1) {
+            id76 = tasks[0].taskRef;
+        } else {
+            r.fails.push(`step 76 lists ${tasks.length} tasks (${tasks.map((t) => t.taskRef).join(', ')}) and records none as the task created by the check (no taskRef/heldTaskRef/createdTaskRef field, no flag ${CREATED_FLAGS[0]}, no age 0)`);
+        }
+    }
+    const id77 = named(o77);
+    if (id77 === undefined) {
+        r.fails.push('step 77 records no task reference');
+    }
+    if (id76 !== undefined && id77 !== undefined && id76 !== id77) {
+        r.fails.push(`step 76 names task ${id76} but step 77 names ${id77}: they must be the same task`);
+    }
+    const id = id77 ?? id76;
+    if (id76 !== undefined && tasks.length > 0 && !refsOf(tasks).includes(id76)) {
+        r.fails.push(`step 76 createdTask ${id76} is not among the tasks listed on the page (${refsOf(tasks).join(', ')})`);
+    }
+    if (Array.isArray(o76.olderPendingTasks) && id76 !== undefined && refsOf(o76.olderPendingTasks).includes(id76)) {
+        r.fails.push(`step 76 createdTask ${id76} is listed in olderPendingTasks (a seeded task)`);
+    }
+    const provenance = id !== undefined && createdByCheck(id, [o74, o76, o77]);
+    if (id !== undefined && !provenance) {
+        r.fails.push(`task ${id}: no record shows it was created by the S34 check (need age 0, a ${CREATED_FLAGS.join('/')} flag, or a before-the-check task list without it on step 74, 76 or 77)`);
+    }
+    // README: the same id on both steps, and the wording claims only what observed.json shows
+    const b76 = readmeStep('76')?.body ?? '';
+    const b77 = readmeStep('77')?.body ?? '';
+    const ids76 = new Set(b76.match(TASK_REF) ?? []);
+    const ids77 = new Set(b77.match(TASK_REF) ?? []);
+    if (id !== undefined) {
+        if (!ids76.has(id)) {
+            r.fails.push(`README step 76 does not name task ${id}`);
+        }
+        if (!ids77.has(id)) {
+            r.fails.push(`README step 77 does not name task ${id}`);
+        }
+        const accidentLine = b77.split('\n').find((l) => /^- Accident/.test(l)) ?? '';
+        const inLine = accidentLine.match(TASK_REF) ?? [];
+        if (inLine.length > 0 && !inLine.includes(id)) {
+            r.fails.push(`README step 77 accident bullet names ${inLine.join(', ')}, not the task ${id} of the check`);
+        }
+    }
+    if (/the task of the held claim/i.test(text(README)) && !provenance) {
+        r.fails.push('README calls a task "the task of the held claim" but observed.json does not show it was created during the S34 check (task age 0 / absent before the check)');
+    }
+    return r;
+}
+
+// requirement 3: step 68 records the dropdown option labels; step 69 records claim type and care setting sent; README cites them
+export function k_dropdown_labels_and_check_values() {
+    const r = res();
+    const obs = obsMap();
+    const rows = scenarioSteps();
+    const o68 = obs.get(rows.find((s) => s.n === '68')?.id);
+    const o69 = obs.get(rows.find((s) => s.n === '69')?.id);
+    if (!o68 || !o69) {
+        r.fails.push('observed.json has no record for step 68 or 69');
+        return r;
+    }
+    const raw = o68.dropdownOptions ?? o68.dropdownOptionLabels ?? o68.dropdownLabels;
+    const labels = (Array.isArray(raw) ? raw : []).map((x) => (typeof x === 'string' ? x : x?.label ?? x?.text));
+    const ids = Array.isArray(o68.dropdownOptionIds) ? o68.dropdownOptionIds : [];
+    if (labels.length === 0) {
+        r.fails.push('step 68 records no option labels (dropdownOptions / dropdownOptionLabels / dropdownLabels array of texts)');
+    } else {
+        if (ids.length > 0 && labels.length !== ids.length) {
+            r.fails.push(`step 68 records ${labels.length} option labels but ${ids.length} option ids`);
+        }
+        labels.forEach((l, i) => {
+            if (blank(l)) {
+                r.fails.push(`step 68 option label ${i} is empty`);
+            } else if (ids[i] !== undefined && !String(l).startsWith(ids[i])) {
+                r.fails.push(`step 68 option label "${l}" does not belong to option id ${ids[i]}`);
+            } else if (String(l).trim() === ids[i]) {
+                r.fails.push(`step 68 option label "${l}" is only the id, not the label text`);
+            }
+        });
+        const body68 = readmeStep('68')?.body ?? '';
+        for (const l of labels.filter((x) => !blank(x))) {
+            if (!body68.includes(String(l))) {
+                r.fails.push(`README step 68 does not cite the option label "${l}"`);
+            }
+        }
+    }
+    const scenario = demoScenario(TRAIL_SCENARIO);
+    const wantType = scenario?.panel?.claimType;
+    const wantCare = scenario?.panel?.careSetting;
+    const type = pick(o69, KEY_ALIASES.claimType);
+    const care = pick(o69, KEY_ALIASES.careSetting);
+    if (blank(type)) {
+        r.fails.push(`step 69 records no claim type sent with the Check (fields ${KEY_ALIASES.claimType.join('/')})`);
+    } else if (wantType !== undefined && type !== wantType) {
+        r.fails.push(`step 69 claim type ${type} differs from ${TRAIL_SCENARIO} in demo_scenarios.json (${wantType})`);
+    }
+    if (blank(care)) {
+        r.fails.push(`step 69 records no care setting sent with the Check (fields ${KEY_ALIASES.careSetting.join('/')})`);
+    } else if (wantCare !== undefined && care !== wantCare) {
+        r.fails.push(`step 69 care setting ${care} differs from ${TRAIL_SCENARIO} in demo_scenarios.json (${wantCare})`);
+    }
+    const o74 = obs.get(rows.find((x) => x.n === '74')?.id);
+    const held = demoScenario(HELD_SCENARIO);
+    if (o74) {
+        const t74 = pick(o74, KEY_ALIASES.claimType);
+        const c74 = pick(o74, KEY_ALIASES.careSetting);
+        if (!blank(t74) && held?.panel?.claimType !== undefined && t74 !== held.panel.claimType) {
+            r.fails.push(`step 74 claim type ${t74} differs from ${HELD_SCENARIO} (${held.panel.claimType})`);
+        }
+        if (!blank(c74) && held?.panel?.careSetting !== undefined && c74 !== held.panel.careSetting) {
+            r.fails.push(`step 74 care setting ${c74} differs from ${HELD_SCENARIO} (${held.panel.careSetting})`);
+        }
+    }
+    const body69 = readmeStep('69')?.body ?? '';
+    if (!blank(type) && !new RegExp(`claim type[^\\n]{0,80}${String(type)}`, 'i').test(body69)) {
+        r.fails.push(`README step 69 does not cite the claim type ${type} sent with the Check`);
+    }
+    if (!blank(care) && !new RegExp(`care setting[^\\n]{0,80}${String(care)}`, 'i').test(body69)) {
+        r.fails.push(`README step 69 does not cite the care setting ${care} sent with the Check`);
+    }
+    return r;
+}
+
+// requirement 4: no "(hidden in the walkthrough)" as an actor label in README tables
+export function k_no_hidden_actor_label() {
+    const r = res();
+    text(README).split('\n').forEach((line, i) => {
+        if (/^\|/.test(line) && /\(hidden in the walkthrough\)/.test(line)) {
+            r.fails.push(`README.md:${i + 1}: table row uses "(hidden in the walkthrough)" as a label: ${line.trim().slice(0, 110)}`);
+        }
+    });
+    return r;
+}
+
 export const K_CHECKS = [
     ['K 2', 'checks-k.mjs:k2_rows', k2_rows],
     ['K 3', 'checks-k.mjs:k3_allow_list_helper', k3_allow_list_helper],
@@ -1211,6 +1484,10 @@ export const K_CHECKS = [
     ['K 13', 'checks-k.mjs:k13_new_png_secrets', k13_new_png_secrets],
     ['K 14', 'checks-k.mjs:k14_existing_untouched', k14_existing_untouched],
     ['K static', 'checks-k.mjs:k_static_capture', k_static_capture],
+    ['K R2-1', 'checks-k.mjs:k_readme_no_placeholders_and_complete_lines', k_readme_no_placeholders_and_complete_lines],
+    ['K R2-2', 'checks-k.mjs:k_held_task_is_the_created_one', k_held_task_is_the_created_one],
+    ['K R2-3', 'checks-k.mjs:k_dropdown_labels_and_check_values', k_dropdown_labels_and_check_values],
+    ['K R2-4', 'checks-k.mjs:k_no_hidden_actor_label', k_no_hidden_actor_label],
 ];
 
 void walk;

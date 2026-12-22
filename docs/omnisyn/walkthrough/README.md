@@ -5,7 +5,7 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured between 2026-12-21 and 2026-12-22 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 156 PNG files (78 steps, an input and an output each); the largest is 339 KiB and together they are 28282 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured between 2026-12-21 and 2026-12-22 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 156 PNG files (78 steps, an input and an output each); the largest is 339 KiB and together they are 28285 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
@@ -1058,7 +1058,7 @@ Where a check shows up in OmniSyn (generated from `capture/observed.json`):
 | 69 | Check on the new sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
 | 71 | Check before Save | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
 | 72 | Check on the saved sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 74 | Held claim (S34) | `CLM-311` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261222-000911` | task `HITL-20261222-0001` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 74 | Held claim (S34) | `CLM-311` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261222-000911` | task `HITL-20261222-0017` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
 
 OmniSyn answers the same fee-sheet content with the same claim: re-checking it returns the same claim reference, so the Check, the check before Save and the Check on the saved sheet are one claim, listed once on Screen 4 and answered by one audit row, and the printouts of the trail carry that one reference.
 <!-- END omnisyn-records -->
@@ -1072,7 +1072,7 @@ Patient `SYN-P01`, a new visit, the Fee Sheet with no code line yet. **Input:** 
 
 Observed in the capture of 2026-12-22:
 
-- The "Demo scenario" dropdown is offered on the new sheet: yes; it lists 14 scenarios, S01 among them: yes.
+- The "Demo scenario" dropdown is offered on the new sheet: yes; it lists 14 scenarios, S01 among them: yes. The entries are: "S01: cleared with no corrections", "S02: screening colonoscopy under the age gate (ERR-03)", "S03: unbundling pair, two corrections", "ERR-18: approved e-LOG amount", "S44: personal accident with an accident reference (visit must be dated 2026-11-27)", "S22: clean claim after an e-LOG variance", "S26: clean claim, final bill above the e-LOG approval", "S04: surgical band 4A, employer pays first", "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)", "S06: panel specialist, employer pays first", "S07: superficial excision ranks MSP (ERR-05)", "S19: personal accident inside the 72 hour window", "S20: personal accident after the first-treatment window (ERR-34)", "S45: personal accident, two policies, sub-limit exhausted (ERR-37)".
 - Chosen: "S01: cleared with no corrections". Confirm text: "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
 - Page reloaded: yes. The page read back after the fill equals the scenario of `capture/scenarios.json`: yes.
 - Toolbar after the fill: claim type `DAY_SURGERY`, care setting `DAY_SURGERY`, gross `2200`. After the reload the sheet counts as saved: no; the dropdown is still offered: yes.
@@ -1099,13 +1099,14 @@ Observed in the capture of 2026-12-22:
 
 - Status `CLEARED`; the scenario's expected status is `CLEARED`, matched: yes.
 - The panel shows the claim reference `CLM-310`, Total 2200 and Known total 2200, and the patient token `SYN-P01`.
+- The Check sent claim type `DAY_SURGERY` and care setting `DAY_SURGERY` (the values the toolbar held when the button was pressed).
 - The panel offers "Print patient cost estimate": yes.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA710B` | undefined | 2200 |
+| CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
 ![input](screenshots/69-trail-check-s01-input.png)
 
@@ -1206,7 +1207,7 @@ Patient `SYN-P06`, a new visit: choose the scenario S34 in the dropdown and pres
 Observed in the capture of 2026-12-22:
 
 - Status `BLOCKED`; the scenario's expected status is `BLOCKED`, matched: yes.
-- Claim reference `CLM-311`, Total 0, Known total 0, accident reference `WICA-P06-WRIST`.
+- Claim reference `CLM-311`, Total 0, Known total 0, accident reference `WICA-P06-WRIST`. The Check sent claim type `WORK_INJURY` and care setting `OUTPATIENT`.
 - A "Print patient cost estimate" button on the panel: no. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.
 
 ![input](screenshots/74-trail-held-s34-input.png)
@@ -1245,6 +1246,7 @@ Observed in the capture of 2026-12-22:
 - Claim `CLM-311`, source `OPENEMR`, status `BLOCKED`; accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
 - Task `HITL-20261222-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
 - Task `HITL-20261222-0017`, type `CONFIRM_ACCIDENT`, state `PENDING`.
+- The task created by the check of step 74 is the newest pending `CONFIRM_ACCIDENT` task: `HITL-20261222-0017`; older pending tasks for the same accident (seeded demo data, not created by this check): `HITL-20261222-0001`.
 - The task is listed under "What a human still owns" on the page: yes.
 
 ![input](screenshots/76-omnisyn-claim-detail-held-input.png)
@@ -1261,7 +1263,7 @@ OmniSyn web app, Screen 6, the work queue (read only: no decision is given here;
 
 Observed in the capture of 2026-12-22:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261222-0001`, type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
+- Accident `WICA-P06-WRIST`: task `HITL-20261222-0017` (the task created by the check of step 74), type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
 - Pending tasks per patient of the trail: SYN-P01 0, SYN-P06 5.
 - Decisions sent by the capture so far: 0. The task was selected to show its evidence; the decision form was not used.
 
@@ -1284,10 +1286,10 @@ Observed in the capture of 2026-12-22:
 - e-LOG desk before the first and after the last check of the trail: pending requests "1" and "1", episode rows 4 and 4; unchanged: yes.
 - Decisions or other writes sent to OmniSyn by group K: decisions 0, other writes 0.
 
-| From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor user | Row found |
+| From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor | Row found |
 |---|---|---|---|---|---|---|---|---|
-| 69, 71, 72 | `CLM-310` | SYN-P01 | VALIDATED | CLEARED | 2200 | yes | (hidden in the walkthrough):5 | yes |
-| 74 | `CLM-311` | SYN-P06 | VALIDATED | BLOCKED | 0 | yes | (hidden in the walkthrough):5 | yes |
+| 69, 71, 72 | `CLM-310` | SYN-P01 | VALIDATED | CLEARED | 2200 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
+| 74 | `CLM-311` | SYN-P06 | VALIDATED | BLOCKED | 0 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
 
 ![input](screenshots/78-omnisyn-audit-validations-input.png)
 

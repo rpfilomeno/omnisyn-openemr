@@ -3077,6 +3077,22 @@
         "S20",
         "S45"
       ],
+      "dropdownOptionLabels": [
+        "S01: cleared with no corrections",
+        "S02: screening colonoscopy under the age gate (ERR-03)",
+        "S03: unbundling pair, two corrections",
+        "ERR-18: approved e-LOG amount",
+        "S44: personal accident with an accident reference (visit must be dated 2026-11-27)",
+        "S22: clean claim after an e-LOG variance",
+        "S26: clean claim, final bill above the e-LOG approval",
+        "S04: surgical band 4A, employer pays first",
+        "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)",
+        "S06: panel specialist, employer pays first",
+        "S07: superficial excision ranks MSP (ERR-05)",
+        "S19: personal accident inside the 72 hour window",
+        "S20: personal accident after the first-treatment window (ERR-34)",
+        "S45: personal accident, two policies, sub-limit exhausted (ERR-37)"
+      ],
       "dropdownOptionCount": 14,
       "filledBy": "dropdown",
       "dropdownOption": "S01: cleared with no corrections",
@@ -3116,11 +3132,14 @@
       "patientToken": "SYN-P01",
       "printButtonPresent": true,
       "matchesExpectation": true,
+      "claimTypeSent": "DAY_SURGERY",
+      "careSettingSent": "DAY_SURGERY",
       "savedFeeCents": 220000,
       "lines": [
         {
           "type": "CPT4",
           "code": "SA710B",
+          "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
           "fee": "2200"
         }
       ],
@@ -3242,6 +3261,7 @@
         {
           "type": "CPT4",
           "code": "SA710B",
+          "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
           "fee": "2200"
         }
       ],
@@ -3300,6 +3320,8 @@
       "patientToken": "SYN-P06",
       "printButtonPresent": false,
       "matchesExpectation": true,
+      "claimTypeSent": "WORK_INJURY",
+      "careSettingSent": "OUTPATIENT",
       "accidentRef": "WICA-P06-WRIST",
       "capturedOn": "2026-12-22",
       "version": "2026-12-redo"
@@ -3382,6 +3404,18 @@
           "state": "PENDING"
         }
       ],
+      "createdTask": {
+        "taskRef": "HITL-20261222-0017",
+        "taskType": "CONFIRM_ACCIDENT",
+        "state": "PENDING"
+      },
+      "olderPendingTasks": [
+        {
+          "taskRef": "HITL-20261222-0001",
+          "taskType": "CONFIRM_ACCIDENT",
+          "state": "PENDING"
+        }
+      ],
       "taskListedOnPage": true,
       "decisionRecorded": false,
       "capturedOn": "2026-12-22",
@@ -3396,7 +3430,7 @@
       "screen": 6,
       "scenario": "S34",
       "accidentRef": "WICA-P06-WRIST",
-      "taskRef": "HITL-20261222-0001",
+      "taskRef": "HITL-20261222-0017",
       "taskType": "CONFIRM_ACCIDENT",
       "patient": "SYN-P06",
       "accidentStatus": "UNCONFIRMED",
