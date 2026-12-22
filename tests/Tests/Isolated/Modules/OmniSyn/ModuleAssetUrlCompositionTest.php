@@ -113,9 +113,9 @@ final class ModuleAssetUrlCompositionTest extends TestCase
         (new \ReflectionProperty($factory, $property))->setValue($factory, $value);
     }
 
-    private function factory(?FakeEnvReader $env = null): ServiceFactory
+    private function factory(?FakeEnvReader $env = null, ?AssetVersioner $assets = null): ServiceFactory
     {
-        return new ServiceFactory(null, new SystemClock(), $env ?? new FakeEnvReader());
+        return new ServiceFactory(null, new SystemClock(), $env ?? new FakeEnvReader(), $assets);
     }
 
     private function privateValue(object $object, string $property): mixed
@@ -131,9 +131,9 @@ final class ModuleAssetUrlCompositionTest extends TestCase
         return html_entity_decode($matches[1][0], ENT_QUOTES | ENT_HTML5);
     }
 
-    private function printUrlFromFactory(PrintRig $print): string
+    private function printUrlFromFactory(PrintRig $print, ?AssetVersioner $assets = null): string
     {
-        $factory = $this->factory();
+        $factory = $this->factory(null, $assets);
         $this->inject($factory, 'settings', (new InMemorySettingsRepository())->load());
         $this->inject($factory, 'gate', $print->rig->gate);
         $this->inject($factory, 'client', $print->rig->client);
@@ -190,8 +190,21 @@ final class ModuleAssetUrlCompositionTest extends TestCase
     public function theDemoLoginScriptUrlCarriesHashAndCounter(string $webroot, string $counter): void
     {
         $this->inputs($webroot, $counter);
+        $closure = $this->demoUrlClosureFromFactory();
+        $expected = $webroot . self::MODULE_PATH . 'js/omnisyn-demo-login.js?h=' . self::hashOf('js/omnisyn-demo-login.js') . '&v=' . rawurlencode($counter);
+
+        $url = $closure();
+
+        $this->assertSame($expected, $url);
+        $this->assertSame(1, substr_count($url, '?'));
+        $this->assertSame($expected, $this->attributeOf($this->pickerHtml($url), 'script', 'src'));
+    }
+
+    /** The script URL closure of the listener the real factory registers on the login page event. */
+    private function demoUrlClosureFromFactory(?AssetVersioner $assets = null): \Closure
+    {
         $dispatcher = new EventDispatcher();
-        $this->factory(new FakeEnvReader(['SEED_DEMO' => '1', 'DEMO_LOGIN_PICKER' => '1']))->demoLoginPicker($dispatcher);
+        $this->factory(new FakeEnvReader(['SEED_DEMO' => '1', 'DEMO_LOGIN_PICKER' => '1']), $assets)->demoLoginPicker($dispatcher);
         $listeners = $dispatcher->getListeners(TemplatePageEvent::RENDER_EVENT);
         $this->assertCount(1, $listeners);
         $listener = $listeners[0];
@@ -200,13 +213,7 @@ final class ModuleAssetUrlCompositionTest extends TestCase
         $this->assertInstanceOf(DemoLoginPickerListener::class, $owner);
         $closure = $this->privateValue($owner, 'scriptUrl');
         $this->assertInstanceOf(\Closure::class, $closure);
-        $expected = $webroot . self::MODULE_PATH . 'js/omnisyn-demo-login.js?h=' . self::hashOf('js/omnisyn-demo-login.js') . '&v=' . rawurlencode($counter);
-
-        $url = $closure();
-
-        $this->assertSame($expected, $url);
-        $this->assertSame(1, substr_count($url, '?'));
-        $this->assertSame($expected, $this->attributeOf($this->pickerHtml($url), 'script', 'src'));
+        return $closure;
     }
 
     private function pickerHtml(string $scriptUrl): string
@@ -226,9 +233,9 @@ final class ModuleAssetUrlCompositionTest extends TestCase
      * The asset version the composition root hands to the settings controller. The page itself is rendered by a
      * controller built like the one in SettingsControllerTest, because the factory's group-title lookup needs a database.
      */
-    private function settingsVersionFromFactory(): string
+    private function settingsVersionFromFactory(?AssetVersioner $assets = null): string
     {
-        $factory = $this->factory();
+        $factory = $this->factory(null, $assets);
         $this->inject($factory, 'settingsRepository', new SettingsRepository(new PrefixCrypto(), 'default', new InMemorySettingsStore(), new SpyLogger()));
         $this->inject($factory, 'gate', new Support\FakeAccessGate());
         $this->inject($factory, 'twig', StubTwig::create());
@@ -265,28 +272,51 @@ final class ModuleAssetUrlCompositionTest extends TestCase
     }
 
     /**
-     * Fallback when the file cannot be read: the same assembly the composition root uses, with an unreadable file.
-     * The composition root builds its own versioner from the module directory, so only the assembly formula and the
-     * page rendering are exercised here, not the factory itself.
+     * Fallback when the file cannot be read: the real factory gets a versioner over a module directory that does not
+     * have the files, so every URL falls back to the build counter alone and the pages still render.
      */
     #[Test]
     #[DataProvider('inputProvider')]
-    public function anUnreadableAssetFallsBackToTheBuildCounterAndThePagesStillRender(string $webroot, string $counter): void
+    public function anUnreadableAssetFallsBackToTheBuildCounterThroughTheRealFactory(string $webroot, string $counter): void
     {
         $this->inputs($webroot, $counter);
         $logger = new SpyLogger();
         $versioner = new AssetVersioner('/nonexistent/public', $logger);
+        $encoded = rawurlencode($counter);
 
-        $printUrl = $versioner->versionedUrl($webroot . self::MODULE_PATH . 'css/omnisyn-print.css', 'css/omnisyn-print.css', $counter);
-        $this->assertSame($webroot . self::MODULE_PATH . 'css/omnisyn-print.css?v=' . rawurlencode($counter), $printUrl);
+        $printUrl = $this->printUrlFromFactory(new PrintRig($this), $versioner);
+        $this->assertSame($webroot . self::MODULE_PATH . 'css/omnisyn-print.css?v=' . $encoded, $printUrl);
+        $this->assertStringNotContainsString('h=', $printUrl);
         $this->assertSame($printUrl, $this->attributeOf($this->printHtml(new PrintRig($this), $printUrl), 'link', 'href'));
 
-        $demoUrl = $versioner->versionedUrl($webroot . self::MODULE_PATH . 'js/omnisyn-demo-login.js', 'js/omnisyn-demo-login.js', $counter);
-        $this->assertSame($webroot . self::MODULE_PATH . 'js/omnisyn-demo-login.js?v=' . rawurlencode($counter), $demoUrl);
+        $demoUrl = ($this->demoUrlClosureFromFactory($versioner))();
+        $this->assertSame($webroot . self::MODULE_PATH . 'js/omnisyn-demo-login.js?v=' . $encoded, $demoUrl);
+        $this->assertStringNotContainsString('h=', $demoUrl);
         $this->assertSame($demoUrl, $this->attributeOf($this->pickerHtml($demoUrl), 'script', 'src'));
 
-        $settingsVersion = $versioner->hashFor('js/omnisyn-settings.js') ?? $counter;
+        $settingsVersion = $this->settingsVersionFromFactory($versioner);
         $this->assertSame($counter, $settingsVersion);
-        $this->assertCount(3, $logger->records);
+        $settingsHtml = $this->settingsHtml($settingsVersion);
+        $this->assertStringContainsString('js/omnisyn-settings.js?v=' . $encoded . '"', $settingsHtml);
+        $this->assertSame(1, substr_count($this->attributeOf($settingsHtml, 'script', 'src'), '?'));
+
+        $files = array_map(static fn (array $record): mixed => $record['context']['file'] ?? null, $logger->records);
+        $this->assertSame(['css/omnisyn-print.css', 'js/omnisyn-demo-login.js', 'js/omnisyn-settings.js'], $files);
+        $this->assertSame(['warning', 'warning', 'warning'], array_map(static fn (array $record): string => $record['level'], $logger->records));
+    }
+
+    #[Test]
+    #[DataProvider('inputProvider')]
+    public function aVersionerOverTheRealPublicDirectoryGivesTheSameUrlsAsTheDefaultOne(string $webroot, string $counter): void
+    {
+        $this->inputs($webroot, $counter);
+        $real = new AssetVersioner(dirname(__DIR__, 5) . '/interface/modules/custom_modules/oe-module-omnisyn/public', new SpyLogger());
+
+        $this->assertSame(
+            $this->printUrlFromFactory(new PrintRig($this)),
+            $this->printUrlFromFactory(new PrintRig($this), $real),
+        );
+        $this->assertSame(($this->demoUrlClosureFromFactory())(), ($this->demoUrlClosureFromFactory($real))());
+        $this->assertSame(self::hashOf('js/omnisyn-settings.js'), $this->settingsVersionFromFactory($real));
     }
 }

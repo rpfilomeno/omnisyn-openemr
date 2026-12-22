@@ -23,8 +23,8 @@ final readonly class AssetVersioner
     /** @var \Closure(string): ?string */
     private \Closure $reader;
 
-    /** @var \ArrayObject<string, ?string> Per-request memo by relative path, failures included. */
-    private \ArrayObject $memo;
+    /** Per-request memo by relative path, failures included. */
+    private HashMemo $memo;
 
     /**
      * @param string $publicDirectory absolute path of the module's public directory
@@ -36,9 +36,7 @@ final readonly class AssetVersioner
         ?\Closure $reader = null,
     ) {
         $this->reader = $reader ?? self::readFile(...);
-        /** @var \ArrayObject<string, ?string> $memo */
-        $memo = new \ArrayObject();
-        $this->memo = $memo;
+        $this->memo = new HashMemo();
     }
 
     /**
@@ -46,8 +44,8 @@ final readonly class AssetVersioner
      */
     public function hashFor(string $relativePath): ?string
     {
-        if ($this->memo->offsetExists($relativePath)) {
-            return $this->memo->offsetGet($relativePath);
+        if ($this->memo->has($relativePath)) {
+            return $this->memo->get($relativePath);
         }
         $content = ($this->reader)(rtrim($this->publicDirectory, '/') . '/' . ltrim($relativePath, '/'));
         if ($content === null) {
@@ -58,7 +56,7 @@ final readonly class AssetVersioner
         } else {
             $hash = substr(hash('sha256', $content), 0, self::HASH_LENGTH);
         }
-        $this->memo->offsetSet($relativePath, $hash);
+        $this->memo->remember($relativePath, $hash);
         return $hash;
     }
 

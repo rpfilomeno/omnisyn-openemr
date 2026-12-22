@@ -27,8 +27,11 @@ use OpenEMR\Modules\OmniSyn\Assets\AssetVersioner;
 
 $classLoader->registerNamespaceIfNotExists('OpenEMR\\Modules\\OmniSyn\\', __DIR__ . DIRECTORY_SEPARATOR . 'src');
 
+// One versioner per request: Bootstrap and the factory share it, so each asset is read and warned about once.
+$omnisynAssets = new AssetVersioner(__DIR__ . '/public', ServiceContainer::getLogger());
+
 try {
-    $omnisynEnabled = (new ServiceFactory())->settings()->enabled;
+    $omnisynEnabled = (new ServiceFactory(assets: $omnisynAssets))->settings()->enabled;
 } catch (SqlQueryException | CryptoGenException | \RuntimeException | \Random\RandomException $e) {
     // Sanctioned catch-log-continue: specific types only, the module fails closed to disabled, and the cause is logged.
     // Missing tables, a failing key store, no randomness for the first salt or unreadable settings must not take every page down: treat the module as off.
@@ -43,9 +46,9 @@ $bootstrap = new Bootstrap(
     $eventDispatcher,
     $omnisynEnabled,
     CurrentRequest::get(...),
-    new AssetVersioner(__DIR__ . '/public', ServiceContainer::getLogger()),
+    $omnisynAssets,
 );
 $bootstrap->subscribeToEvents();
 
 // The login page picker is independent of the settings above: it registers only when the environment asks for it.
-(new ServiceFactory())->demoLoginPicker($eventDispatcher);
+(new ServiceFactory(assets: $omnisynAssets))->demoLoginPicker($eventDispatcher);

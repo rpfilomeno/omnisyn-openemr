@@ -131,16 +131,18 @@ final class ServiceFactory
     private ?OmniSynClientInterface $client = null;
     private ?Environment $twig = null;
     private ?CircuitBreaker $breaker = null;
-    private ?AssetVersioner $assets = null;
 
     /**
      * @param ClientInterface|null $httpClient replaced in tests; the default is built from settings
      * @param EnvReader|null $env replaced in tests; the default reads the process environment
+     * @param AssetVersioner|null $assets shared with Bootstrap so a request hashes each file once; the default
+     *     is built over the module's public directory
      */
     public function __construct(
         private readonly ?ClientInterface $httpClient = null,
         private readonly ClockInterface $clock = new SystemClock(),
         private readonly ?EnvReader $env = null,
+        private ?AssetVersioner $assets = null,
     ) {
     }
 
@@ -254,7 +256,8 @@ final class ServiceFactory
             $this->twig(),
             static fn(): array => array_values(array_filter(AclExtended::aclGetGroupTitleList(), is_string(...))),
             // The page script URL has a single v slot: the content hash fills it, the build counter is the fallback.
-            $this->assetVersioner()->hashFor('js/omnisyn-settings.js') ?? OEGlobalsBag::getInstance()->getString('v_js_includes'),
+            $this->assetVersioner()->hashFor('js/omnisyn-settings.js')
+                ?? OEGlobalsBag::getInstance()->getString('v_js_includes'),
             StartupStatus::failed(),
             DemoResetMode::fromEnv($this->envReader()),
         );
