@@ -1169,26 +1169,57 @@
 
     function printEstimate(button) {
         var failed = button.getAttribute('data-omnisyn-print-error') || '';
-        var data = new FormData();
-        data.append('csrf_token_form', csrfToken());
-        data.append('action', 'print');
-        data.append('claim_ref', button.getAttribute('data-claim-ref') || '');
-        var claimType = toolbarEl ? toolbarEl.querySelector('.omnisyn-claim-type') : null;
-        if (claimType) {
-            data.append('claim_type', claimType.value);
-        }
-        showPrintNote(button, '');
-        button.disabled = true;
-        post('print.php', data).then(function (result) {
-            button.disabled = false;
-            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
-                showPrintNote(button, failed);
-                return;
+        var confirmText = button.getAttribute('data-omnisyn-print-confirm') || '';
+        function request(requireItems) {
+            var data = new FormData();
+            data.append('csrf_token_form', csrfToken());
+            data.append('action', 'print');
+            data.append('claim_ref', button.getAttribute('data-claim-ref') || '');
+            var claimType = toolbarEl ? toolbarEl.querySelector('.omnisyn-claim-type') : null;
+            if (claimType) {
+                data.append('claim_type', claimType.value);
             }
+            if (requireItems) {
+                data.append('require_items', '1');
+            }
+            button.disabled = true;
+            return post('print.php', data).then(function (result) {
+                button.disabled = false;
+                return result;
+            }, function (error) {
+                button.disabled = false;
+                throw error;
+            });
+        }
+        function printResult(result) {
+            showPrintNote(button, '');
             if (typeof result.body.note === 'string' && result.body.note !== '') {
                 showPrintNote(button, result.body.note);
             }
             printDocument(result.body.html);
+        }
+        showPrintNote(button, '');
+        request(confirmText !== '').then(function (result) {
+            if (result.ok && result.body && result.body.withheld === true) {
+                showPrintNote(button, typeof result.body.note === 'string' ? result.body.note : '');
+                if (!window.confirm(confirmText)) {
+                    return null;
+                }
+                return request(false).then(function (second) {
+                    if (!second.ok || !second.body || typeof second.body.html !== 'string') {
+                        showPrintNote(button, failed);
+                        return null;
+                    }
+                    printResult(second);
+                    return null;
+                });
+            }
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
+                showPrintNote(button, failed);
+                return null;
+            }
+            printResult(result);
+            return null;
         }).catch(function () {
             button.disabled = false;
             showPrintNote(button, failed);
