@@ -69,6 +69,9 @@ final class EncounterPanelMissingTableResetDbTest extends DemoResetDbTestCase
     public function aResetWithoutThePanelTableCompletesWithTheSameResultAsWithIt(): void
     {
         $this->provisionDemo();
+        // A priming reset with the table present removes whatever demo chart the database already holds, so both
+        // measured resets start from the same state: freshly seeded patients plus the rows planted below.
+        $this->assertSame(DemoResetStatus::Done, $this->resetDemo()->status);
         $this->plantDemoChart();
         $with = $this->resetDemo();
         $this->assertSame(DemoResetStatus::Done, $with->status);
@@ -96,8 +99,9 @@ final class EncounterPanelMissingTableResetDbTest extends DemoResetDbTestCase
     public function aResetWithoutThePanelTableRecreatesTheDemoPatientsAndRemovesTheOldRows(): void
     {
         $this->provisionDemo();
+        $encountersBefore = self::rowCount('form_encounter', 'pid = ?', [self::demoPidsByPubpid()['SYN-P01']]);
         $this->plantDemoChart();
-        $this->assertSame(1, self::rowCount('form_encounter', 'pid = ?', [self::demoPidsByPubpid()['SYN-P01']]));
+        $this->assertSame($encountersBefore + 1, self::rowCount('form_encounter', 'pid = ?', [self::demoPidsByPubpid()['SYN-P01']]), 'the planted encounter is there');
 
         self::dropPanelTable();
         try {
