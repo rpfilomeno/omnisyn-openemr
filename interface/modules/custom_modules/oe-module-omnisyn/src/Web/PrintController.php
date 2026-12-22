@@ -108,11 +108,19 @@ final readonly class PrintController
             $this->clock->now(),
             $this->claimType($request),
         );
+        $note = $view->itemsListed ? '' : trim($this->twig->render('omnisyn/print_note.html.twig'));
+        // The browser asks first whether the items would be listed: nothing is rendered or audited when not.
+        if (!$view->itemsListed && $request->request->getString('require_items') === '1') {
+            return $this->noStore(new JsonResponse([
+                'withheld' => true,
+                'items_listed' => false,
+                'note' => $note,
+            ]));
+        }
         $html = $this->twig->render('omnisyn/patient_estimate.html.twig', [
             'view' => $view,
             'stylesheetUrl' => $this->stylesheetUrl,
         ]);
-        $note = $view->itemsListed ? '' : trim($this->twig->render('omnisyn/print_note.html.twig'));
         $this->auditor->recordPrint($user->username, $pid, $claimRef);
 
         return $this->noStore(new JsonResponse([

@@ -192,7 +192,7 @@
         {% endif %}
         {% if view.canPrint and result.claimRef is not empty %}
             <div class="omnisyn-print-actions">
-                <button type="button" class="omnisyn-print-estimate" data-claim-ref="{{ result.claimRef|attr }}" data-omnisyn-print-error="{{ 'The estimate could not be printed.'|xla }}">{{ 'Print patient cost estimate'|xlt }}</button>
+                <button type="button" class="omnisyn-print-estimate" data-claim-ref="{{ result.claimRef|attr }}" data-omnisyn-print-error="{{ 'The estimate could not be printed.'|xla }}" data-omnisyn-print-confirm="{{ 'The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?'|xla }}">{{ 'Print patient cost estimate'|xlt }}</button>
                 <div class="omnisyn-print-status" role="status"></div>
                 <p class="omnisyn-privacy">{{ 'OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR.'|xlt }}</p>
             </div>
