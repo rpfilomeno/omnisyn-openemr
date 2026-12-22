@@ -56,6 +56,20 @@ CREATE TABLE `omnisyn_patient_sync` (
 ) ENGINE = InnoDB;
 #EndIf
 
+#IfNotTable omnisyn_encounter_panel
+CREATE TABLE `omnisyn_encounter_panel` (
+    `id`           bigint(20) NOT NULL AUTO_INCREMENT COMMENT 'Surrogate key',
+    `pid`          bigint(20) NOT NULL COMMENT 'Patient id, patient_data.pid',
+    `encounter`    bigint(20) NOT NULL COMMENT 'Encounter number, form_encounter.encounter',
+    `claim_type`   varchar(32) DEFAULT NULL COMMENT 'Claim type of the last completed check, one of the known claim types',
+    `care_setting` varchar(32) DEFAULT NULL COMMENT 'Care setting of the last completed check, one of the known care settings',
+    `updated_by`   varchar(64) NOT NULL COMMENT 'Acting user id of the last completed check',
+    `updated_at`   datetime NOT NULL COMMENT 'When the last completed check ran',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `pid_encounter` (`pid`, `encounter`)
+) ENGINE = InnoDB COMMENT = 'OmniSyn claim type and care setting last checked per encounter';
+#EndIf
+
 #IfNotRow background_services name OmniSynOutbox
 INSERT INTO `background_services` (`name`, `title`, `active`, `running`, `next_run`, `execute_interval`, `function`, `require_once`, `sort_order`) VALUES ('OmniSynOutbox', 'OmniSyn skipped check events', '0', '0', current_timestamp(), '5', 'OpenEMR\\Modules\\OmniSyn\\run_outbox_task', '/interface/modules/custom_modules/oe-module-omnisyn/scripts/outbox_task.php', '100');
 #EndIf

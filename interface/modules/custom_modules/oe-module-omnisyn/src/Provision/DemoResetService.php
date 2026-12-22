@@ -125,6 +125,7 @@ final readonly class DemoResetService implements DemoResetRunner
         $deleted = $this->purger->purge($pids);
         $outbox = $this->moduleRows->removeOutbox($refs);
         $sync = $this->moduleRows->removePatientSync($pids);
+        $this->moduleRows->removeEncounterPanels($pids);
         $overridesRemoved = $this->overrides->clean($pids);
 
         $codesMissing = $this->seeder->missingCodeCount();

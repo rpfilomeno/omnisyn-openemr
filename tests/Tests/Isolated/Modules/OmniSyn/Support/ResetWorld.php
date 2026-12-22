@@ -46,6 +46,9 @@ final class ResetWorld implements ResetLock, ResetTransaction, ResetAuditor, Dem
     public array $syncPids = [];
     /** @var list<string> codes inserted */
     public array $insertedCodes = [];
+    /** @var list<list<int>> pids passed to removeEncounterPanels (plan omnisyn-saved-sheet-toolbar; the method name is assumed) */
+    public array $panelPids = [];
+    public int $panelsRemoved = 0;
 
     public function __construct(public readonly ResetEventLog $log)
     {
@@ -145,5 +148,16 @@ final class ResetWorld implements ResetLock, ResetTransaction, ResetAuditor, Dem
         $this->log->add('module.removeSync');
         $this->syncPids[] = $pids;
         return $this->syncRemoved;
+    }
+
+    /**
+     * @param list<int> $pids
+     */
+    public function removeEncounterPanels(array $pids): int
+    {
+        // Logged under its own prefix: the module. prefix is pinned to the outbox and sync calls by DemoResetServiceTest.
+        $this->log->add('panels.remove');
+        $this->panelPids[] = $pids;
+        return $this->panelsRemoved;
     }
 }

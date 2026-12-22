@@ -29,7 +29,7 @@ abstract class OmniSynDbTestCase extends TestCase
     protected const SERVICE_NAME = 'OmniSynOutbox';
 
     /** @var list<string> */
-    protected const TABLES = ['omnisyn_settings', 'omnisyn_outbox', 'omnisyn_circuit', 'omnisyn_patient_sync'];
+    protected const TABLES = ['omnisyn_settings', 'omnisyn_outbox', 'omnisyn_circuit', 'omnisyn_patient_sync', 'omnisyn_encounter_panel'];
 
     /** @var list<string> */
     private static array $createdTables = [];

@@ -65,4 +65,28 @@ final readonly class QueryUtilsDemoModuleRowStore implements DemoModuleRowStore
         }
         return $removed;
     }
+
+    public function removeEncounterPanels(array $pids): int
+    {
+        $removed = 0;
+        foreach ($pids as $pid) {
+            $count = QueryUtils::fetchSingleValue(
+                <<<'SQL'
+                SELECT COUNT(*) AS n FROM omnisyn_encounter_panel
+                WHERE pid = ?
+                SQL,
+                'n',
+                [$pid]
+            );
+            QueryUtils::sqlStatementThrowException(
+                <<<'SQL'
+                DELETE FROM omnisyn_encounter_panel
+                WHERE pid = ?
+                SQL,
+                [$pid]
+            );
+            $removed += is_numeric($count) ? (int) $count : 0;
+        }
+        return $removed;
+    }
 }

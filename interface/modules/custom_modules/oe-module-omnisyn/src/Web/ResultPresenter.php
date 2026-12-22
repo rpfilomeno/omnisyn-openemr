@@ -20,6 +20,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
+use OpenEMR\Modules\OmniSyn\Panel\SavedSheet;
 use Twig\Environment;
 
 final readonly class ResultPresenter
@@ -103,11 +104,13 @@ final readonly class ResultPresenter
 
     /**
      * @param list<DemoScenario> $scenarios the demo scenarios to offer in the dropdown; none renders no dropdown
+     * @param ?SavedSheet $saved set for a fee sheet with saved lines: the fields are locked and no dropdown is shown
      */
-    public function toolbar(array $scenarios = []): string
+    public function toolbar(array $scenarios = [], ?SavedSheet $saved = null): string
     {
         return $this->twig->render('omnisyn/toolbar.html.twig', [
-            'scenarios' => array_map(
+            'saved' => $saved,
+            'scenarios' => $saved !== null ? [] : array_map(
                 static fn(DemoScenario $scenario): array => [
                     'id' => $scenario->id,
                     'title' => $scenario->title,

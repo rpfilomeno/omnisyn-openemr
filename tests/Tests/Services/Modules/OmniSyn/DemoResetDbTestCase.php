@@ -62,7 +62,7 @@ abstract class DemoResetDbTestCase extends ProvisionDbTestCase
         'uuid_registry', 'users', 'users_secure', 'groups', 'gacl_aro', 'gacl_groups_aro_map',
         'contact', 'contact_address', 'contact_telecom', 'contact_relation', 'addresses', 'external_encounters',
         'external_procedures', 'immunization_observation', 'person_patient_link', 'phone_numbers', 'form_clinical_notes',
-        'person', 'form_vitals', 'form_vital_details',
+        'person', 'form_vitals', 'form_vital_details', 'omnisyn_encounter_panel',
     ];
 
     /** Tables snapshotted as a whole for the "nothing changed" comparisons. */
