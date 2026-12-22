@@ -2295,8 +2295,9 @@ Run from the capture folder (no stack and no secret needed; it reads only `PLAYW
 cd docs/omnisyn/walkthrough/capture
 node render-readme.mjs --prune-stale   # refresh the README first
 node make-pdf.mjs --check              # every referenced picture exists
-node make-pdf.mjs                      # writes ../omnisyn-walkthrough.pdf
+node make-pdf.mjs                      # prints, reads the page count with pdfinfo, updates the README note and prints again until it is stable
+node make-pdf.mjs --verify             # no write: the PDF page count must equal the README note (exit 1 otherwise)
 ```
 
-After a print, put the page count and the date in the `pdf` key of `readme-text.json` and run `node render-readme.mjs` again (`pdfinfo omnisyn-walkthrough.pdf` shows the page count).
+The note in the README holds the page count of the PDF it is printed into, so `make-pdf.mjs` closes the loop itself: it prints, reads the count with `pdfinfo` (poppler-utils; the script stops if it is missing), writes a differing count into the `pdf.pages` key of `readme-text.json`, runs `node render-readme.mjs` and prints again, at most 3 prints. Only the date in `pdf.printedOn` is still set by hand.
 <!-- END pdf-regenerate -->

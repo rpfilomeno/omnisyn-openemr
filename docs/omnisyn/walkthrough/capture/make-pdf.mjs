@@ -5,6 +5,9 @@
  * needed. Every image the README references must exist: a missing file stops the run with a non-zero exit code.
  * node make-pdf.mjs          renders README.md and writes omnisyn-walkthrough.pdf
  * node make-pdf.mjs --check  only verifies that every image referenced by the README exists (no browser, no write)
+ * node make-pdf.mjs --verify only compares the PDF page count (pdfinfo) with the README note; exit 1 on mismatch
+ * The README note prints its own page count, so a print is repeated (max 3) after the count in readme-text.json
+ * (pdf.pages) and the README were updated, until the count is stable. Image paths must stay inside the walkthrough folder.
  * The only environment variable read is PLAYWRIGHT_CHROMIUM_PATH (a Chromium binary; default
  * ~/.cache/ms-playwright/chromium-1255/chrome-linux64/chrome). Nothing else is read, so no secret can be printed.
  *
@@ -14,9 +17,12 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
+/* global process */
+import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { promisify } from 'node:util';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -35,7 +41,20 @@ export function referencedImages(markdown) {
 
 /** Paths of referenced images that are not files. */
 export function missingImages(markdown, base = WALKTHROUGH) {
-    return referencedImages(markdown).filter((p) => !existsSync(resolve(base, p)));
+    return referencedImages(markdown).filter((p) => !existsSync(insideWalkthrough(base, p)));
+}
+
+const execFileAsync = promisify(execFile);
+const README_TEXT = join(HERE, 'readme-text.json');
+
+/** Resolves an image path and refuses anything outside the walkthrough folder. */
+function insideWalkthrough(base, src) {
+    const full = resolve(base, src);
+    const rel = relative(WALKTHROUGH, full);
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) {
+        throw new Error(`make-pdf: image path escapes the walkthrough folder: ${src}`);
+    }
+    return full;
 }
 
 const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,7 +66,7 @@ function inline(text, base) {
     out = out.replace(/<(https?:\/\/[^>\s]+)>/g, (_, u) => `\uE001${escapeHtml(u)}\uE001`);
     out = escapeHtml(out);
     out = out.replace(/\uE001([^\uE001]+)\uE001/g, (_, u) => `<a href="${u}">${u}</a>`);
-    out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => `<img alt="${alt}" src="${pathToFileURL(resolve(base, src.replace(/&amp;/g, '&'))).href}">`);
+    out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => `<img alt="${alt}" src="${pathToFileURL(insideWalkthrough(base, src.replace(/&amp;/g, '&'))).href}">`);
     out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => `<a href="${href}">${label}</a>`);
     out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     return out.replace(/\uE000(\d+)\uE000/g, (_, i) => codes[Number(i)]);
@@ -132,23 +151,26 @@ img { display: block; max-width: 100%; max-height: 120mm; width: auto; height: a
 p, li { overflow-wrap: anywhere; } a { color: #0b4f9c; }
 `;
 
-async function main() {
-    const markdown = readFileSync(README, 'utf8');
-    const missing = missingImages(markdown);
-    if (missing.length > 0) {
-        console.error(`make-pdf: ${missing.length} image(s) referenced by README.md are missing:\n${missing.map((m) => `  ${m}`).join('\n')}`);
-        process.exit(1);
-    }
-    const count = referencedImages(markdown).length;
-    if (process.argv.includes('--check')) {
-        console.log(`make-pdf --check: all ${count} images referenced by README.md exist`);
-        return;
-    }
-    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || DEFAULT_CHROMIUM;
-    if (!existsSync(executablePath)) {
-        console.error(`make-pdf: no Chromium at ${executablePath}; set PLAYWRIGHT_CHROMIUM_PATH`);
+/** Page count of a PDF from pdfinfo; stops loudly when pdfinfo is missing or prints no count. */
+async function pdfPages(file) {
+    let stdout;
+    try {
+        ({ stdout } = await execFileAsync('pdfinfo', [file]));
+    } catch (e) {
+        console.error(`make-pdf: pdfinfo (poppler-utils) is required and failed: ${e.code ?? e.message}`);
         process.exit(2);
     }
+    const m = stdout.match(/^Pages:\s+(\d+)/m);
+    if (!m) {
+        console.error('make-pdf: pdfinfo printed no page count');
+        process.exit(2);
+    }
+    return Number(m[1]);
+}
+
+const readNoteText = () => JSON.parse(readFileSync(README_TEXT, 'utf8'));
+
+async function print(markdown, executablePath) {
     const { chromium } = await import('playwright-core');
     const dir = mkdtempSync(join(tmpdir(), 'omnisyn-pdf-'));
     const file = join(dir, 'walkthrough.html');
@@ -169,7 +191,54 @@ async function main() {
         await browser.close();
         rmSync(dir, { recursive: true, force: true });
     }
-    console.log(`make-pdf: wrote ${PDF_FILE} (${count} images embedded)`);
+}
+
+async function main() {
+    const markdown = readFileSync(README, 'utf8');
+    const missing = missingImages(markdown);
+    if (missing.length > 0) {
+        console.error(`make-pdf: ${missing.length} image(s) referenced by README.md are missing:\n${missing.map((m) => `  ${m}`).join('\n')}`);
+        process.exit(1);
+    }
+    const count = referencedImages(markdown).length;
+    if (process.argv.includes('--check')) {
+        console.log(`make-pdf --check: all ${count} images referenced by README.md exist`);
+        return;
+    }
+    if (process.argv.includes('--verify')) {
+        const actual = await pdfPages(PDF_FILE);
+        const noted = readNoteText().pdf.pages;
+        if (actual !== noted) {
+            console.error(`make-pdf --verify: the PDF has ${actual} pages, the README note says ${noted}`);
+            process.exit(1);
+        }
+        console.log(`make-pdf --verify: ${actual} pages, matches the README note`);
+        return;
+    }
+    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || DEFAULT_CHROMIUM;
+    if (!existsSync(executablePath)) {
+        console.error(`make-pdf: no Chromium at ${executablePath}; set PLAYWRIGHT_CHROMIUM_PATH`);
+        process.exit(2);
+    }
+    await execFileAsync('pdfinfo', ['-v']).catch(() => {
+        console.error('make-pdf: pdfinfo (poppler-utils) is required and was not found');
+        process.exit(2);
+    });
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        await print(readFileSync(README, 'utf8'), executablePath);
+        const actual = await pdfPages(PDF_FILE);
+        const text = readNoteText();
+        if (actual === text.pdf.pages) {
+            console.log(`make-pdf: wrote ${PDF_FILE} (${count} images embedded, ${actual} pages, stable after ${attempt} print(s))`);
+            return;
+        }
+        console.log(`make-pdf: print ${attempt} has ${actual} pages, the README note says ${text.pdf.pages}; updating the note`);
+        text.pdf.pages = actual;
+        writeFileSync(README_TEXT, `${JSON.stringify(text, null, 2)}\n`);
+        await execFileAsync(process.execPath, [join(HERE, 'render-readme.mjs')], { cwd: HERE });
+    }
+    console.error('make-pdf: the page count did not stabilise in 3 prints');
+    process.exit(1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

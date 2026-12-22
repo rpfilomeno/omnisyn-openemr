@@ -1498,6 +1498,9 @@ export function k_pdf_regenerated(paths = {}) {
         if (!/['"]--check['"]/.test(code)) {
             r.fails.push('make-pdf.mjs has no --check mode');
         }
+        if (!/['"]--verify['"]/.test(code)) {
+            r.fails.push('make-pdf.mjs has no --verify mode');
+        }
         for (const name of SECRET_ENV) {
             if (code.includes(name)) {
                 r.fails.push(`make-pdf.mjs references the secret env name ${name}`);
@@ -1548,9 +1551,35 @@ export function k_pdf_regenerated(paths = {}) {
         if (readmeSteps.length !== 78) {
             r.fails.push(`README has ${readmeSteps.length} step headings, expected 78`);
         }
-        const missing = readmeSteps.filter((m) => !flat.includes(alnum(`Step ${m[1]} ${m[2]}`).replace(/^step/, 'step')) && !flat.includes(alnum(m[2]))).map((m) => m[1]);
+        // every README heading must appear in full ("Step NN: title", whitespace-normalised), once each, in README order (the README is grouped, so numbers are not ascending)
+        const ws = (t) => t.replace(/\s+/g, ' ');
+        const pdfWs = ws(txt);
+        const missing = [];
+        let from = 0;
+        let outOfOrder = false;
+        for (const m of readmeSteps) {
+            const want = ws(`Step ${m[1]}: ${m[2]}`).trim();
+            const at = pdfWs.indexOf(want, from);
+            if (at === -1) {
+                missing.push(m[1]);
+                if (pdfWs.includes(want)) {
+                    outOfOrder = true;
+                }
+            } else {
+                from = at + want.length;
+            }
+        }
         if (missing.length > 0) {
-            r.fails.push(`PDF text lacks the heading of step(s) ${missing.join(', ')}`);
+            r.fails.push(`PDF text lacks, or has out of README order, the full heading "Step NN: title" of step(s) ${missing.join(', ')}${outOfOrder ? ' (present but out of order)' : ''}`);
+        }
+        const pdfHeads = [...pdfWs.matchAll(/Step (\d\d): /g)].map((m) => m[1]);
+        if (pdfHeads.length !== 78) {
+            r.fails.push(`PDF text holds ${pdfHeads.length} "Step NN:" headings, expected exactly 78`);
+        } else {
+            const want = readmeSteps.map((m) => m[1]);
+            if (pdfHeads.some((n, i) => n !== want[i])) {
+                r.fails.push(`PDF "Step NN:" heading sequence differs from the README heading sequence: PDF ${pdfHeads.join(' ')} vs README ${want.join(' ')}`);
+            }
         }
         // size against the referenced PNGs
         const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
