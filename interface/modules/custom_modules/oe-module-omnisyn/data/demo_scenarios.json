@@ -84,7 +84,8 @@
                 {
                     "type": "CPT4",
                     "code": "SA711B",
-                    "band": "3B"
+                    "band": "3B",
+                    "fee": "6200"
                 }
             ],
             "panel": {
@@ -182,7 +183,8 @@
                 {
                     "type": "CPT4",
                     "code": "SA705B",
-                    "band": "4A"
+                    "band": "4A",
+                    "fee": "5200"
                 }
             ],
             "panel": {
@@ -239,7 +241,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-ACC-CONS"
+                    "code": "OS-ACC-CONS",
+                    "fee": "1350"
                 }
             ],
             "panel": {
@@ -322,7 +325,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-CONS"
+                    "code": "OS-WI-CONS",
+                    "fee": "450"
                 }
             ],
             "panel": {
@@ -342,7 +346,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-CONS"
+                    "code": "OS-WI-CONS",
+                    "fee": "450"
                 }
             ],
             "panel": {
@@ -386,7 +391,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-PROC"
+                    "code": "OS-WI-PROC",
+                    "fee": "3200"
                 }
             ],
             "panel": {
@@ -406,7 +412,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-XR"
+                    "code": "OS-WI-XR",
+                    "fee": "800"
                 }
             ],
             "panel": {
@@ -444,7 +451,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-CONS"
+                    "code": "OS-WI-CONS",
+                    "fee": "180"
                 }
             ],
             "panel": {
@@ -516,7 +524,8 @@
                 {
                     "type": "CPT4",
                     "code": "SA701B",
-                    "band": "3A"
+                    "band": "3A",
+                    "fee": "6800"
                 }
             ],
             "panel": {
@@ -533,7 +542,8 @@
                 {
                     "type": "CPT4",
                     "code": "SA705B",
-                    "band": "4A"
+                    "band": "4A",
+                    "fee": "8900"
                 }
             ],
             "panel": {
@@ -730,7 +740,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-ACC-CONS"
+                    "code": "OS-ACC-CONS",
+                    "fee": "350"
                 }
             ],
             "panel": {
@@ -773,7 +784,8 @@
                 {
                     "type": "CPT4",
                     "code": "SA711B",
-                    "band": "3B"
+                    "band": "3B",
+                    "fee": "22000"
                 }
             ],
             "panel": {
@@ -830,7 +842,8 @@
                 {
                     "type": "CPT4",
                     "code": "OSD-2B-POLYP",
-                    "band": "2B"
+                    "band": "2B",
+                    "fee": "2000.00"
                 },
                 {
                     "type": "CPT4",
@@ -925,7 +938,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-WI-CONS"
+                    "code": "OS-WI-CONS",
+                    "fee": "380"
                 }
             ],
             "panel": {
@@ -944,7 +958,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-ACC-PROC"
+                    "code": "OS-ACC-PROC",
+                    "fee": "11000"
                 }
             ],
             "panel": {
@@ -966,7 +981,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-ACC-PHYS"
+                    "code": "OS-ACC-PHYS",
+                    "fee": "1200"
                 }
             ],
             "panel": {
@@ -1011,7 +1027,8 @@
             "codes": [
                 {
                     "type": "HCPCS",
-                    "code": "OS-ACC-PHYS"
+                    "code": "OS-ACC-PHYS",
+                    "fee": "2400"
                 }
             ],
             "panel": {

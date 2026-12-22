@@ -166,9 +166,25 @@ final readonly class DemoScenarios
             if (!is_array($row) || !is_string($row['type'] ?? null) || !is_string($row['code'] ?? null)) {
                 return null;
             }
-            $codes[] = new DemoScenarioCode($row['type'], $row['code'], ($row['siteLocal'] ?? false) === true);
+            $fee = '';
+            if (array_key_exists('fee', $row)) {
+                if (!is_string($row['fee']) || !self::isLineFee($row['fee'])) {
+                    return null;
+                }
+                $fee = $row['fee'];
+            }
+            $codes[] = new DemoScenarioCode($row['type'], $row['code'], ($row['siteLocal'] ?? false) === true, '', $fee);
         }
         return $codes;
+    }
+
+    /**
+     * A line fee is a plain decimal text with at most two decimals, above zero.
+     */
+    private static function isLineFee(string $value): bool
+    {
+        return preg_match('/^\d+(\.\d{1,2})?$/', $value) === 1
+            && preg_match('/[1-9]/', $value) === 1;
     }
 
     /**

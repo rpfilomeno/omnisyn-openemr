@@ -622,12 +622,47 @@
         }
     }
 
+    // Sets the price input of the line with the same type and code to the fee the scenario carries, so the saved
+    // line fee (core stores price x units, units 1) is the amount the scenario claims. An earlier price of the same
+    // code is overwritten. Left alone: a code whose fee is empty, a code with no line, a missing price input and
+    // the hidden placeholder core posts for a user without price rights. Nothing here is sent to OmniSyn.
+    function fillFees(fill, feeForm) {
+        if (!feeForm || !Array.isArray(fill.codes)) {
+            return;
+        }
+        var wanted = {};
+        fill.codes.forEach(function (item) {
+            if (item && typeof item.type === 'string' && typeof item.code === 'string'
+                && typeof item.fee === 'string' && item.fee !== '') {
+                wanted[item.type + '|' + item.code] = item.fee;
+            }
+        });
+        Array.prototype.forEach.call(feeForm.elements, function (el) {
+            var match = el.name ? /^bill\[(\d+)\]\[code\]$/.exec(el.name) : null;
+            var type = match ? feeForm.elements['bill[' + match[1] + '][code_type]'] : null;
+            if (!match || !type) {
+                return;
+            }
+            var fee = wanted[type.value + '|' + el.value];
+            var price = fee ? feeForm.elements['bill[' + match[1] + '][price]'] : null;
+            if (!price || price.type === 'hidden') {
+                return;
+            }
+            var cell = price.closest ? price.closest('td') : null;
+            if (cell && cell.style && cell.style.display === 'none') {
+                return;
+            }
+            price.value = fee;
+        });
+    }
+
     function startScenario(fill, missing, select, newcodes) {
         // The ticks go in before any submit so the core re-render keeps them.
         markOtherLines(fill, form);
         if (missing.length === 0) {
             applyFill(fill);
             fillDescriptions(fill, form);
+            fillFees(fill, form);
             select.value = '';
             releaseScenarioLock();
             return;
@@ -776,6 +811,7 @@
             if (fill) {
                 applyFill(fill);
                 fillDescriptions(fill, form);
+                fillFees(fill, form);
             }
         });
     }
@@ -1267,6 +1303,7 @@
             missingCodes: missingCodes,
             applyFill: applyFill,
             fillDescriptions: fillDescriptions,
+            fillFees: fillFees,
             parseFill: parseFill,
             writeDemoFlag: writeDemoFlag,
             readDemoFlag: readDemoFlag,
