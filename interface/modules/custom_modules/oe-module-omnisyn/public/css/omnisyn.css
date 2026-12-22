@@ -19,16 +19,9 @@
   margin: 0.5rem 0;
 }
 
-.omnisyn-panel {
-  margin: 0.5rem 0;
-}
 
 .omnisyn-blocking-list {
   padding-left: 1.25rem;
-}
-
-.omnisyn-settlement {
-  max-width: 28rem;
 }
 
 .omnisyn-more {
@@ -89,4 +82,408 @@
   font-family: monospace;
   white-space: nowrap;
   margin-right: 0.35rem;
+}
+
+/*
+ * Result panel. Colours are the OmniSyn SG brand colours, held as custom properties on the panel.
+ * No remote fonts: the stacks name the brand faces first and fall back to the system fonts.
+ */
+.omnisyn-panel {
+  --omnisyn-navy: #02254a;
+  --omnisyn-teal: #0487a0;
+  --omnisyn-red: #dc181c;
+  --omnisyn-mist: #eaf4f7;
+  --omnisyn-page: #f6fafb;
+  --omnisyn-line: #d5e3e9;
+  --omnisyn-text: #0f2238;
+  --omnisyn-muted: #4a6274;
+  margin: 0.5rem 0;
+  border: 1px solid var(--omnisyn-line);
+  border-radius: 8px;
+  background: var(--omnisyn-page);
+  color: var(--omnisyn-text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.omnisyn-appbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem 0.9rem;
+  background: var(--omnisyn-navy);
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.omnisyn-brand {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  font-size: 14px;
+}
+
+.omnisyn-brand-sg {
+  color: var(--omnisyn-red);
+}
+
+.omnisyn-appbar-meta {
+  flex: 1 1 auto;
+}
+
+.omnisyn-appbar-part + .omnisyn-appbar-part::before {
+  content: "\00b7";
+  margin: 0 0.5rem;
+}
+
+.omnisyn-appbar-time {
+  margin-left: auto;
+}
+
+.omnisyn-card {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 0.9rem;
+  padding: 0.9rem 1.1rem;
+  background: #ffffff;
+  border: 1px solid var(--omnisyn-line);
+  border-radius: 8px;
+}
+
+.omnisyn-card-main {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.omnisyn-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.omnisyn-pill {
+  display: inline-block;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: var(--omnisyn-muted);
+  color: #ffffff;
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.omnisyn-pill--CLEARED {
+  background: #0487a0;
+  color: #ffffff;
+}
+
+.omnisyn-pill--ADVISORY {
+  background: #b26a00;
+  color: #ffffff;
+}
+
+.omnisyn-pill--BLOCKED {
+  background: #dc181c;
+  color: #ffffff;
+}
+
+.omnisyn-pill--REFERRED {
+  background: #5b5f97;
+  color: #ffffff;
+}
+
+.omnisyn-pill--STATUTORY_OVERRIDE {
+  background: #2d5c8a;
+  color: #ffffff;
+}
+
+.omnisyn-pill--UNPRICED {
+  background: #4a6274;
+  color: #ffffff;
+}
+
+.omnisyn-si-id {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--omnisyn-navy);
+}
+
+.omnisyn-message {
+  margin: 0.4rem 0 0;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-card-figures {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-end;
+}
+
+.omnisyn-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.omnisyn-figure-label {
+  font-size: 11px;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-figure-value {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--omnisyn-navy);
+}
+
+.omnisyn-figure--pays .omnisyn-figure-value {
+  color: var(--omnisyn-teal);
+}
+
+.omnisyn-currency {
+  margin-right: 0.1em;
+}
+
+.omnisyn-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0 0.9rem 0.6rem;
+}
+
+.omnisyn-main {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.omnisyn-split {
+  display: flex;
+  height: 10px;
+  margin-bottom: 0.75rem;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--omnisyn-line);
+}
+
+.omnisyn-split-seg {
+  display: block;
+  height: 100%;
+}
+
+.omnisyn-seg--corp {
+  background: #02254a;
+}
+
+.omnisyn-seg--subsidy {
+  background: #2d5c8a;
+}
+
+.omnisyn-seg--ip {
+  background: #0487a0;
+}
+
+.omnisyn-seg--medisave {
+  background: #b26a00;
+}
+
+.omnisyn-seg--cash {
+  background: #dc181c;
+}
+
+.omnisyn-settlement {
+  width: 100%;
+  max-width: none;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #ffffff;
+  border: 1px solid var(--omnisyn-line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.omnisyn-settlement th,
+.omnisyn-settlement td {
+  padding: 0.45rem 0.8rem;
+  border-top: 1px solid var(--omnisyn-line);
+  text-align: left;
+  font-weight: 400;
+}
+
+.omnisyn-settlement thead th {
+  border-top: 0;
+  background: var(--omnisyn-mist);
+  color: var(--omnisyn-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.omnisyn-settlement .omnisyn-amount,
+.omnisyn-settlement .omnisyn-amount-head {
+  text-align: right;
+  font-weight: 700;
+}
+
+.omnisyn-total-row th,
+.omnisyn-total-row td {
+  background: var(--omnisyn-mist);
+  font-weight: 700;
+}
+
+.omnisyn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.6rem 0;
+}
+
+.omnisyn-chips-label {
+  font-size: 12px;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-chip {
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: #eaf4f7;
+  color: #b26a00;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.omnisyn-side {
+  display: flex;
+  flex: 0 1 18rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 15rem;
+}
+
+.omnisyn-checklist-card,
+.omnisyn-print-actions {
+  padding: 0.9rem 1rem;
+  background: #ffffff;
+  border: 1px solid var(--omnisyn-line);
+  border-radius: 8px;
+}
+
+.omnisyn-checklist-title {
+  margin: 0 0 0.6rem;
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-checklist {
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+.omnisyn-checklist-item {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--omnisyn-line);
+}
+
+.omnisyn-checklist-item label {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.omnisyn-checklist-complete,
+.omnisyn-print-estimate {
+  display: block;
+  width: 100%;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.omnisyn-checklist-complete {
+  border: 1px solid var(--omnisyn-navy);
+  background: var(--omnisyn-navy);
+  color: #ffffff;
+}
+
+.omnisyn-checklist-complete:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.omnisyn-print-estimate {
+  border: 1px solid var(--omnisyn-teal);
+  background: #ffffff;
+  color: var(--omnisyn-teal);
+}
+
+.omnisyn-print-status {
+  margin-top: 0.4rem;
+  font-size: 12px;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-print-status:empty {
+  display: none;
+}
+
+.omnisyn-privacy {
+  margin: 0.6rem 0 0;
+  font-size: 11px;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-panel .omnisyn-blocking-dialog,
+.omnisyn-panel .omnisyn-unpriced,
+.omnisyn-panel .omnisyn-err-codes,
+.omnisyn-panel .omnisyn-referred-items {
+  margin: 0 0.9rem 0.75rem;
+}
+
+.omnisyn-panel .omnisyn-meta,
+.omnisyn-panel .omnisyn-note {
+  padding: 0 0.9rem 0.6rem;
+  color: var(--omnisyn-muted);
+}
+
+@media (max-width: 640px) {
+  .omnisyn-card,
+  .omnisyn-body {
+    display: block;
+  }
+
+  .omnisyn-card-figures {
+    margin-top: 0.75rem;
+    justify-content: space-between;
+  }
+
+  .omnisyn-figure {
+    align-items: flex-start;
+  }
+
+  .omnisyn-side {
+    margin-top: 0.9rem;
+  }
 }

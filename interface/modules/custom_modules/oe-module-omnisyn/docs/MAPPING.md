@@ -4,6 +4,8 @@ Source of truth: `docs/omnisyn/openapi.json` v0.1.0. Every key of the claims val
 
 A key that exists in both bodies has one row per body.
 
+Fees are never read for the request. The patient printout reads saved fee-sheet fees, the facility and the patient name from OpenEMR for its own response only (see the README); none of them is part of any body below. The printout writes every amount in one format: a whole amount has no decimals, any other has at least two decimals, digits are never rounded, no thousands separator.
+
 | Key | Body | Source in OpenEMR |
 |---|---|---|
 | `patient_token` | validate | `PatientTokenFactory`: salted HMAC of site id and pid (or an admin pid-to-token override). The pid itself is never sent. |

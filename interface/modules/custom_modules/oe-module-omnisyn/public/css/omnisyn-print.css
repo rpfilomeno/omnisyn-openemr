@@ -1,0 +1,244 @@
+/**
+ * OmniSyn patient cost estimate: screen preview and A4 print. Loaded by the printout document only.
+ * No remote fonts: the stacks name the brand faces first and fall back to the system fonts.
+ *
+ * @package   OpenEMR
+ * @link      https://www.open-emr.org
+ * @author    OmniSyn module contributors
+ * @copyright Copyright (c) 2026 OmniSyn module contributors
+ * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+.omnisyn-est-page {
+  margin: 0;
+  background: #f6fafb;
+  color: #0f2238;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.omnisyn-est-banner {
+  padding: 0.6rem 1.5rem;
+  background: #eaf4f7;
+  font-size: 12px;
+  color: #4a6274;
+}
+
+.omnisyn-est-banner-tag {
+  display: inline-block;
+  margin-right: 0.6rem;
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  background: #dc181c;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.omnisyn-est {
+  box-sizing: border-box;
+  max-width: 794px;
+  margin: 0 auto;
+  padding: 2rem 3rem;
+  background: #ffffff;
+}
+
+.omnisyn-est-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #4a6274;
+  font-size: 12px;
+}
+
+.omnisyn-est-clinic-name {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #02254a;
+}
+
+.omnisyn-est-ref {
+  text-align: right;
+}
+
+.omnisyn-est-title {
+  margin: 1.5rem 0 0.25rem;
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  color: #02254a;
+}
+
+.omnisyn-est-for {
+  margin: 0 0 1.2rem;
+  color: #4a6274;
+  font-size: 15px;
+}
+
+.omnisyn-est-name-blank {
+  margin: -0.6rem 0 1.2rem;
+  color: #4a6274;
+}
+
+.omnisyn-est-pay {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 1.2rem 1.5rem;
+  border-radius: 14px;
+  background: #02254a;
+  color: #ffffff;
+}
+
+.omnisyn-est-pay-label {
+  font-size: 14px;
+  color: #d5e3e9;
+}
+
+.omnisyn-est-pay-amount {
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
+  font-size: 44px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.omnisyn-est-not-assessed {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.omnisyn-est-pay-note {
+  flex: 0 1 22rem;
+  margin: 0;
+  font-size: 13px;
+}
+
+.omnisyn-est-heading {
+  margin: 0 0 0.5rem;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4a6274;
+}
+
+.omnisyn-est-table {
+  width: 100%;
+  margin-bottom: 1.5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid #d5e3e9;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.omnisyn-est-table th,
+.omnisyn-est-table td {
+  padding: 0.65rem 1rem;
+  border-top: 1px solid #d5e3e9;
+  text-align: left;
+  font-weight: 400;
+}
+
+.omnisyn-est-table thead th {
+  border-top: 0;
+  background: #eaf4f7;
+  color: #4a6274;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.omnisyn-est-table .omnisyn-est-money {
+  text-align: right;
+}
+
+.omnisyn-est-subline {
+  color: #4a6274;
+  font-size: 12px;
+}
+
+.omnisyn-est-total th,
+.omnisyn-est-total td {
+  background: #eaf4f7;
+  font-weight: 700;
+}
+
+.omnisyn-est-you td {
+  color: #0487a0;
+  font-weight: 700;
+}
+
+.omnisyn-est-disclaimer {
+  color: #4a6274;
+  font-size: 12px;
+}
+
+.omnisyn-est-sign {
+  display: flex;
+  gap: 2rem;
+  margin-top: 2.2rem;
+}
+
+.omnisyn-est-sign-line {
+  padding-top: 0.3rem;
+  border-top: 1px solid #0f2238;
+  color: #4a6274;
+  font-size: 12px;
+}
+
+.omnisyn-est-sign-patient {
+  flex: 3 1 0;
+}
+
+.omnisyn-est-sign-date {
+  flex: 1 1 0;
+}
+
+.omnisyn-est-footer {
+  margin-top: 1.5rem;
+  color: #4a6274;
+  font-size: 12px;
+}
+
+@media print {
+  .omnisyn-est-page {
+    background: #ffffff;
+    font-size: 11pt;
+  }
+
+  .omnisyn-est-banner {
+    display: none;
+  }
+
+  .omnisyn-est {
+    max-width: none;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .omnisyn-est-table,
+  .omnisyn-est-pay,
+  .omnisyn-est-sign {
+    break-inside: avoid;
+  }
+
+  .omnisyn-est-table tr {
+    break-inside: avoid;
+  }
+
+  .omnisyn-est-table thead th,
+  .omnisyn-est-heading {
+    font-size: 8.5pt;
+  }
+}

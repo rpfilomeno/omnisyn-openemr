@@ -17,6 +17,7 @@ require_once __DIR__ . '/Support/autoload.php';
 
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ControllerRig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\FakeHttpClient;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PanelDom;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PresenterRig;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -126,7 +127,14 @@ final class ResultPresenterEscapingTest extends TestCase
         ]);
 
         $this->assertStringNotContainsString('<img src=y', $view['html']);
-        $this->assertSame(2, substr_count($view['html'], 'data-claim-ref="x&quot;&gt;&lt;img src=y onerror=alert(1)&gt;"'), 'the refresh-tasks and the refresh buttons');
+        $escaped = 'data-claim-ref="x&quot;&gt;&lt;img src=y onerror=alert(1)&gt;"';
+        $total = preg_match_all('/data-claim-ref="/', $view['html']);
+        $this->assertSame(3, $total, 'the refresh-tasks, the refresh and the print buttons');
+        $this->assertSame($total, substr_count($view['html'], $escaped), 'every occurrence is escaped');
+        $this->assertSame([], PanelDom::find(PanelDom::xpath($view['html']), '//img'), 'no element born from the ref');
+        foreach (PanelDom::find(PanelDom::xpath($view['html']), '//*[@data-claim-ref]') as $node) {
+            $this->assertSame($ref, $node->getAttribute('data-claim-ref'), 'the attribute decodes to the raw ref');
+        }
     }
 
     #[Test]
@@ -136,7 +144,7 @@ final class ResultPresenterEscapingTest extends TestCase
             'unpriced' => ['scheme' => 'S', 'reason' => 'No tariff', 'missing_codes' => ['9Z'], 'fill_with' => 'gross_sgd'],
         ]);
 
-        $this->assertStringContainsString('<span class="badge badge-warning">NOT PRICED</span>', $view['html']);
+        $this->assertStringContainsString('<span class="omnisyn-pill omnisyn-pill--UNPRICED">NOT PRICED</span>', $view['html']);
         $this->assertStringNotContainsString('badge-info', $view['html']);
         $this->assertStringNotContainsString('OmniSyn: UNPRICED', $view['html']);
         $this->assertSame(2, substr_count($view['html'], 'NOT PRICED'), 'the badge and the unpriced block');
@@ -148,7 +156,7 @@ final class ResultPresenterEscapingTest extends TestCase
         $view = PresenterRig::claim($this, 'UNPRICED');
 
         $this->assertSame(1, substr_count($view['html'], 'NOT PRICED'));
-        $this->assertStringContainsString('<span class="badge badge-warning">NOT PRICED</span>', $view['html']);
+        $this->assertStringContainsString('<span class="omnisyn-pill omnisyn-pill--UNPRICED">NOT PRICED</span>', $view['html']);
     }
 
     #[Test]

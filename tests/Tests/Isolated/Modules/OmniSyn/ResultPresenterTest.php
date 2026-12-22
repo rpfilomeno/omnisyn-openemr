@@ -38,7 +38,7 @@ final class ResultPresenterTest extends TestCase
     public function clearedWithNothingToSayShowsOk(): void
     {
         $view = PresenterRig::claim($this, 'CLEARED');
-        $this->assertStringContainsString('OmniSyn: OK', $view['html']);
+        $this->assertStringContainsString('<span class="omnisyn-pill omnisyn-pill--CLEARED">CLEARED</span>', $view['html'], 'the pill says the status; the old OK badge is gone');
         $this->assertFalse($view['blocks']);
         $this->assertNotTrue($view['needs_confirm']);
         $this->assertStringNotContainsStringIgnoringCase('dialog', $view['html']);

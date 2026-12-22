@@ -40,8 +40,9 @@ final readonly class ResultPresenter
      * Only status BLOCKED blocks. REFERRED does not, even when it carries blocking items.
      *
      * @param list<string> $notes
+     * @param ?PanelContext $context optional display facts for the panel header; never a patient name
      */
-    public function present(CheckOutcome $outcome, array $notes = []): PresentedResult
+    public function present(CheckOutcome $outcome, array $notes = [], ?PanelContext $context = null): PresentedResult
     {
         if ($outcome instanceof Checked) {
             $result = $outcome->result;
@@ -53,6 +54,7 @@ final readonly class ResultPresenter
                 $needsConfirm,
                 $this->twig->render('omnisyn/result_panel.html.twig', [
                     'result' => $result,
+                    'view' => PanelViewModel::from($result, $context ?? new PanelContext()),
                     'errCodes' => array_values(array_unique(array_filter(
                         $result->errCodes,
                         static fn (string $code): bool => $code !== '',

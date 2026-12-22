@@ -15,6 +15,8 @@
     var SAVE_BUTTONS = ['bn_save', 'bn_save_close', 'bn_save_stay'];
     // Plain requests (init, refresh) make at most one outgoing call on the server.
     var REQUEST_TIMEOUT_MS = 15000;
+    // The hidden printout frame is removed after printing; this timer removes it if no afterprint event comes.
+    var PRINT_FRAME_TIMEOUT_MS = 120000;
     // Used only until init tells the real value, which the server derives from its own check budget.
     var DEFAULT_CHECK_TIMEOUT_MS = 30000;
     var MARKER_PREFIX = 'omnisyn.notchecked.';
@@ -1039,7 +1041,122 @@
             refresh('claim', target.getAttribute('data-claim-ref'), null);
         } else if (target.classList.contains('omnisyn-refresh-tasks')) {
             refresh('tasks', target.getAttribute('data-claim-ref'), target.parentNode.querySelector('.omnisyn-tasks'));
+        } else if (target.classList.contains('omnisyn-checklist-complete')) {
+            markChecklistComplete(target);
+        } else if (target.classList.contains('omnisyn-print-estimate')) {
+            printEstimate(target);
         }
+    }
+
+    // The checklist is a counter aid only. Ticking it changes nothing about Save or the confirm box.
+    function syncChecklist(card) {
+        var boxes = card.querySelectorAll('.omnisyn-checklist-box');
+        var button = card.querySelector('.omnisyn-checklist-complete');
+        var allTicked = boxes.length > 0;
+        Array.prototype.forEach.call(boxes, function (box) {
+            if (!box.checked) {
+                allTicked = false;
+            }
+        });
+        if (button) {
+            button.disabled = !allTicked;
+        }
+        if (!allTicked) {
+            card.removeAttribute('data-omnisyn-checklist-complete');
+            var panel = card.closest('.omnisyn-panel');
+            if (panel) {
+                panel.removeAttribute('data-omnisyn-checklist-complete');
+            }
+        }
+    }
+
+    function markChecklistComplete(button) {
+        if (button.disabled) {
+            return;
+        }
+        var card = button.closest('.omnisyn-checklist-card');
+        var panel = button.closest('.omnisyn-panel');
+        if (card) {
+            card.setAttribute('data-omnisyn-checklist-complete', '1');
+        }
+        if (panel) {
+            panel.setAttribute('data-omnisyn-checklist-complete', '1');
+        }
+    }
+
+    function showPrintNote(button, text) {
+        var area = button.closest('.omnisyn-print-actions, .omnisyn-checklist-card, .omnisyn-panel');
+        var note = area ? area.querySelector('.omnisyn-print-status') : null;
+        if (note) {
+            note.textContent = text;
+        }
+    }
+
+    // The printout is a standalone document loaded into a hidden same-origin frame, so the patient name is
+    // never part of this page. The frame is removed after printing, with a timer as a fallback.
+    function printDocument(html) {
+        var frame = document.createElement('iframe');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.style.position = 'fixed';
+        frame.style.width = '0';
+        frame.style.height = '0';
+        frame.style.border = '0';
+        var printed = false;
+        var timer = null;
+        function remove() {
+            if (timer !== null) {
+                window.clearTimeout(timer);
+                timer = null;
+            }
+            if (frame.parentNode) {
+                frame.parentNode.removeChild(frame);
+            }
+        }
+        frame.addEventListener('load', function () {
+            if (printed) {
+                return;
+            }
+            printed = true;
+            var win = frame.contentWindow;
+            if (!win) {
+                remove();
+                return;
+            }
+            win.addEventListener('afterprint', remove);
+            timer = window.setTimeout(remove, PRINT_FRAME_TIMEOUT_MS);
+            win.focus();
+            win.print();
+        });
+        frame.srcdoc = html;
+        document.body.appendChild(frame);
+    }
+
+    function printEstimate(button) {
+        var failed = button.getAttribute('data-omnisyn-print-error') || '';
+        var data = new FormData();
+        data.append('csrf_token_form', csrfToken());
+        data.append('action', 'print');
+        data.append('claim_ref', button.getAttribute('data-claim-ref') || '');
+        var claimType = toolbarEl ? toolbarEl.querySelector('.omnisyn-claim-type') : null;
+        if (claimType) {
+            data.append('claim_type', claimType.value);
+        }
+        showPrintNote(button, '');
+        button.disabled = true;
+        post('print.php', data).then(function (result) {
+            button.disabled = false;
+            if (!result.ok || !result.body || typeof result.body.html !== 'string') {
+                showPrintNote(button, failed);
+                return;
+            }
+            if (typeof result.body.note === 'string' && result.body.note !== '') {
+                showPrintNote(button, result.body.note);
+            }
+            printDocument(result.body.html);
+        }).catch(function () {
+            button.disabled = false;
+            showPrintNote(button, failed);
+        });
     }
 
     function refresh(action, claimRef, into) {
@@ -1060,6 +1177,13 @@
     }
 
     function onStatusChange(event) {
+        if (event.target.classList.contains('omnisyn-checklist-box')) {
+            var card = event.target.closest('.omnisyn-checklist-card');
+            if (card) {
+                syncChecklist(card);
+            }
+            return;
+        }
         if (event.target.classList.contains('omnisyn-confirm')) {
             var button = statusEl.querySelector('.omnisyn-continue');
             if (button) {

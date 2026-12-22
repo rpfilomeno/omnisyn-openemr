@@ -1,0 +1,94 @@
+{#
+ # Patient cost estimate, printed at the counter. A complete standalone document, loaded into a hidden frame.
+ # Every amount keeps its digits (OmniSyn's, or for items the stored fee) and is written in one format:
+ # whole amounts without decimals, others with at least two, never rounded, no thousands separator.
+ # The patient name appears here and nowhere else.
+ #
+ # @package   OpenEMR
+ # @link      https://www.open-emr.org
+ # @author    OmniSyn module contributors
+ # @copyright Copyright (c) 2026 OmniSyn module contributors
+ # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
+ #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{{ 'Your bill, before treatment'|xlt }}</title>
+    {% if stylesheetUrl is defined and stylesheetUrl is not empty %}<link rel="stylesheet" href="{{ stylesheetUrl|attr }}">{% endif %}
+</head>
+<body class="omnisyn-est-page">
+    <div class="omnisyn-est-banner">
+        <span class="omnisyn-est-banner-tag">{{ 'WHOSE VIEW: PATIENT'|xlt }}</span>
+        <span class="omnisyn-est-banner-text">{{ 'Printed at the counter by the clinic and handed to the patient. Not an app.'|xlt }}</span>
+    </div>
+    <main class="omnisyn-est">
+        <header class="omnisyn-est-header">
+            <div class="omnisyn-est-clinic">
+                {% if view.clinicName is not null %}<div class="omnisyn-est-clinic-name">{{ view.clinicName|text }}</div>{% endif %}
+                <div class="omnisyn-est-clinic-contact">{% if view.address is not null %}{{ view.address|text }}{% else %}[{{ 'Clinic address'|xlt }}]{% endif %} &middot; {% if view.phone is not null %}{{ view.phone|text }}{% else %}[{{ 'Phone'|xlt }}]{% endif %}</div>
+            </div>
+            <div class="omnisyn-est-ref">
+                <div class="omnisyn-est-number">{{ 'Estimate no.'|xlt }} {% if view.estimateNo is not null %}{{ view.estimateNo|text }}{% else %}[{{ 'Estimate no.'|xlt }}]{% endif %}</div>
+                <div class="omnisyn-est-date">{{ view.day|text }} {{ view.month|xlt }} {{ view.year|text }}</div>
+            </div>
+        </header>
+
+        <h1 class="omnisyn-est-title">{{ 'Your bill, before treatment'|xlt }}</h1>
+        <p class="omnisyn-est-for">{{ 'For'|xlt }} {% if view.patientName is not null %}{{ view.patientName|text }}{% else %}{{ view.patientToken|text }}{% endif %}{% if view.claimTypeLabel is not null %} &middot; {{ view.claimTypeLabel|text }}{% endif %}</p>
+        {% if view.patientName is null %}
+            <p class="omnisyn-est-name-blank">{{ 'Patient name'|xlt }}: ______________________________</p>
+        {% endif %}
+
+        <section class="omnisyn-est-pay">
+            <div class="omnisyn-est-pay-main">
+                <div class="omnisyn-est-pay-label">{{ 'You pay today'|xlt }}</div>
+                <div class="omnisyn-est-pay-amount">{% if view.cash is null %}<span class="omnisyn-est-not-assessed">{{ 'Not assessed'|xlt }}</span>{% else %}S${{ view.cashText }}{% endif %}</div>
+            </div>
+            {% if view.sentence == 'covered' %}
+                <p class="omnisyn-est-pay-note">{{ 'Your plans and government assistance cover the full bill of'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'Nothing is billed to you later for this visit.'|xlt }}</p>
+            {% elseif view.sentence == 'owing' %}
+                <p class="omnisyn-est-pay-note">{{ 'Your bill is'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'The table below shows who pays what, and what you pay today.'|xlt }}</p>
+            {% endif %}
+        </section>
+
+        <h2 class="omnisyn-est-heading">{{ 'What the bill is for'|xlt }}</h2>
+        <table class="omnisyn-est-table omnisyn-est-items">
+            <thead>
+                <tr><th scope="col">{{ 'Item'|xlt }}</th><th scope="col" class="omnisyn-est-money">{{ 'Amount'|xlt }}</th></tr>
+            </thead>
+            <tbody>
+                {% for item in view.items %}
+                    <tr class="omnisyn-est-item"><td>{{ item.description|text }}</td><td class="omnisyn-est-money">S${{ item.fee|text }}</td></tr>
+                {% endfor %}
+                <tr class="omnisyn-est-total"><th scope="row">{{ 'Total bill'|xlt }}</th><td class="omnisyn-est-money">{% if view.total is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.totalText }}{% endif %}</td></tr>
+            </tbody>
+        </table>
+
+        <h2 class="omnisyn-est-heading">{{ 'Who pays what'|xlt }}</h2>
+        <table class="omnisyn-est-table omnisyn-est-payers">
+            <thead>
+                <tr><th scope="col">{{ 'Payer'|xlt }}</th><th scope="col" class="omnisyn-est-money">{{ 'Pays'|xlt }}</th></tr>
+            </thead>
+            <tbody>
+                {% for payer in view.payers %}
+                    <tr class="omnisyn-est-payer">
+                        <td><strong>{{ payer.label|xlt }}</strong>{% if payer.subline is not empty %}<br><span class="omnisyn-est-subline">{{ payer.subline|xlt }}</span>{% endif %}</td>
+                        <td class="omnisyn-est-money">S${{ payer.amountText }}</td>
+                    </tr>
+                {% endfor %}
+                <tr class="omnisyn-est-you"><td><strong>{{ 'You'|xlt }}</strong></td><td class="omnisyn-est-money">{% if view.cash is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.cashText }}{% endif %}</td></tr>
+            </tbody>
+        </table>
+
+        <p class="omnisyn-est-disclaimer">{{ 'This is an estimate based on today’s bill and your cover as it stands. If the treatment changes, the clinic will give you a new estimate before you are asked to pay anything.'|xlt }}</p>
+
+        <div class="omnisyn-est-sign">
+            <div class="omnisyn-est-sign-line omnisyn-est-sign-patient">{{ 'Patient signature: I have read this estimate'|xlt }}</div>
+            <div class="omnisyn-est-sign-line omnisyn-est-sign-date">{{ 'Date'|xlt }}</div>
+        </div>
+
+        <footer class="omnisyn-est-footer">{{ 'Checked by OmniSyn SG. Health in sync. Live in balance.'|xlt }}</footer>
+    </main>
+</body>
+</html>

@@ -141,13 +141,20 @@ final class AdvisoryOrderPermutationTest extends TestCase
                 ['code' => 'ERR-34', 'message' => 'First alphabetically', 'checklist' => ['Bravo item'], 'recommendation' => null, 'resolution' => 'ADVISORY'],
             ],
         ]);
+        // The redesigned panel lists the advisories, then one flat counter checklist (plan omnisyn-result-panel-design).
         $positions = array_map(
             static fn (string $needle): int|false => strpos($view['html'], $needle),
-            ['Second alphabetically', 'Zulu item', 'Alpha item', 'First alphabetically', 'Bravo item']
+            ['Second alphabetically', 'First alphabetically']
         );
         $this->assertNotContains(false, $positions);
-        $sorted = $positions;
+        $this->assertLessThan($positions[1], $positions[0], 'advisories stay in response order');
+        $checklist = array_map(
+            static fn (string $needle): int|false => strrpos($view['html'], $needle),
+            ['Zulu item', 'Alpha item', 'Bravo item']
+        );
+        $this->assertNotContains(false, $checklist);
+        $sorted = $checklist;
         sort($sorted);
-        $this->assertSame($sorted, $positions, 'advisory, then its checklist, then the next advisory');
+        $this->assertSame($sorted, $checklist, 'the checklist entries stay in response order, each advisory in turn');
     }
 }

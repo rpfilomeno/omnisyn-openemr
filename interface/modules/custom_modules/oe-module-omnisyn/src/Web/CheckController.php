@@ -24,11 +24,13 @@ use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
+use OpenEMR\Modules\OmniSyn\Mapping\PatientTokenFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
 use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncOutcome;
 use OpenEMR\Modules\OmniSyn\Patient\PatientSyncService;
 use OpenEMR\Modules\OmniSyn\Patient\SetupIssue;
+use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -50,6 +52,8 @@ final readonly class CheckController
         private ResultPresenter $presenter,
         private ClerkFieldParser $clerkParser,
         private ?DemoScenarioSelector $demoScenarios = null,
+        private ?PatientTokenFactory $tokens = null,
+        private ?ClockInterface $clock = null,
     ) {
     }
 
@@ -107,6 +111,7 @@ final readonly class CheckController
 
         $mapped = $this->mapper->map($snapshot);
         $notes = array_merge($notes, $mapped->notes);
+        $startedAt = $this->clock?->now();
         $outcome = $this->client->validate($acting, $mapped->body);
         if ($outcome instanceof Skipped && $outcome->unknownPatient) {
             // One re-sync and one retry, as the contract allows, while the time budget lasts.
@@ -130,7 +135,26 @@ final readonly class CheckController
         if ($outcome instanceof Skipped) {
             $this->outbox->record($acting, $encounterRef, $outcome, $deadline->allowsCall());
         }
-        return $this->json($this->presenter->present($outcome, $notes));
+        $context = new PanelContext(
+            $snapshot->serviceDate,
+            $this->tokens?->forPid($pid),
+            $snapshot->claimType,
+            $startedAt === null ? null : $this->elapsedMs($startedAt),
+        );
+        return $this->json($this->presenter->present($outcome, $notes, $context));
+    }
+
+    /**
+     * Milliseconds from the given instant to now, read from the injected clock.
+     */
+    private function elapsedMs(\DateTimeImmutable $startedAt): ?int
+    {
+        $now = $this->clock?->now();
+        if ($now === null) {
+            return null;
+        }
+        $micros = (int) $now->format('Uu') - (int) $startedAt->format('Uu');
+        return $micros < 0 ? null : intdiv($micros, 1000);
     }
 
     /**

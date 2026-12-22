@@ -299,37 +299,66 @@ final class FormStylingContractTest extends TestCase
         $files = self::templateFiles();
         $this->assertGreaterThanOrEqual(10, count($files));
         foreach ($files as $file) {
-            $source = (string) file_get_contents($file);
+            // The result panel sets the width of its split-bar segments inline (plan omnisyn-result-panel-design, risk 8):
+            // the only inline style allowed is `style="width: <number>%"` computed from the view model.
+            $source = (string) preg_replace('/\sstyle="width:\s*\{\{\s*segment\.width\|attr\s*\}\}%"/', '', (string) file_get_contents($file));
             $this->assertDoesNotMatchRegularExpression('/\sstyle\s*=/i', $source, basename($file) . ' has a style attribute');
             $this->assertDoesNotMatchRegularExpression('/<style\b/i', $source, basename($file) . ' has a style element');
         }
     }
 
+    /**
+     * The brand and status colours of plan omnisyn-result-panel-design (section 3), white, and neutral greys
+     * (channels within 32 of each other, for the neutral NOT PRICED pill and quiet text).
+     */
+    private const PALETTE = ['#02254a', '#0487a0', '#dc181c', '#eaf4f7', '#f6fafb', '#d5e3e9', '#0f2238', '#4a6274', '#b26a00', '#5b5f97', '#2d5c8a', '#ffffff'];
+
+    private static function isAllowedColour(string $hex): bool
+    {
+        $hex = strtolower($hex);
+        if (strlen($hex) === 4) {
+            $hex = '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3];
+        }
+        if (in_array($hex, self::PALETTE, true)) {
+            return true;
+        }
+        $channels = [hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2))];
+        return max($channels) - min($channels) <= 32;
+    }
+
     #[Test]
-    public function theStylesheetHasNoColourLiteralsAndNoImportant(): void
+    public function theStylesheetHasOnlyBrandColourLiteralsAndNoImportant(): void
     {
         $css = self::css();
 
         $this->assertNotSame('', trim($css));
-        $this->assertDoesNotMatchRegularExpression('/#[0-9a-f]{3,8}\b/i', $css, 'hex colour');
+        preg_match_all('/#[0-9a-f]{3,8}\b/i', $css, $literals);
+        foreach (array_unique($literals[0]) as $literal) {
+            $this->assertTrue(self::isAllowedColour($literal), 'colour ' . $literal . ' is not in the brand palette');
+        }
         $this->assertDoesNotMatchRegularExpression('/\b(?:rgba?|hsla?)\s*\(/i', $css, 'rgb or hsl colour');
         $this->assertDoesNotMatchRegularExpression('/!\s*important/i', $css);
         $this->assertDoesNotMatchRegularExpression('/outline\s*:\s*(none|0)\b/i', $css, 'the focus ring stays');
     }
 
     #[Test]
-    public function theStylesheetSetsNoColourOrBackgroundAndOnlyTheCodeSelectorsSetAFont(): void
+    public function theStylesheetSetsColoursOnlyFromThePaletteAndOnlyTheCodeSelectorsOrTheBrandStacksSetAFont(): void
     {
         $this->assertGreaterThan(5, preg_match_all('/([^{}]+)\{([^{}]*)\}/', self::css(), $rules, PREG_SET_ORDER));
         $monospace = ['.omnisyn-err-code', '.omnisyn-item-code'];
         foreach ($rules as $rule) {
-            $selectors = array_map('trim', explode(',', $rule[1]));
+            $selectors = array_map(trim(...), explode(',', $rule[1]));
             $body = $rule[2];
-            $this->assertDoesNotMatchRegularExpression('/(?:^|[;\s])(?:color|background[a-z-]*|border(?:-[a-z]+)*-color)\s*:/i', $body, $rule[1] . ' sets a colour');
-            $this->assertDoesNotMatchRegularExpression('/(?:^|[;\s])border(?:-[a-z]+)?\s*:[^;]*(?:#|rgb|hsl|\b(?:red|black|white|gr[ae]y)\b)/i', $body, $rule[1] . ' sets a border colour');
-            if (preg_match('/(?:^|[;\s])font-family\s*:/i', $body) === 1) {
-                $this->assertSame([], array_diff($selectors, $monospace), 'font-family only for the code selectors, found in ' . $rule[1]);
-                $this->assertMatchesRegularExpression('/font-family\s*:\s*monospace/i', $body);
+            // A palette variable such as var(--omnisyn-red) is not a named colour.
+            $plain = (string) preg_replace('/var\([^)]*\)/', 'var()', $body);
+            $this->assertDoesNotMatchRegularExpression('/(?:^|[;\s])(?:color|background[a-z-]*|border(?:-[a-z]+)*-color)\s*:[^;]*\b(?:red|black|white|gr[ae]y|blue|green|orange)\b/i', $plain, $rule[1] . ' uses a named colour');
+            $this->assertDoesNotMatchRegularExpression('/(?:^|[;\s])border(?:-[a-z]+)?\s*:[^;]*(?:rgb|hsl|\b(?:red|black|white|gr[ae]y)\b)/i', $plain, $rule[1] . ' sets a border colour by name');
+            if (preg_match('/(?:^|[;\s])font-family\s*:\s*([^;]+)/i', $body, $font) === 1) {
+                if (array_diff($selectors, $monospace) === []) {
+                    $this->assertMatchesRegularExpression('/font-family\s*:\s*monospace/i', $body);
+                    continue;
+                }
+                $this->assertMatchesRegularExpression('/^"(Inter|Montserrat)",.*(sans-serif|system-ui)$/', trim($font[1]), 'a brand font stack in ' . $rule[1]);
             }
         }
     }
