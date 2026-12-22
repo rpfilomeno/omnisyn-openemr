@@ -122,11 +122,11 @@
                 </div>
             {% endif %}
 
-            {% if result.advisories is not empty %}
+            {% if view.bannerAdvisories is not empty %}
                 <div class="omnisyn-advisory-banner alert alert-warning">
-                    {% for advisory in result.advisories %}
+                    {% for advisory in view.bannerAdvisories %}
                         <div class="omnisyn-advisory">
-                            <strong>{{ advisory.message|text }}</strong>
+                            {% if advisory.message != view.message %}<strong>{{ advisory.message|text }}</strong>{% endif %}
                             {% if advisory.code is not empty %}<span class="omnisyn-item-code" data-omnisyn-item-code="{{ advisory.code|attr }}">{{ advisory.code|text }}</span>{% endif %}
                             {% if advisory.recommendation is not null %}
                                 <div class="omnisyn-recommendation">{{ advisory.recommendation|text }}</div>
@@ -176,6 +176,7 @@
             {% endif %}
         </div>
 
+        <aside class="omnisyn-side">
         {% if view.checklist is not empty %}
             <aside class="omnisyn-checklist-card">
                 <h4 class="omnisyn-checklist-title">{{ 'Counter checklist'|xlt }}</h4>
@@ -196,6 +197,7 @@
                 <p class="omnisyn-privacy">{{ 'OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR.'|xlt }}</p>
             </div>
         {% endif %}
+        </aside>
     </div>
 
     <div class="omnisyn-meta small">

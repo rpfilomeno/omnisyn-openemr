@@ -364,10 +364,16 @@
   font-weight: 600;
 }
 
+.omnisyn-side {
+  display: flex;
+  flex: 0 1 18rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 15rem;
+}
+
 .omnisyn-checklist-card,
 .omnisyn-print-actions {
-  flex: 0 1 18rem;
-  min-width: 15rem;
   padding: 0.9rem 1rem;
   background: #ffffff;
   border: 1px solid var(--omnisyn-line);
@@ -477,8 +483,7 @@
     align-items: flex-start;
   }
 
-  .omnisyn-checklist-card,
-  .omnisyn-print-actions {
+  .omnisyn-side {
     margin-top: 0.9rem;
   }
 }

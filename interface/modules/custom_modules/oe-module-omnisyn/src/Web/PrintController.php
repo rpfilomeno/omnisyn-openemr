@@ -26,6 +26,7 @@ use OpenEMR\Modules\OmniSyn\Patient\PatientNameReader;
 use OpenEMR\Modules\OmniSyn\Print\BillingLineReader;
 use OpenEMR\Modules\OmniSyn\Print\FacilityReader;
 use OpenEMR\Modules\OmniSyn\Print\PrintAuditor;
+use OpenEMR\Modules\OmniSyn\Print\PrintRefusalAuditor;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +39,8 @@ final readonly class PrintController
 
     /**
      * @param string $stylesheetUrl root-relative URL of the print stylesheet, loaded by the printout document
+     * @param ?PatientNameAccess $nameAccess the patient demographics check; with none the name is never read
+     * @param ?PrintRefusalAuditor $refusals records refused attempts by reason code
      */
     public function __construct(
         private RequestGuard $guard,
@@ -54,6 +57,8 @@ final readonly class PrintController
         private Environment $twig,
         private ClockInterface $clock,
         private string $stylesheetUrl = '',
+        private ?PatientNameAccess $nameAccess = null,
+        private ?PrintRefusalAuditor $refusals = null,
     ) {
     }
 
@@ -61,40 +66,42 @@ final readonly class PrintController
     {
         $denied = $this->guard->denyCheck($request);
         if ($denied !== null) {
+            $this->audit('denied');
             return $this->noStore($denied);
         }
         $claimRef = $request->request->getString('claim_ref');
         if (!$this->guard->isConfigured() || preg_match(self::REF_PATTERN, $claimRef) !== 1) {
-            return $this->refusal(Response::HTTP_BAD_REQUEST);
+            return $this->refusal(Response::HTTP_BAD_REQUEST, 'invalid-request');
         }
         $user = $this->gate->currentUser();
         $pid = $this->gate->activePid();
         $encounter = $this->gate->activeEncounter();
         $header = $pid > 0 && $encounter > 0 ? $this->encounters->header($pid, $encounter) : null;
         if ($user === null || $header === null) {
-            return $this->refusal(Response::HTTP_FORBIDDEN);
+            return $this->refusal(Response::HTTP_FORBIDDEN, 'no-encounter');
         }
         $acting = $this->actingUsers->resolve($user, $header->facilityId);
         if ($acting === null) {
-            return $this->refusal(Response::HTTP_FORBIDDEN);
+            return $this->refusal(Response::HTTP_FORBIDDEN, 'no-role');
         }
 
         // The claim reference comes from the browser: it is trusted only for the encounter open in this session.
         $claim = $this->client->getClaim($acting, $claimRef);
         if ($claim instanceof Skipped) {
-            return $this->refusal(Response::HTTP_SERVICE_UNAVAILABLE);
+            return $this->refusal(Response::HTTP_SERVICE_UNAVAILABLE, 'unavailable');
         }
         if ($claim->encounterRef !== $this->encounterRefs->forEncounter($pid, $encounter)) {
-            return $this->refusal(Response::HTTP_FORBIDDEN);
+            return $this->refusal(Response::HTTP_FORBIDDEN, 'foreign-claim');
         }
         if ($claim->status === 'BLOCKED' || $claim->status === 'UNPRICED') {
-            return $this->refusal(Response::HTTP_CONFLICT);
+            return $this->refusal(Response::HTTP_CONFLICT, 'not-printable');
         }
 
         $view = PrintViewModel::from(
             $claim,
             $this->facilities->forFacility($header->facilityId),
-            $this->names->fullName($pid),
+            // Without the demographics permission the name is not even read.
+            $this->nameAccess?->mayReadPatientName() === true ? $this->names->fullName($pid) : null,
             $this->tokens->forPid($pid),
             $this->billing->savedLines($pid, $encounter),
             $header->serviceDate,
@@ -127,9 +134,18 @@ final readonly class PrintController
     /**
      * A generic refusal: no detail about the cause, no exception text, no patient data.
      */
-    private function refusal(int $status): JsonResponse
+    private function refusal(int $status, string $reason): JsonResponse
     {
+        $this->audit($reason);
         return $this->noStore(new JsonResponse(['state' => 'invalid'], $status));
+    }
+
+    /**
+     * One audit event per refused attempt: a reason code only, nothing from the request or the claim.
+     */
+    private function audit(string $reason): void
+    {
+        $this->refusals?->recordRefusal($this->gate->currentUser()->username ?? '', $this->gate->activePid(), $reason);
     }
 
     private function noStore(JsonResponse $response): JsonResponse

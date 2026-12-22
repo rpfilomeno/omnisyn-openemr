@@ -108,6 +108,7 @@ use OpenEMR\Modules\OmniSyn\Web\CheckController;
 use OpenEMR\Modules\OmniSyn\Web\DemoResetController;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAccessGate;
 use OpenEMR\Modules\OmniSyn\Web\OpenEmrAclBackend;
+use OpenEMR\Modules\OmniSyn\Web\OpenEmrPatientNameAccess;
 use OpenEMR\Modules\OmniSyn\Web\PrintController;
 use OpenEMR\Modules\OmniSyn\Web\RequestGuard;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
@@ -183,6 +184,7 @@ final class ServiceFactory
     {
         $settings = $this->settings();
         $globals = OEGlobalsBag::getInstance();
+        $auditor = new EventAuditPrintAuditor();
         return new PrintController(
             $this->guard(),
             $this->accessGate(),
@@ -194,11 +196,13 @@ final class ServiceFactory
             new QueryUtilsPatientNameReader(),
             new QueryUtilsFacilityReader(),
             new QueryUtilsBillingLineReader(),
-            new EventAuditPrintAuditor(),
+            $auditor,
             $this->twig(),
             $this->clock,
             $globals->getWebRoot() . '/interface/modules/custom_modules/' . Bootstrap::MODULE_DIRECTORY
                 . '/public/css/omnisyn-print.css?v=' . rawurlencode($globals->getString('v_js_includes')),
+            new OpenEmrPatientNameAccess(),
+            $auditor,
         );
     }
 

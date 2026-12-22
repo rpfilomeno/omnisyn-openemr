@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Web;
 
+use OpenEMR\Modules\OmniSyn\Client\Dto\Advisory;
 use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
 
 final readonly class PanelViewModel
@@ -35,6 +36,7 @@ final readonly class PanelViewModel
      * @param list<array{key: string, label: string, width: string}> $segments widths in percent, two decimals, sum 100.00
      * @param list<string> $checklist de-duplicated, in API order
      * @param list<string> $chips one advisory code per advisory, in API order
+     * @param list<Advisory> $bannerAdvisories the advisories whose text is not already the card's one line
      */
     public function __construct(
         public string $status,
@@ -49,6 +51,7 @@ final readonly class PanelViewModel
         public ?string $claimType,
         public ?string $responseSeconds,
         public bool $canPrint,
+        public array $bannerAdvisories = [],
     ) {
     }
 
@@ -85,10 +88,16 @@ final readonly class PanelViewModel
             }
         }
 
+        $message = self::message($result);
+        $banner = array_values(array_filter(
+            $result->advisories,
+            static fn (Advisory $advisory): bool => $advisory->message !== $message || $advisory->code !== '' || $advisory->recommendation !== null,
+        ));
+
         return new self(
             $result->status,
             self::statusLabel($result->status),
-            self::message($result),
+            $message,
             $rows,
             self::segments($positive),
             $checklist,
@@ -98,6 +107,7 @@ final readonly class PanelViewModel
             self::clean($context->claimType),
             self::seconds($context->responseMs),
             $result->status !== 'BLOCKED' && $result->status !== 'UNPRICED',
+            $banner,
         );
     }
 

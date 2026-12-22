@@ -157,12 +157,13 @@ final class PatientEstimateTest extends TestCase
         $print = new PrintRig($this);
         $html = $print->html($print->print('ADVISORY', ['settlement' => PrintRig::settlement(112.5, 12.5, corp: 100)]));
 
-        $this->assertSame('S$12.5', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-pay-amount')[0]));
-        $this->assertSame('You S$12.5', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-you')[0]));
-        $this->assertSame('Total bill S$112.5', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-total')[0]));
-        $this->assertSame('Your bill is S$112.5. The table below shows who pays what, and what you pay today.', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-pay-note')[0]));
+        $this->assertSame('S$12.50', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-pay-amount')[0]));
+        $this->assertSame('You S$12.50', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-you')[0]));
+        $this->assertSame('Total bill S$112.50', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-total')[0]));
+        $this->assertSame('Your bill is S$112.50. The table below shows who pays what, and what you pay today.', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-pay-note')[0]));
         $this->assertStringNotContainsString('cover the full bill', self::text($html));
-        $this->assertStringNotContainsString('12.50', $html);
+        $this->assertStringNotContainsString('12.500', $html);
+        $this->assertStringNotContainsString('S$12.5<', $html);
     }
 
     #[Test]
@@ -192,7 +193,7 @@ final class PatientEstimateTest extends TestCase
         preg_match_all('/S\$\s*([\d.]+)/', $withoutToken, $m);
         $amounts = array_unique($m[1]);
         sort($amounts);
-        $expected = ['0', '1120', '19', '2000', '361', '3500', '3500.00'];
+        $expected = ['0', '1120', '19', '2000', '361', '3500'];
         sort($expected);
         $this->assertSame($expected, $amounts);
     }

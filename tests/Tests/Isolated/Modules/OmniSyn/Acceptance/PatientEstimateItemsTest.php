@@ -96,7 +96,7 @@ final class PatientEstimateItemsTest extends TestCase
         $body = $print->body($print->response());
         $html = $print->html($print->response());
 
-        $this->assertSame(['Pembrolizumab (lung cancer) S$2000.00', 'Chemotherapy day S$800.00', 'Scan S$700.00'], self::itemRows($html));
+        $this->assertSame(['Pembrolizumab (lung cancer) S$2000', 'Chemotherapy day S$800', 'Scan S$700'], self::itemRows($html));
         $this->assertSame('Total bill S$3500', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-total')[0]));
         $this->assertTrue($body['items_listed']);
         $this->assertSame('', $body['note']);
@@ -190,7 +190,7 @@ final class PatientEstimateItemsTest extends TestCase
         ]);
         $html = $print->html($response);
 
-        $this->assertSame(['Saved line S$100.00'], self::itemRows($html));
+        $this->assertSame(['Saved line S$100'], self::itemRows($html));
         $this->assertStringNotContainsString('UNSAVED', $html);
         $this->assertStringNotContainsString('999', $html);
     }
@@ -220,10 +220,10 @@ final class PatientEstimateItemsTest extends TestCase
         $this->assertCount(3, $rows, 'two rows with the same code are two rows');
         $this->assertStringContainsString('99213', $rows[0]);
         $this->assertStringContainsString('TC', $rows[0], 'the modifier is shown with the code');
-        $this->assertStringEndsWith('S$600.00', $rows[0]);
+        $this->assertStringEndsWith('S$600', $rows[0]);
         $this->assertStringStartsWith('99213', $rows[1]);
         $this->assertStringNotContainsString('TC', $rows[1]);
-        $this->assertSame('Three units S$600.00', $rows[2], 'no units multiplication');
+        $this->assertSame('Three units S$600', $rows[2], 'no units multiplication');
     }
 
     // ---- criterion 28

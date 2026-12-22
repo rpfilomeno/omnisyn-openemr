@@ -29,6 +29,8 @@ final class PrintRig
     public FakeFacilityReader $facilities;
     public FakeBillingLineReader $billing;
     public RecordingPrintAuditor $auditor;
+    public RecordingRefusalAuditor $refusals;
+    public FakePatientNameAccess $nameAccess;
     public ?JsonResponse $response = null;
 
     public function __construct(
@@ -36,6 +38,7 @@ final class PrintRig
         ?string $name = self::NAME,
         ?Facility $facility = new Facility('Raffles Oncology Clinic', '1 Orchard Road, Singapore', '+65 6000 0000'),
         ?string $serviceDate = '2026-12-15',
+        bool $mayReadName = true,
     ) {
         $this->rig = new ControllerRig($case);
         $this->rig->encounters->add(ControllerRig::PID, ControllerRig::ENCOUNTER, new EncounterHeader($serviceDate, ControllerRig::FACILITY));
@@ -43,6 +46,8 @@ final class PrintRig
         $this->facilities = new FakeFacilityReader($facility);
         $this->billing = new FakeBillingLineReader();
         $this->auditor = new RecordingPrintAuditor();
+        $this->refusals = new RecordingRefusalAuditor();
+        $this->nameAccess = new FakePatientNameAccess($mayReadName);
     }
 
     public function saved(string $code, string $text, ?string $fee, string $modifier = '', int $pid = ControllerRig::PID, int $encounter = ControllerRig::ENCOUNTER): self
@@ -68,6 +73,8 @@ final class PrintRig
             $this->rig->twig,
             $this->rig->h->clock,
             '/css/omnisyn-print.css',
+            $this->nameAccess,
+            $this->refusals,
         );
     }
 

@@ -42,12 +42,12 @@
         <section class="omnisyn-est-pay">
             <div class="omnisyn-est-pay-main">
                 <div class="omnisyn-est-pay-label">{{ 'You pay today'|xlt }}</div>
-                <div class="omnisyn-est-pay-amount">{% if view.cash is null %}<span class="omnisyn-est-not-assessed">{{ 'Not assessed'|xlt }}</span>{% else %}S${{ view.cash }}{% endif %}</div>
+                <div class="omnisyn-est-pay-amount">{% if view.cash is null %}<span class="omnisyn-est-not-assessed">{{ 'Not assessed'|xlt }}</span>{% else %}S${{ view.cashText }}{% endif %}</div>
             </div>
             {% if view.sentence == 'covered' %}
-                <p class="omnisyn-est-pay-note">{{ 'Your plans and government assistance cover the full bill of'|xlt }} <strong>S${{ view.total }}</strong>. {{ 'Nothing is billed to you later for this visit.'|xlt }}</p>
+                <p class="omnisyn-est-pay-note">{{ 'Your plans and government assistance cover the full bill of'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'Nothing is billed to you later for this visit.'|xlt }}</p>
             {% elseif view.sentence == 'owing' %}
-                <p class="omnisyn-est-pay-note">{{ 'Your bill is'|xlt }} <strong>S${{ view.total }}</strong>. {{ 'The table below shows who pays what, and what you pay today.'|xlt }}</p>
+                <p class="omnisyn-est-pay-note">{{ 'Your bill is'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'The table below shows who pays what, and what you pay today.'|xlt }}</p>
             {% endif %}
         </section>
 
@@ -60,7 +60,7 @@
                 {% for item in view.items %}
                     <tr class="omnisyn-est-item"><td>{{ item.description|text }}</td><td class="omnisyn-est-money">S${{ item.fee|text }}</td></tr>
                 {% endfor %}
-                <tr class="omnisyn-est-total"><th scope="row">{{ 'Total bill'|xlt }}</th><td class="omnisyn-est-money">{% if view.total is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.total }}{% endif %}</td></tr>
+                <tr class="omnisyn-est-total"><th scope="row">{{ 'Total bill'|xlt }}</th><td class="omnisyn-est-money">{% if view.total is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.totalText }}{% endif %}</td></tr>
             </tbody>
         </table>
 
@@ -73,10 +73,10 @@
                 {% for payer in view.payers %}
                     <tr class="omnisyn-est-payer">
                         <td><strong>{{ payer.label|xlt }}</strong>{% if payer.subline is not empty %}<br><span class="omnisyn-est-subline">{{ payer.subline|xlt }}</span>{% endif %}</td>
-                        <td class="omnisyn-est-money">S${{ payer.amount }}</td>
+                        <td class="omnisyn-est-money">S${{ payer.amountText }}</td>
                     </tr>
                 {% endfor %}
-                <tr class="omnisyn-est-you"><td><strong>{{ 'You'|xlt }}</strong></td><td class="omnisyn-est-money">{% if view.cash is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.cash }}{% endif %}</td></tr>
+                <tr class="omnisyn-est-you"><td><strong>{{ 'You'|xlt }}</strong></td><td class="omnisyn-est-money">{% if view.cash is null %}{{ 'Not assessed'|xlt }}{% else %}S${{ view.cashText }}{% endif %}</td></tr>
             </tbody>
         </table>
 

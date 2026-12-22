@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
 use OpenEMR\Modules\OmniSyn\Print\BillItem;
 use OpenEMR\Modules\OmniSyn\Print\Facility;
 use OpenEMR\Modules\OmniSyn\Print\FeeTotalMatcher;
+use OpenEMR\Modules\OmniSyn\Print\PrintMoney;
 
 final readonly class PrintViewModel
 {
@@ -38,7 +39,9 @@ final readonly class PrintViewModel
 
     /**
      * @param list<array{description: string, fee: string}> $items empty unless the items are listed
-     * @param list<array{label: string, subline: string, amount: int|float}> $payers
+     * @param list<array{label: string, subline: string, amount: int|float, amountText: string}> $payers
+     * @param ?string $totalText the total bill in the one printout money format
+     * @param ?string $cashText what the patient pays in the one printout money format
      */
     public function __construct(
         public ?string $clinicName,
@@ -57,6 +60,8 @@ final readonly class PrintViewModel
         public array $items,
         public bool $itemsListed,
         public array $payers,
+        public ?string $totalText = null,
+        public ?string $cashText = null,
     ) {
     }
 
@@ -80,7 +85,7 @@ final readonly class PrintViewModel
         $items = [];
         if ($listed) {
             foreach ($billItems as $item) {
-                $items[] = ['description' => $item->description(), 'fee' => (string) $item->fee];
+                $items[] = ['description' => $item->description(), 'fee' => PrintMoney::format((string) $item->fee)];
             }
         }
         $values = [
@@ -93,7 +98,7 @@ final readonly class PrintViewModel
         foreach (self::PAYERS as $key => [$label, $subline]) {
             $value = $values[$key];
             if ($value !== null && $value > 0) {
-                $payers[] = ['label' => $label, 'subline' => $subline, 'amount' => $value];
+                $payers[] = ['label' => $label, 'subline' => $subline, 'amount' => $value, 'amountText' => PrintMoney::format($value)];
             }
         }
         return new self(
@@ -113,6 +118,8 @@ final readonly class PrintViewModel
             $items,
             $listed,
             $payers,
+            $settlement->total === null ? null : PrintMoney::format($settlement->total),
+            $settlement->cash === null ? null : PrintMoney::format($settlement->cash),
         );
     }
 
@@ -131,7 +138,9 @@ final readonly class PrintViewModel
     {
         if ($encounterDate !== null) {
             $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', substr($encounterDate, 0, 10));
-            if ($parsed !== false) {
+            $problems = \DateTimeImmutable::getLastErrors();
+            // A rolled-over date such as 2026-02-30 is a warning, not an error: it falls back to today too.
+            if ($parsed !== false && ($problems === false || ($problems['warning_count'] === 0 && $problems['error_count'] === 0))) {
                 return $parsed;
             }
         }
