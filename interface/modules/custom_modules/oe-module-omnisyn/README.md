@@ -293,3 +293,7 @@ Rows are filled only by running the demo API. Anything not run says so. The firs
 | Referred | SYN-P01 or SYN-P06 (reference scenario S38, fixture `scenario_s38_referred`) | REFERRED | REFERRED | 2026-12-12 |
 | Unpriced | SYN-P01 (reference probe X18, code `9Z`, fixture `scenario_x18_unpriced`) | UNPRICED | UNPRICED, medisave and cash null (the live run returned it) | 2026-12-12 |
 | Server unreachable (fail open) | none (closed local port, no credentials) | not checked | Skipped outcome (NETWORK_ERROR or TIMEOUT), no exception; the browser badge was not exercised | 2026-12-12 |
+
+## Asset URLs
+
+Every static asset URL the module emits carries `h=<first 12 hex characters of the file's sha256>`, so a redeploy that changes a file also changes its URL and a browser or CDN cache keyed on the full URL cannot serve the old copy. The build counter `v` is kept where the module builds the URL itself; the settings page uses the hash as its `v` value. A file that cannot be read gets the counter alone and a warning in the log.

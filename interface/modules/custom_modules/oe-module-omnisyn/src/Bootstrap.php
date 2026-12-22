@@ -18,6 +18,8 @@ use OpenEMR\Core\OEGlobalsBag;
 use OpenEMR\Events\Core\ScriptFilterEvent;
 use OpenEMR\Events\Core\StyleFilterEvent;
 use OpenEMR\Menu\MenuEvent;
+use OpenEMR\Modules\OmniSyn\Assets\AssetVersioner;
+use Psr\Log\NullLogger;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -30,12 +32,16 @@ final readonly class Bootstrap
     private const LOAD_FORM_SUFFIX = '/patient_file/encounter/load_form.php';
     private const FEE_SHEET_FORM_NAME = 'fee_sheet';
 
+    private AssetVersioner $assets;
+
     public function __construct(
         private EventDispatcherInterface $dispatcher,
         private bool $enabled,
         /** @var (\Closure(): Request)|null $request Read at event time, never at construction. */
         private ?\Closure $request = null,
+        ?AssetVersioner $assets = null,
     ) {
+        $this->assets = $assets ?? new AssetVersioner(dirname(__DIR__) . '/public', new NullLogger());
     }
 
     /**
@@ -61,7 +67,10 @@ final readonly class Bootstrap
             return;
         }
         $scripts = $event->getScripts();
-        $scripts[] = $this->publicPath() . 'js/omnisyn-fee-sheet.js';
+        $scripts[] = $this->assets->versionedUrl(
+            $this->publicPath() . 'js/omnisyn-fee-sheet.js',
+            'js/omnisyn-fee-sheet.js',
+        );
         $event->setScripts($scripts);
     }
 
@@ -71,7 +80,10 @@ final readonly class Bootstrap
             return;
         }
         $styles = $event->getStyles();
-        $styles[] = $this->publicPath() . 'css/omnisyn.css';
+        $styles[] = $this->assets->versionedUrl(
+            $this->publicPath() . 'css/omnisyn.css',
+            'css/omnisyn.css',
+        );
         $event->setStyles($styles);
     }
 
