@@ -1,7 +1,8 @@
 /**
  * Helper for the OmniSyn back-office steps of the walkthrough: Screen 2 (registries), Screen 3 (audit),
- * Screen 6 (human work queue) and Screen 7 (e-LOG desk). The module has no call for these answers, so a person
- * gives them in the OmniSyn web app. Only these web paths may be opened; any other path makes the helper throw
+ * Screen 4 (claims, read only), Screen 6 (human work queue) and Screen 7 (e-LOG desk). The module has no call for
+ * most of these answers, so a person gives them in the OmniSyn web app; Screen 4 is only read, to show where a check
+ * of the module is recorded. Only these web paths may be opened; any other path makes the helper throw
  * before it navigates, and no screenshot is taken while another screen is showing. The web address, the user
  * and the password come from the process environment and are never printed or stored.
  *
@@ -14,7 +15,7 @@
 import { assertNoSecrets, maskSecretsInPage, secretValues } from './secrets.mjs';
 
 /** The only OmniSyn web paths the walkthrough opens. */
-export const ALLOWED_PATHS = ['/login', '/registries', '/audit', '/queue', '/elog'];
+export const ALLOWED_PATHS = ['/login', '/registries', '/audit', '/queue', '/elog', '/claims'];
 
 export function isAllowedPath(pathname) {
     return ALLOWED_PATHS.some((allowed) => pathname === allowed || pathname.startsWith(`${allowed}/`));
@@ -40,6 +41,13 @@ export class OmniSynWeb {
         this.password = config.password;
         this.viewport = config.viewport;
         this.queueSnapshots = [];
+        // Structured answers of the read-only screens 3 and 4, kept as the screens themselves loaded them.
+        this.claimsSnapshots = [];
+        this.claimDetails = new Map();
+        this.auditSnapshots = [];
+        this.accessLogSnapshots = [];
+        // Requests the page sent that change something on the OmniSyn side; a decision is one of them.
+        this.writes = [];
         this.context = null;
         this.page = null;
     }
@@ -57,12 +65,45 @@ export class OmniSynWeb {
         });
         this.page = await this.context.newPage();
         this.page.on('response', (response) => {
-            if (response.request().method() === 'GET' && response.url().includes('/api/hitl/queue')) {
+            if (response.request().method() !== 'GET') {
+                return;
+            }
+            const path = new URL(response.url()).pathname;
+            if (response.url().includes('/api/hitl/queue')) {
                 response.json().then((body) => {
                     if (Array.isArray(body.tasks)) {
                         this.queueSnapshots.push(body.tasks);
                     }
                 }).catch(() => {});
+            } else if (path === '/api/claims') {
+                response.json().then((body) => {
+                    if (Array.isArray(body.claims)) {
+                        this.claimsSnapshots.push({ claims: body.claims, total: body.total === undefined ? null : Number(body.total) });
+                    }
+                }).catch(() => {});
+            } else if (path.startsWith('/api/claims/')) {
+                response.json().then((body) => {
+                    if (typeof body.claim_ref === 'string') {
+                        this.claimDetails.set(body.claim_ref, body);
+                    }
+                }).catch(() => {});
+            } else if (path === '/api/audit') {
+                response.json().then((body) => {
+                    if (Array.isArray(body.rows)) {
+                        this.auditSnapshots.push(body.rows);
+                    }
+                }).catch(() => {});
+            } else if (path === '/api/access-log') {
+                response.json().then((body) => {
+                    if (Array.isArray(body.rows)) {
+                        this.accessLogSnapshots.push(body.rows);
+                    }
+                }).catch(() => {});
+            }
+        });
+        this.page.on('request', (request) => {
+            if (request.method() !== 'GET' && request.method() !== 'HEAD' && request.method() !== 'OPTIONS') {
+                this.writes.push({ method: request.method(), path: new URL(request.url()).pathname });
             }
         });
         await this.login();
@@ -244,5 +285,111 @@ export class OmniSynWeb {
         await this.goto('/audit');
         await this.page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('Audit'), null, { timeout: 30000 });
         await this.page.waitForTimeout(2500);
+    }
+
+    // ---- Read only helpers of the trail (group K): nothing here posts a form or a decision ----
+
+    /** Starts counting the requests that change something; the count of decisions since then is `decisionsSince`. */
+    beginReadOnly() {
+        this.readOnlyFrom = this.writes.length;
+    }
+
+    /** Requests that decide or adjudicate (the claim decision and the Screen 6 decision) since `beginReadOnly`. */
+    decisionsSince() {
+        return this.writes.slice(this.readOnlyFrom ?? 0).filter((w) => /decision|decide|adjudicat/i.test(w.path)).length;
+    }
+
+    /** Any non-read request since `beginReadOnly`, as paths only. */
+    writesSince() {
+        return this.writes.slice(this.readOnlyFrom ?? 0).map((w) => `${w.method} ${w.path}`);
+    }
+
+    /** Waits until the data table of the page is not busy any more (the list answered for the search or filter). */
+    async settleList() {
+        await this.page.waitForTimeout(700);
+        await this.page.waitForFunction(() => document.querySelector('.dt[aria-busy="true"]') === null, null, { timeout: 30000 });
+        await this.page.waitForTimeout(400);
+    }
+
+    // ---- Screen 4, the claims (read only) ----
+
+    async openClaims() {
+        this.claimsSnapshots = [];
+        await this.goto('/claims');
+        await this.page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('Claims Decision Engine'), null, { timeout: 30000 });
+        await this.page.waitForSelector('table.dt-table, .dt-empty, p', { timeout: 30000 });
+        await this.settleList();
+        if (this.claimsSnapshots.length === 0) {
+            throw new Error('OmniSyn web: the claim queue was not loaded (no answer of the claims list was seen)');
+        }
+    }
+
+    /** Types into the search box of the claim queue (claim reference or member token) and waits for the list. */
+    async searchClaim(text) {
+        const box = this.page.locator('[role=search][aria-label="Find in claims"] input[type=search]');
+        if ((await box.count()) === 0) {
+            throw new Error('OmniSyn web: the claim queue has no search box');
+        }
+        await box.fill(text);
+        await this.settleList();
+    }
+
+    /** Sets one of the claim queue filters (by its label, for example "Source") and waits for the list. */
+    async filterClaims(label, value) {
+        const select = this.page.getByLabel(label, { exact: true });
+        if ((await select.count()) !== 1) {
+            throw new Error(`OmniSyn web: the claim queue has no single filter labelled ${label}`);
+        }
+        await select.selectOption(value);
+        await this.settleList();
+    }
+
+    /** The claims of the last answer of the claim queue, as the screen loaded them. */
+    latestClaims() {
+        return this.claimsSnapshots.at(-1)?.claims ?? [];
+    }
+
+    /** Opens `/claims/<ref>` (a read only page) and returns the stored claim as the screen loaded it. */
+    async openClaim(claimRef) {
+        this.claimDetails.delete(claimRef);
+        await this.goto(`/claims/${encodeURIComponent(claimRef)}`);
+        await this.page.waitForSelector('#s4-claim-h', { timeout: 30000 });
+        await this.page.waitForFunction((ref) => (document.body.innerText ?? '').includes(ref), claimRef, { timeout: 30000 });
+        await this.page.waitForTimeout(800);
+        const detail = this.claimDetails.get(claimRef);
+        if (detail === undefined) {
+            throw new Error(`OmniSyn web: the claim ${claimRef} was not loaded`);
+        }
+        return detail;
+    }
+
+    // ---- Screen 7, read only figures without a picture ----
+
+    /** The pending requests text and the number of episode rows of the e-LOG desk. Opens the screen, takes no picture. */
+    async elogFigures() {
+        await this.openElog();
+        const pending = await this.text('[data-testid=s7-pending]');
+        const episodes = await this.page.locator('#s7-episodes-h').locator('xpath=ancestor::section[1]').locator('tbody tr').count();
+        return { pendingRequests: pending, episodeRows: episodes };
+    }
+
+    // ---- Screen 3, rows of the audit table (read only) ----
+
+    /** Sets one of the audit filters (by its label, for example "Action") and waits for the list. */
+    async filterAudit(label, value) {
+        const select = this.page.getByLabel(label, { exact: true });
+        if ((await select.count()) !== 1) {
+            throw new Error(`OmniSyn web: the audit trail has no single filter labelled ${label}`);
+        }
+        await select.selectOption(value);
+        await this.settleList();
+    }
+
+    latestAuditRows() {
+        return this.auditSnapshots.at(-1) ?? [];
+    }
+
+    latestAccessLog() {
+        return this.accessLogSnapshots.at(-1) ?? null;
     }
 }

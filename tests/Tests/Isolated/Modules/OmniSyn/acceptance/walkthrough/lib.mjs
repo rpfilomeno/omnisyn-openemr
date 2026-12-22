@@ -196,3 +196,9 @@ export function catalogue() {
 export function norm30(s) {
     return String(s).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 30);
 }
+
+/** Steps 01 to 67 are the walkthrough before group K; group K rows are appended after them. */
+export const BASE_STEPS = 67;
+export const K_GROUP = 'K';
+/** The commit that holds the plan of the refresh; the committed walkthrough of steps 01 to 67 is read from it. */
+export const PLAN_COMMIT = 'e3a53d6828';

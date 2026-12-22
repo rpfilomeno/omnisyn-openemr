@@ -4,7 +4,9 @@
  * where the module has no call, the OmniSyn back-office screens 2, 3, 6 and 7), and writes one input and one
  * output PNG per step plus observed.json. A fee step whose id the fee sheet's "Demo scenario" dropdown lists is filled
  * through that dropdown (confirm dialog accepted, fill read back and compared with scenarios.json); other fee steps
- * are filled by hand. Group A also photographs the dropdown itself (screenshots-dropdown/). It reads settings from
+ * are filled by hand. Group A also photographs the dropdown itself (screenshots-dropdown/). Group K follows one check
+ * from the dropdown to its records: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print
+ * and the OmniSyn Claims, Work Queue and Audit screens, which it only reads. It reads settings from
  * the environment only and never prints, types or stores a secret. Groups run on their own: node capture.mjs --group B
  *
  * @package   OpenEMR
@@ -19,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
 import { mergeRecords, OBSERVED_FILE } from './observed.mjs';
 import { OmniSynWeb } from './omnisyn-web.mjs';
-import { assertNoSecrets, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
+import { assertNoSecrets, maskSecretsInPage, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(HERE, '..', 'screenshots');
@@ -37,15 +39,25 @@ const DEFAULT_OUTBOX_WAIT_S = 90;
 // step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
 // numbers and screenshot names do not change). J is the two later-added dated steps (S29, S46): they run right after
 // H, for the same reason. I is the other later-added dropdown scenarios (steps 41 and later): they run after B and
-// before C, because S11 and S09 must come before S10 and S25 of group C (CDMP balances of SYN-P03). The rows of H, I
-// and J are not in group order in the file (I and J are appended after F so that steps 01 to 40 keep their numbers),
+// before C, because S11 and S09 must come before S10 and S25 of group C (CDMP balances of SYN-P03). K is the trail
+// from the dropdown to the OmniSyn records (steps 68 and later): it runs after G (read only on the OmniSyn side, and
+// it uses the admin login for the OpenEMR audit log) and before F, which resets the demo. The rows of H, I, J and K
+// are not in group order in the file (I, J and K are appended after F so that steps 01 to 40 keep their numbers),
 // so the file order check below skips them.
-const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'F'];
-const OUT_OF_FILE_ORDER = ['H', 'I', 'J'];
+const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'K', 'F'];
+const OUT_OF_FILE_ORDER = ['H', 'I', 'J', 'K'];
 const FILE_ORDER = GROUP_ORDER.filter((g) => !OUT_OF_FILE_ORDER.includes(g));
-const BACKOFFICE_GROUPS = ['G', 'F'];
+const BACKOFFICE_GROUPS = ['G', 'K', 'F'];
+const ADMIN_GROUPS = ['D', 'K', 'F'];
+const APPENDED_GROUPS = ['I', 'J', 'K'];
+// K is not in the default run: it checks S34 on patients that group G also uses and needs its own fresh stacks.
+const DEFAULT_GROUPS = GROUP_ORDER.filter((g) => g !== 'K');
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
-const BACKOFFICE_SCREENS = [2, 3, 6, 7];
+const BACKOFFICE_SCREENS = [2, 3, 4, 6, 7];
+const PRINT_EVENT = 'omnisyn-estimate-print';
+const PRINT_REFUSED_EVENT = 'omnisyn-estimate-print-refused';
+const LOG_VIEW_PATH = '/interface/logview/logview.php';
+const PRINTOUT_URL_PATH = '/__walkthrough_printout__.html';
 const CODES_PATH = '/interface/patient_file/encounter/superbill_custom_full.php';
 const PRICE_LEVEL_OPTION = 'standard';
 const FILL_MODES = ['dropdown', 'manual'];
@@ -68,23 +80,30 @@ const USAGE = [
     '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core,',
     '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
     '  C clerk fields, D edge statuses, E gap by design,',
-    '  G class P extras (module steps and OmniSyn back-office steps), F admin (last, destructive).',
-    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, F (I and J draw CDMP balances,',
-    '  the shared accident policy and dated visits on the OmniSyn side). The groups need no extra variable: I and J use the',
-    '  clerk login only, like B.',
+    '  G class P extras (module steps and OmniSyn back-office steps), K the trail from the dropdown to the OmniSyn records',
+    '  (steps 68 and later: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print, and the OmniSyn',
+    '  Claims, Work Queue and Audit screens, read only), F admin (last, destructive).',
+    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, K, F (I and J draw CDMP balances,',
+    '  the shared accident policy and dated visits on the OmniSyn side; K checks SYN-P01 (three claims: Check, the check before Save, Check on the saved sheet) and SYN-P06, and a',
+    '  patient has one visit a day). The groups need no extra variable: I and J use the clerk login only, like B; K needs the',
+    '  admin login and the OmniSyn web variables like D and G.',
     '',
     'Options:',
-    '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups)',
+    '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups except K, which runs on its own',
+    '                           fresh stacks: node capture.mjs --group K)',
     '  --check                  offline: validate scenarios.json against the seeded catalogue, no network, exit 0 or 1',
     '',
     'Environment (values are read from the process environment, never printed or stored):',
     '  OPENEMR_BASE_URL         required, base URL of the throwaway OpenEMR stack',
     '  OPENEMR_DEMO_PASSWORD    optional, password of the demo accounts (default: the documented demo password)',
-    '  OPENEMR_ADMIN_USER       required for groups D and F, admin login (D creates the site-local code of step 19, F is the admin group)',
-    '  OPENEMR_ADMIN_PASSWORD   required for groups D and F, admin password',
-    '  OMNISYN_WEB_URL          required for groups G and F, base URL of the OmniSyn web app',
-    '  OMNISYN_WEB_USER         required for groups G and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
-    '  OMNISYN_WEB_PASSWORD     needed for groups G and F only when the login page has no demo dropdown',
+    '  OPENEMR_ADMIN_USER       required for groups D, K and F, admin login (D creates the site-local code of step 19, K reads the',
+    '                           audit log of the printouts, F is the admin group)',
+    '  OPENEMR_ADMIN_PASSWORD   required for groups D, K and F, admin password',
+    '  OMNISYN_WEB_URL          required for groups G, K and F, base URL of the OmniSyn web app',
+    '  OMNISYN_WEB_USER         required for groups G, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
+    '                           (group K reads the Claims, Work Queue, Audit and e-LOG screens, so the user needs the capabilities',
+    '                           of all of them, as the OmniSyn demo user superuser.sg has)',
+    '  OMNISYN_WEB_PASSWORD     needed for groups G, K and F only when the login page has no demo dropdown',
     '  OMNISYN_BASE_URL, OMNISYN_INTEGRATION_ID, OMNISYN_INTEGRATION_KEY  optional here; if set, the script refuses to',
     '                           screenshot a page that still shows one of them',
     '  CAPTURE_GROUPS           comma list of groups, same as --group',
@@ -112,7 +131,7 @@ function parseGroups(argv, env) {
         }
     }
     if (raw.trim() === '') {
-        return new Set(GROUP_ORDER);
+        return new Set(DEFAULT_GROUPS);
     }
     const wanted = raw.split(',').map((g) => g.trim().toUpperCase()).filter((g) => g !== '');
     const unknown = wanted.filter((g) => !GROUP_ORDER.includes(g));
@@ -179,6 +198,39 @@ function validateDropdownDemo() {
     return found;
 }
 
+/**
+ * Offline checks of group K. A trail step names the scenario it follows (scenario): that must be a fee step of
+ * scenarios.json for the same patient, and where the step expects the status of that scenario (expectFrom) the row
+ * must have an expected block. A K row carries no expected block and no kind fee of its own, so the pairs that the
+ * module's tests hash (id and expected) and the rows they iterate (kind fee) stay as they were.
+ */
+function validateTrail() {
+    const found = [];
+    const kRows = steps.filter((s) => s.group === 'K');
+    for (const step of kRows) {
+        if (step.kind === 'fee' || step.expected !== undefined) {
+            found.push(`${step.id}: a group K row is not a fee row and has no expected block (its expectation is read from expectFrom)`);
+        }
+        if (step.kind === 'trail' && step.scenario !== undefined) {
+            const base = steps.find((s) => s.id === step.scenario && s.kind === 'fee');
+            if (base === undefined) {
+                found.push(`${step.id}: scenario ${step.scenario} is not a fee step of scenarios.json`);
+                continue;
+            }
+            if (base.patient !== step.patient) {
+                found.push(`${step.id}: the patient ${step.patient} is not the patient ${base.patient} of scenario ${step.scenario}`);
+            }
+            if (!DEMO_IDS.has(base.id)) {
+                found.push(`${step.id}: scenario ${step.scenario} is not listed by the dropdown (the module's demo_scenarios.json)`);
+            }
+            if (step.expectFrom !== undefined && (step.expectFrom !== base.id || base.expected === undefined || base.expected === null)) {
+                found.push(`${step.id}: expectFrom must name scenario ${base.id}, which needs an expected block`);
+            }
+        }
+    }
+    return found;
+}
+
 function validateConfig() {
     const problems = [];
     const seen = new Set();
@@ -215,16 +267,17 @@ function validateConfig() {
             }
         }
     }
+    problems.push(...validateTrail());
     problems.push(...validateDropdownDemo());
     const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
         problems.push(`the steps (leaving out groups ${OUT_OF_FILE_ORDER.join(', ')}) are not in group order ${FILE_ORDER.join(', ')}`);
     }
-    // Groups I and J are appended after the last original step, so steps 01 to 40 keep their numbers.
-    const appended = steps.map((s, index) => ({ s, index })).filter(({ s }) => s.group === 'I' || s.group === 'J');
+    // Groups I, J and K are appended after the last original step, so steps 01 to 40 keep their numbers.
+    const appended = steps.map((s, index) => ({ s, index })).filter(({ s }) => APPENDED_GROUPS.includes(s.group));
     const firstAppended = appended.length > 0 ? appended[0].index : steps.length;
     if (appended.some(({ index }, i) => index !== firstAppended + i) || firstAppended + appended.length !== steps.length) {
-        problems.push('the steps of groups I and J are not the last rows of scenarios.json, in one block');
+        problems.push(`the steps of groups ${APPENDED_GROUPS.join(', ')} are not the last rows of scenarios.json, in one block`);
     }
     return [...problems, ...checkScenarioCodes(loadCatalogue(config.siteLocalCode ?? null), steps)];
 }
@@ -254,13 +307,13 @@ const adminPassword = process.env.OPENEMR_ADMIN_PASSWORD ?? '';
 const webUrl = process.env.OMNISYN_WEB_URL ?? '';
 const needsBackoffice = BACKOFFICE_GROUPS.some((g) => groups.has(g));
 if (needsBackoffice && webUrl === '') {
-    fail2('OMNISYN_WEB_URL is not set, and group G or F was requested (they use the OmniSyn back-office screens).');
+    fail2('OMNISYN_WEB_URL is not set, and group G, K or F was requested (they use the OmniSyn back-office screens).');
 }
 if (needsBackoffice && (process.env.OMNISYN_WEB_USER ?? '') === '') {
-    fail2('OMNISYN_WEB_USER is not set, and group G or F was requested.');
+    fail2('OMNISYN_WEB_USER is not set, and group G, K or F was requested.');
 }
-if ((groups.has('F') || groups.has('D')) && (adminUser === '' || adminPassword === '')) {
-    fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group D or F was requested (D creates the site-local code of step 19 as admin).');
+if (ADMIN_GROUPS.some((g) => groups.has(g)) && (adminUser === '' || adminPassword === '')) {
+    fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group D, K or F was requested (D creates the site-local code of step 19 as admin, K reads the audit log of the printouts).');
 }
 const configProblems = validateConfig();
 if (configProblems.length > 0) {
@@ -573,8 +626,8 @@ async function newEncounter(page, setupSteps, encounterDate = null, dated = null
 }
 
 /**
- * A code added on the fee sheet is stored at once, and a patient has one visit a day, so lines of an earlier
- * scenario are deleted first. The delete goes through requestSubmit, which does not click Save, so no check runs.
+ * A patient has one visit a day, and lines that an earlier run saved on the visit stay on it, so they are deleted
+ * first (lines a scenario adds are not stored until Save). The delete goes through requestSubmit, which does not click Save, so no check runs.
  */
 async function clearLines(page) {
     let sheet = await feeFrame(page);
@@ -594,7 +647,7 @@ async function clearLines(page) {
     sheet = await feeFrame(page);
 }
 
-async function openFeeSheet(page, encounterFrame, toolbarStep) {
+async function openFeeSheet(page, encounterFrame, toolbarStep, keepLines = false) {
     await encounterFrame.click('text=Administrative');
     await page.waitForTimeout(700);
     if (toolbarStep) {
@@ -604,7 +657,9 @@ async function openFeeSheet(page, encounterFrame, toolbarStep) {
     const sheet = await frameBy(page, 'fee_sheet');
     await sheet.waitForSelector('#omnisyn-toolbar', { timeout: 40000 });
     await page.waitForTimeout(1200);
-    await clearLines(page);
+    if (!keepLines) {
+        await clearLines(page);
+    }
     if (toolbarStep) {
         await shot(page, toolbarStep, 'output', true);
     }
@@ -874,14 +929,17 @@ function diffAgainstStep(state, step) {
     return diffs;
 }
 
-/** Waits for the confirm() dialog of the next scenario choice, accepts it and returns its type and text. */
-function acceptNextDialog(page) {
+/**
+ * Waits for the confirm() dialog of the next scenario choice (or the next print confirm), answers it (accepts it unless
+ * accept is false) and returns its type and text.
+ */
+function acceptNextDialog(page, accept = true) {
     return new Promise((resolve, reject) => {
         const handler = async (dialog) => {
             clearTimeout(timer);
             const info = { type: dialog.type(), message: dialog.message() };
             try {
-                await dialog.accept();
+                await (accept ? dialog.accept() : dialog.dismiss());
                 resolve(info);
             } catch (error) {
                 reject(error);
@@ -900,7 +958,7 @@ function acceptNextDialog(page) {
  * dropdown is back on the placeholder. When the choice needs a reload the page must have been replaced first (the
  * marker the capture put on the old page is gone): until then the same old page can look idle after its lock timer.
  */
-async function waitScenarioSettled(page, scenarioId, expectReload) {
+async function waitScenarioSettled(page, scenarioId, expectReload, savedSheetOk = false) {
     const end = Date.now() + SCENARIO_SETTLE_MS;
     while (Date.now() < end) {
         const state = await (async () => {
@@ -911,6 +969,7 @@ async function waitScenarioSettled(page, scenarioId, expectReload) {
                     toolbar: document.getElementById('omnisyn-toolbar') !== null,
                     busy: document.querySelector('.omnisyn-scenario-busy') !== null || document.getElementById('omnisyn-toolbar')?.getAttribute('aria-busy') === 'true',
                     select: document.getElementById('omnisyn-demo-scenario') ? { value: document.getElementById('omnisyn-demo-scenario').value, disabled: document.getElementById('omnisyn-demo-scenario').disabled } : null,
+                    saved: document.getElementById('omnisyn-toolbar')?.getAttribute('data-saved') === '1',
                 }));
                 return idle;
             } catch {
@@ -918,6 +977,11 @@ async function waitScenarioSettled(page, scenarioId, expectReload) {
             }
         })();
         if (state && state.toolbar && !state.busy && state.select && !state.select.disabled && state.select.value === '' && (!expectReload || !state.marker)) {
+            return;
+        }
+        // Group K only: a sheet that counts as saved (lines stored by an earlier Save) has no dropdown in its toolbar.
+        // That is accepted here and then judged by the caller from what the page shows, never assumed.
+        if (savedSheetOk && state && state.toolbar && !state.busy && state.select === null && state.saved && !state.marker) {
             return;
         }
         await page.waitForTimeout(300);
@@ -960,7 +1024,7 @@ async function waitFillMatches(page, step) {
  * (its text is returned), waits until the lock is gone (and the reload is over), then reads the page back and
  * compares it with the scenario of scenarios.json. onBusy runs right after the confirm, while the page is locked.
  */
-async function chooseScenario(page, step, onBusy = null) {
+async function chooseScenario(page, step, onBusy = null, options = {}) {
     const sheet = await feeFrame(page);
     const before = await readPageState(sheet);
     if (!before.select.present) {
@@ -1002,7 +1066,7 @@ async function chooseScenario(page, step, onBusy = null) {
     if (selectError !== null && !/context was destroyed|frame was detached|navigat/i.test(selectError.message)) {
         throw selectError;
     }
-    await waitScenarioSettled(page, step.id, expectReload);
+    await waitScenarioSettled(page, step.id, expectReload, options.savedSheetOk === true);
     await waitLineDescriptions(page, step.id);
     const { state, diffs } = await waitFillMatches(page, step);
     log(`${step.id}: chosen in the dropdown (${expectReload ? 'page reloaded' : 'filled in place'}), fill ${diffs.length === 0 ? 'matches scenarios.json' : `differs in ${diffs.join(', ')}`}`);
@@ -1489,7 +1553,7 @@ async function ensureSiteLocalCode(browser, step) {
     }
 }
 
-/** One fresh browser session per step: a clean fee sheet, because a code added on the fee sheet is stored at once. */
+/** One fresh browser session per step: a clean fee sheet (lines saved by an earlier run are deleted first). */
 async function runInSession(browser, step) {
     const prepared = {};
     if ((step.codes ?? []).some((line) => line.siteLocal === true)) {
@@ -1880,6 +1944,1014 @@ async function runGroupF(browser, adminSteps) {
     }
 }
 
+// ---- Group K: one check from the dropdown to its records ----
+
+/**
+ * Facts handed from one trail step to the next. Group K runs as a whole in one process, so a later step never reads a
+ * value from an earlier run: when a fact is missing the step stops and says which step must run before it.
+ */
+const trail = {};
+
+const trailBase = (step) => {
+    const base = steps.find((s) => s.id === step.scenario && s.kind === 'fee');
+    if (base === undefined) {
+        throw new Error(`${step.id}: scenario ${step.scenario} is not a fee step of scenarios.json`);
+    }
+    return base;
+};
+
+function needTrail(key, stepId) {
+    if (trail[key] === undefined) {
+        throw new Error(`${stepId}: it needs the facts of an earlier trail step ("${key}"); run group K as a whole`);
+    }
+    return trail[key];
+}
+
+/** Whole cents of a plain decimal text, or null (the same rule as the module's FeeTotalMatcher::cents). */
+function centsOf(text) {
+    const hit = /^(\d{1,12})(?:\.(\d+))?$/.exec(String(text ?? '').replace(/,/g, '').trim());
+    if (hit === null) {
+        return null;
+    }
+    const fraction = (hit[2] ?? '').replace(/0+$/, '');
+    if (fraction.length > 2) {
+        return null;
+    }
+    return Number.parseInt(hit[1], 10) * 100 + Number.parseInt(fraction.padEnd(2, '0'), 10);
+}
+
+/** The cents of a number as the panel or the API gives it (a number, or null for "not assessed"). */
+const centsOfNumber = (value) => (value === null || value === undefined ? null : centsOf(String(value)));
+
+/** The sum, in cents, of the saved fee-sheet lines; null when a line has no readable fee. */
+function sumFeeCents(lines) {
+    let sum = 0;
+    for (const line of lines) {
+        const cents = centsOf(line.fee);
+        if (cents === null) {
+            return null;
+        }
+        sum += cents;
+    }
+    return sum;
+}
+
+/** The figures of a panel text: the claim reference, Total and Known total as numbers (null when "Not assessed"). */
+function parsePanelText(text) {
+    const claimRef = (/\bClaim (CLM-\d+)\b/.exec(text) ?? [])[1] ?? null;
+    const totals = /\bTotal (Not assessed|[0-9][0-9.,]*) Known total (Not assessed|[0-9][0-9.,]*)/.exec(text);
+    const number = (value) => (value === 'Not assessed' ? null : Number.parseFloat(value.replace(/,/g, '')));
+    return {
+        claimRef,
+        total: totals === null ? undefined : number(totals[1]),
+        knownTotal: totals === null ? undefined : number(totals[2]),
+    };
+}
+
+/** What the result panel offers beyond its text: the Print button and its confirm text, the patient token. */
+async function readTrailPanel(sheet) {
+    return sheet.evaluate(() => {
+        const area = document.getElementById('omnisyn-status');
+        const button = area ? area.querySelector('.omnisyn-print-estimate') : null;
+        const token = area ? area.querySelector('.omnisyn-appbar-token') : null;
+        const note = area ? area.querySelector('.omnisyn-print-status') : null;
+        return {
+            printButton: button !== null,
+            printConfirm: button === null ? null : button.getAttribute('data-omnisyn-print-confirm') ?? '',
+            patientToken: token === null ? null : token.textContent.replace(/^\s*patient token\s*/i, '').trim(),
+            printNote: note === null ? null : note.textContent.replace(/\s+/g, ' ').trim(),
+        };
+    });
+}
+
+/**
+ * Presses Check on the open fee sheet like trailing steps 69, 72 and 74 do and returns what the panel answered. With
+ * shots the input picture (before the press) and the output picture (the answer) are taken for the step.
+ */
+async function pressTrailCheck(page, step, shots) {
+    let sheet = await feeFrame(page);
+    const toolbar = await readPageState(sheet);
+    const lines = await readLines(sheet);
+    if (shots) {
+        await shot(page, step, 'input', true);
+    }
+    await sheet.click('.omnisyn-check-button');
+    const answer = await waitStatus(page, () => feeFrame(page));
+    if (answer === null) {
+        throw new Error(`${step.id}: OmniSyn gave no answer to the check`);
+    }
+    await page.waitForTimeout(800);
+    if (shots) {
+        await shot(page, step, 'output', true);
+    }
+    sheet = await feeFrame(page);
+    const panel = await readTrailPanel(sheet);
+    const parsed = parsePanelText(answer.fullText);
+    if (parsed.claimRef === null || parsed.total === undefined) {
+        throw new Error(`${step.id}: the panel text shows no claim reference or no Total and Known total (the panel layout changed?)`);
+    }
+    await pause(page, PAUSE_BETWEEN_CHECKS_MS);
+    return { toolbar, lines, status: answer.status, errors: errorCodesIn(answer.fullText), ...parsed, ...panel };
+}
+
+/** The checked facts of a trail Check that the later steps compare with, without the page text. */
+const checkedFacts = (checked) => ({
+    claimRef: checked.claimRef,
+    status: checked.status,
+    total: checked.total,
+    knownTotal: checked.knownTotal,
+    patientToken: checked.patientToken,
+    claimType: checked.toolbar.claimType,
+    careSetting: checked.toolbar.careSetting,
+    gross: checked.toolbar.gross,
+    lines: checked.lines.map((line) => ({ type: line.type, code: line.code, fee: line.fee })),
+});
+
+/**
+ * Listens to the print requests of the page. A request carries require_items when the browser asks first whether
+ * the printout would list the items; the answer is kept as the JSON the module returned. Nothing is changed in the
+ * traffic: the capture only reads it.
+ */
+function watchPrints(page) {
+    const log = { exchanges: [], dialogs: [] };
+    page.on('response', (response) => {
+        const request = response.request();
+        if (request.method() !== 'POST' || !new URL(response.url()).pathname.endsWith('/print.php')) {
+            return;
+        }
+        const sent = (request.postDataBuffer() ?? Buffer.alloc(0)).toString('latin1');
+        const entry = { requireItems: sent.includes('name="require_items"'), status: response.status(), body: null };
+        log.exchanges.push(entry);
+        response.json().then((body) => {
+            entry.body = body;
+        }).catch(() => {});
+    });
+    return log;
+}
+
+/** Waits until the print exchanges satisfy the predicate; returns the matching exchange or throws naming the step. */
+async function waitExchange(page, log, stepId, description, predicate) {
+    const end = Date.now() + 20000;
+    while (Date.now() < end) {
+        const hit = log.exchanges.find((entry) => entry.body !== null && predicate(entry));
+        if (hit !== undefined) {
+            return hit;
+        }
+        await page.waitForTimeout(250);
+    }
+    throw new Error(`${stepId}: no print answer ${description} within 20 s`);
+}
+
+/**
+ * Renders the printout HTML of the module in a page of the same browser context and photographs it. The real printout
+ * goes to a hidden frame and to the printer dialog, which a screenshot cannot show, so this is a re-render of the same
+ * document (with its own stylesheet from the stack); the capture states that in the README. The secret guards run on it.
+ */
+async function photographPrintout(context, html, step, file) {
+    const printPage = await context.newPage();
+    try {
+        await printPage.setViewportSize({ width: 900, height: 1200 });
+        const url = `${baseUrl}${PRINTOUT_URL_PATH}`;
+        await printPage.route(url, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html }));
+        await printPage.goto(url);
+        await printPage.waitForLoadState('load');
+        await printPage.waitForTimeout(600);
+        const facts = await printPage.evaluate(() => {
+            const text = (selector) => {
+                const el = document.querySelector(selector);
+                return el === null ? null : el.textContent.replace(/\s+/g, ' ').trim();
+            };
+            return {
+                total: text('.omnisyn-est-total .omnisyn-est-money'),
+                pay: text('.omnisyn-est-pay-amount'),
+                items: [...document.querySelectorAll('.omnisyn-est-item')].map((row) => ({
+                    description: row.children[0].textContent.replace(/\s+/g, ' ').trim(),
+                    fee: row.children[1].textContent.replace(/\s+/g, ' ').trim(),
+                })),
+                payers: [...document.querySelectorAll('.omnisyn-est-payer, .omnisyn-est-you')].length,
+                stylesheetLinked: document.querySelector('link[rel=stylesheet]') !== null,
+                forLine: text('.omnisyn-est-for'),
+            };
+        });
+        const values = secrets();
+        await maskSecretsInPage(printPage, values);
+        await assertNoSecrets(printPage, values, step.id);
+        await printPage.screenshot({ path: file, fullPage: true });
+        const { forLine, ...rest } = facts;
+        // The patient name is synthetic; only whether the printout carries a name is recorded, never the name itself.
+        return { ...rest, nameShown: forLine !== null && /Synthetic/.test(forLine) };
+    } finally {
+        await printPage.close();
+    }
+}
+
+const moneyCents = (text) => (text === null ? null : centsOf(String(text).replace(/[^0-9.]/g, '')));
+
+/** Opens a clerk session on a patient's visit and fee sheet (new sheet, lines cleared) and returns the page. */
+async function openTrailSheet(context, patient, step, keepLines = false) {
+    const page = await context.newPage();
+    await login(page, null);
+    await openPatient(page, patient, null);
+    const encounterFrame = await newEncounter(page, null);
+    await openFeeSheet(page, encounterFrame, null, keepLines);
+    return page;
+}
+
+async function newTrailContext(browser) {
+    const context = await browser.newContext({ viewport: VIEWPORT });
+    // The printout is printed from a hidden frame with window.print(); the stub only keeps a headless browser from
+    // waiting on a print dialog. The answer of the module is never touched.
+    await context.addInitScript(() => {
+        window.print = () => {};
+    });
+    return context;
+}
+
+// Steps 68 to 70: one page, SYN-P01, S01
+
+async function runTrailDropdown(page, step) {
+    const base = trailBase(step);
+    const sheet = await feeFrame(page);
+    const before = await readPageState(sheet);
+    if (!before.select.present) {
+        throw new Error(`${step.id}: a new fee sheet shows no Demo scenario dropdown (${DEMO_SELECT})`);
+    }
+    if (!before.select.optionIds.includes(base.id)) {
+        throw new Error(`${step.id}: the dropdown of a new sheet does not list ${base.id}`);
+    }
+    if (before.lines.length !== 0) {
+        throw new Error(`${step.id}: the sheet is not new, it already has ${before.lines.length} code line(s)`);
+    }
+    // The list is photographed expanded in place, like shot D2 of the dropdown pictures (a headless browser cannot
+    // photograph the native pop-up).
+    const rows = Math.min(before.select.optionIds.length + 1, OPEN_LIST_MAX_ROWS);
+    await sheet.evaluate((size) => {
+        document.getElementById('omnisyn-demo-scenario').size = size;
+    }, rows);
+    await page.waitForTimeout(400);
+    await shot(page, step, 'input', true);
+    await (await feeFrame(page)).evaluate(() => document.getElementById('omnisyn-demo-scenario').removeAttribute('size'));
+    const result = await chooseScenario(page, base, null, { savedSheetOk: true });
+    const after = await feeFrame(page);
+    const lines = await readLines(after);
+    const savedToolbar = await after.evaluate(() => document.getElementById('omnisyn-toolbar')?.getAttribute('data-saved') === '1');
+    if (result.diffs.length > 0) {
+        // The choice added the lines and reloaded the page, and the toolbar did not come back filled: the dropdown does not
+        // fill after its own reload. That is a product question (plan R1), not something the capture papers over.
+        throw new Error(`${step.id}: after the choice the page differs from scenario ${base.id} in ${result.diffs.join(', ')} (sheet ${savedToolbar ? 'saved, dropdown ' + (result.state.select.present ? 'present' : 'gone') : 'not saved'}); see risk R1 of the plan`);
+    }
+    await shot(page, step, 'output', true);
+    return {
+        patient: step.patient,
+        dropdownPresentOnNewSheet: true,
+        dropdownOptionIds: before.select.optionIds,
+        dropdownOptionCount: before.select.optionIds.length,
+        filledBy: 'dropdown',
+        dropdownOption: result.label,
+        dropdownConfirmText: result.confirmText,
+        dropdownReloaded: result.reloaded,
+        dropdownFillMatches: result.diffs.length === 0,
+        dropdownFillDiff: result.diffs,
+        sheetSavedAfter: savedToolbar,
+        dropdownPresentAfter: result.state.select.present,
+        claimType: result.state.claimType,
+        careSetting: result.state.careSetting,
+        gross: result.state.gross,
+        lines,
+    };
+}
+
+async function runTrailCheck(page, step) {
+    const base = trailBase(step);
+    const checked = await pressTrailCheck(page, step, true);
+    const want = base.expected.status;
+    if (checked.status !== want) {
+        problems.push(`${step.id}: expected ${want} (the status of ${base.id} in scenarios.json), observed ${checked.status}`);
+    }
+    if (!checked.printButton) {
+        problems.push(`${step.id}: the result panel shows no "Print patient cost estimate" button`);
+    }
+    trail.check = checkedFacts(checked);
+    trail.checkPageToolbar = checked.toolbar;
+    log(`${step.id}: expected ${want}, observed ${checked.status}, claim reference found on the panel`);
+    return {
+        expectedStatus: want,
+        observedStatus: checked.status,
+        observedErrors: checked.errors,
+        claimRef: checked.claimRef,
+        total: checked.total,
+        knownTotal: checked.knownTotal,
+        patientToken: checked.patientToken,
+        printButtonPresent: checked.printButton,
+        matchesExpectation: checked.status === want,
+        savedFeeCents: sumFeeCents(checked.lines),
+        lines: checked.lines.map((line) => ({ type: line.type, code: line.code, fee: line.fee })),
+    };
+}
+
+/**
+ * Presses Print on the open result panel and follows what the module answers. With expectConfirm the saved fee-sheet
+ * lines do not add up to the Total (nothing is saved yet), so the browser asks first: the confirm is accepted and
+ * the printout has the total only. Without it no confirm box may appear and the printout lists the items. The
+ * printout is photographed as the output picture of the step; the input picture is the panel with the button.
+ */
+async function pressPrint(page, context, step, facts, expectConfirm) {
+    const prints = watchPrints(page);
+    const sheet = await feeFrame(page);
+    const panel = await readTrailPanel(sheet);
+    if (!panel.printButton) {
+        throw new Error(`${step.id}: the result panel shows no Print button`);
+    }
+    if (expectConfirm && (panel.printConfirm === null || panel.printConfirm === '')) {
+        throw new Error(`${step.id}: the Print button carries no confirm text`);
+    }
+    const lines = await readLines(sheet);
+    const toolbarSaved = await sheet.evaluate(() => document.getElementById('omnisyn-toolbar')?.getAttribute('data-saved') === '1');
+    await shot(page, step, 'input', true);
+    const dialogs = [];
+    let accepted = null;
+    let onDialog = null;
+    if (expectConfirm) {
+        accepted = acceptNextDialog(page, true);
+        accepted.catch(() => {});
+    } else {
+        onDialog = (dialog) => {
+            dialogs.push(dialog.message());
+            dialog.dismiss().catch(() => {});
+        };
+        page.on('dialog', onDialog);
+    }
+    await sheet.click('.omnisyn-print-estimate');
+    let dialog = null;
+    if (expectConfirm) {
+        dialog = await accepted;
+    }
+    const produced = await waitExchange(page, prints, step.id, 'with a printout', (entry) => typeof entry.body.html === 'string');
+    // A confirm box, if the page asked for one, would open within a moment of the answer.
+    await page.waitForTimeout(1500);
+    if (onDialog !== null) {
+        page.off('dialog', onDialog);
+    }
+    if (!expectConfirm && dialogs.length > 0) {
+        throw new Error(`${step.id}: a confirm box appeared, so the saved lines do not add up to the total; this step expects the printout with items`);
+    }
+    if (expectConfirm && dialog.type !== 'confirm') {
+        throw new Error(`${step.id}: the dialog after Print is a ${dialog.type}, not a confirm`);
+    }
+    const noteShown = (await readTrailPanel(await feeFrame(page))).printNote;
+    const printout = await photographPrintout(context, produced.body.html, step, stepFile(step, 'output'));
+    const itemCents = printout.items.map((item) => moneyCents(item.fee));
+    const itemSum = itemCents.some((cents) => cents === null) ? null : itemCents.reduce((a, b) => a + b, 0);
+    const totalCents = moneyCents(printout.total);
+    const panelCents = centsOfNumber(facts.total);
+    const bad = (text) => problems.push(`${step.id}: ${text}`);
+    if (totalCents !== panelCents) {
+        bad('the total of the printout differs from the Total of the panel');
+    }
+    if (expectConfirm) {
+        if (dialog.message !== panel.printConfirm) {
+            bad('the confirm text differs from the data-omnisyn-print-confirm text of the button');
+        }
+        if (produced.body.items_listed !== false || printout.items.length !== 0) {
+            bad('the printout before saving lists items, it must show the total only');
+        }
+        if (noteShown === null || noteShown === '') {
+            bad('the note under the Print button is empty after the printout without items');
+        }
+        if (toolbarSaved) {
+            bad('the sheet already counts as saved before Print, the step expects lines that are not stored yet');
+        }
+    } else {
+        if (produced.body.items_listed !== true) {
+            bad('print.php did not answer items_listed true');
+        }
+        if (printout.items.length === 0) {
+            bad('the printout lists no item');
+        }
+        if (itemSum === null || itemSum !== totalCents) {
+            bad('the item amounts of the printout do not add up to its total');
+        }
+    }
+    trail.printsProduced = (trail.printsProduced ?? 0) + 1;
+    trail.printedRefs = [...(trail.printedRefs ?? []), facts.claimRef];
+    log(`${step.id}: confirm box ${expectConfirm ? 'shown' : 'not shown'}, ${printout.items.length} item row(s) printed, total equals the panel Total: ${totalCents === panelCents}`);
+    return {
+        claimRef: facts.claimRef,
+        confirmShown: expectConfirm,
+        ...(expectConfirm ? {
+            confirmType: dialog.type,
+            confirmText: scrub(dialog.message),
+            confirmTextEqualsButtonAttribute: dialog.message === panel.printConfirm,
+        } : {}),
+        sheetSavedBeforePrint: toolbarSaved,
+        linesOnPageBeforePrint: lines.length,
+        // The saved billing lines are not read from the database. The toolbar says whether the sheet counts as saved:
+        // before Save it does not, so no line is stored yet (0).
+        savedLineCount: toolbarSaved ? null : 0,
+        printRequests: prints.exchanges.length,
+        itemsListed: produced.body.items_listed === true,
+        noteShown: noteShown === null ? null : scrub(noteShown),
+        printoutTotal: printout.total,
+        printoutPay: printout.pay,
+        printoutItems: printout.items,
+        printoutPayerRows: printout.payers,
+        printoutNameShown: printout.nameShown,
+        printoutStylesheetLinked: printout.stylesheetLinked,
+        itemSumCents: itemSum,
+        printoutTotalCents: totalCents,
+        panelTotalCents: panelCents,
+        printoutPhotographedFrom: 'the html of the print.php answer, re-rendered in a page of the same browser context',
+    };
+}
+
+/** The claim reference, status and figures of a check answer (the JSON of check.php), read from its html. */
+function factsOfCheckAnswer(body) {
+    const text = String(body.html ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+    const status = (/data-omnisyn-status="([A-Z_]+)"/.exec(String(body.html ?? '')) ?? [])[1] ?? null;
+    return { ...parsePanelText(text), status };
+}
+
+/** Listens to the check requests of the page (a click on Check or the check that runs before a Save). */
+function watchChecks(page) {
+    const log = { exchanges: [] };
+    page.on('response', (response) => {
+        if (response.request().method() !== 'POST' || !new URL(response.url()).pathname.endsWith('/check.php')) {
+            return;
+        }
+        const entry = { status: response.status(), body: null };
+        log.exchanges.push(entry);
+        response.json().then((body) => {
+            entry.body = body;
+        }).catch(() => {});
+    });
+    return log;
+}
+
+/**
+ * Step 71, first part: Save the sheet of the dropdown. The module checks before it saves (the same content returns the same claim, so it adds none); when
+ * the panel asks for a confirmation (an advisory) the capture ticks it and presses Continue and says so. Nothing
+ * here cancels the submit: the lines become billing lines, so the sheet is a saved sheet afterwards.
+ */
+async function saveTrailSheet(page, step) {
+    const checks = watchChecks(page);
+    let sheet = await feeFrame(page);
+    await selectProvider(sheet, config.demoProvider);
+    await sheet.evaluate(() => {
+        window.__walkthroughNav = true;
+    });
+    await shot(page, step, 'input', true);
+    await sheet.click('button[name=bn_save]');
+    const end = Date.now() + 60000;
+    let continuePressed = false;
+    while (Date.now() < end) {
+        const frame = page.frames().find((f) => f.url().includes('fee_sheet'));
+        const gone = frame === undefined;
+        const marker = gone ? false : await frame.evaluate(() => window.__walkthroughNav === true).catch(() => null);
+        if (gone || marker === false) {
+            break;
+        }
+        const waiting = marker === null ? false : await frame.evaluate(() => {
+            const box = document.querySelector('#omnisyn-status .omnisyn-confirm');
+            const button = document.querySelector('#omnisyn-status .omnisyn-continue');
+            return box !== null && button !== null && !button.hidden;
+        }).catch(() => false);
+        if (waiting && !continuePressed) {
+            await frame.check('#omnisyn-status .omnisyn-confirm');
+            await frame.click('#omnisyn-status .omnisyn-continue');
+            continuePressed = true;
+        }
+        await page.waitForTimeout(400);
+    }
+    if (Date.now() >= end) {
+        throw new Error(`${step.id}: the Save did not go through within 60 s (the check before Save may have blocked it)`);
+    }
+    await page.waitForTimeout(1500);
+    const answered = checks.exchanges.filter((entry) => entry.body !== null && typeof entry.body.html === 'string');
+    if (answered.length === 0) {
+        throw new Error(`${step.id}: no check before Save was seen, so there is no claim reference for the Save`);
+    }
+    const saveCheck = factsOfCheckAnswer(answered.at(-1).body);
+    if (saveCheck.claimRef === null) {
+        throw new Error(`${step.id}: the check before Save shows no claim reference`);
+    }
+    return { saveCheck, continuePressed, checkRequests: checks.exchanges.length };
+}
+
+/**
+ * Steps 68 to 71 on one page (the Save), then the visit is opened again in a new session for 71 (output) and 72.
+ * Returns what the reopened sheet shows.
+ */
+async function readSavedToolbar(page) {
+    const sheet = await feeFrame(page);
+    const read = await sheet.evaluate(() => {
+        const el = (id) => document.getElementById(id);
+        const claimType = el('omnisyn-claim-type');
+        const careSetting = el('omnisyn-care-setting');
+        const gross = el('omnisyn-gross');
+        return {
+            toolbarPresent: el('omnisyn-toolbar') !== null,
+            savedMarker: el('omnisyn-toolbar')?.getAttribute('data-saved') === '1',
+            claimTypeValue: claimType === null ? null : claimType.value,
+            claimTypeDisabled: claimType === null ? null : claimType.disabled,
+            careSettingValue: careSetting === null ? null : careSetting.value,
+            careSettingDisabled: careSetting === null ? null : careSetting.disabled,
+            grossValue: gross === null ? null : gross.value,
+            grossReadOnly: gross === null ? null : gross.readOnly,
+            demoDropdownPresent: el('omnisyn-demo-scenario') !== null,
+        };
+    });
+    return { read, lines: await readLines(sheet) };
+}
+
+async function runTrailSaveReopen(page, context, browser, step) {
+    const facts = needTrail('check', step.id);
+    const saved = await saveTrailSheet(page, step);
+    await context.close();
+    trail.saveCheck = { ...saved.saveCheck, patientToken: facts.patientToken };
+    const second = await newTrailContext(browser);
+    try {
+        const reopened = await openTrailSheet(second, step.patient, step, true);
+        const { read, lines } = await readSavedToolbar(reopened);
+        if (!read.toolbarPresent) {
+            throw new Error(`${step.id}: the reopened fee sheet shows no OmniSyn toolbar`);
+        }
+        const feeCents = sumFeeCents(lines);
+        const same = (label, ok) => {
+            if (!ok) {
+                problems.push(`${step.id}: ${label}`);
+            }
+        };
+        same('the lines are not saved (the sheet does not count as saved after reopening)', read.savedMarker === true);
+        same('the claim type is not disabled', read.claimTypeDisabled === true);
+        same('the care setting is not disabled', read.careSettingDisabled === true);
+        same('the Gross field is not read only', read.grossReadOnly === true);
+        same('the Demo scenario dropdown is still offered on the saved sheet', read.demoDropdownPresent === false);
+        same('the claim type differs from the one the Check used', read.claimTypeValue === facts.claimType);
+        same('the care setting differs from the one the Check used', read.careSettingValue === facts.careSetting);
+        same('the Gross field differs from the sum of the saved fees', feeCents !== null && centsOf(read.grossValue) === feeCents);
+        same('the check before Save answered another status than the Check of step 69', saved.saveCheck.status === facts.status);
+        // OmniSyn answers the same content with the same claim: re-checking is idempotent, so no new claim is expected.
+        same('the check before Save returned another claim reference than the Check of step 69 (the same content must return the same claim)', saved.saveCheck.claimRef === facts.claimRef);
+        await shot(reopened, step, 'output', true);
+        log(`${step.id}: saved, claim type, care setting and gross locked, dropdown ${read.demoDropdownPresent ? 'STILL present' : 'gone'}`);
+        return {
+            fields: {
+                patient: step.patient,
+                saveSubmitted: true,
+                saveClaimRef: saved.saveCheck.claimRef,
+                sameClaimAsStep69: saved.saveCheck.claimRef === facts.claimRef,
+                saveCheckStatus: saved.saveCheck.status,
+                saveCheckTotal: saved.saveCheck.total ?? null,
+                saveCheckKnownTotal: saved.saveCheck.knownTotal ?? null,
+                saveCheckRequests: saved.checkRequests,
+                continuePressed: saved.continuePressed,
+                ...read,
+                claimTypeOfCheck: facts.claimType,
+                careSettingOfCheck: facts.careSetting,
+                savedFeeCents: feeCents,
+                lines,
+            },
+            page: reopened,
+            context: second,
+        };
+    } catch (error) {
+        await second.close();
+        throw error;
+    }
+}
+
+/** Step 72: on the saved sheet press Check again (the locked values are posted), then Print: no confirm box. */
+async function runTrailCheckPrintSaved(page, context, step) {
+    const first = needTrail('check', step.id);
+    const saveCheck = needTrail('saveCheck', step.id);
+    const checked = await pressTrailCheck(page, step, false);
+    if (checked.status !== first.status) {
+        problems.push(`${step.id}: the status ${checked.status} differs from the status ${first.status} of step 69`);
+    }
+    // The same fee-sheet content is the same claim for OmniSyn: the claim reference must equal that of step 69 and of the Save.
+    if (checked.claimRef !== first.claimRef || checked.claimRef !== saveCheck.claimRef) {
+        problems.push(`${step.id}: the claim reference differs from that of step 69 or of the Save (re-checking the same content must return the same claim)`);
+    }
+    if (checked.total !== first.total) {
+        problems.push(`${step.id}: the Total differs from the Total of step 69`);
+    }
+    trail.second = checkedFacts(checked);
+    const printed = await pressPrint(page, context, step, trail.second, false);
+    return {
+        ...printed,
+        observedStatus: checked.status,
+        observedErrors: checked.errors,
+        total: checked.total,
+        knownTotal: checked.knownTotal,
+        patientToken: checked.patientToken,
+        claimTypeUsed: checked.toolbar.claimType,
+        careSettingUsed: checked.toolbar.careSetting,
+        claimRefOfStep69: first.claimRef,
+        saveClaimRef: saveCheck.claimRef,
+        sameClaimAsStep69: checked.claimRef === first.claimRef,
+        sameClaimAsSave: checked.claimRef === saveCheck.claimRef,
+        savedLines: trail.second.lines,
+    };
+}
+
+// Step 73: the OpenEMR audit log of the printouts
+
+async function runTrailAuditLog(browser, step) {
+    const printedRefs = needTrail('printedRefs', step.id);
+    // Printouts per distinct claim reference: the same content is one claim, so its printouts share a reference.
+    const expectedRefs = [...new Set(printedRefs)];
+    const expectedCounts = Object.fromEntries(expectedRefs.map((ref) => [ref, printedRefs.filter((printed) => printed === ref).length]));
+    const produced = needTrail('printsProduced', step.id);
+    // The Names of Events list of the log viewer shows an event without its last dash part (the type), so the option of
+    // the print event is its name minus that part; the viewer matches events that start with it.
+    const filter = PRINT_EVENT.split('-').slice(0, -1).join('-');
+    const context = await browser.newContext({ viewport: { width: VIEWPORT.width, height: 1000 } });
+    const page = await context.newPage();
+    try {
+        await loginAdmin(page);
+        await page.goto(`${baseUrl}${LOG_VIEW_PATH}`);
+        await page.waitForSelector('#eventname', { timeout: 30000 });
+        const options = await page.$$eval('#eventname option', (list) => list.map((o) => o.value));
+        if (!options.includes(filter)) {
+            throw new Error(`the Logs viewer lists no event "${filter}" (no printout was audited?); its events are ${options.filter((o) => o !== '').join(', ') || 'none'}`);
+        }
+        await page.selectOption('#eventname', filter);
+        await shot(page, step, 'input');
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.click('a.btn-save')]);
+        await page.waitForSelector('#eventname', { timeout: 30000 });
+        const rows = await page.$$eval('table', (tables) => {
+            const out = [];
+            for (const table of tables) {
+                const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent.replace(/\s+/g, ' ').trim());
+                if (!heads.includes('Event') || !heads.includes('Comments')) {
+                    continue;
+                }
+                for (const tr of [...table.querySelectorAll('tr')].filter((row) => row.querySelector('td') !== null)) {
+                    const cells = [...tr.children].map((td) => td.textContent.replace(/\s+/g, ' ').trim());
+                    if (cells.length === heads.length) {
+                        out.push(Object.fromEntries(heads.map((head, i) => [head, cells[i]])));
+                    }
+                }
+            }
+            return out;
+        });
+        const mine = rows.filter((row) => (row.Event ?? '').startsWith(PRINT_EVENT)).map((row) => ({ event: row.Event, user: row.User, success: row.Success, comment: row.Comments }));
+        const printRows = mine.filter((row) => row.event === PRINT_EVENT);
+        const refusedRows = mine.filter((row) => row.event === PRINT_REFUSED_EVENT);
+        const count = (ref) => printRows.filter((row) => row.comment === `claim_ref=${ref}`).length;
+        const problemsHere = [];
+        for (const ref of expectedRefs) {
+            if (count(ref) !== expectedCounts[ref]) {
+                problemsHere.push(`${count(ref)} audit row(s) for the printout of ${ref}, expected ${expectedCounts[ref]}`);
+            }
+        }
+        if (printRows.length !== produced) {
+            problemsHere.push(`${printRows.length} print audit row(s), ${produced} printout(s) were produced by this run`);
+        }
+        if (printRows.some((row) => !/^claim_ref=CLM-\d+$/.test(row.comment))) {
+            problemsHere.push('a print audit row has a comment other than claim_ref=<claim reference>');
+        }
+        if (refusedRows.length > 0) {
+            problemsHere.push(`${refusedRows.length} "${PRINT_REFUSED_EVENT}" row(s) exist`);
+        }
+        for (const text of problemsHere) {
+            problems.push(`${step.id}: ${text}`);
+        }
+        await page.evaluate(() => {
+            const row = [...document.querySelectorAll('tbody tr')].find((tr) => tr.textContent.includes('omnisyn-estimate'));
+            if (row) {
+                row.scrollIntoView({ block: 'center' });
+            }
+        });
+        await page.waitForTimeout(500);
+        await shot(page, step, 'output');
+        log(`${step.id}: ${printRows.length} print audit row(s) for ${produced} printout(s), ${refusedRows.length} refused row(s)`);
+        return {
+            eventFilter: filter,
+            printoutsProduced: produced,
+            expectedClaimRefs: expectedRefs,
+            expectedRowsPerClaim: expectedCounts,
+            printRows,
+            refusedRows: refusedRows.length,
+            otherEventRows: mine.length - printRows.length - refusedRows.length,
+            auditRowsMatch: problemsHere.length === 0,
+        };
+    } finally {
+        await context.close();
+    }
+}
+
+// Step 74: a held claim
+
+async function runTrailHeld(browser, step) {
+    const base = trailBase(step);
+    const context = await newTrailContext(browser);
+    try {
+        const page = await openTrailSheet(context, step.patient, step);
+        const filled = await chooseScenario(page, base, null, { savedSheetOk: true });
+        if (filled.diffs.length > 0) {
+            throw new Error(`${step.id}: after the choice the page differs from scenario ${base.id} in ${filled.diffs.join(', ')}; see risk R1 of the plan`);
+        }
+        const checked = await pressTrailCheck(page, step, true);
+        const want = base.expected.status;
+        if (checked.status !== want) {
+            problems.push(`${step.id}: expected ${want} (the status of ${base.id} in scenarios.json), observed ${checked.status}`);
+        }
+        trail.held = { ...checkedFacts(checked), accidentRef: (base.extra ?? {}).accident_ref ?? null };
+        log(`${step.id}: expected ${want}, observed ${checked.status}`);
+        return {
+            expectedStatus: want,
+            observedStatus: checked.status,
+            observedErrors: checked.errors,
+            claimRef: checked.claimRef,
+            total: checked.total,
+            knownTotal: checked.knownTotal,
+            patientToken: checked.patientToken,
+            printButtonPresent: checked.printButton,
+            matchesExpectation: checked.status === want,
+            accidentRef: trail.held.accidentRef,
+        };
+    } finally {
+        await context.close();
+    }
+}
+
+/** Steps 68 to 74 on the OpenEMR side, then the OmniSyn records (75 to 78), read only. */
+async function runGroupK(browser, kSteps) {
+    const byId = Object.fromEntries(kSteps.map((s) => [s.id, s]));
+    let current = byId['trail-dropdown'];
+    let context = null;
+    try {
+        // 68 to 70 on one page: choose, Check, Print before anything is saved (the lines of the dropdown are not stored yet).
+        context = await newTrailContext(browser);
+        const page = await openTrailSheet(context, current.patient, null);
+        record(current, await runTrailDropdown(page, current));
+        current = byId['trail-check'];
+        record(current, await runTrailCheck(page, current));
+        current = byId['trail-print-before-save'];
+        record(current, await pressPrint(page, context, current, needTrail('check', current.id), true));
+        // 71: Save (check before save, then the stored lines), reopen the visit. 72: Check again and Print on the saved sheet.
+        current = byId['trail-save-reopen'];
+        const reopened = await runTrailSaveReopen(page, context, browser, current);
+        context = reopened.context;
+        record(current, reopened.fields);
+        current = byId['trail-check-print-saved'];
+        record(current, await runTrailCheckPrintSaved(reopened.page, context, current));
+        await context.close();
+        context = null;
+        current = byId['trail-print-audit-log'];
+        record(current, await runTrailAuditLog(browser, current));
+        current = byId['trail-held-s34'];
+        record(current, await runTrailHeld(browser, current));
+        const site = await getWeb(browser);
+        site.beginReadOnly();
+        for (const id of ['omnisyn-claims-list', 'omnisyn-claim-detail-held', 'omnisyn-queue-held', 'omnisyn-audit-validations']) {
+            current = byId[id];
+            record(current, await runTrailRecordStep(site, current));
+        }
+    } catch (error) {
+        error.stepId = current.id;
+        throw error;
+    } finally {
+        if (context !== null) {
+            await context.close().catch(() => {});
+        }
+    }
+}
+
+// Steps 75 to 78: where the same checks are recorded in OmniSyn (Screens 4, 6 and 3). Nothing is decided or submitted.
+
+/**
+ * The distinct claims of the trail. Checks of the same fee-sheet content (steps 69, 71 and 72) return the same claim
+ * reference, so they are one claim and one audit row; each entry lists the steps whose checks it answers.
+ */
+const trailChecks = (stepId) => {
+    const all = [
+        { stepId: 'trail-check', facts: needTrail('check', stepId) },
+        { stepId: 'trail-save-reopen', facts: needTrail('saveCheck', stepId) },
+        { stepId: 'trail-check-print-saved', facts: needTrail('second', stepId) },
+        { stepId: 'trail-held-s34', facts: needTrail('held', stepId) },
+    ];
+    const distinct = [];
+    for (const entry of all) {
+        const known = distinct.find((d) => d.facts.claimRef === entry.facts.claimRef);
+        if (known === undefined) {
+            distinct.push({ ...entry, fromSteps: [entry.stepId] });
+        } else {
+            known.fromSteps.push(entry.stepId);
+        }
+    }
+    return distinct;
+};
+
+/** Equal as numbers; "not assessed" is null on both sides, never 0. */
+const sameNumber = (a, b) => a === b;
+
+async function runClaimsListStep(site, step) {
+    const checks = trailChecks(step.id);
+    trail.elogBefore = await site.elogFigures();
+    await site.openClaims();
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(step, 'input'), step.id);
+    await site.filterClaims('Source', 'OPENEMR');
+    const listed = site.latestClaims();
+    const claims = [];
+    for (const { stepId, fromSteps, facts } of checks) {
+        const hit = listed.find((claim) => claim.claim_ref === facts.claimRef);
+        if (hit === undefined) {
+            throw new Error(`${step.id}: the claim ${facts.claimRef} of step ${stepId} is not on the page of the claim queue filtered by Source OPENEMR (${listed.length} row(s) shown)`);
+        }
+        const settlement = hit.settlement ?? {};
+        const checkedAgainst = {
+            member: facts.patientToken === null || hit.patient_token === facts.patientToken,
+            status: hit.status === facts.status,
+            total: sameNumber(settlement.total ?? null, facts.total ?? null),
+            knownTotal: sameNumber(settlement.known_total_sgd ?? null, facts.knownTotal ?? null),
+            source: hit.source === 'OPENEMR',
+        };
+        for (const [key, ok] of Object.entries(checkedAgainst)) {
+            if (!ok) {
+                problems.push(`${step.id}: the claim ${facts.claimRef} on Screen 4 differs from the panel in ${key}`);
+            }
+        }
+        claims.push({
+            fromStep: stepId,
+            fromSteps,
+            claimRef: facts.claimRef,
+            member: hit.patient_token,
+            claimType: hit.claim_type,
+            status: hit.status,
+            source: hit.source,
+            claimableTotal: settlement.total ?? null,
+            knownTotal: settlement.known_total_sgd ?? null,
+            panelStatus: facts.status,
+            panelTotal: facts.total,
+            panelKnownTotal: facts.knownTotal,
+            matchesPanel: Object.values(checkedAgainst).every(Boolean),
+        });
+    }
+    await site.scrollTo('.dt');
+    await site.shot(stepFile(step, 'output'), step.id);
+    log(`${step.id}: ${claims.length} trail claims found on Screen 4, all matching the panel: ${claims.every((claim) => claim.matchesPanel)}`);
+    return { claims, rowsOnPage: listed.length, elogBefore: trail.elogBefore };
+}
+
+async function runClaimDetailStep(site, step) {
+    const held = needTrail('held', step.id);
+    const detail = await site.openClaim(held.claimRef);
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(step, 'input'), step.id);
+    const owed = site.page.locator('ul[aria-label="Open decisions"]');
+    if ((await owed.count()) > 0) {
+        await site.scrollTo('ul[aria-label="Open decisions"]');
+    } else {
+        await site.scrollTo('#s4-claim-h');
+    }
+    await site.shot(stepFile(step, 'output'), step.id);
+    const tasks = (detail.tasks ?? []).map((task) => ({ taskRef: task.task_ref, taskType: task.task_type, state: task.state }));
+    const confirm = tasks.filter((task) => task.taskType === 'CONFIRM_ACCIDENT' && task.state === 'PENDING');
+    if (confirm.length === 0) {
+        problems.push(`${step.id}: the claim ${held.claimRef} has no pending CONFIRM_ACCIDENT task`);
+    }
+    const accidentRef = detail.accident === null || detail.accident === undefined ? null : detail.accident.accident_ref;
+    if (held.accidentRef !== null && accidentRef !== held.accidentRef) {
+        problems.push(`${step.id}: the accident of the claim is not the accident reference of scenario ${step.scenario}`);
+    }
+    const listedOnPage = await owed.count() > 0 && confirm.length > 0 ? (await owed.innerText()).includes(confirm[0].taskRef) : false;
+    trail.heldTasks = tasks;
+    log(`${step.id}: ${tasks.length} task(s) on the claim, ${confirm.length} pending CONFIRM_ACCIDENT`);
+    return {
+        claimRef: held.claimRef,
+        claimStatus: detail.response === undefined ? null : detail.response.status ?? null,
+        source: detail.source,
+        accidentRef,
+        accidentStatus: detail.accident === null || detail.accident === undefined ? null : detail.accident.status,
+        tasks,
+        taskListedOnPage: listedOnPage,
+        decisionRecorded: detail.adjudication !== null && detail.adjudication !== undefined,
+    };
+}
+
+async function runQueueHeldStep(site, step) {
+    const held = needTrail('held', step.id);
+    if (held.accidentRef === null) {
+        throw new Error(`${step.id}: scenario ${step.scenario} carries no accident reference`);
+    }
+    await site.openQueue();
+    const found = await site.findTask(held.accidentRef);
+    if (found === null) {
+        throw new Error(`no pending task found for the accident ${held.accidentRef}`);
+    }
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(step, 'input'), step.id);
+    // Selecting a task only shows its evidence. The decision form is never touched.
+    await site.selectTask(found.taskRef);
+    await site.shot(stepFile(step, 'output'), step.id);
+    const claimTasks = needTrail('heldTasks', step.id);
+    const sameTask = claimTasks.some((task) => task.taskRef === found.taskRef);
+    if (!sameTask) {
+        problems.push(`${step.id}: the task found in the queue is not a task of the held claim on Screen 4`);
+    }
+    const pending = site.queueSnapshots.at(-1) ?? [];
+    const patients = [...new Set(trailChecks(step.id).map(({ facts }) => facts.patientToken).filter((token) => token !== null))];
+    log(`${step.id}: task ${found.taskType} of the held claim found, decisions sent so far ${site.decisionsSince()}`);
+    return {
+        accidentRef: held.accidentRef,
+        taskRef: found.taskRef,
+        taskType: found.taskType,
+        patient: found.patient,
+        accidentStatus: found.accidentStatus,
+        sameTaskAsScreen4: sameTask,
+        pendingTasksByPatient: Object.fromEntries(patients.map((token) => [token, pending.filter((task) => task.patient_token === token).length])),
+        decisionsPosted: site.decisionsSince(),
+    };
+}
+
+async function runAuditValidationsStep(site, step) {
+    const checks = trailChecks(step.id);
+    await site.openAudit();
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(step, 'input'), step.id);
+    await site.filterAudit('Action', 'VALIDATED');
+    const rows = site.latestAuditRows();
+    const found = [];
+    const usedRows = new Set();
+    for (const { stepId, fromSteps, facts } of checks) {
+        // One row per distinct claim: checks of the same content are one claim and one audit row, whatever their number.
+        const matching = rows.filter((row) => !usedRows.has(row.audit_id) && row.action === 'VALIDATED' && row.patient_token === facts.patientToken
+            && row.validated !== null && row.validated.status === facts.status
+            && sameNumber(row.settlement === null ? null : row.settlement.total, facts.total ?? null));
+        const hit = matching[0];
+        if (matching.length > 1) {
+            problems.push(`${step.id}: ${matching.length} VALIDATED rows match the claim of step ${stepId}, expected one (checks of the same content are one audit row)`);
+        }
+        if (hit !== undefined) {
+            usedRows.add(hit.audit_id);
+        }
+        if (hit === undefined) {
+            problems.push(`${step.id}: no VALIDATED row of the audit trail matches the claim of step ${stepId} (patient, status and total of the panel)`);
+        }
+        found.push({
+            fromStep: stepId,
+            fromSteps,
+            claimRef: facts.claimRef,
+            checksOfThisClaim: fromSteps.length,
+            matchingRows: matching.length,
+            found: hit !== undefined,
+            patient: facts.patientToken,
+            action: hit === undefined ? null : hit.action,
+            validationResult: hit === undefined ? null : hit.validated.status,
+            split: hit === undefined || hit.settlement === null ? null : hit.settlement.total,
+            // The integration id is part of the "via" value and stays out of the record: only whether the row came through an integration.
+            viaIntegration: hit === undefined ? null : typeof hit.via === 'string' && hit.via.startsWith('integration:'),
+            actorUser: hit === undefined || typeof hit.actor_user !== 'string' ? null : scrub(hit.actor_user),
+            actorRole: hit === undefined || typeof hit.actor_role !== 'string' ? null : scrub(hit.actor_role),
+            auditRef: hit === undefined ? null : hit.audit_ref,
+        });
+    }
+    await site.scrollTo('[role=region][aria-label="audit log table"]');
+    await site.shot(stepFile(step, 'output'), step.id);
+    const chain = await site.maskedText('#s3-chain-h', 120);
+    const access = site.latestAccessLog();
+    const refs = checks.map(({ facts }) => facts.claimRef);
+    const accessLog = access === null
+        ? { listed: false, rowsRead: 0, rowsNamingTrailClaims: 0 }
+        : { listed: true, rowsRead: access.length, rowsNamingTrailClaims: access.filter((row) => refs.some((ref) => String(row.resource).includes(ref))).length };
+    const elogAfter = await site.elogFigures();
+    const elogBefore = needTrail('elogBefore', step.id);
+    const decisionsPosted = site.decisionsSince();
+    if (decisionsPosted !== 0) {
+        problems.push(`${step.id}: ${decisionsPosted} decision request(s) were sent by group K, which must be read only`);
+    }
+    if (elogBefore.pendingRequests !== elogAfter.pendingRequests || elogBefore.episodeRows !== elogAfter.episodeRows) {
+        problems.push(`${step.id}: the e-LOG desk changed during group K`);
+    }
+    log(`${step.id}: ${found.filter((row) => row.found).length} of ${found.length} validation rows found, chain "${chain}", decisions posted ${decisionsPosted}`);
+    return {
+        chain,
+        validations: found,
+        accessLog,
+        elogBefore,
+        elogAfter,
+        elogUnchanged: elogBefore.pendingRequests === elogAfter.pendingRequests && elogBefore.episodeRows === elogAfter.episodeRows,
+        decisionsPosted,
+        otherWrites: site.writesSince().length,
+    };
+}
+
+async function runTrailRecordStep(site, step) {
+    if (step.id === 'omnisyn-claims-list') {
+        return runClaimsListStep(site, step);
+    }
+    if (step.id === 'omnisyn-claim-detail-held') {
+        return runClaimDetailStep(site, step);
+    }
+    if (step.id === 'omnisyn-queue-held') {
+        return runQueueHeldStep(site, step);
+    }
+    return runAuditValidationsStep(site, step);
+}
+
 // ---- Main ----
 
 async function runGroup(browser, letter) {
@@ -1890,6 +2962,10 @@ async function runGroup(browser, letter) {
     }
     if (letter === 'F') {
         await runGroupF(browser, groupSteps);
+        return;
+    }
+    if (letter === 'K') {
+        await runGroupK(browser, groupSteps);
         return;
     }
     for (const step of groupSteps) {

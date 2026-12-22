@@ -172,7 +172,7 @@
     "busyShot": true,
     "busyTextInViewport": true
   },
-  "captured_on": "2026-12-21",
+  "captured_on": "2026-12-22",
   "version": "2026-12-redo",
   "observed": [
     {
@@ -3050,6 +3050,430 @@
       "seconds": 4,
       "matchesExpectation": true,
       "capturedOn": "2026-12-21",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-dropdown",
+      "step": "68",
+      "group": "K",
+      "slug": "trail-dropdown-s01",
+      "system": "openemr-clerk",
+      "scenario": "S01",
+      "patient": "SYN-P01",
+      "dropdownPresentOnNewSheet": true,
+      "dropdownOptionIds": [
+        "S01",
+        "S02",
+        "S03",
+        "ERR-18",
+        "S44",
+        "S22",
+        "S26",
+        "S04",
+        "S05",
+        "S06",
+        "S07",
+        "S19",
+        "S20",
+        "S45"
+      ],
+      "dropdownOptionCount": 14,
+      "filledBy": "dropdown",
+      "dropdownOption": "S01: cleared with no corrections",
+      "dropdownConfirmText": "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that.",
+      "dropdownReloaded": true,
+      "dropdownFillMatches": true,
+      "dropdownFillDiff": [],
+      "sheetSavedAfter": false,
+      "dropdownPresentAfter": true,
+      "claimType": "DAY_SURGERY",
+      "careSetting": "DAY_SURGERY",
+      "gross": "2200",
+      "lines": [
+        {
+          "type": "CPT4",
+          "code": "SA710B",
+          "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
+          "fee": "2200"
+        }
+      ],
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-check",
+      "step": "69",
+      "group": "K",
+      "slug": "trail-check-s01",
+      "system": "openemr-clerk",
+      "scenario": "S01",
+      "expectedStatus": "CLEARED",
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "claimRef": "CLM-310",
+      "total": 2200,
+      "knownTotal": 2200,
+      "patientToken": "SYN-P01",
+      "printButtonPresent": true,
+      "matchesExpectation": true,
+      "savedFeeCents": 220000,
+      "lines": [
+        {
+          "type": "CPT4",
+          "code": "SA710B",
+          "fee": "2200"
+        }
+      ],
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-print-before-save",
+      "step": "70",
+      "group": "K",
+      "slug": "trail-print-before-save",
+      "system": "openemr-clerk",
+      "scenario": "S01",
+      "claimRef": "CLM-310",
+      "confirmShown": true,
+      "confirmType": "confirm",
+      "confirmText": "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?",
+      "confirmTextEqualsButtonAttribute": true,
+      "sheetSavedBeforePrint": false,
+      "linesOnPageBeforePrint": 1,
+      "savedLineCount": 0,
+      "printRequests": 2,
+      "itemsListed": false,
+      "noteShown": "Items not listed: the saved fee sheet total differs from the OmniSyn bill. Save the fee sheet and check again.",
+      "printoutTotal": "S$2200",
+      "printoutPay": "S$0",
+      "printoutItems": [],
+      "printoutPayerRows": 2,
+      "printoutNameShown": true,
+      "printoutStylesheetLinked": true,
+      "itemSumCents": 0,
+      "printoutTotalCents": 220000,
+      "panelTotalCents": 220000,
+      "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-save-reopen",
+      "step": "71",
+      "group": "K",
+      "slug": "trail-save-reopen",
+      "system": "openemr-clerk",
+      "scenario": "S01",
+      "patient": "SYN-P01",
+      "saveSubmitted": true,
+      "saveClaimRef": "CLM-310",
+      "sameClaimAsStep69": true,
+      "saveCheckStatus": "CLEARED",
+      "saveCheckTotal": 2200,
+      "saveCheckKnownTotal": 2200,
+      "saveCheckRequests": 1,
+      "continuePressed": false,
+      "toolbarPresent": true,
+      "savedMarker": true,
+      "claimTypeValue": "DAY_SURGERY",
+      "claimTypeDisabled": true,
+      "careSettingValue": "DAY_SURGERY",
+      "careSettingDisabled": true,
+      "grossValue": "2200",
+      "grossReadOnly": true,
+      "demoDropdownPresent": false,
+      "claimTypeOfCheck": "DAY_SURGERY",
+      "careSettingOfCheck": "DAY_SURGERY",
+      "savedFeeCents": 220000,
+      "lines": [
+        {
+          "type": "CPT4",
+          "code": "SA710B",
+          "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
+          "fee": "2200"
+        }
+      ],
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-check-print-saved",
+      "step": "72",
+      "group": "K",
+      "slug": "trail-check-print-saved",
+      "system": "openemr-clerk",
+      "scenario": "S01",
+      "claimRef": "CLM-310",
+      "confirmShown": false,
+      "sheetSavedBeforePrint": true,
+      "linesOnPageBeforePrint": 1,
+      "savedLineCount": null,
+      "printRequests": 1,
+      "itemsListed": true,
+      "noteShown": "",
+      "printoutTotal": "S$2200",
+      "printoutPay": "S$0",
+      "printoutItems": [
+        {
+          "description": "[1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE)",
+          "fee": "S$2200"
+        }
+      ],
+      "printoutPayerRows": 2,
+      "printoutNameShown": true,
+      "printoutStylesheetLinked": true,
+      "itemSumCents": 220000,
+      "printoutTotalCents": 220000,
+      "panelTotalCents": 220000,
+      "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
+      "observedStatus": "CLEARED",
+      "observedErrors": [],
+      "total": 2200,
+      "knownTotal": 2200,
+      "patientToken": "SYN-P01",
+      "claimTypeUsed": "DAY_SURGERY",
+      "careSettingUsed": "DAY_SURGERY",
+      "claimRefOfStep69": "CLM-310",
+      "saveClaimRef": "CLM-310",
+      "sameClaimAsStep69": true,
+      "sameClaimAsSave": true,
+      "savedLines": [
+        {
+          "type": "CPT4",
+          "code": "SA710B",
+          "fee": "2200"
+        }
+      ],
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-print-audit-log",
+      "step": "73",
+      "group": "K",
+      "slug": "trail-print-audit-log",
+      "system": "openemr-admin",
+      "eventFilter": "omnisyn-estimate",
+      "printoutsProduced": 2,
+      "expectedClaimRefs": [
+        "CLM-310"
+      ],
+      "expectedRowsPerClaim": {
+        "CLM-310": 2
+      },
+      "printRows": [
+        {
+          "event": "omnisyn-estimate-print",
+          "user": "demo_clerk",
+          "success": "1",
+          "comment": "claim_ref=CLM-310"
+        },
+        {
+          "event": "omnisyn-estimate-print",
+          "user": "demo_clerk",
+          "success": "1",
+          "comment": "claim_ref=CLM-310"
+        }
+      ],
+      "refusedRows": 0,
+      "otherEventRows": 0,
+      "auditRowsMatch": true,
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "trail-held-s34",
+      "step": "74",
+      "group": "K",
+      "slug": "trail-held-s34",
+      "system": "openemr-clerk",
+      "scenario": "S34",
+      "expectedStatus": "BLOCKED",
+      "observedStatus": "BLOCKED",
+      "observedErrors": [
+        "ERR-27"
+      ],
+      "claimRef": "CLM-311",
+      "total": 0,
+      "knownTotal": 0,
+      "patientToken": "SYN-P06",
+      "printButtonPresent": false,
+      "matchesExpectation": true,
+      "accidentRef": "WICA-P06-WRIST",
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "omnisyn-claims-list",
+      "step": "75",
+      "group": "K",
+      "slug": "omnisyn-claims-list",
+      "system": "omnisyn-backoffice",
+      "screen": 4,
+      "claims": [
+        {
+          "fromStep": "trail-check",
+          "fromSteps": [
+            "trail-check",
+            "trail-save-reopen",
+            "trail-check-print-saved"
+          ],
+          "claimRef": "CLM-310",
+          "member": "SYN-P01",
+          "claimType": "DAY_SURGERY",
+          "status": "CLEARED",
+          "source": "OPENEMR",
+          "claimableTotal": 2200,
+          "knownTotal": 2200,
+          "panelStatus": "CLEARED",
+          "panelTotal": 2200,
+          "panelKnownTotal": 2200,
+          "matchesPanel": true
+        },
+        {
+          "fromStep": "trail-held-s34",
+          "fromSteps": [
+            "trail-held-s34"
+          ],
+          "claimRef": "CLM-311",
+          "member": "SYN-P06",
+          "claimType": "WORK_INJURY",
+          "status": "BLOCKED",
+          "source": "OPENEMR",
+          "claimableTotal": 0,
+          "knownTotal": 0,
+          "panelStatus": "BLOCKED",
+          "panelTotal": 0,
+          "panelKnownTotal": 0,
+          "matchesPanel": true
+        }
+      ],
+      "rowsOnPage": 2,
+      "elogBefore": {
+        "pendingRequests": "1",
+        "episodeRows": 4
+      },
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "omnisyn-claim-detail-held",
+      "step": "76",
+      "group": "K",
+      "slug": "omnisyn-claim-detail-held",
+      "system": "omnisyn-backoffice",
+      "screen": 4,
+      "scenario": "S34",
+      "claimRef": "CLM-311",
+      "claimStatus": "BLOCKED",
+      "source": "OPENEMR",
+      "accidentRef": "WICA-P06-WRIST",
+      "accidentStatus": "UNCONFIRMED",
+      "tasks": [
+        {
+          "taskRef": "HITL-20261222-0001",
+          "taskType": "CONFIRM_ACCIDENT",
+          "state": "PENDING"
+        },
+        {
+          "taskRef": "HITL-20261222-0017",
+          "taskType": "CONFIRM_ACCIDENT",
+          "state": "PENDING"
+        }
+      ],
+      "taskListedOnPage": true,
+      "decisionRecorded": false,
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "omnisyn-queue-held",
+      "step": "77",
+      "group": "K",
+      "slug": "omnisyn-queue-held",
+      "system": "omnisyn-backoffice",
+      "screen": 6,
+      "scenario": "S34",
+      "accidentRef": "WICA-P06-WRIST",
+      "taskRef": "HITL-20261222-0001",
+      "taskType": "CONFIRM_ACCIDENT",
+      "patient": "SYN-P06",
+      "accidentStatus": "UNCONFIRMED",
+      "sameTaskAsScreen4": true,
+      "pendingTasksByPatient": {
+        "SYN-P01": 0,
+        "SYN-P06": 5
+      },
+      "decisionsPosted": 0,
+      "capturedOn": "2026-12-22",
+      "version": "2026-12-redo"
+    },
+    {
+      "id": "omnisyn-audit-validations",
+      "step": "78",
+      "group": "K",
+      "slug": "omnisyn-audit-validations",
+      "system": "omnisyn-backoffice",
+      "screen": 3,
+      "chain": "Chain intact",
+      "validations": [
+        {
+          "fromStep": "trail-check",
+          "fromSteps": [
+            "trail-check",
+            "trail-save-reopen",
+            "trail-check-print-saved"
+          ],
+          "claimRef": "CLM-310",
+          "checksOfThisClaim": 3,
+          "matchingRows": 1,
+          "found": true,
+          "patient": "SYN-P01",
+          "action": "VALIDATED",
+          "validationResult": "CLEARED",
+          "split": 2200,
+          "viaIntegration": true,
+          "actorUser": "(hidden in the walkthrough):5",
+          "actorRole": null,
+          "auditRef": "AUD-20261222-000909"
+        },
+        {
+          "fromStep": "trail-held-s34",
+          "fromSteps": [
+            "trail-held-s34"
+          ],
+          "claimRef": "CLM-311",
+          "checksOfThisClaim": 1,
+          "matchingRows": 1,
+          "found": true,
+          "patient": "SYN-P06",
+          "action": "VALIDATED",
+          "validationResult": "BLOCKED",
+          "split": 0,
+          "viaIntegration": true,
+          "actorUser": "(hidden in the walkthrough):5",
+          "actorRole": null,
+          "auditRef": "AUD-20261222-000911"
+        }
+      ],
+      "accessLog": {
+        "listed": true,
+        "rowsRead": 14,
+        "rowsNamingTrailClaims": 0
+      },
+      "elogBefore": {
+        "pendingRequests": "1",
+        "episodeRows": 4
+      },
+      "elogAfter": {
+        "pendingRequests": "1",
+        "episodeRows": 4
+      },
+      "elogUnchanged": true,
+      "decisionsPosted": 0,
+      "otherWrites": 0,
+      "capturedOn": "2026-12-22",
       "version": "2026-12-redo"
     }
   ]

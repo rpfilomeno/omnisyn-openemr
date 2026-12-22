@@ -15,8 +15,9 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP,
 } from './lib.mjs';
+import { K_CHECKS } from './checks-k.mjs';
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
 const VERSION = '2026-12-redo';
@@ -24,13 +25,13 @@ const SITE_LOCAL = 'SITE-LOCAL-1';
 const SITE_LOCAL_TEXT = 'Site-local procedure (not in the MOH TOSP list)';
 const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
 // Round 2: the new steps (appended after step 40) belong to groups I and J, which may add README headings.
-const NEW_GROUPS = ['I', 'J'];
+// The walkthrough refresh appends group K after step 67; its own heading sits between G and F (checks-k.mjs).
+const NEW_GROUPS = ['I', 'J', 'K'];
 // Steps 01 to 40 of the round-1 walkthrough; the round-2 steps are appended after them.
 const ORIGINAL_STEPS = 40;
-// Pinned size of the grown walkthrough (round 2): 40 original + 27 new steps, two PNGs per step, five dropdown pictures.
-const PINNED_STEPS = 67;
-const PINNED_PNGS = 134;
-const PINNED_DROPDOWN_PNGS = 5;
+// Steps 01 to 67 (BASE_STEPS, 40 original + 27 of round 2) are unchanged. The size of the walkthrough is derived from
+// scenarios.json (67 + N steps, two PNGs per step); the five dropdown pictures of the round-2 capture are the floor.
+const DROPDOWN_PNG_FLOOR = 5;
 // id:slug of steps 01 to 40 as of the round-1 commit; they must not change or move.
 const ORIGINAL_SLUGS = [
     'login-picker:login-picker',
@@ -171,11 +172,13 @@ export function c1_links() {
         r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
     }
     const wantImages = scenarioSteps().length * 2;
-    if (wantImages !== PINNED_PNGS || stepRefs.length !== PINNED_PNGS) {
-        r.fails.push(`${stepRefs.length} step images referenced, ${scenarioSteps().length} steps, pinned ${PINNED_PNGS} images`);
+    if (scenarioSteps().length < BASE_STEPS || stepRefs.length < BASE_STEPS * 2) {
+        r.fails.push(`${stepRefs.length} step images referenced, ${scenarioSteps().length} steps; at least ${BASE_STEPS} steps = ${BASE_STEPS * 2} images`);
     }
-    if (ddFiles.length !== PINNED_DROPDOWN_PNGS) {
-        r.fails.push(`${ddFiles.length} files in screenshots-dropdown/, pinned ${PINNED_DROPDOWN_PNGS}`);
+    const ddShots = json(join(CAPTURE, 'observed.json')).dropdownDemo?.shots ?? [];
+    const ddCaptured = ddShots.filter((x) => x.captured === true).length;
+    if (ddFiles.length !== ddCaptured || ddFiles.length < DROPDOWN_PNG_FLOOR) {
+        r.fails.push(`${ddFiles.length} files in screenshots-dropdown/, observed.json records ${ddCaptured} captured dropdown shots, floor ${DROPDOWN_PNG_FLOOR}`);
     }
     if (stepRefs.length !== wantImages) {
         r.fails.push(`${stepRefs.length} step images referenced, scenarios.json has ${scenarioSteps().length} steps = ${wantImages} images`);
@@ -201,8 +204,11 @@ export function c2_steps_and_screenshots() {
     if (scen.length < ORIGINAL_STEPS) {
         r.fails.push(`scenarios.json has ${scen.length} steps, fewer than the original ${ORIGINAL_STEPS}`);
     }
-    if (scen.length !== PINNED_STEPS) {
-        r.fails.push(`scenarios.json has ${scen.length} steps, pinned ${PINNED_STEPS}`);
+    if (scen.length < BASE_STEPS) {
+        r.fails.push(`scenarios.json has ${scen.length} steps, fewer than the ${BASE_STEPS} of the walkthrough before group K`);
+    }
+    if (scen.slice(BASE_STEPS).some((x) => x.group !== 'K')) {
+        r.fails.push(`rows after step ${BASE_STEPS} that are not group K: ${scen.slice(BASE_STEPS).filter((x) => x.group !== 'K').map((x) => x.id)}`);
     }
     ORIGINAL_SLUGS.forEach((want, i) => {
         const got = scen[i] ? `${scen[i].id}:${scen[i].slug}` : 'missing';
@@ -213,9 +219,13 @@ export function c2_steps_and_screenshots() {
     if (st.length !== scen.length) {
         r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${scen.length} steps`);
     }
+    // README order: steps in number order, except that the group K block (steps after 67) sits before the first group F step.
+    const readmeOrder = scen.filter((x) => x.group !== K_GROUP);
+    const firstF = readmeOrder.findIndex((x) => x.group === 'F');
+    readmeOrder.splice(firstF < 0 ? readmeOrder.length : firstF, 0, ...scen.filter((x) => x.group === K_GROUP));
     st.forEach((s, i) => {
-        if (Number(s.n) !== i + 1) {
-            r.fails.push(`README step numbering gap at ${s.n} (position ${i + 1})`);
+        if (s.n !== readmeOrder[i]?.n) {
+            r.fails.push(`README step order: position ${i + 1} is step ${s.n}, expected step ${readmeOrder[i]?.n}`);
         }
     });
     // group headings in order, F last
@@ -223,6 +233,9 @@ export function c2_steps_and_screenshots() {
     // The original headings keep their order; new-group headings (I, J) are allowed anywhere, nothing else is.
     if (headings.filter((h) => !NEW_GROUPS.includes(h)).join('') !== GROUP_ORDER.join('')) {
         r.fails.push(`group headings are [${headings}], expected ${GROUP_ORDER.join(',')} (plus optional ${NEW_GROUPS.join(',')})`);
+    }
+    if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('F') - 1) {
+        r.fails.push(`group headings are [${headings}]: exactly one K, directly before F, is expected`);
     }
     // each step sits under the heading of its scenarios.json group
     let group = null;
@@ -247,9 +260,6 @@ export function c2_steps_and_screenshots() {
     if (files.length !== pngs.length) {
         r.fails.push(`non-PNG files in screenshots/: ${files.filter((f) => !f.endsWith('.png')).join(', ')}`);
     }
-    if (pngs.length !== PINNED_PNGS) {
-        r.fails.push(`${pngs.length} PNGs, pinned ${PINNED_PNGS}`);
-    }
     if (pngs.length !== scen.length * 2) {
         r.fails.push(`${pngs.length} PNGs, scenarios.json has ${scen.length} steps = ${scen.length * 2} PNGs`);
     }
@@ -258,7 +268,7 @@ export function c2_steps_and_screenshots() {
         const placed = groupOfStep.get(s.n);
         const hOk = s.group === 'H' && ['S44', 'S36'].includes(s.id) && (placed === 'C' || placed === 'G');
         // New steps (group I or J, after step 40) sit under the README heading the generator gives them, but under some group.
-        const newOk = NEW_GROUPS.includes(s.group) && Number(s.n) > ORIGINAL_STEPS && placed === 'I and J';
+        const newOk = ['I', 'J'].includes(s.group) && Number(s.n) > ORIGINAL_STEPS && placed === 'I and J';
         if (placed !== s.group && !hOk && !newOk) {
             r.fails.push(`step ${s.n}: README under group ${groupOfStep.get(s.n)}, scenarios.json says ${s.group}`);
         }
@@ -347,8 +357,8 @@ export function c3_systems_no_screen_1_or_8() {
         if (!['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'].includes(s.system)) {
             r.fails.push(`step ${s.n}: scenarios.json system "${s.system}" is not allowed`);
         }
-        if (s.system === 'omnisyn-backoffice' && ![2, 3, 6, 7].includes(s.screen)) {
-            r.fails.push(`step ${s.n}: back-office screen ${s.screen} is not one of 2, 3, 6, 7`);
+        if (s.system === 'omnisyn-backoffice' && ![2, 3, 4, 6, 7].includes(s.screen)) {
+            r.fails.push(`step ${s.n}: back-office screen ${s.screen} is not one of 2, 3, 4, 6, 7`);
         }
         if (s.system !== 'omnisyn-backoffice' && s.screen !== undefined) {
             r.fails.push(`step ${s.n}: non-back-office step carries a screen`);
@@ -386,7 +396,7 @@ export function c3_systems_no_screen_1_or_8() {
     }
     // observed.json back-office screens
     for (const o of observedRecords().observed) {
-        if (o.system === 'omnisyn-backoffice' && ![2, 3, 6, 7].includes(o.screen)) {
+        if (o.system === 'omnisyn-backoffice' && ![2, 3, 4, 6, 7].includes(o.screen)) {
             r.fails.push(`observed.json ${o.id}: screen ${o.screen}`);
         }
     }
@@ -405,8 +415,8 @@ export function c3_systems_no_screen_1_or_8() {
     }
     const web = text(join(CAPTURE, 'omnisyn-web.mjs'));
     const allow = /ALLOWED_PATHS\s*=\s*\[([^\]]*)\]/.exec(web)?.[1].match(/'[^']+'/g)?.map((x) => x.slice(1, -1)) ?? [];
-    if (allow.join(',') !== '/login,/registries,/audit,/queue,/elog') {
-        r.fails.push(`omnisyn-web.mjs allow-list is [${allow}], expected /login,/registries,/audit,/queue,/elog`);
+    if (allow.join(',') !== '/login,/registries,/audit,/queue,/elog,/claims') {
+        r.fails.push(`omnisyn-web.mjs allow-list is [${allow}], expected /login,/registries,/audit,/queue,/elog,/claims`);
     }
     // every goto in omnisyn-web.mjs goes through the checked goto helper with an allow-listed literal path
     for (const [i, line] of web.split('\n').entries()) {
@@ -940,14 +950,31 @@ export function c6_c7_code_descriptions_and_payload() {
 // ---------------------------------------------------------------- criterion 8
 export function c8_backoffice_records() {
     const r = res();
-    const scen = scenarioSteps().filter((s) => s.system === 'omnisyn-backoffice');
+    const all = scenarioSteps().filter((s) => s.system === 'omnisyn-backoffice');
+    // steps 01 to 67: the six of the earlier plans; group K adds screen 4 (Claims), 6, 3 and nothing else (checks-k.mjs reads their values)
+    const scen = all.filter((s) => Number(s.n) <= BASE_STEPS);
+    const kBack = all.filter((s) => Number(s.n) > BASE_STEPS);
     const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
     const st = steps();
     if (scen.length !== 6) {
-        r.fails.push(`${scen.length} back-office steps, plan has 6 (22, 26, 29, 31, 34, 39)`);
+        r.fails.push(`${scen.length} back-office steps before group K, plan has 6 (22, 26, 29, 31, 34, 39)`);
     }
     if (scen.map((s) => s.n).join() !== '22,26,29,31,34,39') {
-        r.fails.push(`back-office steps are [${scen.map((s) => s.n)}], plan says 22,26,29,31,34,39`);
+        r.fails.push(`back-office steps before group K are [${scen.map((s) => s.n)}], plan says 22,26,29,31,34,39`);
+    }
+    const kScreens = new Set(kBack.map((s) => s.screen));
+    for (const need of [4, 6, 3]) {
+        if (!kScreens.has(need)) {
+            r.fails.push(`group K has no back-office step on screen ${need}`);
+        }
+    }
+    for (const s of kBack) {
+        const o = obs.get(s.id);
+        if (!o) {
+            r.fails.push(`${s.id}: no observed record (the capture of group K has not run)`);
+        } else if (o.screen !== s.screen || o.system !== 'omnisyn-backoffice') {
+            r.fails.push(`${s.id}: observed screen ${o.screen} / system ${o.system} != ${s.screen} / omnisyn-backoffice`);
+        }
     }
     for (const s of scen) {
         const o = obs.get(s.id);
@@ -1215,6 +1242,7 @@ export function c12_license_spelling_scope() {
         'docs/omnisyn/walkthrough/',
         'docs/work/omnisyn-walkthrough-redo/',
         'docs/work/omnisyn-walkthrough-divergences/',
+        'docs/work/omnisyn-walkthrough-refresh/',
         'interface/modules/custom_modules/oe-module-omnisyn/README.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/MAPPING.md',
@@ -1700,8 +1728,10 @@ export function c16_dropdown_fill() {
             if (o.dropdownFillMatches !== true) {
                 r.fails.push(`${o.id}: filledBy dropdown but dropdownFillMatches is ${JSON.stringify(o.dropdownFillMatches)}`);
             }
-            if (!listed.has(o.id)) {
-                r.fails.push(`${o.id}: filledBy dropdown but the id is not in demo_scenarios.json`);
+            // a group K record has its own id (trail-...); its scenario is the scenario field or the id at the end of its slug
+            const sid = o.group === 'K' ? (o.scenario ?? /-(s\d\d)$/.exec(o.slug ?? '')?.[1]?.toUpperCase()) : o.id;
+            if (!listed.has(sid)) {
+                r.fails.push(`${o.id}: filledBy dropdown but the scenario ${sid} is not in demo_scenarios.json`);
             }
         } else if (o.filledBy === 'manual') {
             if (!MANUAL_ALLOWED.has(o.id) && listed.has(o.id)) {
@@ -1982,6 +2012,7 @@ export const CHECKS = [
     ['dropdown 9', 'checks.mjs:c18_bootstrap_styling', c18_bootstrap_styling],
     ['round 2: 17-21', 'checks.mjs:c19_d5_busy_shot', c19_d5_busy_shot],
     ['round 2: 19-20', 'checks.mjs:c20_new_steps_expectations', c20_new_steps_expectations],
+    ...K_CHECKS,
 ];
 
 void basename;

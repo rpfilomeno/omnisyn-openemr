@@ -289,6 +289,44 @@
       "notes": [
         "`SYN-P10` has no other step in this walkthrough."
       ]
+    },
+    "trail-dropdown-s01": {
+      "description": "Patient `SYN-P01`, a new visit, the Fee Sheet with no code line yet. **Input:** the \"Demo scenario\" list in the OmniSyn toolbar, expanded in place (a headless browser cannot photograph the native pop-up; the page and the entries are the real ones). Choose the scenario S01 and accept the browser's confirmation. **Output:** the fee sheet after the choice: the scenario's code line is on the sheet (not stored yet) and the toolbar is filled. This is the step that shows what the dropdown does on a sheet that is still new; it is offered on a new sheet only (see \"Fill a scenario from the fee sheet\")."
+    },
+    "trail-check-s01": {
+      "description": "Same page, same visit as step {step:trail-dropdown}. Press **Check with OmniSyn**. **Input:** the sheet as the dropdown left it. **Output:** the answer panel with the status, the claim reference (\"Claim CLM-nnn\", the reference that OmniSyn shows for this check), the Total and the Known total, and the **Print patient cost estimate** button. The scenario and its expected status are those of the S01 step (step {step:S01})."
+    },
+    "trail-print-audit-log": {
+      "description": "Log in as `admin` and open **Administration > Logs** (the Logs viewer). **Input:** the filter \"Name of Events\" set to the print event (the viewer lists an event without its last part and matches events that start with it). Press Submit. **Output:** the rows of the event `omnisyn-estimate-print`: one row for each printout that was produced (steps {step:trail-print-before-save} and {step:trail-check-print-saved}), with the comment `claim_ref=<claim reference>`. Both printouts carry the same claim reference, because the checks they stand on are one claim, so that reference has two rows. The first, withheld request of step {step:trail-print-before-save} wrote no row, and no row of the refused event exists."
+    },
+    "trail-held-s34": {
+      "description": "Patient `SYN-P06`, a new visit: choose the scenario S34 in the dropdown and press **Check with OmniSyn**. The answer is the held claim of S34 (work injury, accident not confirmed). **Input:** the sheet as the dropdown left it. **Output:** the answer panel. A BLOCKED claim is not printable, so no printout is made in this step. The scenario and its expected status are those of the S34 step (step {step:S34})."
+    },
+    "omnisyn-claims-list": {
+      "description": "OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the \"Claimable total\" (the panel's Total) and the \"Known total\". The three checks of the same sheet (steps {step:trail-check}, {step:trail-save-reopen} and {step:trail-check-print-saved}) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step {step:trail-held-s34} is another row. Each is compared with its panel below."
+    },
+    "omnisyn-claim-detail-held": {
+      "description": "OmniSyn web app, Screen 4, the page of one claim (read only: the decision form of this page is never used). **Input:** the top of the page of the held claim of step {step:trail-held-s34}. **Output:** the part of the page that lists the decisions still owed: a task to confirm the accident, pending, for the accident reference of the scenario."
+    },
+    "omnisyn-queue-held": {
+      "description": "OmniSyn web app, Screen 6, the work queue (read only: no decision is given here; the decisions of this walkthrough are those of group G). **Input:** the pending queue. **Output:** the task of the held claim of step {step:trail-held-s34}, selected to show its evidence. Its task reference is the one the claim page shows."
+    },
+    "omnisyn-audit-validations": {
+      "description": "OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the top of the page, with the chain status. **Output:** the audit table filtered by the action `VALIDATED`: one row for each distinct claim of the trail (three checks of the same content are one audit row, not three), with the patient token, the validation result, the actor (a check that came through an integration shows the clinic user and role; the integration id is hidden) and the \"Split\" column, which holds the settlement total. The same rows give the status and total that the panels showed."
+    },
+    "trail-print-before-save": {
+      "description": "Same page, same visit as step {step:trail-check}; nothing has been saved yet. Press **Print patient cost estimate**. The module asks OmniSyn again for the stored claim (nothing is written to OmniSyn) and reads the saved fee-sheet lines and the patient's name from OpenEMR. The code lines that the dropdown added are on the page but are not stored until Save, so the saved lines do not add up to the OmniSyn Total, and the browser asks first (\"Print anyway?\"). The capture accepts. **Input:** the answer panel with the button. **Output:** the printout, which shows the total and no item lines; the confirmation text is the button's own `data-omnisyn-print-confirm` text. A native confirmation box cannot be photographed, so its text is quoted below. In OpenEMR the printout is loaded into a hidden frame and printed with the browser's print dialog, which a screenshot cannot show; the picture here is the same document (the `html` of the module's answer), opened in a page of the same browser with the stack's own stylesheet. The name on it is the synthetic patient's."
+    },
+    "trail-save-reopen": {
+      "description": "Choose the rendering provider and press **Save**. The module checks before it saves, which is one more check of the same fee-sheet content. OmniSyn answers the same content with the same claim, so this check returns the claim reference of the Check of step {step:trail-check} and adds no claim and no audit row (listed below and on the OmniSyn screens); if the panel asks for a confirmation the capture ticks it and presses Continue. The lines become billing lines. Then open the visit again and **Administrative > Fee Sheet**. **Input:** the sheet just before Save. **Output:** the reloaded fee sheet of the saved visit. On a saved sheet the module refills the claim type and care setting from the last check and locks them, shows Gross read only at the sum of the saved fees, and offers no \"Demo scenario\" dropdown. The values that the Check of step {step:trail-check} used and the sum of the saved fees are listed below."
+    },
+    "trail-check-print-saved": {
+      "description": "On the reopened, saved sheet press **Check with OmniSyn** again (the locked values are posted), then **Print patient cost estimate**. The saved lines now add up to the Total, so **no confirmation box appears** and the printout lists the fee-sheet items. **Input:** the answer panel of the check on the saved sheet, with the button. **Output:** the printout, made as described at step {step:trail-print-before-save}. The claim reference is the same as that of step {step:trail-check} and of the Save: re-checking the same content returns the same claim, so the three checks are one claim."
     }
+  },
+  "pdf": {
+    "stepScreenshots": 134,
+    "dropdownScreenshots": 5,
+    "capturedOn": "2026-12-21"
   }
 }

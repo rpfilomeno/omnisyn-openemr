@@ -38,7 +38,7 @@ const PHRASES = [
     /^Not performed \(module has no such call\): /,
     /^Gap by design, step \d/,
 ];
-const SCREEN_NAMES = { 2: 'External Registries', 3: 'Governance and Audit Trail', 6: 'Human-in-the-Loop Work Queue', 7: 'e-LOG Payer Desk' };
+const SCREEN_NAMES = { 2: 'External Registries', 3: 'Governance and Audit Trail', 4: 'Claims Decision Engine', 6: 'Human-in-the-Loop Work Queue', 7: 'e-LOG Payer Desk' };
 const EXTRA_LABELS = {
     screening: 'Screening',
     named_doctor: 'Named doctor',
@@ -294,6 +294,9 @@ function observedText(step, record) {
     if (record.failed) {
         return `Observed: the capture stopped at this step (${record.error}).`;
     }
+    if (step.group === 'K') {
+        return trailObserved(step, record);
+    }
     if (step.system === 'omnisyn-backoffice') {
         return backofficeObserved(step, record);
     }
@@ -307,6 +310,135 @@ function observedText(step, record) {
         return `Observed in the capture of ${record.capturedOn}: identity inputs found in the panel: ${(record.identityInputs ?? []).length} (of ${record.inputCount} panel inputs).`;
     }
     return `Observed in the capture of ${record.capturedOn}: the step completed.`;
+}
+
+// ---- Group K: the trail from the dropdown to the OmniSyn records. Every figure below is read from observed.json. ----
+
+const yes = (value) => (value === true ? 'yes' : value === false ? 'no' : 'not recorded');
+const amount = (value) => (value === null || value === undefined ? 'not assessed' : String(value));
+const cell = (value) => String(value ?? 'not recorded').replace(/\|/g, '/');
+const stepNo = (id) => steps.find((s) => s.id === id)?.n ?? '??';
+const stepRecord = (id) => records.get(id) ?? null;
+const usable = (record) => record !== null && !record.failed;
+
+function trailObserved(step, record) {
+    const head = `Observed in the capture of ${record.capturedOn}:`;
+    const line = (items) => `${head}\n\n${items.map((item) => `- ${item}`).join('\n')}`;
+    switch (step.id) {
+    case 'trail-dropdown':
+        return line([
+            `The "Demo scenario" dropdown is offered on the new sheet: ${yes(record.dropdownPresentOnNewSheet)}; it lists ${record.dropdownOptionCount} scenarios, ${step.scenario} among them: ${yes((record.dropdownOptionIds ?? []).includes(step.scenario))}.`,
+            `Chosen: "${record.dropdownOption}". Confirm text: "${record.dropdownConfirmText}"`,
+            `Page reloaded: ${yes(record.dropdownReloaded)}. The page read back after the fill equals the scenario of \`capture/scenarios.json\`: ${yes(record.dropdownFillMatches)}.`,
+            `Toolbar after the fill: claim type ${tick(record.claimType)}, care setting ${tick(record.careSetting)}, gross ${tick(record.gross)}. After the reload the sheet counts as saved: ${yes(record.sheetSavedAfter)}; the dropdown is still offered: ${yes(record.dropdownPresentAfter)}.`,
+        ]);
+    case 'trail-check':
+        return line([
+            `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
+            `The panel shows the claim reference ${tick(record.claimRef)}, Total ${amount(record.total)} and Known total ${amount(record.knownTotal)}, and the patient token ${tick(record.patientToken)}.`,
+            `The panel offers "Print patient cost estimate": ${yes(record.printButtonPresent)}.`,
+        ]);
+    case 'trail-print-before-save':
+        return line([
+            `The sheet counts as saved before Print: ${yes(record.sheetSavedBeforePrint)}; code lines on the page: ${record.linesOnPageBeforePrint}; saved billing lines: ${record.savedLineCount === null ? 'not recorded' : record.savedLineCount}.`,
+            `Confirm box shown: ${yes(record.confirmShown)} (${record.confirmType}). Its text equals the \`data-omnisyn-print-confirm\` text of the button: ${yes(record.confirmTextEqualsButtonAttribute)}. Text: "${record.confirmText}"`,
+            `The confirmation was accepted; items listed in the printout: ${yes(record.itemsListed)}, item rows ${(record.printoutItems ?? []).length}. Note under the button: "${record.noteShown}"`,
+            `Printout total ${tick(record.printoutTotal)} equals the panel Total: ${yes(record.printoutTotalCents === record.panelTotalCents)}; you pay today ${tick(record.printoutPay)}; payer rows ${record.printoutPayerRows}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here); print requests seen: ${record.printRequests} (the first, withheld, wrote no audit event).`,
+        ]);
+    case 'trail-save-reopen':
+        return line([
+            `Save pressed: ${yes(record.saveSubmitted)}. The check before Save returned claim ${tick(record.saveClaimRef)}, the same claim as step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}, status ${tick(record.saveCheckStatus ?? 'no answer')}, Total ${amount(record.saveCheckTotal)}, Known total ${amount(record.saveCheckKnownTotal)}; check requests seen ${record.saveCheckRequests}; Continue pressed: ${yes(record.continuePressed)}.`,
+            `After reopening the visit the sheet counts as saved: ${yes(record.savedMarker)}.`,
+            `Claim type ${tick(record.claimTypeValue)}: disabled ${yes(record.claimTypeDisabled)}, equal to the one the Check used (${tick(record.claimTypeOfCheck)}).`,
+            `Care setting ${tick(record.careSettingValue)}: disabled ${yes(record.careSettingDisabled)}, equal to the one the Check used (${tick(record.careSettingOfCheck)}).`,
+            `Gross ${tick(record.grossValue)}: read only ${yes(record.grossReadOnly)}; the saved fees add up to ${record.savedFeeCents === null ? 'no readable sum' : tick(record.savedFeeCents / 100)}.`,
+            `The "Demo scenario" dropdown is offered: ${yes(record.demoDropdownPresent)}.`,
+        ]);
+    case 'trail-check-print-saved':
+        return line([
+            `Status ${tick(record.observedStatus ?? 'no answer')}, claim reference ${tick(record.claimRef)} (the same as that of step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}; the same as that of the Save: ${yes(record.sameClaimAsSave)}; re-checking the same content returns the same claim), Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}. The locked values posted were claim type ${tick(record.claimTypeUsed)} and care setting ${tick(record.careSettingUsed)}.`,
+            `Confirm box shown: ${yes(record.confirmShown)}. Items listed in the printout: ${yes(record.itemsListed)}; note under the button: ${record.noteShown ? 'shown' : 'none'}.`,
+            `Printout total ${tick(record.printoutTotal)} equals the panel Total: ${yes(record.printoutTotalCents === record.panelTotalCents)}, item rows ${(record.printoutItems ?? []).length}, the item amounts add up to the printout total: ${yes(record.itemSumCents !== null && record.itemSumCents === record.printoutTotalCents)}; you pay today ${tick(record.printoutPay)}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here).`,
+            ...(record.printoutItems ?? []).map((item) => `Item: ${item.description}, ${tick(item.fee)}.`),
+        ]);
+    case 'trail-print-audit-log':
+        return line([
+            `Logs filter "Name of Events": ${tick(record.eventFilter)}. Printouts produced by this capture: ${record.printoutsProduced}.`,
+            `Rows of the event ${tick('omnisyn-estimate-print')}: ${(record.printRows ?? []).length}; rows of the refused event: ${record.refusedRows}; rows of other events with that prefix: ${record.otherEventRows}. One row per printout produced, and no row of the refused event: ${yes(record.auditRowsMatch)}.`,
+            ...(record.printRows ?? []).map((row) => `Row: user ${tick(row.user)}, success ${tick(row.success)}, comment ${tick(row.comment)}.`),
+        ]);
+    case 'trail-held-s34':
+        return line([
+            `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
+            `Claim reference ${tick(record.claimRef)}, Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}, accident reference ${tick(record.accidentRef)}.`,
+            `A "Print patient cost estimate" button on the panel: ${yes(record.printButtonPresent)}. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.`,
+        ]);
+    case 'omnisyn-claims-list': {
+        const rows = (record.claims ?? []).map((claim) => `| ${fromSteps(claim)} | ${tick(claim.claimRef)} | ${cell(claim.member)} | ${cell(claim.claimType)} | ${cell(claim.status)} | ${amount(claim.claimableTotal)} | ${amount(claim.knownTotal)} | ${cell(claim.source)} | ${yes(claim.matchesPanel)} |`);
+        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+    }
+    case 'omnisyn-claim-detail-held':
+        return line([
+            `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)}; accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
+            ...(record.tasks ?? []).map((task) => `Task ${tick(task.taskRef)}, type ${tick(task.taskType)}, state ${tick(task.state)}.`),
+            `The task is listed under "What a human still owns" on the page: ${yes(record.taskListedOnPage)}.`,
+        ]);
+    case 'omnisyn-queue-held':
+        return line([
+            `Accident ${tick(record.accidentRef)}: task ${tick(record.taskRef)}, type ${tick(record.taskType)}, patient ${tick(record.patient)}, accident status ${tick(record.accidentStatus)}. It is the task of the held claim on Screen 4: ${yes(record.sameTaskAsScreen4)}.`,
+            `Pending tasks per patient of the trail: ${Object.entries(record.pendingTasksByPatient ?? {}).map(([token, n]) => `${token} ${n}`).join(', ') || 'none recorded'}.`,
+            `Decisions sent by the capture so far: ${record.decisionsPosted}. The task was selected to show its evidence; the decision form was not used.`,
+        ]);
+    case 'omnisyn-audit-validations': {
+        const rows = (record.validations ?? []).map((v) => `| ${fromSteps(v)} | ${tick(v.claimRef)} | ${cell(v.patient)} | ${cell(v.action)} | ${cell(v.validationResult)} | ${amount(v.split)} | ${yes(v.viaIntegration)} | ${cell(v.actorUser)} | ${yes(v.found)} |`);
+        const access = record.accessLog ?? {};
+        return `${head}\n\n- Chain status: ${record.chain || 'not shown'}.\n- Rows of the Access log read: ${access.listed ? `${access.rowsRead}, of which ${access.rowsNamingTrailClaims} name a claim of the trail (reported, not asserted)` : 'the Access log is not shown to this user'}.\n- e-LOG desk before the first and after the last check of the trail: pending requests "${record.elogBefore?.pendingRequests}" and "${record.elogAfter?.pendingRequests}", episode rows ${record.elogBefore?.episodeRows} and ${record.elogAfter?.episodeRows}; unchanged: ${yes(record.elogUnchanged)}.\n- Decisions or other writes sent to OmniSyn by group K: decisions ${record.decisionsPosted}, other writes ${record.otherWrites}.\n\n| From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor user | Row found |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+    }
+    default:
+        return `${head} the step completed.`;
+    }
+}
+
+/** The steps whose checks one distinct claim or audit row answers, as step numbers. */
+const fromSteps = (entry) => (entry.fromSteps ?? [entry.fromStep]).map((id) => stepNo(id)).join(', ');
+
+/** The range of the steps of group K, from scenarios.json. */
+function kRangeSentence() {
+    const k = steps.filter((s) => s.group === 'K');
+    return k.length === 0 ? 'no step' : `steps ${k[0].n} to ${k.at(-1).n}`;
+}
+
+/** The table "Where a check shows up in OmniSyn": one row per check of the trail, from the records of steps 69 to 78. */
+function omnisynRecordsBlock() {
+    const checks = [['trail-check', 'Check on the new sheet'], ['trail-save-reopen', 'Check before Save'], ['trail-check-print-saved', 'Check on the saved sheet'], ['trail-held-s34', 'Held claim (S34)']];
+    const claims = stepRecord('omnisyn-claims-list');
+    const queue = stepRecord('omnisyn-queue-held');
+    const audit = stepRecord('omnisyn-audit-validations');
+    const heading = '| Step | Check | Claim reference | Status | Total / Known total | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |\n|---|---|---|---|---|---|---|---|---|';
+    if (![claims, queue, audit].some(usable)) {
+        return 'Not captured yet.';
+    }
+    const elog = usable(audit) && audit.elogBefore
+        ? `not applicable: the module sends no e-LOG request; pending requests "${audit.elogBefore.pendingRequests}" before and "${audit.elogAfter?.pendingRequests}" after, episode rows ${audit.elogBefore.episodeRows} and ${audit.elogAfter?.episodeRows}`
+        : 'not applicable: the module sends no e-LOG request (counts not recorded)';
+    const rows = checks.map(([id, label]) => {
+        const raw = stepRecord(id);
+        // The check before Save is recorded in the fields of step 71 with a Save prefix.
+        const own = id === 'trail-save-reopen' && usable(raw)
+            ? { claimRef: raw.saveClaimRef, observedStatus: raw.saveCheckStatus, total: raw.saveCheckTotal, knownTotal: raw.saveCheckKnownTotal, patientToken: (stepRecord('trail-check') ?? {}).patientToken }
+            : raw;
+        if (!usable(raw)) {
+            return `| ${stepNo(id)} | ${label} | not captured | | | | | | |`;
+        }
+        const inClaims = usable(claims) ? (claims.claims ?? []).find((claim) => claim.claimRef === own.claimRef) : undefined;
+        const inAudit = usable(audit) ? (audit.validations ?? []).find((v) => v.claimRef === own.claimRef) : undefined;
+        const pending = usable(queue) ? (queue.pendingTasksByPatient ?? {})[own.patientToken] : undefined;
+        const taskText = id === 'trail-held-s34' && usable(queue)
+            ? `task ${tick(queue.taskRef)} (${queue.taskType}) pending`
+            : pending === undefined ? 'not recorded' : `${plural(pending, 'pending task', 'pending tasks')} for the patient`;
+        return `| ${stepNo(id)} | ${label} | ${tick(own.claimRef)} | ${tick(own.observedStatus)} | ${amount(own.total)} / ${amount(own.knownTotal)} | ${inClaims ? `listed, source ${inClaims.source}, status ${inClaims.status}` : 'not found'} | ${inAudit && inAudit.found ? `VALIDATED row ${tick(inAudit.auditRef)}` : 'not found'} | ${taskText} | ${elog} |`;
+    });
+    return `${heading}\n${rows.join('\n')}\n\nOmniSyn answers the same fee-sheet content with the same claim: re-checking it returns the same claim reference, so the Check, the check before Save and the Check on the saved sheet are one claim, listed once on Screen 4 and answered by one audit row, and the printouts of the trail carry that one reference.`;
 }
 
 /**
@@ -412,8 +544,15 @@ function shotsSummary() {
     return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above.`;
 }
 
+/** The facts of the PDF file itself (readme-text.json, "pdf"): they belong to that file, not to the folder as it is now. */
+const pdfFacts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).pdf;
+
 function pdfNote() {
-    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded) after the capture of ${lastCaptureDate()}. It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change, and the links in it are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
+    const trailFirst = steps.find((s) => s.group === 'K');
+    const lastBefore = steps.filter((s) => s.group !== 'K').at(-1);
+    const firstFee = steps.find((s) => s.kind === 'fee');
+    const later = trailFirst === undefined ? '' : ` It does not contain step ${trailFirst.n} and the later steps (group K); read them here. Steps ${firstFee.n} to ${lastBefore.n} were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button.`;
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF with headless Chromium (A4, all ${pdfFacts.stepScreenshots} step screenshots and the ${pdfFacts.dropdownScreenshots} dropdown screenshots embedded) after the capture of ${pdfFacts.capturedOn}. These figures are facts of that file; the folder now holds more.${later} It is a one-off print: no script in this repository produces it, so it is not refreshed when the README or the screenshots change (it is stale for everything added since), and the links in it are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
 }
 
 /** The counts of the "Fill a scenario" paragraph, from the module's scenario data file and scenarios.json. */
@@ -506,6 +645,13 @@ function dropdownBlock() {
         lines.push(`**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); these screenshots predate that change and the next capture refreshes them. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
     }
     lines.push(`The list has ${dropdownRecord.optionCount} scenarios (the options of the module's \`data/demo_scenarios.json\`).`, '', fillSummary());
+    const trailDrop = steps.find((s) => s.id === 'trail-dropdown');
+    const trailSaved = steps.find((s) => s.id === 'trail-save-reopen');
+    const trailBefore = steps.find((s) => s.id === 'trail-print-before-save');
+    const trailAfter = steps.find((s) => s.id === 'trail-check-print-saved');
+    if (trailDrop && trailSaved && trailBefore && trailAfter) {
+        lines.push('', `The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; steps ${steps.find((s) => s.kind === 'fee').n} to ${steps.filter((s) => s.group !== 'K').at(-1).n} were captured before that rule, so they show the toolbar of the earlier version. Step ${trailDrop.n} shows the choice on a new sheet, step ${trailBefore.n} the print before Save (total only), step ${trailSaved.n} the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step ${trailAfter.n} the print with the items after Save.`);
+    }
     const style = stylingSentence();
     if (style !== '') {
         lines.push('', style);
@@ -515,7 +661,7 @@ function dropdownBlock() {
 
 /** The sentence about the code descriptions in the screenshots, from the code lines the capture read. */
 function lineDescriptionSentence() {
-    const lines = [...records.values()].filter((r) => !r.failed && Array.isArray(r.lines)).flatMap((r) => r.lines.map((l) => ({ ...l, step: r.id })));
+    const lines = [...records.values()].filter((r) => r.group !== 'K' && !r.failed && Array.isArray(r.lines)).flatMap((r) => r.lines.map((l) => ({ ...l, step: r.id })));
     const blank = (l) => l.descriptionBlank === true || l.description === '';
     const shown = lines.filter((l) => !blank(l));
     const base = 'The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names.';
@@ -686,6 +832,8 @@ function render() {
     text = replaceBlock(text, 'live-differences', liveDifferences().map(({ s, live }) => `${s.id} (${live.status ?? 'no status'})`).join(', '));
     text = replaceBlock(text, 'seed-counts', seedCounts());
     text = replaceBlock(text, 'seed-counts-2', seedCounts());
+    text = replaceBlock(text, 'omnisyn-records', omnisynRecordsBlock());
+    text = replaceBlock(text, 'k-range', kRangeSentence());
     text = replaceBlock(text, 'status', statusBlock());
     text = replaceBlock(text, 'coverage', coverageBlock());
     text = replaceBlock(text, 'divergence', divergenceBlock());
