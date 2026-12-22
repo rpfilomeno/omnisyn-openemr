@@ -26,7 +26,7 @@ Asks OmniSyn SG to check one encounter from the OpenEMR fee sheet before it is b
 
 ### How the `omnisyn_encounter_panel` table gets created
 
-The table is created by `omnisyn-provision`, which runs `table.sql` on every `up` (the `#IfNotTable` guard makes that idempotent). It is not created by the Module Manager on an upgrade: raising `$v_patch` in `version.php` only changes the version string recorded at install, and the Module Manager offers no SQL upgrade because the module has no `N_N_N-to-N_N_N` upgrade files. A site that does not run provisioning gets the table only on a fresh install or when `table.sql` is run by hand. Until the table exists the feature degrades to "no stored value": the Claim type and Care setting stay editable and blank, the failure is logged, and nothing else breaks.
+The table is created by `omnisyn-provision`, which runs `table.sql` on every `up` (the `#IfNotTable` guard makes that idempotent). It is not created by the Module Manager on an upgrade: raising `$v_patch` in `version.php` only changes the version string recorded at install, and the Module Manager offers no SQL upgrade because the module has no `N_N_N-to-N_N_N` upgrade files. A site that does not run provisioning gets the table only on a fresh install or when `table.sql` is run by hand. Until the table exists a saved sheet shows Claim type and Care setting editable and blank, as for a sheet never checked (the Gross SGD stays locked to the saved fees), with a logged warning; a completed Check still returns its result and logs a warning that the values could not be remembered; and Reset demo skips the table and goes on.
 
 ## Provisioning from the environment
 
