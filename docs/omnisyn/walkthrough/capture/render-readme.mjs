@@ -506,7 +506,7 @@ function textTokens() {
     // Only recorded facts are printed: without the hand-recorded SQL counts or an audit entry, the text says so.
     const outboxSentence = outboxRecorded
         ? `Recorded in this capture (the outbox counts are SQL counts hand-recorded by \`record-outbox.mjs\`, not produced by the page): before the restore the outbox held ${plural(of('replay-late-1').outbox.waiting, 'waiting event', 'waiting events')} (step 37); after the wait it held ${outbox2.waiting} waiting and ${outbox2.delivered} delivered, ${outbox2.failed} failed (see the observed line below).`
-        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded${typeof pageWaiting === 'number' ? `, and the settings page still counted ${plural(pageWaiting, 'event', 'events')} waiting after the wait, so this capture does not show the delivery` : ''}.`;
+        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded${typeof pageWaiting === 'number' ? `, so the delivery is not evidenced by counts; the settings page showed ${plural(pageWaiting, 'event', 'events')} waiting after the wait of ${of('replay-late-2').waitedSeconds ?? 'an unrecorded number of'} s for the retry` : ''}.`;
     const auditSentence = entry[3] === undefined
         ? 'In this capture the list was empty: no "not checked" entry had reached OmniSyn when the page was photographed, so no encounter, reason or time of it is quoted here.'
         : `The list "Checks that did not run" shows ${counted(of('replay-audit').notCheckedItems, 'entry', 'entries')} in this capture: \`ENC-${entry[1]}...\`, ${entry[2]}, occurred at ${entry[3]}.`;

@@ -1,15 +1,15 @@
 {
   "styling": {
     "badge": {
-      "step": "replay-late-1",
-      "classes": "badge badge-warning",
-      "text": "OmniSyn: not checked",
-      "backgroundColor": "rgb(255, 193, 7)",
-      "color": "rgb(17, 24, 39)",
-      "borderRadius": "4px",
-      "fontSize": "10.5px",
-      "hasBadgeClass": true,
-      "hasPillClass": false
+      "step": "S01",
+      "classes": "omnisyn-pill omnisyn-pill--CLEARED",
+      "text": "CLEARED",
+      "backgroundColor": "rgb(4, 135, 160)",
+      "color": "rgb(255, 255, 255)",
+      "borderRadius": "999px",
+      "fontSize": "11px",
+      "hasBadgeClass": false,
+      "hasPillClass": true
     },
     "toolbar": {
       "checkButton": {
@@ -236,7 +236,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$2,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$2,200 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$2,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1B=420.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$2,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$2,200 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$2,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1B=420.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 2200,
         "cash": 0
@@ -275,8 +275,8 @@
       "printoutSavedFeeCents": 220000,
       "printoutItemCount": 1,
       "printoutTotal": "S$2200",
-      "printoutSaveClaimRef": "CLM-314",
-      "printoutClaimRef": "CLM-314",
+      "printoutSaveClaimRef": "CLM-312",
+      "printoutClaimRef": "CLM-312",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -302,7 +302,7 @@
       "observedErrors": [
         "ERR-03"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Bill S$1,600 Patient pays S$0 OmniSyn codes: ERR-03 OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$1,600 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,600 Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Bill S$1,600 Patient pays S$0 OmniSyn codes: ERR-03 OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$1,600 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,600 Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 1600,
         "cash": 0
@@ -354,7 +354,7 @@
         "ERR-17",
         "ERR-01"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$4,800 Patient pays S$0 OmniSyn codes: ERR-17 ERR-01 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$4,800 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$4,800 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. ERR-01 Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-316 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$4,800 Patient pays S$0 OmniSyn codes: ERR-17 ERR-01 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$4,800 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$4,800 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. ERR-01 Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": 0
@@ -401,8 +401,8 @@
       "printoutSavedFeeCents": 480000,
       "printoutItemCount": 2,
       "printoutTotal": "S$4800",
-      "printoutSaveClaimRef": "CLM-316",
-      "printoutClaimRef": "CLM-316",
+      "printoutSaveClaimRef": "CLM-314",
+      "printoutClaimRef": "CLM-314",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -466,8 +466,8 @@
       "printoutSavedFeeCents": 380000,
       "printoutItemCount": 1,
       "printoutTotal": "S$3800",
-      "printoutSaveClaimRef": "CLM-317",
-      "printoutClaimRef": "CLM-317",
+      "printoutSaveClaimRef": "CLM-315",
+      "printoutClaimRef": "CLM-315",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"

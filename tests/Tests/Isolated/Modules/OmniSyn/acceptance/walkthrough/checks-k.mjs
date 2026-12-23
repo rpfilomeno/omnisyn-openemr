@@ -145,12 +145,29 @@ function panelOf(o, r, label) {
     const claimableText = /Claimable total S\$([\d,]+(?:\.\d+)?)/.exec(t)?.[1];
     const ref = o.claimRef ?? refText;
     const bill = num(pick(o, KEY_ALIASES.bill) ?? billText);
-    const total = num(pick(o, KEY_ALIASES.total) ?? claimableText ?? billText);
+    // Strict total: an explicit recorded field, else the "Claimable total S$n" line. Only when neither exists may the total
+    // equal the Bill (no MAF line), and then only if the whole panel text was captured: observedText is cut at 1500 chars,
+    // so a text of 1490+ chars could hide a "Claimable total" line after the cut; that case needs an explicit field. The
+    // fallback also needs "Total accounted for S$n" equal to the Bill and no "Claimable total" anywhere in the text.
+    let total = num(pick(o, KEY_ALIASES.total) ?? claimableText);
+    let totalNote = '';
+    if (total === null) {
+        const accounted = num(/Total accounted for S\$([\d,]+(?:\.\d+)?)/.exec(t)?.[1]);
+        if (t.length >= 1490) {
+            totalNote = ' (observedText is truncated, so the Bill cannot stand in for the total: record an explicit total field)';
+        } else if (t.includes('Claimable total')) {
+            totalNote = ' (observedText has "Claimable total" without a readable amount)';
+        } else if (accounted === null || bill === null || accounted !== bill) {
+            totalNote = ` (no "Total accounted for S$n" equal to the Bill: accounted ${accounted}, Bill ${bill})`;
+        } else {
+            total = bill;
+        }
+    }
     if (o.claimRef !== undefined && refText !== undefined && o.claimRef !== refText) {
         r.fails.push(`${label}: claimRef ${o.claimRef} differs from the "Claim ..." in observedText ${refText}`);
     }
     if (total === null) {
-        r.fails.push(`${label}: no panel total recorded (fields ${KEY_ALIASES.total.join('/')} or "Claimable total S$n" / "Bill S$n" in observedText)`);
+        r.fails.push(`${label}: no panel total recorded (fields ${KEY_ALIASES.total.join('/')} or "Claimable total S$n" / "Bill S$n" in observedText)${totalNote}`);
     }
     if (bill === null) {
         r.fails.push(`${label}: no panel Bill recorded (fields ${KEY_ALIASES.bill.join('/')} or "Bill S$n" in observedText)`);

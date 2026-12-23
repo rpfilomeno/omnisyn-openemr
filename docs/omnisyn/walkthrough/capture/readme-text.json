@@ -307,7 +307,7 @@
       "description": "Patient `SYN-P06`, a new visit: choose the scenario S34 in the dropdown and press **Check with OmniSyn**. The answer is the held claim of S34 (work injury, accident not confirmed). **Input:** the sheet as the dropdown left it. **Output:** the answer panel. A BLOCKED claim is not printable, so no printout is made in this step. The scenario and its expected status are those of the S34 step (step {step:S34})."
     },
     "omnisyn-claims-list": {
-      "description": "OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the \"Claimable total\" (the panel's settlement total) and the \"Known total\". The three checks of the same sheet (steps {step:trail-check}, {step:trail-save-reopen} and {step:trail-check-print-saved}) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step {step:trail-held-s34} is another row. Each is compared with its panel below."
+      "description": "OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the \"Claimable total\" (the panel's settlement total) and the \"Known total\". The three checks of the same sheet (steps {step:trail-check}, {step:trail-save-reopen} and {step:trail-check-print-saved}) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step {step:trail-held-s34} is another row. Each is compared with its panel below: the status, the claimable total (with the panel total), the member, the source, and the Known total with the Bill of the panel."
     },
     "omnisyn-claim-detail-held": {
       "description": "OmniSyn web app, Screen 4, the page of one claim (read only: the decision form of this page is never used). **Input:** the top of the page of the held claim of step {step:trail-held-s34}. **Output:** the part of the page that lists the decisions still owed: a task to confirm the accident, pending, for the accident reference of the scenario."
@@ -331,7 +331,7 @@
   "pdf": {
     "stepScreenshots": 197,
     "dropdownScreenshots": 5,
-    "pages": 168,
+    "pages": 175,
     "printedOn": "2026-12-23"
   }
 }

@@ -874,6 +874,12 @@ function moneyAfter(text, label) {
     return hit === null ? null : hit[1];
 }
 
+/** The Bill fallback: the word Bill (case-sensitive, not Billing) directly followed by its amount, as the header prints it. */
+function billInHeader(text) {
+    const hit = /\bBill\b\s*(S\$-?[0-9][0-9,]*(?:\.[0-9]+)?|Not assessed|\u2014)/.exec(text);
+    return hit === null ? null : hit[1];
+}
+
 /**
  * The figures of an answer (readStatus): its DOM reads, and where the DOM read is missing the flattened text. rows has
  * the amount of each payer row by key (corp, ip, medisave, cash, ...); bill is the Bill of the header; total is what
@@ -883,7 +889,7 @@ function moneyAfter(text, label) {
 function panelFigures(answer) {
     const dom = answer.figures ?? { rows: {}, bill: null, patientPays: null, totalAccounted: null, claimable: null, claimRef: null };
     const text = answer.fullText;
-    const billText = dom.bill ?? moneyAfter(text, '\\bBill');
+    const billText = dom.bill ?? billInHeader(text);
     const claimableText = dom.claimable ?? moneyAfter(text, 'Claimable total');
     const rowText = (key, label) => dom.rows[key] ?? moneyAfter(text, label);
     const bill = moneyNumber(billText);
@@ -1784,7 +1790,7 @@ async function runPrintoutAfterSave(browser, step, first) {
             printoutTotalEqualsPanel: totalEquals,
             printoutConfirmShown: !feesAddUp,
             printoutItemsWithheld: !feesAddUp,
-            ...(feesAddUp ? {} : { printoutWithheldBecause: 'the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only', printoutSavedFeeSumCents: billableCents, printoutPanelTotalCents: panelCents, printoutConfirmText: printed.confirmText }),
+            ...(feesAddUp ? {} : { printoutWithheldBecause: 'the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only', printoutSavedFeeSumCents: billableCents, printoutPanelTotalCents: panelCents /* the Bill of the panel in cents; the key name is read by the acceptance checks */, printoutConfirmText: printed.confirmText }),
             printoutFirstStatus: first.observedStatus,
             printoutSavedStatus: statusAfterSave,
             printoutSameStatusAsCheck: statusAfterSave === first.observedStatus,
@@ -2597,20 +2603,106 @@ async function pressPrint(page, context, step, facts, expectConfirm, options = {
         printoutStylesheetLinked: printout.stylesheetLinked,
         itemSumCents: itemSum,
         printoutTotalCents: totalCents,
+        // The key keeps its old name (the acceptance checks read it); the value is the Bill of the panel, in cents.
         panelTotalCents: panelCents,
         printoutPhotographedFrom: 'the html of the print.php answer, re-rendered in a page of the same browser context',
+    };
+}
+
+const HTML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ', mdash: '\u2014', ndash: '\u2013' };
+
+/** The text of a piece of html: tags dropped, the few entities of the panel decoded, white space collapsed. */
+function textOfHtml(html) {
+    return html
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (all, dec, hex, name) => {
+            if (dec !== undefined) {
+                return String.fromCodePoint(Number(dec));
+            }
+            if (hex !== undefined) {
+                return String.fromCodePoint(Number.parseInt(hex, 16));
+            }
+            return HTML_ENTITIES[name.toLowerCase()] ?? all;
+        })
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+/**
+ * The elements of an html string that carry a class (a whole class token, not a part of one): a small tag scanner,
+ * because the check answer comes as a string and this script has no DOM for it. Returns the tag name, the classes and
+ * the inner html of each match; nested elements of the same tag name are balanced.
+ */
+function elementsByClass(html, className) {
+    const found = [];
+    const open = /<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g;
+    let hit;
+    while ((hit = open.exec(html)) !== null) {
+        const classAttr = /\bclass\s*=\s*"([^"]*)"/.exec(hit[2]);
+        const classes = classAttr === null ? [] : classAttr[1].split(/\s+/).filter((c) => c !== '');
+        if (!classes.includes(className) || hit[2].trimEnd().endsWith('/')) {
+            continue;
+        }
+        const tag = hit[1].toLowerCase();
+        const scan = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+        scan.lastIndex = open.lastIndex;
+        let depth = 1;
+        let inner = null;
+        let step;
+        while ((step = scan.exec(html)) !== null) {
+            depth += step[1] === '/' ? -1 : (step[0].trimEnd().endsWith('/>') ? 0 : 1);
+            if (depth === 0) {
+                inner = html.slice(open.lastIndex, step.index);
+                break;
+            }
+        }
+        if (inner !== null) {
+            found.push({ tag, classes, inner });
+        }
+    }
+    return found;
+}
+
+/**
+ * The figures of the panel markup of a check answer, read from the elements by class the way readStatus reads them
+ * from the page (result_panel.html.twig): the Bill, the patient pays cell, the footer total, the claimable total, one
+ * amount cell per payer row and the claim reference of the Refresh button. null = the element is not in the markup.
+ */
+function figuresOfHtml(html) {
+    const textOf = (selectorClass, within = html) => {
+        const first = elementsByClass(within, selectorClass)[0];
+        return first === undefined ? null : textOfHtml(first.inner);
+    };
+    const rows = {};
+    for (const row of elementsByClass(html, 'omnisyn-payer-row').filter((el) => el.tag === 'tr')) {
+        for (const cell of elementsByClass(row.inner, 'omnisyn-amount').filter((el) => el.tag === 'td')) {
+            const key = cell.classes.map((c) => /^omnisyn-amount--(.+)$/.exec(c)).find((m) => m !== null);
+            if (key) {
+                rows[key[1]] = textOfHtml(cell.inner);
+            }
+        }
+    }
+    const totalRow = elementsByClass(html, 'omnisyn-total-row')[0];
+    const claimRef = /<[^>]*\bomnisyn-refresh-claim\b[^>]*>/.exec(html);
+    return {
+        rows,
+        bill: textOf('omnisyn-bill'),
+        patientPays: textOf('omnisyn-patient-pays'),
+        totalAccounted: totalRow === undefined ? null : textOf('omnisyn-amount', totalRow.inner),
+        claimable: textOf('omnisyn-claimable-value'),
+        claimRef: claimRef === null ? null : (/\bdata-claim-ref="([^"]+)"/.exec(claimRef[0]) ?? [])[1] ?? null,
     };
 }
 
 /** The claim reference, status and figures of a check answer (the JSON of check.php), read from its html. */
 function factsOfCheckAnswer(body) {
     const html = String(body.html ?? '');
-    const text = html.replace(/<[^>]*>/g, ' ').replace(/&mdash;/g, '\u2014').replace(/\s+/g, ' ');
     const status = (/data-omnisyn-status="([A-Z_]+)"/.exec(html) ?? [])[1] ?? null;
-    // No page here: the claim reference comes from the data-claim-ref of the markup, the figures from the flattened text.
-    const attribute = (/\bdata-claim-ref="([^"]+)"/.exec(html) ?? [])[1] ?? null;
-    const figures = attribute === null ? null : { rows: {}, bill: null, patientPays: null, totalAccounted: null, claimable: null, claimRef: attribute };
-    return { ...parsePanelText({ fullText: text, figures }), status };
+    const figures = figuresOfHtml(html);
+    // A claim reference anywhere in the markup (the Refresh button carries it); the text fallbacks of panelFigures are
+    // word-bounded and only reach a figure that has no element.
+    figures.claimRef ??= (/\bdata-claim-ref="([^"]+)"/.exec(html) ?? [])[1] ?? null;
+    return { ...parsePanelText({ fullText: textOfHtml(html), figures }), status };
 }
 
 /** Listens to the check requests of the page (a click on Check or the check that runs before a Save). */
@@ -3012,6 +3104,7 @@ async function runClaimsListStep(site, step) {
             member: facts.patientToken === null || hit.patient_token === facts.patientToken,
             status: hit.status === facts.status,
             total: sameNumber(settlement.total ?? null, facts.total ?? null),
+            knownTotal: sameNumber(settlement.known_total_sgd ?? null, facts.bill ?? null),
             source: hit.source === 'OPENEMR',
         };
         for (const [key, ok] of Object.entries(checkedAgainst)) {
