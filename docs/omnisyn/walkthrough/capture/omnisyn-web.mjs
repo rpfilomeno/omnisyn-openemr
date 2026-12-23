@@ -1,8 +1,9 @@
 /**
  * Helper for the OmniSyn back-office steps of the walkthrough: Screen 2 (registries), Screen 3 (audit),
- * Screen 4 (claims, read only), Screen 6 (human work queue) and Screen 7 (e-LOG desk). The module has no call for
- * most of these answers, so a person gives them in the OmniSyn web app; Screen 4 is only read, to show where a check
- * of the module is recorded. Only these web paths may be opened; any other path makes the helper throw
+ * Screen 4 (claims), Screen 6 (human work queue) and Screen 7 (e-LOG desk). The module has no call for
+ * most of these answers, so a person gives them in the OmniSyn web app. Screen 4 is read to show where a check of the
+ * module is recorded (group K never uses its decision form); only the insurer steps of group L give a claim decision
+ * there (payerVerdictOnClaim), and only the steps of group G decide tasks on Screen 6. Only these web paths may be opened; any other path makes the helper throw
  * before it navigates, and no screenshot is taken while another screen is showing. The web address, the user
  * and the password come from the process environment and are never printed or stored.
  *
@@ -195,6 +196,18 @@ export class OmniSynWeb {
         return null;
     }
 
+    /** The pending tasks of the last answer of the queue, once the screen has loaded one (null when none arrives in time). */
+    async pendingTasks(timeoutMs = 30000) {
+        const end = Date.now() + timeoutMs;
+        while (Date.now() < end) {
+            if (this.queueSnapshots.length > 0) {
+                return this.queueSnapshots.at(-1);
+            }
+            await this.page.waitForTimeout(500);
+        }
+        return null;
+    }
+
     async selectTask(taskRef) {
         await this.page.locator(`button[aria-label$=": ${taskRef}"]`).first().click();
         await this.page.waitForFunction((ref) => document.getElementById('s6-detail-h')?.textContent?.includes(ref), taskRef, { timeout: 15000 });
@@ -361,6 +374,65 @@ export class OmniSynWeb {
             throw new Error(`OmniSyn web: the claim ${claimRef} was not loaded`);
         }
         return detail;
+    }
+
+    // ---- Screen 4, the insurer's decision on one claim (group L only; group K never calls these) ----
+
+    /** True when the page of a claim shows the decision form, which needs the capability s4.adjudicate. */
+    async hasVerdictControls() {
+        return (await this.page.locator('[role=group][aria-labelledby="s4-decide-h"]').count()) > 0;
+    }
+
+    /** The names of the decision buttons the claim page offers (Approve is not offered while the accident is unresolved). */
+    async verdictButtons() {
+        return this.page.locator('[role=group][aria-labelledby="s4-decide-h"] button').allInnerTexts().then((names) => names.map((n) => n.trim()));
+    }
+
+    /**
+     * Types the reason, presses the named button of the decision form of the claim page that is open ("Approve",
+     * "Hold for review" or "Decline") and waits for the answer of POST /api/claims/<ref>/decision and for the
+     * "Recorded decision" text of the page. Returns what OmniSyn answered. Throws when the form or the button is not
+     * there, when OmniSyn refuses the decision or when the page does not show the recorded decision.
+     */
+    async payerVerdictOnClaim(claimRef, buttonName, reason) {
+        const group = this.page.locator('[role=group][aria-labelledby="s4-decide-h"]');
+        if ((await group.count()) === 0) {
+            throw new Error(`OmniSyn web: the page of ${claimRef} shows no decision form (does the signed-in role hold s4.adjudicate?)`);
+        }
+        const button = group.getByRole('button', { name: buttonName, exact: true });
+        if ((await button.count()) !== 1) {
+            throw new Error(`OmniSyn web: the decision form of ${claimRef} has no single button "${buttonName}" (buttons: ${(await this.verdictButtons()).join(', ')})`);
+        }
+        await group.locator('textarea').fill(reason);
+        const posted = this.page.waitForResponse(
+            (response) => response.request().method() === 'POST' && decodeURIComponent(new URL(response.url()).pathname) === `/api/claims/${claimRef}/decision`,
+            { timeout: 20000 },
+        );
+        await button.click();
+        let response;
+        try {
+            response = await posted;
+        } catch {
+            throw new Error(`OmniSyn web: no answer to the decision on ${claimRef} within 20 s`);
+        }
+        if (!response.ok()) {
+            throw new Error(`OmniSyn web: OmniSyn refused the decision "${buttonName}" on ${claimRef} (HTTP ${response.status()})`);
+        }
+        const body = await response.json();
+        if (typeof body.audit_ref !== 'string' || body.audit_ref === '') {
+            throw new Error(`OmniSyn web: the answer to the decision on ${claimRef} carries no audit reference`);
+        }
+        try {
+            await this.page.waitForFunction(
+                (ref) => (document.querySelector('[data-testid=s4-recorded]')?.textContent ?? '').includes(ref),
+                body.audit_ref,
+                { timeout: 20000 },
+            );
+        } catch {
+            throw new Error(`OmniSyn web: the page of ${claimRef} does not show the recorded decision (${body.audit_ref}) after the decision`);
+        }
+        const recordedText = (await this.page.locator('[data-testid=s4-recorded]').first().innerText()).replace(/\s+/g, ' ').trim();
+        return { decision: body.decision, reason: body.reason, decidedBy: body.decided_by, decidedAt: body.decided_at, auditRef: body.audit_ref, recordedText };
     }
 
     // ---- Screen 7, read only figures without a picture ----

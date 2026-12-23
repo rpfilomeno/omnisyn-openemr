@@ -8,10 +8,11 @@
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
 import { CHECKS } from './checks.mjs';
+import { L_CHECKS } from './checks-l.mjs';
 
 let failed = 0;
 const rows = [];
-for (const [criterion, name, fn] of CHECKS) {
+for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS]) {
     let result;
     try {
         result = fn();

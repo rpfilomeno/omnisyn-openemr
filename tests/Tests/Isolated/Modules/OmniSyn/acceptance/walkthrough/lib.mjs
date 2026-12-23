@@ -68,7 +68,7 @@ export function steps() {
     const out = [];
     let cur = null;
     for (const line of lines) {
-        const h = /^### Step (\d\d): (.*)$/.exec(line);
+        const h = /^### Step (\d{2,3}): (.*)$/.exec(line);
         if (h) {
             cur = { n: h[1], title: h[2], body: [] };
             out.push(cur);
@@ -200,8 +200,21 @@ export function norm30(s) {
 /** Steps 01 to 67 are the walkthrough before group K; group K rows are appended after them. */
 export const BASE_STEPS = 67;
 export const K_GROUP = 'K';
+/** Group K is steps 68 to K_END (read only); group L (the insurer in OmniSyn) is appended as step K_END + 1 and later. */
+export const K_END = 78;
+export const L_GROUP = 'L';
 /** The commit that holds the plan of the refresh; the committed walkthrough of steps 01 to 67 is read from it. */
 export const PLAN_COMMIT = 'e3a53d6828';
+
+/** Rows of group K by position (steps 68 to K_END); checks assert that each of them is group K. */
+export function kRows(steps = scenarioSteps()) {
+    return steps.filter((s) => Number(s.n) > BASE_STEPS && Number(s.n) <= K_END);
+}
+
+/** Rows after group K (step K_END + 1 on); checks assert that each of them is group L. */
+export function lRows(steps = scenarioSteps()) {
+    return steps.filter((s) => Number(s.n) > K_END);
+}
 
 /** The skip reason of a record: the new field name, or the one the earlier capture code wrote. Empty string when none. */
 export function skipReasonOf(rec) {
