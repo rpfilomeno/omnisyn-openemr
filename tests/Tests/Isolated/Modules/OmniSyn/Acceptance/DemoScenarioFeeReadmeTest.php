@@ -63,11 +63,11 @@ final class DemoScenarioFeeReadmeTest extends TestCase
     #[Test]
     public function theWalkthroughReadmeIsHonestAboutTheStateOfItsScreenshots(): void
     {
-        // Since the walkthrough was recaptured (2026-12-22 to 2026-12-23) the pictures are no longer stale: the README
+        // Since the walkthrough was recaptured (2026-12-22 to 2026-12-23, or in one day) the pictures are no longer stale: the README
         // dates the capture, says the pictures show the current panel, and carries no leftover "recapture" or
         // "stale" warning. Were the pictures to go stale again, the README must say so and this test must change.
         $readme = self::read('docs/omnisyn/walkthrough/README.md');
-        $this->assertMatchesRegularExpression('/Screenshots were captured between \d{4}-\d{2}-\d{2} and \d{4}-\d{2}-\d{2}/', $readme);
+        $this->assertMatchesRegularExpression('/Screenshots were captured (on \d{4}-\d{2}-\d{2}|between \d{4}-\d{2}-\d{2} and \d{4}-\d{2}-\d{2})\b/', $readme);
         $this->assertStringContainsString('shows the current panel', $readme);
         $this->assertDoesNotMatchRegularExpression('/recapture/i', $readme);
         $this->assertDoesNotMatchRegularExpression('/\bstale\b|still show\b/i', str_replace('--prune-stale', '', $readme), 'no stale-screenshot warning (the --prune-stale flag of the capture script is not one)');
