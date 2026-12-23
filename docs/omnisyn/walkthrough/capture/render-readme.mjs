@@ -593,12 +593,16 @@ function printoutBlock(step, record) {
         }
         return typeof reason === 'string' && reason !== '' ? ['', `**Printout after Save.** Not captured for this step: ${reason}.`] : [];
     }
-    const other = record.printoutSameStatusAsCheck === false ? ` The saved sheet locks its Gross to the sum of the saved fees (${tick(record.printoutGrossAfterSave)}), so this second Check answered ${tick(record.printoutSavedStatus)} and the printout belongs to that answer.` : '';
     const money = (cents) => (typeof cents === 'number' ? (cents / 100).toFixed(2) : 'not readable');
+    // A withheld printout carries no items; when the panel Total is 0 it shows S$0, so it says so (recorded fields only).
+    const weak = record.printoutItemsWithheld === true
+        ? ` This printout is a weak illustration: ${record.printoutPanelTotalCents === 0 ? `the answer carries no bill (the panel Total is ${money(0)}), so the module withheld the saved items and the picture shows ${tick(record.printoutTotal)}` : 'the module withheld the saved items, so the picture shows the total only'}; the saved fee lines are listed in the table above.`
+        : '';
+    const other = record.printoutSameStatusAsCheck === false ? ` The saved sheet locks its Gross to the sum of the saved fees (${tick(record.printoutGrossAfterSave)}), so this second Check answered ${tick(record.printoutSavedStatus)} and the printout belongs to that answer.` : '';
     const facts = record.printoutItemsWithheld === true
         ? `the saved fee sheet lines (together ${tick(money(record.printoutSavedFeeSumCents))}) do not add up to the Total of the panel (${tick(money(record.printoutPanelTotalCents))}), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))})`
         : `the printout lists ${record.printoutItemCount} saved fee sheet item(s), its total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))}), and no total-only confirm box appeared`;
-    return ['', `**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": ${facts}. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.${other}`, '', `![printout](screenshots/${file})`];
+    return ['', `**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": ${facts}. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.${other}${weak}`, '', `![printout](screenshots/${file})`];
 }
 
 function pngFiles() {

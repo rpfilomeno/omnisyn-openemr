@@ -700,7 +700,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/18-err25-cob-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `5200.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `5200.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/18-err25-cob-referred-printout.png)
 <!-- END step:ERR-25 -->
@@ -945,7 +945,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/27-s38-disputed-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `800.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `800.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/27-s38-disputed-referred-printout.png)
 <!-- END step:S38 -->
@@ -973,7 +973,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/28-s39-chronic-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `250.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `250.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/28-s39-chronic-referred-printout.png)
 <!-- END step:S39 -->

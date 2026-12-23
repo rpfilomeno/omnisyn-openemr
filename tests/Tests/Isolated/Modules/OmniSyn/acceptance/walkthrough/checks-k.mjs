@@ -290,7 +290,7 @@ function diffAgainstPlan() {
     if (sh(['cat-file', '-e', `${PLAN_COMMIT}^{commit}`]) === null) {
         return null;
     }
-    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`]) ?? '';
+    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`, `${WALK_REL}/omnisyn-walkthrough.pdf`]) ?? '';
 }
 
 export function k14_existing_untouched(paths = {}) {
@@ -304,7 +304,7 @@ export function k14_existing_untouched(paths = {}) {
         for (const l of diff.split('\n').filter(Boolean)) {
             const [st, p] = l.split('\t');
             if (st === 'D' || st.startsWith('R')) {
-                r.fails.push(`${st} ${p}: a PNG of the plan commit ${PLAN_COMMIT} was deleted or renamed (modification is allowed, deletion and rename are not)`);
+                r.fails.push(`${st} ${p}: a PNG or the PDF of the plan commit ${PLAN_COMMIT} was deleted or renamed (modification is allowed, deletion and rename are not)`);
             }
         }
     }
@@ -562,6 +562,78 @@ export function k_recapture_figures(paths = {}) {
             r.fails.push(`pdf-note says ${nm[3]} pages, pdfinfo says ${pages}`);
         }
     }
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture: no old-design picture may remain
+/** The last commit before the recapture: the committed pictures of steps 05 to 67 are the old design. */
+const OLD_DESIGN_COMMIT = '15319669c1';
+
+/**
+ * Every picture (input and output) of steps 05 to 67 that shows the fee sheet panel (scenarios.json kind "fee", and step
+ * 37, whose fee sheet shows the "not checked" badge) must differ by git blob hash from its version at the old-design
+ * commit. The steps of every other kind (gap, backoffice, admin except 37) form the allow-list: settings page, test
+ * connection, reset and the OmniSyn back-office screens are not the module panel. `paths.hashes` replaces git for tests:
+ * { old(file) , now(file) }.
+ */
+export function k_recapture_pictures_changed(paths = {}) {
+    const r = res();
+    const steps = paths.steps ?? scenarioSteps();
+    const shotsRel = `${WALK_REL}/screenshots`;
+    const oldHash = paths.hashes?.old ?? ((f) => sh(['rev-parse', `${OLD_DESIGN_COMMIT}:${shotsRel}/${f}`])?.trim() ?? null);
+    const nowHash = paths.hashes?.now ?? ((f) => sh(['hash-object', join(SHOTS, f)])?.trim() ?? null);
+    if (paths.hashes === undefined && sh(['cat-file', '-e', `${OLD_DESIGN_COMMIT}^{commit}`]) === null) {
+        r.notes.push(`git cannot read ${OLD_DESIGN_COMMIT}: old-design pictures NOT compared`);
+        return r;
+    }
+    const allow = [];
+    let checked = 0;
+    for (const s of steps) {
+        const n = Number(s.n);
+        if (n < 5 || n > 67) {
+            continue;
+        }
+        const panel = s.kind === 'fee' || s.id === 'replay-late-1';
+        for (const kind of ['input', 'output']) {
+            const f = `${s.n}-${s.slug}-${kind}.png`;
+            if (!panel) {
+                allow.push(`${s.n} ${s.kind} ${s.id} ${kind}`);
+                continue;
+            }
+            const was = oldHash(f);
+            const now = nowHash(f);
+            checked++;
+            if (was === null || now === null) {
+                r.fails.push(`${f}: cannot compare (old ${was}, now ${now})`);
+            } else if (was === now) {
+                r.fails.push(`${f} is byte-identical to its old-design version at ${OLD_DESIGN_COMMIT}: it was not recaptured`);
+            }
+        }
+    }
+    r.notes.push(`${checked} panel pictures compared with ${OLD_DESIGN_COMMIT}; allow-list (not the module panel: kinds gap, backoffice, admin except step 37): ${allow.length} pictures of steps ${[...new Set(allow.map((x) => x.split(' ')[0]))].join(', ')}`);
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture: a printout whose panel Total is 0 is a weak illustration
+export function k_recapture_weak_illustration(paths = {}) {
+    const r = res();
+    const observed = paths.observed ?? observedRecords();
+    const steps = paths.steps ?? scenarioSteps();
+    const src = paths.readme !== undefined ? readFileSync(paths.readme, 'utf8') : text(README);
+    let n = 0;
+    for (const s of steps) {
+        const rec = Object.values(observed.observed ?? {}).find((v) => String(v.step) === s.n);
+        if (!rec || rec.printoutItemsWithheld !== true || rec.printoutPanelTotalCents !== 0) {
+            continue;
+        }
+        n++;
+        const sec = src.split(new RegExp(`^### Step ${s.n}: .*$`, 'm'))[1]?.split(/^(?:##|###) /m)[0] ?? '';
+        const para = sec.split('\n').find((l) => l.startsWith('**Printout after Save.**')) ?? '';
+        if (!/weak illustration/i.test(para)) {
+            r.fails.push(`README step ${s.n} (${s.id}): the printout has withheld items and a panel Total of 0, its paragraph must say it is a "weak illustration"`);
+        }
+    }
+    r.notes.push(`${n} printouts with withheld items and a panel Total of 0`);
     return r;
 }
 
@@ -1922,6 +1994,8 @@ export const K_CHECKS = [
     ['recapture b', 'checks-k.mjs:k_recapture_readme', () => k_recapture_readme()],
     ['recapture c', 'checks-k.mjs:k_recapture_observed', () => k_recapture_observed()],
     ['recapture d', 'checks-k.mjs:k_recapture_capture_static', () => k_recapture_capture_static()],
+    ['recapture f', 'checks-k.mjs:k_recapture_pictures_changed', () => k_recapture_pictures_changed()],
+    ['recapture g', 'checks-k.mjs:k_recapture_weak_illustration', () => k_recapture_weak_illustration()],
     ['recapture e', 'checks-k.mjs:k_recapture_figures', () => k_recapture_figures()],
     ['K PDF', 'checks-k.mjs:k_pdf_regenerated', () => k_pdf_regenerated()],
     ['K static', 'checks-k.mjs:k_static_capture', k_static_capture],
