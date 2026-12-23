@@ -813,7 +813,29 @@ async function readStatus(sheet) {
         }
         const status = panel.getAttribute('data-omnisyn-status') || panel.getAttribute('data-omnisyn-state') || '';
         const fullText = area.innerText.replace(/\s+/g, ' ').trim();
-        return { status, text: fullText.slice(0, 1500), fullText };
+        // The figures as the panel prints them (result_panel.html.twig): one amount cell per payer row, the Bill in the
+        // header, the footer row and, only when MAF was applied, the claimable total. null = the element is not there.
+        const cell = (selector) => {
+            const el = area.querySelector(selector);
+            return el === null ? null : el.textContent.replace(/\s+/g, ' ').trim();
+        };
+        const rows = {};
+        area.querySelectorAll('tr.omnisyn-payer-row td.omnisyn-amount').forEach((el) => {
+            const key = [...el.classList].map((c) => /^omnisyn-amount--(.+)$/.exec(c)).find((m) => m !== null);
+            if (key) {
+                rows[key[1]] = el.textContent.replace(/\s+/g, ' ').trim();
+            }
+        });
+        const claimButton = area.querySelector('.omnisyn-refresh-claim');
+        const figures = {
+            rows,
+            bill: cell('.omnisyn-bill'),
+            patientPays: cell('.omnisyn-patient-pays'),
+            totalAccounted: cell('.omnisyn-total-row .omnisyn-amount'),
+            claimable: cell('.omnisyn-claimable-value'),
+            claimRef: claimButton === null ? null : claimButton.getAttribute('data-claim-ref'),
+        };
+        return { status, text: fullText.slice(0, 1500), fullText, figures };
     });
 }
 
@@ -837,13 +859,51 @@ function errorCodesIn(text) {
     return [...new Set(text.match(/ERR-\d+/g) ?? [])];
 }
 
-/** The amounts the panel prints as "Corporate 3500 ... Cash 1500": label, then the number. */
-function amountsIn(text) {
-    const read = (label) => {
-        const hit = new RegExp(`${label} ([0-9][0-9.,]*)`).exec(text);
-        return hit ? Number.parseFloat(hit[1].replace(/,/g, '')) : null;
+/**
+ * A money text of the panel as a number: "S$3,500" is 3500, "S$-12.5" is -12.5. "Not assessed", an em dash, an empty
+ * text and anything else that is not an amount give null (a null amount is never zero).
+ */
+function moneyNumber(text) {
+    const hit = /^\s*S\$\s*(-?)([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/.exec(String(text ?? ''));
+    return hit === null ? null : Number.parseFloat(`${hit[1]}${hit[2].replace(/,/g, '')}`);
+}
+
+/** The text fallback of a figure: the money (or "Not assessed" / dash) that follows a label of the flattened panel text. */
+function moneyAfter(text, label) {
+    const hit = new RegExp(`${label}[^$]*?(S\\$-?[0-9][0-9,]*(?:\\.[0-9]+)?|Not assessed|\u2014)`).exec(text);
+    return hit === null ? null : hit[1];
+}
+
+/**
+ * The figures of an answer (readStatus): its DOM reads, and where the DOM read is missing the flattened text. rows has
+ * the amount of each payer row by key (corp, ip, medisave, cash, ...); bill is the Bill of the header; total is what
+ * the settlement calls total, the part the payers claim: the claimable total when MAF was applied (then the Bill is the
+ * gross), otherwise the Bill, which is the same number. undefined = the panel shows no Bill at all (layout changed).
+ */
+function panelFigures(answer) {
+    const dom = answer.figures ?? { rows: {}, bill: null, patientPays: null, totalAccounted: null, claimable: null, claimRef: null };
+    const text = answer.fullText;
+    const billText = dom.bill ?? moneyAfter(text, '\\bBill');
+    const claimableText = dom.claimable ?? moneyAfter(text, 'Claimable total');
+    const rowText = (key, label) => dom.rows[key] ?? moneyAfter(text, label);
+    const bill = moneyNumber(billText);
+    const claimable = moneyNumber(claimableText);
+    return {
+        claimRef: dom.claimRef ?? (/\bClaim (CLM-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)/.exec(text) ?? [])[1] ?? null,
+        bill: billText === null ? undefined : bill,
+        mafApplied: claimableText !== null,
+        total: billText === null ? undefined : (claimableText !== null ? claimable : bill),
+        patientPays: moneyNumber(dom.patientPays ?? moneyAfter(text, 'Patient pays')),
+        totalAccounted: moneyNumber(dom.totalAccounted ?? moneyAfter(text, 'Total accounted for')),
+        corporate: moneyNumber(rowText('corp', 'Employer plan')),
+        cash: moneyNumber(rowText('cash', 'Patient cash')),
     };
-    return { corporate: read('Corporate'), cash: read('Cash') };
+}
+
+/** The amounts the panel prints in its Employer plan and Patient cash rows, as numbers (null = not assessed or no row). */
+function amountsIn(answer) {
+    const { corporate, cash } = panelFigures(answer);
+    return { corporate, cash };
 }
 
 /** Keeps the page from leaving after a Save, and records whether the page tried to submit. */
@@ -1381,7 +1441,7 @@ async function runFeeStep(page, step) {
         panelPrintButton: panelFacts.printButton,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
         observedText: answer ? answer.text : null,
-        observedAmounts: answer ? amountsIn(answer.fullText) : null,
+        observedAmounts: answer ? amountsIn(answer) : null,
         saveSubmitted: submitted,
         lines: shown.lines,
         codesNotFound: missing,
@@ -1680,7 +1740,7 @@ async function runPrintoutAfterSave(browser, step, first) {
         // The saved sheet locks its Gross to the sum of the saved fees. When the scenario's lines do not add up to its
         // Gross, that is another claim and OmniSyn may answer another status: it is recorded, not hidden.
         const statusAfterSave = checked.status;
-        if (!checked.printButton || checked.claimRef === null || checked.total === undefined) {
+        if (!checked.printButton || checked.claimRef === null || checked.bill === undefined) {
             return {
                 printButtonPresent: true,
                 printoutFirstStatus: first.observedStatus,
@@ -1696,11 +1756,11 @@ async function runPrintoutAfterSave(browser, step, first) {
         stage = 'print';
         const billable = lines.filter((line) => line.type !== 'ICD10');
         const checkedPanel = checkedFacts(checked);
-        // The module lists the saved items only when their fees add up to the OmniSyn Total (FeeTotalMatcher); otherwise it
+        // The module lists the saved items only when their fees add up to the OmniSyn Bill (FeeTotalMatcher); otherwise it
         // asks first and then prints the total only. Which of the two applies is derived from the page: the saved fees
-        // against the Total of the panel, both read from the reopened sheet.
+        // against the Bill of the panel, both read from the reopened sheet.
         const billableCents = sumFeeCents(billable);
-        const panelCents = centsOfNumber(checkedPanel.total);
+        const panelCents = centsOfNumber(checkedPanel.bill);
         const feesAddUp = billableCents !== null && panelCents !== null && billableCents === panelCents && billable.length > 0;
         const printed = await pressPrint(reopened, second, step, checkedPanel, !feesAddUp, { inputShot: false, file: join(SHOTS, fileName), savedSheet: true });
         const itemsListed = printed.itemsListed === true && printed.printoutItems.length === billable.length && printed.itemSumCents === printed.printoutTotalCents;
@@ -1709,10 +1769,10 @@ async function runPrintoutAfterSave(browser, step, first) {
             bad(`the printout lists ${printed.printoutItems.length} item row(s) for ${billable.length} saved fee sheet line(s) (not diagnoses), or their sum differs from its total`);
         }
         if (!feesAddUp && (printed.itemsListed || printed.printoutItems.length > 0)) {
-            bad('the saved fees do not add up to the Total, yet the printout lists items');
+            bad('the saved fees do not add up to the Bill, yet the printout lists items');
         }
         if (!totalEquals) {
-            bad('the total of the printout differs from the Total of the panel');
+            bad('the total of the printout differs from the Bill of the panel');
         }
         stage = 'clear the saved lines';
         await clearLines(reopened);
@@ -1724,7 +1784,7 @@ async function runPrintoutAfterSave(browser, step, first) {
             printoutTotalEqualsPanel: totalEquals,
             printoutConfirmShown: !feesAddUp,
             printoutItemsWithheld: !feesAddUp,
-            ...(feesAddUp ? {} : { printoutWithheldBecause: 'the saved fee sheet lines do not add up to the Total of the panel, so the module asks first and prints the total only', printoutSavedFeeSumCents: billableCents, printoutPanelTotalCents: panelCents, printoutConfirmText: printed.confirmText }),
+            ...(feesAddUp ? {} : { printoutWithheldBecause: 'the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only', printoutSavedFeeSumCents: billableCents, printoutPanelTotalCents: panelCents, printoutConfirmText: printed.confirmText }),
             printoutFirstStatus: first.observedStatus,
             printoutSavedStatus: statusAfterSave,
             printoutSameStatusAsCheck: statusAfterSave === first.observedStatus,
@@ -2167,16 +2227,14 @@ function sumFeeCents(lines) {
     return sum;
 }
 
-/** The figures of a panel text: the claim reference, Total and Known total as numbers (null when "Not assessed"). */
-function parsePanelText(text) {
-    const claimRef = (/\bClaim (CLM-\d+)\b/.exec(text) ?? [])[1] ?? null;
-    const totals = /\bTotal (Not assessed|[0-9][0-9.,]*) Known total (Not assessed|[0-9][0-9.,]*)/.exec(text);
-    const number = (value) => (value === 'Not assessed' ? null : Number.parseFloat(value.replace(/,/g, '')));
-    return {
-        claimRef,
-        total: totals === null ? undefined : number(totals[1]),
-        knownTotal: totals === null ? undefined : number(totals[2]),
-    };
+/**
+ * The figures of an answer as numbers (null when "Not assessed"): the claim reference and total (what the old panel
+ * called Total: the settlement total, see panelFigures; the Bill of the header is the gross when MAF applies, then
+ * bill differs from total). The old "Known total" is not on the panel any more.
+ */
+function parsePanelText(answer) {
+    const { claimRef, total, bill, mafApplied } = panelFigures(answer);
+    return { claimRef, total, bill, mafApplied };
 }
 
 /** What the result panel offers beyond its text: the Print button and its confirm text, the patient token. */
@@ -2217,9 +2275,9 @@ async function pressTrailCheck(page, step, shots, lenient = false) {
     }
     sheet = await feeFrame(page);
     const panel = await readTrailPanel(sheet);
-    const parsed = parsePanelText(answer.fullText);
+    const parsed = parsePanelText(answer);
     if (!lenient && (parsed.claimRef === null || parsed.total === undefined)) {
-        throw new Error(`${step.id}: the panel text shows no claim reference or no Total and Known total (the panel layout changed?)`);
+        throw new Error(`${step.id}: the panel shows no claim reference or no Bill (the panel layout changed?)`);
     }
     await pause(page, PAUSE_BETWEEN_CHECKS_MS);
     return { toolbar, lines, status: answer.status, errors: errorCodesIn(answer.fullText), ...parsed, ...panel };
@@ -2230,7 +2288,7 @@ const checkedFacts = (checked) => ({
     claimRef: checked.claimRef,
     status: checked.status,
     total: checked.total,
-    knownTotal: checked.knownTotal,
+    bill: checked.bill,
     patientToken: checked.patientToken,
     claimType: checked.toolbar.claimType,
     careSetting: checked.toolbar.careSetting,
@@ -2412,7 +2470,7 @@ async function runTrailCheck(page, step) {
         observedErrors: checked.errors,
         claimRef: checked.claimRef,
         total: checked.total,
-        knownTotal: checked.knownTotal,
+        bill: checked.bill,
         patientToken: checked.patientToken,
         printButtonPresent: checked.printButton,
         matchesExpectation: checked.status === want,
@@ -2427,7 +2485,7 @@ async function runTrailCheck(page, step) {
 
 /**
  * Presses Print on the open result panel and follows what the module answers. With expectConfirm the saved fee-sheet
- * lines do not add up to the Total (nothing is saved yet), so the browser asks first: the confirm is accepted and
+ * lines do not add up to the Bill (nothing is saved yet), so the browser asks first: the confirm is accepted and
  * the printout has the total only. Without it no confirm box may appear and the printout lists the items. The
  * printout is photographed as the output picture of the step; the input picture is the panel with the button.
  */
@@ -2483,10 +2541,10 @@ async function pressPrint(page, context, step, facts, expectConfirm, options = {
     const itemCents = printout.items.map((item) => moneyCents(item.fee));
     const itemSum = itemCents.some((cents) => cents === null) ? null : itemCents.reduce((a, b) => a + b, 0);
     const totalCents = moneyCents(printout.total);
-    const panelCents = centsOfNumber(facts.total);
+    const panelCents = centsOfNumber(facts.bill);
     const bad = (text) => problems.push(`${step.id}: ${text}`);
     if (totalCents !== panelCents) {
-        bad('the total of the printout differs from the Total of the panel');
+        bad('the total of the printout differs from the Bill of the panel');
     }
     if (expectConfirm) {
         if (dialog.message !== panel.printConfirm) {
@@ -2514,7 +2572,7 @@ async function pressPrint(page, context, step, facts, expectConfirm, options = {
     }
     trail.printsProduced = (trail.printsProduced ?? 0) + 1;
     trail.printedRefs = [...(trail.printedRefs ?? []), facts.claimRef];
-    log(`${step.id}: confirm box ${expectConfirm ? 'shown' : 'not shown'}, ${printout.items.length} item row(s) printed, total equals the panel Total: ${totalCents === panelCents}`);
+    log(`${step.id}: confirm box ${expectConfirm ? 'shown' : 'not shown'}, ${printout.items.length} item row(s) printed, total equals the panel Bill: ${totalCents === panelCents}`);
     return {
         claimRef: facts.claimRef,
         confirmShown: expectConfirm,
@@ -2546,9 +2604,13 @@ async function pressPrint(page, context, step, facts, expectConfirm, options = {
 
 /** The claim reference, status and figures of a check answer (the JSON of check.php), read from its html. */
 function factsOfCheckAnswer(body) {
-    const text = String(body.html ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
-    const status = (/data-omnisyn-status="([A-Z_]+)"/.exec(String(body.html ?? '')) ?? [])[1] ?? null;
-    return { ...parsePanelText(text), status };
+    const html = String(body.html ?? '');
+    const text = html.replace(/<[^>]*>/g, ' ').replace(/&mdash;/g, '\u2014').replace(/\s+/g, ' ');
+    const status = (/data-omnisyn-status="([A-Z_]+)"/.exec(html) ?? [])[1] ?? null;
+    // No page here: the claim reference comes from the data-claim-ref of the markup, the figures from the flattened text.
+    const attribute = (/\bdata-claim-ref="([^"]+)"/.exec(html) ?? [])[1] ?? null;
+    const figures = attribute === null ? null : { rows: {}, bill: null, patientPays: null, totalAccounted: null, claimable: null, claimRef: attribute };
+    return { ...parsePanelText({ fullText: text, figures }), status };
 }
 
 /** Listens to the check requests of the page (a click on Check or the check that runs before a Save). */
@@ -2684,7 +2746,7 @@ async function runTrailSaveReopen(page, context, browser, step) {
                 sameClaimAsStep69: saved.saveCheck.claimRef === facts.claimRef,
                 saveCheckStatus: saved.saveCheck.status,
                 saveCheckTotal: saved.saveCheck.total ?? null,
-                saveCheckKnownTotal: saved.saveCheck.knownTotal ?? null,
+                saveCheckBill: saved.saveCheck.bill ?? null,
                 saveCheckRequests: saved.checkRequests,
                 continuePressed: saved.continuePressed,
                 ...read,
@@ -2724,7 +2786,7 @@ async function runTrailCheckPrintSaved(page, context, step) {
         observedStatus: checked.status,
         observedErrors: checked.errors,
         total: checked.total,
-        knownTotal: checked.knownTotal,
+        bill: checked.bill,
         patientToken: checked.patientToken,
         claimTypeUsed: checked.toolbar.claimType,
         careSettingUsed: checked.toolbar.careSetting,
@@ -2847,7 +2909,7 @@ async function runTrailHeld(browser, step) {
             observedErrors: checked.errors,
             claimRef: checked.claimRef,
             total: checked.total,
-            knownTotal: checked.knownTotal,
+            bill: checked.bill,
             patientToken: checked.patientToken,
             printButtonPresent: checked.printButton,
             matchesExpectation: checked.status === want,
@@ -2950,7 +3012,6 @@ async function runClaimsListStep(site, step) {
             member: facts.patientToken === null || hit.patient_token === facts.patientToken,
             status: hit.status === facts.status,
             total: sameNumber(settlement.total ?? null, facts.total ?? null),
-            knownTotal: sameNumber(settlement.known_total_sgd ?? null, facts.knownTotal ?? null),
             source: hit.source === 'OPENEMR',
         };
         for (const [key, ok] of Object.entries(checkedAgainst)) {
@@ -2970,7 +3031,7 @@ async function runClaimsListStep(site, step) {
             knownTotal: settlement.known_total_sgd ?? null,
             panelStatus: facts.status,
             panelTotal: facts.total,
-            panelKnownTotal: facts.knownTotal,
+            panelBill: facts.bill,
             matchesPanel: Object.values(checkedAgainst).every(Boolean),
         });
     }
