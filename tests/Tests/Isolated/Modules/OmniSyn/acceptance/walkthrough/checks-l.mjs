@@ -522,32 +522,6 @@ export function l9_claim_decisions() {
 }
 
 // ---------------------------------------------------------------- criteria 10 and 11: audit and queue after the decisions
-/** Rows (array elements) of a record that carry an audit action; deduplicated by audit reference. */
-function auditRowsOf(rec) {
-    const rows = [];
-    const visit = (v) => {
-        if (Array.isArray(v)) {
-            for (const x of v) {
-                const s = JSON.stringify(x);
-                const action = /\b(ADJUDICATION_(?:APPROVED|HELD|DECLINED)|HITL_(?:APPROVED|DECLINED))\b/.exec(s)?.[1];
-                if (action !== undefined) {
-                    rows.push({ action, ref: /AUD-\d{8}-\d+/.exec(s)?.[0] ?? null, row: s.slice(0, 160) });
-                } else {
-                    visit(x);
-                }
-            }
-        } else if (v && typeof v === 'object') {
-            Object.values(v).forEach(visit);
-        }
-    };
-    visit(rec);
-    const seen = new Map();
-    for (const x of rows) {
-        seen.set(x.ref ?? x.row, x);
-    }
-    return [...seen.values()];
-}
-
 export function l10_audit_after_decisions() {
     const r = res();
     const obs = obsMap();
@@ -561,75 +535,77 @@ export function l10_audit_after_decisions() {
         r.fails.push(`step ${lay.audit.n} (${lay.audit.id}): no observed record`);
         return r;
     }
+    const id = lay.audit.id;
     if (rec.screen !== 3 || rec.group !== L_GROUP) {
-        r.fails.push(`${lay.audit.id}: screen/group ${rec.screen}/${rec.group}, expected 3/${L_GROUP}`);
+        r.fails.push(`${id}: screen/group ${rec.screen}/${rec.group}, expected 3/${L_GROUP}`);
     }
     if (!nonEmpty(rec.chain)) {
-        r.fails.push(`${lay.audit.id}: no chain status recorded (chain)`);
+        r.fails.push(`${id}: no chain status recorded (chain)`);
     }
-    const rows = auditRowsOf(rec);
-    for (const x of rows) {
-        if (x.ref === null) {
-            r.fails.push(`${lay.audit.id}: audit row without an audit reference: ${x.row}`);
-        }
-    }
-    const adj = rows.filter((x) => x.action.startsWith('ADJUDICATION_'));
-    const hitl = rows.filter((x) => x.action.startsWith('HITL_'));
-    const count = (list, a) => list.filter((x) => x.action === a).length;
     const decided = lay.claim.filter(({ fee }) => isDecided(fee));
-    if (adj.length !== decided.length) {
-        r.fails.push(`${lay.audit.id}: ${adj.length} ADJUDICATION_* rows recorded, expected ${decided.length} (one per decision row)`);
-    }
-    for (const [a, n] of [['ADJUDICATION_APPROVED', 12], ['ADJUDICATION_HELD', 10], ['ADJUDICATION_DECLINED', 11]]) {
-        if (count(adj, a) !== n) {
-            r.fails.push(`${lay.audit.id}: ${count(adj, a)} ${a} rows recorded, expected ${n}`);
+    const want = { ADJUDICATION_APPROVED: 12, ADJUDICATION_HELD: 10, ADJUDICATION_DECLINED: 11, HITL_APPROVED: 2, HITL_DECLINED: 2 };
+    for (const [k, n] of Object.entries(want)) {
+        if (rec.counts?.[k] !== n) {
+            r.fails.push(`${id}: counts.${k} is ${JSON.stringify(rec.counts?.[k])}, expected ${n}`);
         }
     }
-    if (hitl.length !== 4 || count(hitl, 'HITL_APPROVED') !== 2 || count(hitl, 'HITL_DECLINED') !== 2) {
-        r.fails.push(`${lay.audit.id}: ${count(hitl, 'HITL_APPROVED')} HITL_APPROVED and ${count(hitl, 'HITL_DECLINED')} HITL_DECLINED rows recorded, expected 2 and 2 (the four task decisions)`);
+    for (const k of Object.keys(rec.counts ?? {})) {
+        if (!(k in want)) {
+            r.fails.push(`${id}: counts has the unexpected key ${k}`);
+        }
     }
-    // the same audit references as the decision rows, with the matching action
-    const byRef = new Map(adj.filter((x) => x.ref).map((x) => [x.ref, x.action]));
+    if (rec.adjudicationRows !== decided.length) {
+        r.fails.push(`${id}: adjudicationRows is ${JSON.stringify(rec.adjudicationRows)}, expected ${decided.length} (one per decision row)`);
+    }
+    const list = rec.adjudications;
+    if (!Array.isArray(list) || list.length !== decided.length) {
+        r.fails.push(`${id}: adjudications has ${Array.isArray(list) ? list.length : JSON.stringify(list)} entries, expected ${decided.length}`);
+        return r;
+    }
+    const seenStep = new Set();
+    const seenClaim = new Set();
+    const seenAudit = new Set();
     for (const { fee, row } of decided) {
-        const d = obs.get(row?.id);
-        if (!d?.auditRef) {
+        const d = obs.get(row.id);
+        const a = list.find((x) => x.stepId === row.id);
+        if (!a) {
+            r.fails.push(`${id}: no adjudications entry for ${row.id}`);
             continue;
         }
-        const action = byRef.get(d.auditRef);
-        if (action === undefined) {
-            r.fails.push(`${lay.audit.id}: no audit row for ${d.auditRef} (${row.id})`);
-        } else if (action !== `ADJUDICATION_${fee.claimDecision?.decision}`) {
-            r.fails.push(`${lay.audit.id}: audit row ${d.auditRef} is ${action}, the decision of ${row.id} is ${fee.claimDecision?.decision}`);
+        if (a.found !== true) {
+            r.fails.push(`${id}: ${row.id} found is ${JSON.stringify(a.found)}, expected true`);
         }
+        if (!nonEmpty(a.auditRef) || a.auditRef !== d?.auditRef) {
+            r.fails.push(`${id}: ${row.id} auditRef ${JSON.stringify(a.auditRef)} differs from the decision row's ${JSON.stringify(d?.auditRef)}`);
+        }
+        if (a.decision !== fee.claimDecision?.decision) {
+            r.fails.push(`${id}: ${row.id} decision ${JSON.stringify(a.decision)}, expected ${fee.claimDecision?.decision}`);
+        }
+        if (a.claimRef !== d?.claimRef) {
+            r.fails.push(`${id}: ${row.id} claimRef ${JSON.stringify(a.claimRef)} differs from the decision row's ${JSON.stringify(d?.claimRef)}`);
+        }
+        if (a.scenario !== fee.id) {
+            r.fails.push(`${id}: ${row.id} scenario ${JSON.stringify(a.scenario)}, expected ${fee.id}`);
+        }
+        if (!nonEmpty(a.actorUser)) {
+            r.fails.push(`${id}: ${row.id} records no actorUser`);
+        }
+        seenStep.add(a.stepId);
+        seenClaim.add(a.claimRef);
+        seenAudit.add(a.auditRef);
+    }
+    if (seenStep.size !== decided.length || seenClaim.size !== decided.length || seenAudit.size !== decided.length) {
+        r.fails.push(`${id}: not one adjudication per claim (${seenStep.size} steps, ${seenClaim.size} claims, ${seenAudit.size} audit refs for ${decided.length} decisions)`);
+    }
+    const tally = { APPROVED: 0, HELD: 0, DECLINED: 0 };
+    list.forEach((x) => { tally[x.decision] = (tally[x.decision] ?? 0) + 1; });
+    if (`${tally.APPROVED}/${tally.HELD}/${tally.DECLINED}` !== '12/10/11') {
+        r.fails.push(`${id}: the adjudications are ${tally.APPROVED}/${tally.HELD}/${tally.DECLINED} APPROVED/HELD/DECLINED, expected 12/10/11`);
     }
     return r;
 }
 
-function pendingRefsOf(rec) {
-    const out = new Set();
-    const visit = (v, pendingKey) => {
-        if (Array.isArray(v)) {
-            v.forEach((x) => visit(x, pendingKey));
-        } else if (v && typeof v === 'object') {
-            const refs = [];
-            const own = Object.values(v);
-            const isPending = pendingKey || own.some((x) => x === 'PENDING');
-            for (const [k, x] of Object.entries(v)) {
-                if (typeof x === 'string' && /^HITL-\d{8}-\d{4}$/.test(x)) {
-                    refs.push(x);
-                }
-                visit(x, pendingKey || /pending/i.test(k));
-            }
-            if (isPending) {
-                refs.forEach((x) => out.add(x));
-            }
-        } else if (typeof v === 'string' && pendingKey && /^HITL-\d{8}-\d{4}$/.test(v)) {
-            out.add(v);
-        }
-    };
-    visit(rec, false);
-    return out;
-}
+const TASK_REF = /^HITL-\d{8}-\d{4}$/;
 
 export function l11_queue_after_decisions() {
     const r = res();
@@ -644,29 +620,81 @@ export function l11_queue_after_decisions() {
         r.fails.push(`step ${lay.queue.n} (${lay.queue.id}): no observed record`);
         return r;
     }
+    const id = lay.queue.id;
     if (rec.screen !== 6 || rec.group !== L_GROUP) {
-        r.fails.push(`${lay.queue.id}: screen/group ${rec.screen}/${rec.group}, expected 6/${L_GROUP}`);
+        r.fails.push(`${id}: screen/group ${rec.screen}/${rec.group}, expected 6/${L_GROUP}`);
     }
     if (rec.decisionsPosted !== 0) {
-        r.fails.push(`${lay.queue.id}: decisionsPosted is ${JSON.stringify(rec.decisionsPosted)}, expected 0 (read only)`);
+        r.fails.push(`${id}: decisionsPosted is ${JSON.stringify(rec.decisionsPosted)}, expected 0 (read only)`);
     }
-    const pending = pendingRefsOf(rec);
-    const flat = JSON.stringify(rec);
+    if (rec.otherWrites !== 0) {
+        r.fails.push(`${id}: otherWrites is ${JSON.stringify(rec.otherWrites)}, expected 0`);
+    }
+    if (!Array.isArray(rec.decidedStillPending) || rec.decidedStillPending.length !== 0) {
+        r.fails.push(`${id}: decidedStillPending is ${JSON.stringify(rec.decidedStillPending)}, expected an empty array`);
+    }
+    const decidedRecorded = Array.isArray(rec.decidedTasks) ? rec.decidedTasks : [];
+    if (decidedRecorded.length !== TASKS.length) {
+        r.fails.push(`${id}: decidedTasks has ${decidedRecorded.length} entries, expected ${TASKS.length}`);
+    }
+    const sibRecorded = Array.isArray(rec.seededSiblingsPending) ? rec.seededSiblingsPending : [];
+    const sibRefs = sibRecorded.map((x) => x?.taskRef);
+    if (sibRecorded.length !== 4 || rec.seededSiblingsStillPending !== 4) {
+        r.fails.push(`${id}: ${sibRecorded.length} seeded siblings listed, seededSiblingsStillPending ${JSON.stringify(rec.seededSiblingsStillPending)}, expected 4 and 4`);
+    }
+    const pendingList = Array.isArray(rec.pendingTasks) ? rec.pendingTasks.map((x) => (typeof x === 'string' ? x : x?.taskRef)) : null;
+    if (pendingList === null && typeof rec.pendingTasks !== 'number') {
+        r.fails.push(`${id}: pendingTasks is ${JSON.stringify(rec.pendingTasks)}, expected a count or a list`);
+    }
+    if (typeof rec.pendingTasks === 'number' && rec.pendingTasks < 4) {
+        r.fails.push(`${id}: pendingTasks is ${rec.pendingTasks}, the four seeded siblings alone are 4`);
+    }
+    const decidedRefs = [];
     for (const t of TASKS) {
-        const step = scenarioSteps().find((s) => s.n === t.step);
+        const step = scenarioSteps().find((x) => x.n === t.step);
         const tk = (obs.get(step?.id)?.tasks ?? []).find((x) => x.accidentRef === t.accidentRef);
-        if (!tk?.taskRef) {
-            r.fails.push(`${lay.queue.id}: step ${t.step} records no taskRef for ${t.accidentRef}, the queue cannot be compared`);
+        const here = decidedRecorded.find((x) => x.scenario === t.scenario);
+        if (!tk || !TASK_REF.test(tk.taskRef ?? '')) {
+            r.fails.push(`${id}: step ${t.step} records no taskRef for ${t.accidentRef}, the queue cannot be compared`);
             continue;
         }
-        if (pending.has(tk.taskRef)) {
-            r.fails.push(`${lay.queue.id}: the decided task ${tk.taskRef} (${t.scenario}) is still PENDING in the queue`);
+        decidedRefs.push(tk.taskRef);
+        if (!here) {
+            r.fails.push(`${id}: decidedTasks has no entry for ${t.scenario}`);
+            continue;
         }
+        if (here.taskRef !== tk.taskRef) {
+            r.fails.push(`${id}: decidedTasks ${t.scenario} is ${here.taskRef}, step ${t.step} decided ${tk.taskRef}`);
+        }
+        if (here.taskType !== t.type) {
+            r.fails.push(`${id}: decidedTasks ${t.scenario} taskType ${here.taskType}, expected ${t.type}`);
+        }
+        if (here.decision !== t.state) {
+            r.fails.push(`${id}: decidedTasks ${t.scenario} decision ${here.decision}, expected ${t.state}`);
+        }
+        if (!nonEmpty(here.decidedBy)) {
+            r.fails.push(`${id}: decidedTasks ${t.scenario} records no decidedBy`);
+        }
+        if (sibRefs.includes(tk.taskRef) || (pendingList && pendingList.includes(tk.taskRef))) {
+            r.fails.push(`${id}: the decided task ${tk.taskRef} (${t.scenario}) is listed as pending or as a seeded sibling`);
+        }
+        // the seeded sibling of this type recorded at the decision step is pending now
         for (const sib of tk.seededSiblingsPending ?? []) {
             const ref = typeof sib === 'string' ? sib : sib?.taskRef;
-            if (!pending.has(ref)) {
-                r.fails.push(`${lay.queue.id}: the seeded sibling ${ref} of ${t.scenario} is not pending in the record (flat text ${flat.includes(ref ?? '\u0000') ? 'names it' : 'does not name it'})`);
+            if (!sibRefs.includes(ref)) {
+                r.fails.push(`${id}: the seeded sibling ${ref} of ${t.scenario} (step ${t.step}) is not in seededSiblingsPending`);
             }
+            if (pendingList && !pendingList.includes(ref)) {
+                r.fails.push(`${id}: the seeded sibling ${ref} of ${t.scenario} is not in pendingTasks`);
+            }
+        }
+    }
+    if (new Set(decidedRefs).size !== decidedRefs.length) {
+        r.fails.push(`${id}: the four decided task refs are not distinct: ${decidedRefs}`);
+    }
+    for (const ref of sibRefs) {
+        if (!TASK_REF.test(ref ?? '')) {
+            r.fails.push(`${id}: seeded sibling ref ${JSON.stringify(ref)}`);
         }
     }
     return r;
@@ -806,10 +834,18 @@ export function l13_readme() {
             }
         }
     }
-    // each fee step links to its insurer-view step
+    // each fee step links to its insurer-view step, in the sentence that says how the insurer finds the claim
     for (const { fee, row } of lay.claim) {
-        if (row && !new RegExp(`insurer view: step ${row.n}\\b`, 'i').test(sectionOfStep(fee.n))) {
-            r.fails.push(`README step ${fee.n} (${fee.id}) does not link its insurer view ("insurer view: step ${row.n}")`);
+        const body = sectionOfStep(fee.n);
+        const sentences = body.split('\n').filter((l) => /\binsurer\b/i.test(l) && /\bstep \d+/.test(l));
+        const linked = sentences.flatMap((l) => [...l.matchAll(/\bstep (\d+)/g)].map((m) => m[1]));
+        if (!row || !linked.includes(row.n)) {
+            r.fails.push(`README step ${fee.n} (${fee.id}) does not say that the insurer finds the claim in step ${row?.n} (insurer sentences name steps [${linked}])`);
+        } else if (linked.some((x) => x !== row.n)) {
+            r.fails.push(`README step ${fee.n} (${fee.id}) names another step than ${row.n} in its insurer sentences: [${linked}]`);
+        }
+        if (!/insurer finds the claim|insurer view/i.test(body)) {
+            r.fails.push(`README step ${fee.n} (${fee.id}) has no insurer-view sentence`);
         }
     }
     // steps 22, 29, 31 state the answers and reasons

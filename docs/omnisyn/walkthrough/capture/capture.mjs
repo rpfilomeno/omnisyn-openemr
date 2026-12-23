@@ -6,10 +6,9 @@
  * through that dropdown (confirm dialog accepted, fill read back and compared with scenarios.json); other fee steps
  * are filled by hand. Group A also photographs the dropdown itself (screenshots-dropdown/). Group K follows one check
  * from the dropdown to its records: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print
- * and the OmniSyn Claims, Work Queue and Audit screens, which it only reads. Group L then shows the insurer's side of every
- * fee scenario: the claim found on Screen 4 by the patient token printed on the bill, and for every claim that is not
- * CLEARED the insurer's decision on that claim. It reads settings from
- * the environment only and never prints, types or stores a secret. Groups run on their own: node capture.mjs --group B
+ * and the OmniSyn Claims, Work Queue and Audit screens, which it only reads. Group L shows the insurer's side of every
+ * fee scenario: the claim found by the token on the bill, and the decision on every claim that is not CLEARED. It reads
+ * settings from the environment only and never prints, types or stores a secret. Groups run alone: node capture.mjs --group B
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
