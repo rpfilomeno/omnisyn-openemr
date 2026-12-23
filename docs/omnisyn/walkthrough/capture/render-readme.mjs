@@ -404,11 +404,12 @@ function trailObserved(step, record) {
     case 'omnisyn-claims-list': {
         (record.claims ?? []).forEach((claim) => needFields(claim, ['claimRef', 'member', 'claimType', 'status', 'claimableTotal', 'knownTotal', 'source', 'matchesPanel'], `the claim row of ${claim?.claimRef}`));
         const rows = (record.claims ?? []).map((claim) => `| ${fromSteps(claim)} | ${tick(claim.claimRef)} | ${cell(claim.member)} | ${cell(claim.claimType)} | ${cell(claim.status)} | ${amount(claim.claimableTotal)} | ${amount(claim.knownTotal)} | ${cell(claim.source)} | ${yes(claim.matchesPanel)} |`);
-        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+        const labelNote = 'The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.';
+        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${labelNote}`;
     }
     case 'omnisyn-claim-detail-held':
         return line([
-            `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)}; accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
+            `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)} (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
             ...(record.tasks ?? []).map((task) => `Task ${tick(task.taskRef)}, type ${tick(task.taskType)}, state ${tick(task.state)}.`),
             `The task created by the check of step ${stepNo('trail-held-s34')} is the newest pending ${tick(needValue(record, 'createdTask').taskType)} task: ${tick(needValue(record, 'createdTask').taskRef)}${needValue(record, 'olderPendingTasks').length === 0 ? '' : `; older pending tasks for the same accident (seeded demo data, not created by this check): ${needValue(record, 'olderPendingTasks').map((task) => tick(task.taskRef)).join(', ')}`}.`,
             `The task is listed under "What a human still owns" on the page: ${yes(record.taskListedOnPage)}.`,
@@ -504,14 +505,19 @@ function textTokens() {
     const outboxRecorded = outbox2 !== undefined && of('replay-late-1').outbox !== undefined;
     const pageWaiting = of('replay-late-2').pageEventsWaiting;
     // Only recorded facts are printed: without the hand-recorded SQL counts or an audit entry, the text says so.
+    const waitText = of('replay-late-2').waitedSeconds ?? 'an unrecorded number of';
     const outboxSentence = outboxRecorded
         ? `Recorded in this capture (the outbox counts are SQL counts hand-recorded by \`record-outbox.mjs\`, not produced by the page): before the restore the outbox held ${plural(of('replay-late-1').outbox.waiting, 'waiting event', 'waiting events')} (step 37); after the wait it held ${outbox2.waiting} waiting and ${outbox2.delivered} delivered, ${outbox2.failed} failed (see the observed line below).`
-        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded${typeof pageWaiting === 'number' ? `, so the delivery is not evidenced by counts; the settings page showed ${plural(pageWaiting, 'event', 'events')} waiting after the wait of ${of('replay-late-2').waitedSeconds ?? 'an unrecorded number of'} s for the retry` : ''}.`;
+        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded, so the delivery was not observed${typeof pageWaiting === 'number' ? `; the settings page showed ${plural(pageWaiting, 'event', 'events')} waiting after the wait of ${waitText} s for the retry` : ''}.`;
+    const outboxTail = outboxRecorded
+        ? 'The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts.'
+        : 'Expected, not observed in this capture: the row stays in the table, marked recorded, until Reset demo deletes it, and the settings page counts only unrecorded rows, so after a delivery it would read "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran a delivery (the in-app browser poller or a cron-style call), and it shows no delivery.';
     const auditSentence = entry[3] === undefined
         ? 'In this capture the list was empty: no "not checked" entry had reached OmniSyn when the page was photographed, so no encounter, reason or time of it is quoted here.'
         : `The list "Checks that did not run" shows ${counted(of('replay-audit').notCheckedItems, 'entry', 'entries')} in this capture: \`ENC-${entry[1]}...\`, ${entry[2]}, occurred at ${entry[3]}.`;
     return {
         outboxSentence,
+        outboxTail,
         auditSentence,
         waitedSeconds: of('replay-late-2').waitedSeconds,
         outbox1Waiting: (of('replay-late-1').outbox ?? {}).waiting,

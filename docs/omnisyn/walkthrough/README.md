@@ -1307,6 +1307,8 @@ Observed in the capture of 2026-12-23:
 | 69, 71, 72 | `CLM-310` | SYN-P01 | DAY_SURGERY | CLEARED | 2200 | 2200 | OPENEMR | yes |
 | 74 | `CLM-311` | SYN-P06 | WORK_INJURY | BLOCKED | 0 | 0 | OPENEMR | yes |
 
+The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.
+
 ![input](screenshots/75-omnisyn-claims-list-input.png)
 
 ![output](screenshots/75-omnisyn-claims-list-output.png)
@@ -1321,7 +1323,7 @@ OmniSyn web app, Screen 4, the page of one claim (read only: the decision form o
 
 Observed in the capture of 2026-12-23:
 
-- Claim `CLM-311`, source `OPENEMR`, status `BLOCKED`; accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
+- Claim `CLM-311`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
 - Task `HITL-20261223-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
 - Task `HITL-20261223-0017`, type `CONFIRM_ACCIDENT`, state `PENDING`.
 - The task created by the check of step 74 is the newest pending `CONFIRM_ACCIDENT` task: `HITL-20261223-0017`; older pending tasks for the same accident (seeded demo data, not created by this check): `HITL-20261223-0001`.
@@ -1439,7 +1441,7 @@ Put the original Base URL back on the settings page (the input screenshot shows 
 
 What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reason, `occurred_at`, the same Idempotency-Key, actor and facility token). It carries no patient identity and no fee-sheet lines. A same-key replay of the original check, which resends the check itself, is Not performed (module has no such call).
 
-In this capture the outbox row counts (`record-outbox.mjs`, SQL counts) were not recorded, so the delivery is not evidenced by counts; the settings page showed 0 events waiting after the wait of 420 s for the retry. The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
+In this capture the outbox row counts (`record-outbox.mjs`, SQL counts) were not recorded, so the delivery was not observed; the settings page showed 0 events waiting after the wait of 420 s for the retry. Expected, not observed in this capture: the row stays in the table, marked recorded, until Reset demo deletes it, and the settings page counts only unrecorded rows, so after a delivery it would read "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran a delivery (the in-app browser poller or a cron-style call), and it shows no delivery. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
 Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox row counts: not recorded yet.
 

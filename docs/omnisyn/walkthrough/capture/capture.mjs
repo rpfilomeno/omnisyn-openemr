@@ -2633,18 +2633,21 @@ function textOfHtml(html) {
  * because the check answer comes as a string and this script has no DOM for it. Returns the tag name, the classes and
  * the inner html of each match; nested elements of the same tag name are balanced.
  */
-function elementsByClass(html, className) {
+function elementsByClass(rawHtml, className) {
     const found = [];
-    const open = /<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g;
+    // Comments first (a commented-out element is not on the page); a quoted attribute value may hold a literal ">".
+    const html = rawHtml.replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+    const attrs = String.raw`(?:[^>"']|"[^"]*"|'[^']*')*`;
+    const open = new RegExp(String.raw`<([a-zA-Z][a-zA-Z0-9]*)\b(${attrs})>`, 'g');
     let hit;
     while ((hit = open.exec(html)) !== null) {
-        const classAttr = /\bclass\s*=\s*"([^"]*)"/.exec(hit[2]);
-        const classes = classAttr === null ? [] : classAttr[1].split(/\s+/).filter((c) => c !== '');
+        const classAttr = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(hit[2]);
+        const classes = classAttr === null ? [] : (classAttr[1] ?? classAttr[2]).split(/\s+/).filter((c) => c !== '');
         if (!classes.includes(className) || hit[2].trimEnd().endsWith('/')) {
             continue;
         }
         const tag = hit[1].toLowerCase();
-        const scan = new RegExp(`<(/?)${tag}\\b[^>]*>`, 'gi');
+        const scan = new RegExp(String.raw`<(/?)${tag}\b${attrs}>`, 'gi');
         scan.lastIndex = open.lastIndex;
         let depth = 1;
         let inner = null;
