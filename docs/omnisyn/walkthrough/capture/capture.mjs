@@ -34,7 +34,8 @@ const PAUSE_BETWEEN_CHECKS_MS = 2500;
 const VIEWPORT = { width: 1366, height: 900 };
 const CLOSED_PORT_URL = 'http://localhost:1';
 const RESET_PHRASE = 'RESET DEMO';
-const DEFAULT_OUTBOX_WAIT_S = 90;
+// The retry service runs every 5 minutes (execute_interval 300 s), so the default wait must outlast one interval.
+const DEFAULT_OUTBOX_WAIT_S = 420;
 // The order the groups run in. H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
 // step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
 // numbers and screenshot names do not change). J is the two later-added dated steps (S29, S46): they run right after
@@ -107,7 +108,7 @@ const USAGE = [
     '  OMNISYN_BASE_URL, OMNISYN_INTEGRATION_ID, OMNISYN_INTEGRATION_KEY  optional here; if set, the script refuses to',
     '                           screenshot a page that still shows one of them',
     '  CAPTURE_GROUPS           comma list of groups, same as --group',
-    '  CAPTURE_OUTBOX_WAIT_S    seconds group F waits for the outbox retry in step 38 (default 90)',
+    '  CAPTURE_OUTBOX_WAIT_S    seconds group F waits for the outbox retry in step 38 (default 420, longer than the 5 minute retry interval)',
     '  CAPTURE_FILL             dropdown (default) or manual: dropdown fills every fee step the Demo scenario dropdown lists through',
     '                           that dropdown (confirm accepted, fill read back and compared with scenarios.json); manual adds',
     '                           the codes through the code search and fills the toolbar by hand, as the earlier captures did',
@@ -594,16 +595,30 @@ async function newEncounter(page, setupSteps, encounterDate = null, dated = null
         const form = page.frames().find((f) => f.url().includes('newpatient'));
         if (form && (await form.$('#saveEncounter').catch(() => null))) {
             formShown = true;
-            await form.selectOption('select[name=pc_catid]', { label: 'Office Visit' });
-            await form.fill('textarea[name=reason]', 'OmniSyn walkthrough');
-            if (encounterDate !== null) {
-                token = await setEncounterDate(page, form, encounterDate);
+            try {
+                await form.selectOption('select[name=pc_catid]', { label: 'Office Visit', timeout: 10000 });
+                await form.fill('textarea[name=reason]', 'OmniSyn walkthrough', { timeout: 10000 });
+                if (encounterDate !== null) {
+                    token = await setEncounterDate(page, form, encounterDate);
+                }
+                if (encounterStep) {
+                    await shot(page, encounterStep, 'input');
+                }
+                await form.click('#saveEncounter', { timeout: 10000 });
+                break;
+            } catch (error) {
+                // When the patient already has a visit today, the New Encounter click opens that visit and the form frame
+                // goes away while it is being filled. That is not an error for a step that just wants the visit; every
+                // other case (a form that must be filled for a screenshot or a dated visit) still fails as before.
+                const formGone = /Timeout|detached|destroyed|navigat/i.test(error instanceof Error ? error.message : '');
+                if (encounterStep || encounterDate !== null || !formGone) {
+                    throw error;
+                }
+                formShown = false;
+                if (page.frames().some((f) => f.url().includes('forms.php'))) {
+                    break;
+                }
             }
-            if (encounterStep) {
-                await shot(page, encounterStep, 'input');
-            }
-            await form.click('#saveEncounter');
-            break;
         }
         await page.waitForTimeout(300);
     }
@@ -751,8 +766,9 @@ async function addCode(page, line) {
     return true;
 }
 
-async function fillPanel(sheet, step) {
-    const panel = step.panel ?? {};
+async function fillPanel(sheet, step, extrasOnly = false) {
+    // extrasOnly: a saved sheet locks the claim type, care setting and Gross, so only the "More OmniSyn fields" are filled.
+    const panel = extrasOnly ? {} : step.panel ?? {};
     const extra = step.extra ?? {};
     const rows = step.oncologyLines ?? [];
     if (panel.claimType) {
@@ -1114,7 +1130,8 @@ async function readToolbarStyling(sheet) {
 /** Computed style of the first badge in the result area (the status badge of an answer). */
 async function readBadgeStyling(sheet) {
     return sheet.evaluate(() => {
-        const el = document.querySelector('#omnisyn-status .badge');
+        // The redesigned panel shows the status as a pill in the card head; the skipped and local states keep a Bootstrap badge.
+        const el = document.querySelector('#omnisyn-status .omnisyn-pill, #omnisyn-status .badge');
         if (!el) {
             return null;
         }
@@ -1352,6 +1369,7 @@ async function runFeeStep(page, step) {
     sheet = await feeFrame(page);
     await recordBadgeStyling(sheet, step, answer);
     const submitted = save ? await sheet.evaluate(() => window.__walkthroughSubmitted === true).catch(() => null) : null;
+    const panelFacts = await readTrailPanel(sheet);
     const result = {
         klass: step.klass,
         patient: step.patient,
@@ -1360,6 +1378,7 @@ async function runFeeStep(page, step) {
         ...(typeof step.expectedSource === 'string' ? { expectedSource: step.expectedSource } : {}),
         recordedLive: step.recordedLive ?? null,
         observedStatus: answer ? answer.status : null,
+        panelPrintButton: panelFacts.printButton,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
         observedText: answer ? answer.text : null,
         observedAmounts: answer ? amountsIn(answer.fullText) : null,
@@ -1390,7 +1409,17 @@ async function runFeeStep(page, step) {
  */
 function judgeFeeLines(stepId, read, viaDropdown) {
     const blank = (line) => viaDropdown && line.type === 'ICD10' && line.description === '';
-    const judged = judgeLines(catalogue, stepId, read.filter((line) => !blank(line)));
+    // The dropdown fills the fee its scenario declares (demo_scenarios.json); that fee, not the catalogue price, is expected.
+    const overrides = new Map();
+    if (viaDropdown) {
+        const scenario = demoData.scenarios.find((item) => item.id === stepId);
+        for (const code of scenario?.codes ?? []) {
+            if (typeof code.fee === 'string' && code.fee !== '') {
+                overrides.set(`${code.type}|${code.code}`, code.fee);
+            }
+        }
+    }
+    const judged = judgeLines(catalogue, stepId, read.filter((line) => !blank(line)), overrides);
     const queue = [...judged.lines];
     const lines = read.map((line) => (blank(line) ? { ...line, descriptionOk: null, feeOk: null, descriptionBlank: true } : queue.shift()));
     return { lines, problems: judged.problems };
@@ -1410,7 +1439,7 @@ async function recordBadgeStyling(sheet, step, answer) {
     }
     if (!badgeStylingRecorded) {
         badgeStylingRecorded = true;
-        writeExtras({ styling: { badge: { step: step.id, ...badge, hasBadgeClass: hasClass(badge, 'badge') } } });
+        writeExtras({ styling: { badge: { step: step.id, ...badge, hasBadgeClass: hasClass(badge, 'badge'), hasPillClass: hasClass(badge, 'omnisyn-pill') } } });
     }
 }
 
@@ -1572,9 +1601,150 @@ async function runInSession(browser, step) {
         if (step.encounterDate !== undefined) {
             fields.encounterDate = dated.date;
         }
+        if (step.kind === 'fee') {
+            Object.assign(fields, await runPrintoutAfterSave(browser, step, fields));
+        }
         record(step, { ...fields, ...prepared });
     } finally {
         await context.close();
+    }
+}
+
+
+// Answers that must show the Print button; any other answer is printed after Save too when its panel offers the button.
+const PRINT_STATUSES = ['CLEARED', 'ADVISORY'];
+
+/**
+ * After the output picture of a fee step whose panel offers "Print patient cost estimate" (whatever the status): the same scenario is
+ * filled on a fresh visit of the same patient, the sheet is Saved (a real save), the visit is reopened in a new
+ * session (the saved-sheet toolbar), Check is pressed again and Print is pressed. The printout is photographed as
+ * `<n>-<slug>-printout.png`. After a Save the printout must list the saved items and must not ask the total-only
+ * confirm. The saved lines are deleted again at the end, so a later step on the same patient starts from an empty sheet.
+ * Returns the fields recorded in observed.json. A step that cannot do this says why in printoutSkipReason.
+ */
+async function runPrintoutAfterSave(browser, step, first) {
+    const printable = PRINT_STATUSES.includes(first.observedStatus);
+    if (printable && first.panelPrintButton !== true) {
+        problems.push(`${step.id}: the ${first.observedStatus} panel shows no "Print patient cost estimate" button`);
+    }
+    if (first.panelPrintButton !== true) {
+        return { printButtonPresent: false, printoutSkipReason: `the panel of the ${first.observedStatus ?? 'missing'} answer offers no Print button` };
+    }
+    if (step.encounterDate !== undefined) {
+        return { printButtonPresent: true, printoutSkipReason: 'the step uses a dated visit (a second save and reopen would need a second visit on that date)' };
+    }
+    const fileName = `${step.n}-${step.slug}-printout.png`;
+    const context = await newTrailContext(browser);
+    let second = null;
+    let stage = 'login';
+    try {
+        const page = await context.newPage();
+        await login(page, null);
+        stage = 'open the visit';
+        await openPatient(page, step.patient, null);
+        await openFeeSheet(page, await newEncounter(page, null), null);
+        stage = 'fill the scenario';
+        let sheet = await feeFrame(page);
+        if (await listedInDropdown(sheet, step)) {
+            await chooseScenario(page, step);
+        } else {
+            for (const line of step.codes ?? []) {
+                if (!(await addCode(page, line))) {
+                    problems.push(`${step.id}: the code search found nothing for ${line.type} ${line.code} (printout visit)`);
+                }
+            }
+            await fillPanel(await feeFrame(page), step);
+        }
+        sheet = await feeFrame(page);
+        const toSave = await readLines(sheet);
+        stage = 'save';
+        const saved = await saveTrailSheet(page, step, false);
+        await context.close();
+        stage = 'reopen';
+        second = await newTrailContext(browser);
+        const reopened = await openTrailSheet(second, step.patient, step, true);
+        const { read, lines } = await readSavedToolbar(reopened);
+        const feeCents = sumFeeCents(lines);
+        const bad = (text) => problems.push(`${step.id}: printout visit: ${text}`);
+        if (read.savedMarker !== true) {
+            bad('the reopened sheet does not count as saved');
+        }
+        if (lines.length !== toSave.length) {
+            bad(`${toSave.length} line(s) were saved, the reopened sheet shows ${lines.length}`);
+        }
+        stage = 'check on the saved sheet';
+        // The saved sheet keeps its lines and locks the claim type, care setting and Gross; the "More OmniSyn fields" are not
+        // stored, so the clerk fills them again, as the first Check had them.
+        await fillPanel(await feeFrame(reopened), step, true);
+        const checked = await pressTrailCheck(reopened, step, false, true);
+        // The saved sheet locks its Gross to the sum of the saved fees. When the scenario's lines do not add up to its
+        // Gross, that is another claim and OmniSyn may answer another status: it is recorded, not hidden.
+        const statusAfterSave = checked.status;
+        if (!checked.printButton || checked.claimRef === null || checked.total === undefined) {
+            return {
+                printButtonPresent: true,
+                printoutFirstStatus: first.observedStatus,
+                printoutSavedStatus: statusAfterSave,
+                printoutSavedFeeCents: feeCents,
+                printoutGrossAfterSave: read.grossValue,
+                printoutSkipReason: `after the Save the Check on the reopened sheet (Gross locked to ${read.grossValue}, the sum of the saved fees) answered ${statusAfterSave}, a panel without a Print button or without figures, so there is no printout to photograph`,
+            };
+        }
+        if (statusAfterSave !== first.observedStatus) {
+            bad(`the Check on the saved sheet answered ${statusAfterSave}, the first Check ${first.observedStatus}`);
+        }
+        stage = 'print';
+        const billable = lines.filter((line) => line.type !== 'ICD10');
+        const checkedPanel = checkedFacts(checked);
+        // The module lists the saved items only when their fees add up to the OmniSyn Total (FeeTotalMatcher); otherwise it
+        // asks first and then prints the total only. Which of the two applies is derived from the page: the saved fees
+        // against the Total of the panel, both read from the reopened sheet.
+        const billableCents = sumFeeCents(billable);
+        const panelCents = centsOfNumber(checkedPanel.total);
+        const feesAddUp = billableCents !== null && panelCents !== null && billableCents === panelCents && billable.length > 0;
+        const printed = await pressPrint(reopened, second, step, checkedPanel, !feesAddUp, { inputShot: false, file: join(SHOTS, fileName), savedSheet: true });
+        const itemsListed = printed.itemsListed === true && printed.printoutItems.length === billable.length && printed.itemSumCents === printed.printoutTotalCents;
+        const totalEquals = printed.printoutTotalCents === printed.panelTotalCents;
+        if (feesAddUp && !itemsListed) {
+            bad(`the printout lists ${printed.printoutItems.length} item row(s) for ${billable.length} saved fee sheet line(s) (not diagnoses), or their sum differs from its total`);
+        }
+        if (!feesAddUp && (printed.itemsListed || printed.printoutItems.length > 0)) {
+            bad('the saved fees do not add up to the Total, yet the printout lists items');
+        }
+        if (!totalEquals) {
+            bad('the total of the printout differs from the Total of the panel');
+        }
+        stage = 'clear the saved lines';
+        await clearLines(reopened);
+        log(`${step.id}: printout after Save, ${printed.printoutItems.length} item row(s), saved fee sum ${feeCents}`);
+        return {
+            printButtonPresent: true,
+            printoutShot: fileName,
+            printoutItemsListed: itemsListed,
+            printoutTotalEqualsPanel: totalEquals,
+            printoutConfirmShown: !feesAddUp,
+            printoutItemsWithheld: !feesAddUp,
+            ...(feesAddUp ? {} : { printoutWithheldBecause: 'the saved fee sheet lines do not add up to the Total of the panel, so the module asks first and prints the total only', printoutSavedFeeSumCents: billableCents, printoutPanelTotalCents: panelCents, printoutConfirmText: printed.confirmText }),
+            printoutFirstStatus: first.observedStatus,
+            printoutSavedStatus: statusAfterSave,
+            printoutSameStatusAsCheck: statusAfterSave === first.observedStatus,
+            printoutGrossAfterSave: read.grossValue,
+            printoutSavedLineCount: lines.length,
+            printoutSavedFeeCents: feeCents,
+            printoutItemCount: printed.printoutItems.length,
+            printoutTotal: printed.printoutTotal,
+            printoutSaveClaimRef: saved.saveCheck.claimRef,
+            printoutClaimRef: printed.claimRef,
+            printoutPhotographedFrom: printed.printoutPhotographedFrom,
+        };
+    } catch (error) {
+        // The error is rethrown with the stage of the printout visit it came from.
+        throw new Error(`printout visit, stage "${stage}": ${error instanceof Error ? error.message : 'unknown error'}`, { cause: error });
+    } finally {
+        await context.close().catch(() => {});
+        if (second !== null) {
+            await second.close().catch(() => {});
+        }
     }
 }
 
@@ -1880,7 +2050,7 @@ async function runGroupF(browser, adminSteps) {
             await page.waitForSelector('#base_url', { timeout: 60000 });
             fields.pageEventsWaiting = await readEventsWaiting(page);
             log(`replay-late-1: the settings page shows ${fields.pageEventsWaiting} events waiting`);
-            record(current, { ...fields, outboxCountsRecordedBy: 'record-outbox.mjs (orchestrator SQL, counts only)' });
+            record(current, { ...fields, printButtonPresent: false, printoutSkipReason: 'OmniSyn is unreachable on purpose, so the check is skipped and queued: the panel is the "not checked" badge and offers no Print button', outboxCountsRecordedBy: 'record-outbox.mjs (orchestrator SQL, counts only)' });
         } finally {
             await feeContext.close();
         }
@@ -2029,7 +2199,7 @@ async function readTrailPanel(sheet) {
  * Presses Check on the open fee sheet like trailing steps 69, 72 and 74 do and returns what the panel answered. With
  * shots the input picture (before the press) and the output picture (the answer) are taken for the step.
  */
-async function pressTrailCheck(page, step, shots) {
+async function pressTrailCheck(page, step, shots, lenient = false) {
     let sheet = await feeFrame(page);
     const toolbar = await readPageState(sheet);
     const lines = await readLines(sheet);
@@ -2048,7 +2218,7 @@ async function pressTrailCheck(page, step, shots) {
     sheet = await feeFrame(page);
     const panel = await readTrailPanel(sheet);
     const parsed = parsePanelText(answer.fullText);
-    if (parsed.claimRef === null || parsed.total === undefined) {
+    if (!lenient && (parsed.claimRef === null || parsed.total === undefined)) {
         throw new Error(`${step.id}: the panel text shows no claim reference or no Total and Known total (the panel layout changed?)`);
     }
     await pause(page, PAUSE_BETWEEN_CHECKS_MS);
@@ -2261,7 +2431,9 @@ async function runTrailCheck(page, step) {
  * the printout has the total only. Without it no confirm box may appear and the printout lists the items. The
  * printout is photographed as the output picture of the step; the input picture is the panel with the button.
  */
-async function pressPrint(page, context, step, facts, expectConfirm) {
+async function pressPrint(page, context, step, facts, expectConfirm, options = {}) {
+    const inputShot = options.inputShot !== false;
+    const printoutFile = options.file ?? stepFile(step, 'output');
     const prints = watchPrints(page);
     const sheet = await feeFrame(page);
     const panel = await readTrailPanel(sheet);
@@ -2273,7 +2445,9 @@ async function pressPrint(page, context, step, facts, expectConfirm) {
     }
     const lines = await readLines(sheet);
     const toolbarSaved = await sheet.evaluate(() => document.getElementById('omnisyn-toolbar')?.getAttribute('data-saved') === '1');
-    await shot(page, step, 'input', true);
+    if (inputShot) {
+        await shot(page, step, 'input', true);
+    }
     const dialogs = [];
     let accepted = null;
     let onDialog = null;
@@ -2305,7 +2479,7 @@ async function pressPrint(page, context, step, facts, expectConfirm) {
         throw new Error(`${step.id}: the dialog after Print is a ${dialog.type}, not a confirm`);
     }
     const noteShown = (await readTrailPanel(await feeFrame(page))).printNote;
-    const printout = await photographPrintout(context, produced.body.html, step, stepFile(step, 'output'));
+    const printout = await photographPrintout(context, produced.body.html, step, printoutFile);
     const itemCents = printout.items.map((item) => moneyCents(item.fee));
     const itemSum = itemCents.some((cents) => cents === null) ? null : itemCents.reduce((a, b) => a + b, 0);
     const totalCents = moneyCents(printout.total);
@@ -2324,7 +2498,7 @@ async function pressPrint(page, context, step, facts, expectConfirm) {
         if (noteShown === null || noteShown === '') {
             bad('the note under the Print button is empty after the printout without items');
         }
-        if (toolbarSaved) {
+        if (toolbarSaved && options.savedSheet !== true) {
             bad('the sheet already counts as saved before Print, the step expects lines that are not stored yet');
         }
     } else {
@@ -2398,14 +2572,16 @@ function watchChecks(page) {
  * the panel asks for a confirmation (an advisory) the capture ticks it and presses Continue and says so. Nothing
  * here cancels the submit: the lines become billing lines, so the sheet is a saved sheet afterwards.
  */
-async function saveTrailSheet(page, step) {
+async function saveTrailSheet(page, step, withShot = true) {
     const checks = watchChecks(page);
     let sheet = await feeFrame(page);
     await selectProvider(sheet, config.demoProvider);
     await sheet.evaluate(() => {
         window.__walkthroughNav = true;
     });
-    await shot(page, step, 'input', true);
+    if (withShot) {
+        await shot(page, step, 'input', true);
+    }
     await sheet.click('button[name=bn_save]');
     const end = Date.now() + 60000;
     let continuePressed = false;

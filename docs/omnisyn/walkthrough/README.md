@@ -5,16 +5,16 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured between 2026-12-21 and 2026-12-22 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 156 PNG files (78 steps, an input and an output each); the largest is 339 KiB and together they are 28285 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured between 2026-12-22 and 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 197 PNG files (78 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 371 KiB and together they are 33443 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 78; all 156 step screenshots and the 5 dropdown screenshots embedded; 142 pages), printed on 2026-12-22 from the README of that day. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Steps 05 to 67 were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button. The links in the PDF are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 78; all 197 step screenshots and the 5 dropdown screenshots embedded; 168 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 156 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured between 2026-12-22 and 2026-12-23). The links in the PDF are not clickable between files.
 
-Note: the fee column in the screenshots and `observed.json` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").
+Note: the fee column in the screenshots and `observed.json` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.
 <!-- END pdf-note -->
 
-<!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 58 lines show a description (26 CPT4, 32 HCPCS). 1 line shows no description, only the code: ICD10 K80.20 of S33 (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, and the next capture refreshes the screenshots, see "Diagnosis lines" under "The dropdown in screenshots").<!-- END line-descriptions -->
+<!-- BEGIN line-descriptions -->The fee-sheet screenshots show the seeded text and fee of the code lines, taken from the seeded code lists (`data/catalogue/` of the module), not placeholder names. In this capture 59 lines show a description (26 CPT4, 32 HCPCS, 1 ICD10). No line shows an empty description.<!-- END line-descriptions -->
 
 ## Credentials review
 
@@ -69,7 +69,7 @@ There is no OmniSyn screen called "Settlement Desk". The settlement (the split o
 The module needs an OmniSyn API that knows its integration id. Two options:
 
 1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36, S44, S29 and S46 are captured on a visit dated 2026-11-27 because of them; see their step texts).
-2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). The capture of <!-- BEGIN capture-date-2 -->2026-12-22<!-- END capture-date-2 --> used the same commit (27c1043a20e85f46e519f69faabacaeaad5e64f6, read from the clone with `git rev-parse HEAD`). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
+2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The person running the capture recorded OmnisynSG/omnisyn-poc main at 27c1043a20 as its OmniSyn commit (typed in by hand; the capture script did not read or record it, and `observed.json` has no commit field). The capture of <!-- BEGIN capture-date-2 -->2026-12-23<!-- END capture-date-2 --> used the same commit (27c1043a20e85f46e519f69faabacaeaad5e64f6, read from the clone with `git rev-parse HEAD`). Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
    - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
    - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
@@ -169,7 +169,7 @@ Log in as the clerk, find a demo patient, open the visit and open the Fee Sheet.
 
 Open the login page. Choose `demo_clerk` in the "Demo accounts" dropdown (it fills the user name), type the demo password and press Login. The OpenEMR main screen opens.
 
-Observed in the capture of 2026-12-21: the step completed.
+Observed in the capture of 2026-12-23: the step completed.
 
 ![input](screenshots/01-login-picker-input.png)
 
@@ -183,7 +183,7 @@ Observed in the capture of 2026-12-21: the step completed.
 
 Type the patient token (`SYN-P01`) in the search box at the top and press Enter. The patient finder lists the patient `Synthetic P01`; click it to open the dashboard. (Patient ids equal the `Pxx` number on a fresh seed, but they change after "Reset demo"; always search by the `SYN-Pxx` token.)
 
-Observed in the capture of 2026-12-21: the step completed.
+Observed in the capture of 2026-12-23: the step completed.
 
 ![input](screenshots/02-patient-search-input.png)
 
@@ -197,7 +197,7 @@ Observed in the capture of 2026-12-21: the step completed.
 
 Press the `+` (New Encounter) button next to "Select Encounter". Choose the visit category "Office Visit", type a reason and press Save. A patient has one visit per day: if one already exists, OpenEMR opens it instead of showing the form. The capture stops here when the form does not open, because it then runs on a stack that is not fresh.
 
-Observed in the capture of 2026-12-21: the step completed.
+Observed in the capture of 2026-12-23: the step completed.
 
 ![input](screenshots/03-new-encounter-input.png)
 
@@ -213,7 +213,7 @@ In the visit, open the "Administrative" menu and choose "Fee Sheet". Below the c
 
 Every scenario below needs a rendering provider before a code search or a Save: pick one under "Select Providers" (the capture uses "Doctor, Demo"). On a demo stack the toolbar also carries the **Demo scenario** dropdown, which adds the lines of a scenario and fills the toolbar for you (see "Fill a scenario from the fee sheet" in group B; the capture uses it for every step it lists). The way underneath is the code search, which is also the way for a step the dropdown does not list: add a code line by choosing the code type (`CPT4` for a TOSP procedure, `HCPCS` for an `OS-` service line, `ICD10` for a diagnosis), typing the code in "Search for Additional Codes", pressing Search and choosing the code in the result list. The fee sheet then shows the code with its description and fee from the seeded code lists.
 
-Observed in the capture of 2026-12-21: the step completed.
+Observed in the capture of 2026-12-23: the step completed.
 
 ![input](screenshots/04-fee-sheet-toolbar-input.png)
 
@@ -241,7 +241,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario. Whenever an attempt ends without a reload (the lock timer, the cleanup timer, a page restored from the browser's back-forward cache, a failed submit), the dropdown goes back to the placeholder, so the same scenario can be chosen again.
 - S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the recorded live run of 2026-12-14 answered CLEARED with this value (step 42 shows what the capture of this walkthrough observed).
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
-- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-22<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (the line tables of the steps that add these codes show them). The fee is not sent to OmniSyn, so no status depends on it.
+- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-23<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (the line tables of the steps that add these codes show them). The fee is not sent to OmniSyn, so no status depends on it.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36, S44, S29 and S46 carry the date the visit must have (2026-11-27, the as-of date of the seeded usage): the capture sets it on the New Encounter form (S44 and S36 in group H, S29 and S46 in group J). The module's scenario data says that S46 answers ADVISORY when it is undated and is meant for the dated visit after S29; the capture runs it only dated. S45 and S48 are run on an undated visit (the engine fixture status is the expectation), and S35 follows the back-office answer of its predecessor step (step 22).
@@ -250,7 +250,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - The answer to compare with is the engine fixture's status, not the workbook text: for some rows the two differ (see the table below).
 - The site-local code of the UNPRICED scenario is created by an admin, so that scenario is listed only once the code exists.
 - Real patients and stacks without the demo seed do not show the dropdown.
-- **The dropdown is offered on a new sheet only.** Choosing a scenario adds its code lines, which are not stored in the billing table until Save, so the sheet is still a new sheet after the choice. On a saved sheet the toolbar shows no dropdown: the claim type and the care setting are refilled from the last Check and locked, and Gross is read only at the sum of the saved fees. Steps 05 to 67 were captured before that rule and show the toolbar of the earlier version; step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the saved sheet after Save and step 72 the print with the items after Save (see section K).
+- **The dropdown is offered on a new sheet only.** Choosing a scenario adds its code lines, which are not stored in the billing table until Save, so the sheet is still a new sheet after the choice. On a saved sheet the toolbar shows no dropdown: the claim type and the care setting are refilled from the last Check and locked, and Gross is read only at the sum of the saved fees. Steps 05 to 67 follow that rule in the current capture (each starts on a new sheet and fills it from the dropdown); step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the saved sheet after Save and step 72 the print with the items after Save (see section K).
 - If no rendering provider is chosen, the dropdown selects "Doctor, Demo" when the fee sheet lists that name; otherwise select it as above.
 
 #### The dropdown in screenshots
@@ -284,15 +284,13 @@ Measured on the page right before the picture: the busy text is inside the visib
 
 The browser asks for a confirmation after each choice (a native dialog, which a screenshot cannot show). Its text in this capture: "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
 
-**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); these screenshots predate that change and the next capture refreshes them. Steps affected in this capture: S33.
-
 The list has 14 scenarios (the options of the module's `data/demo_scenarios.json`).
 
 53 steps with a fill: 51 through the dropdown (S01, S02, S03, S18, S08, ERR-15, ERR-18, S10, S12, S25, S31, S44, S33, ERR-25, UNPRICED, S34, S35, S36, S37, S38, S39, S40, S22, S26, S04, S05, S06, S07, S11, S09, S13, S14, S15, S16, S17, S19, S20, S21, S23, S24, S27, S28, S29, S30, S32, S42, S43, S45, S46, S47, S48), 2 by hand (replay-late-1: a failure-injection step that the dropdown does not list; S41: the gap step: it is not in the dropdown by design, and the capture only sets the claim type and opens "More OmniSyn fields" by hand). For all 51 dropdown steps the page read back after the fill equals the scenario of `capture/scenarios.json` (claim type, care setting, gross, "More OmniSyn fields", oncology rows and code lines).
 
-The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; steps 05 to 67 were captured before that rule, so they show the toolbar of the earlier version. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
+The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from 05 to 67 follows this rule in the current capture. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
 
-Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of replay-late-1 `badge badge-warning` (OmniSyn: not checked). These are the Bootstrap classes of the OpenEMR theme.
+Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S34 `omnisyn-pill omnisyn-pill--BLOCKED` (BLOCKED). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
@@ -318,7 +316,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "S01: cleared with no c
 
 Expected (class R): `CLEARED`.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -329,6 +327,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/05-s01-cleared-input.png)
 
 ![output](screenshots/05-s01-cleared-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/05-s01-cleared-printout.png)
 <!-- END step:S01 -->
 
 <!-- BEGIN step:S02 -->
@@ -342,7 +344,7 @@ Expected (class R): `BLOCKED`, error codes ERR-03. Save is blocked and the page 
 
 Save is blocked and the page stays: the dialog appears; "Go back" closes the dialog.
 
-Observed in the capture of 2026-12-21: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
+Observed in the capture of 2026-12-23: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -353,6 +355,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/06-s02-screening-blocked-input.png)
 
 ![output](screenshots/06-s02-screening-blocked-output.png)
+
+**Printout after Save.** Not captured for this step: the panel of the BLOCKED answer offers no Print button.
 <!-- END step:S02 -->
 
 <!-- BEGIN step:S03 -->
@@ -366,7 +370,7 @@ Expected (class R): `ADVISORY`, error codes ERR-17, ERR-01.
 
 The two CPT4 lines are different TOSP codes of the bands `2C` and `3A`, so the module sends two bands.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-17, ERR-01.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-17, ERR-01.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -378,6 +382,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/07-s03-unbundling-advisory-input.png)
 
 ![output](screenshots/07-s03-unbundling-advisory-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/07-s03-unbundling-advisory-printout.png)
 <!-- END step:S03 -->
 
 <!-- BEGIN step:S18 -->
@@ -391,7 +399,7 @@ Expected (class R): `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 The claim type is left empty on purpose: OmniSyn derives STATUTORY_OVERRIDE only when no claim type is sent (with `DAY_SURGERY` the answer is ADVISORY).
 
-Observed in the capture of 2026-12-21: `STATUTORY_OVERRIDE`, error codes ERR-09.
+Observed in the capture of 2026-12-23: `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -402,6 +410,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/08-s18-statutory-override-input.png)
 
 ![output](screenshots/08-s18-statutory-override-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/08-s18-statutory-override-printout.png)
 <!-- END step:S18 -->
 
 ## C. Clerk fields
@@ -417,17 +429,19 @@ Patient `SYN-P09`. Chosen in the Demo scenario dropdown: "S08 and ERR-14: minor 
 
 Expected (class R): `BLOCKED`, error codes ERR-14.
 
-Observed in the capture of 2026-12-21: `BLOCKED`, error codes ERR-14.
+Observed in the capture of 2026-12-23: `BLOCKED`, error codes ERR-14.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 4000 |
+| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 6200 |
 
 ![input](screenshots/09-s08-minor-no-guardian-input.png)
 
 ![output](screenshots/09-s08-minor-no-guardian-output.png)
+
+**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
 <!-- END step:S08 -->
 
 <!-- BEGIN step:ERR-15 -->
@@ -439,7 +453,7 @@ Patient `SYN-P04`. Chosen in the Demo scenario dropdown: "ERR-15: named doctor".
 
 Expected (class R): `BLOCKED`, error codes ERR-15.
 
-Observed in the capture of 2026-12-21: `BLOCKED`, error codes ERR-15.
+Observed in the capture of 2026-12-23: `BLOCKED`, error codes ERR-15.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -450,6 +464,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/10-err15-named-doctor-input.png)
 
 ![output](screenshots/10-err15-named-doctor-output.png)
+
+**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
 <!-- END step:ERR-15 -->
 
 <!-- BEGIN step:ERR-18 -->
@@ -461,7 +477,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "ERR-18: approved e-LOG
 
 Expected (class R): `BLOCKED`, error codes ERR-18.
 
-Observed in the capture of 2026-12-21: `BLOCKED`, error codes ERR-18.
+Observed in the capture of 2026-12-23: `BLOCKED`, error codes ERR-18.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -472,6 +488,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/11-err18-approved-log-input.png)
 
 ![output](screenshots/11-err18-approved-log-output.png)
+
+**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
 <!-- END step:ERR-18 -->
 
 <!-- BEGIN step:S10 -->
@@ -483,7 +501,7 @@ Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S10: CDMP scheme, sing
 
 Expected (class R): `ADVISORY`, error codes ERR-12.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-12.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-12.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -494,6 +512,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/12-s10-cdmp-input.png)
 
 ![output](screenshots/12-s10-cdmp-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$110` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/12-s10-cdmp-printout.png)
 <!-- END step:S10 -->
 
 <!-- BEGIN step:S12 -->
@@ -507,7 +529,7 @@ Expected (class R): `CLEARED`.
 
 The `OS-SCAN-MRI` line only shows the service on the fee sheet; the module sends no `tosp_codes` for an `OS-` line, and the gross comes from the panel.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -518,6 +540,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/13-s12-referral-input.png)
 
 ![output](screenshots/13-s12-referral-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$580` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/13-s12-referral-printout.png)
 <!-- END step:S12 -->
 
 <!-- BEGIN step:S25 -->
@@ -529,17 +555,21 @@ Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S25: pre-existing excl
 
 Expected (class R): `ADVISORY`, error codes ERR-08.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-08.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-08.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
+| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5200 |
 
 ![input](screenshots/14-s25-exclusion-input.png)
 
 ![output](screenshots/14-s25-exclusion-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/14-s25-exclusion-printout.png)
 <!-- END step:S25 -->
 
 <!-- BEGIN step:S31 -->
@@ -555,7 +585,7 @@ The three fee-sheet lines show the oncology services; the amounts the module sen
 
 The advisory text of this step is incomplete on purpose of the module: the drug name and cancer type are never sent (see the R-row limits in `CLERK_PARITY.md`), so OmniSyn cannot name the drug.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-23.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-23.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -568,6 +598,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/15-s31-oncology-lines-input.png)
 
 ![output](screenshots/15-s31-oncology-lines-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 3 saved fee sheet item(s), its total `S$3500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/15-s31-oncology-lines-printout.png)
 <!-- END step:S31 -->
 
 <!-- BEGIN step:S44 -->
@@ -583,17 +617,19 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-21: `CLEARED`; visit dated 2026-11-27.
+Observed in the capture of 2026-12-23: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 480 |
+| HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 1350 |
 
 ![input](screenshots/16-s44-accident-reference-input.png)
 
 ![output](screenshots/16-s44-accident-reference-output.png)
+
+**Printout after Save.** Not captured for this step: the step uses a dated visit (a second save and reopen would need a second visit on that date).
 <!-- END step:S44 -->
 
 ## D. Edge statuses
@@ -615,18 +651,22 @@ History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine c
 
 The panel prints the message, not an error code; here it shows no advisory, so the status word `CLEARED` is the evidence.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| ICD10 | `K80.20` | (blank: added by the dropdown, see "The dropdown in screenshots") | not shown |
+| ICD10 | `K80.20` | Calculus of gallbladder without cholecystitis without obstruction | not shown |
 | HCPCS | `OS-POSTOP` | Post-hospitalisation follow-up consultation with imaging | 640 |
 
 ![input](screenshots/17-s33-diagnosis-code-match-input.png)
 
 ![output](screenshots/17-s33-diagnosis-code-match-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$640` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/17-s33-diagnosis-code-match-printout.png)
 <!-- END step:S33 -->
 
 <!-- BEGIN step:ERR-25 -->
@@ -638,7 +678,7 @@ Patient `SYN-P14`. Chosen in the Demo scenario dropdown: "ERR-25: other payer pa
 
 Expected (class P): `REFERRED`, error codes ERR-25. Save is not blocked.
 
-In the capture of 2026-12-21 the panel printed the code ("OmniSyn codes: ERR-25") together with the message, so the status word, the code and the message text are all observed.
+In the capture of 2026-12-23 the panel printed the code ("OmniSyn codes: ERR-25") together with the message, so the status word, the code and the message text are all observed.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
@@ -648,7 +688,7 @@ The engine returns ERR-25; the panel prints the code (OmniSyn codes: ERR-25) and
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date). The module sends only the encounter date as `service_date` (`docs/MAPPING.md`); the panel's claim date followed OmniSyn's as-of date in every observed record, so for undated steps the two dates differ and do not signal a fault.
 
-Observed in the capture of 2026-12-21: `REFERRED`, error codes ERR-25; the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-23: `REFERRED`, error codes ERR-25; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -659,6 +699,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/18-err25-cob-referred-input.png)
 
 ![output](screenshots/18-err25-cob-referred-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `5200.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/18-err25-cob-referred-printout.png)
 <!-- END step:ERR-25 -->
 
 <!-- BEGIN step:UNPRICED -->
@@ -672,7 +716,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "UNPRICED: a site-local
 
 Expected (class P): `UNPRICED`, error codes ERR-05.
 
-In the capture of 2026-12-21 the panel printed the code ("OmniSyn codes: ERR-05") together with the message, so the status word, the code and the message text are all observed.
+In the capture of 2026-12-23 the panel printed the code ("OmniSyn codes: ERR-05") together with the message, so the status word, the code and the message text are all observed.
 
 The `SITE-LOCAL-1` line shows the description and fee that the admin typed, not a catalogue entry. Save is not blocked for UNPRICED (the module README: only `BLOCKED` blocks); this step presses Check only.
 
@@ -680,7 +724,7 @@ The panel banner reads "NOT PRICED" and its message "no published TOSP cap for S
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date), not the visit date. The two dates differ for every undated step.
 
-Observed in the capture of 2026-12-21: `UNPRICED`, error codes ERR-05.
+Observed in the capture of 2026-12-23: `UNPRICED`, error codes ERR-05.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -691,6 +735,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/19-unpriced-site-local-input.png)
 
 ![output](screenshots/19-unpriced-site-local-output.png)
+
+**Printout after Save.** Not captured for this step: the panel of the UNPRICED answer offers no Print button.
 <!-- END step:UNPRICED -->
 
 ## E. Gap by design
@@ -704,7 +750,7 @@ A scenario the fee sheet cannot reproduce by design.
 
 Gap by design. S41 and ERR-28 send a patient name and an NRIC to OmniSyn and expect the engine to refuse them. The module cannot send them: `BodyAllowList` and the PHI guard make identity in a payload impossible from OpenEMR, and no panel input exists for them. The input screenshot shows the fee sheet of `SYN-P06` with the toolbar; the output screenshot shows the panel with the claim type `SOC_OUTPATIENT`, which opens the most groups (general, specialist outpatient, accident): there is no name or NRIC field. Nothing is sent, so no status exists. The recorded result of the raw payload, outside the module, is HTTP 422 with ERR-28 and PHI_REFUSED (see `CLERK_PARITY.md`, "Live evidence"). Not run from the fee sheet.
 
-Observed in the capture of 2026-12-21: identity inputs found in the panel: 0 (of 25 panel inputs).
+Observed in the capture of 2026-12-23: identity inputs found in the panel: 0 (of 25 panel inputs).
 
 ![input](screenshots/20-s41-no-identity-fields-input.png)
 
@@ -726,17 +772,19 @@ Expected (class P): `BLOCKED`, error codes ERR-27.
 
 The BLOCKED answer holds the claim and should create a pending task in OmniSyn (step 22 looks for it there).
 
-Observed in the capture of 2026-12-21: `BLOCKED`, error codes ERR-27.
+Observed in the capture of 2026-12-23: `BLOCKED`, error codes ERR-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 250 |
+| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 450 |
 
 ![input](screenshots/21-s34-work-injury-unconfirmed-input.png)
 
 ![output](screenshots/21-s34-work-injury-unconfirmed-output.png)
+
+**Printout after Save.** Not captured for this step: the panel of the BLOCKED answer offers no Print button.
 <!-- END step:S34 -->
 
 <!-- BEGIN step:S34-answer -->
@@ -746,9 +794,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6, the human work queue. Find the pending task of the accident `WICA-P06-WRIST` (the task type shown is recorded below, not assumed), write a reason and press the answer "Yes - work accident". The module has no call for this answer; a person gives it in OmniSyn. The accident becomes CONFIRMED, which step 23 relies on. The input screenshot shows the task with the reason typed; the output screenshot shows the "Recorded" notice.
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261221-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
+- Accident `WICA-P06-WRIST`: task `HITL-20261223-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED`.
 
 ![input](screenshots/22-s34-confirm-accident-answer-input.png)
 
@@ -768,17 +816,21 @@ No ICD10 line: the fixture's diagnosis `S52.5` has no match in the seeded ICD10 
 
 The confirm-accident answer of step 22 turned this accident into CONFIRMED.
 
-Observed in the capture of 2026-12-21: `CLEARED`; corporate 450, cash 0.
+Observed in the capture of 2026-12-23: `CLEARED`; corporate 450, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 250 |
+| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 450 |
 
 ![input](screenshots/23-s35-work-injury-confirmed-input.png)
 
 ![output](screenshots/23-s35-work-injury-confirmed-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$450` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/23-s35-work-injury-confirmed-printout.png)
 <!-- END step:S35 -->
 
 <!-- BEGIN step:S36 -->
@@ -796,7 +848,7 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S36 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-29; corporate 3500, cash 1500; visit dated 2026-11-27.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-29; corporate 3500, cash 1500; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -807,6 +859,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/24-s36-cap-spill-input.png)
 
 ![output](screenshots/24-s36-cap-spill-output.png)
+
+**Printout after Save.** Not captured for this step: the step uses a dated visit (a second save and reopen would need a second visit on that date).
 <!-- END step:S36 -->
 
 <!-- BEGIN step:S37 -->
@@ -818,17 +872,21 @@ Patient `SYN-P06`. Chosen in the Demo scenario dropdown: "S37: work injury after
 
 Expected (class P): `ADVISORY`, error codes ERR-30 (corporate 0).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-30; corporate 0, cash 1670.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-30; corporate 0, cash 1670.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-PROC` | Work-injury follow-up procedure (fixation / implant removal), billed as a service | 5000 |
+| HCPCS | `OS-WI-PROC` | Work-injury follow-up procedure (fixation / implant removal), billed as a service | 3200 |
 
 ![input](screenshots/25-s37-window-expired-input.png)
 
 ![output](screenshots/25-s37-window-expired-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/25-s37-window-expired-printout.png)
 <!-- END step:S37 -->
 
 <!-- BEGIN step:S36-registry -->
@@ -838,7 +896,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card "Accident records" lists the accidents of the patient with status, cap, amount drawn and days elapsed. The output screenshot is scrolled to that card, but its crop does not show the records `WICA-P06-CAP` and `WICA-P06-WINDOW` (the accidents of steps 24 and 25); the records the page lists, with their counts, are in the text transcription below, which was read from the page, not in the picture. Read only: nothing is changed.
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
 - Accident `WICA-P06-WRIST`: status CONFIRMED, cap S$53,000.00, drawn S$900.00, days 0 of 365.
 - Accident `WICA-P06-DISPUTED`: status DISPUTED, cap S$53,000.00, drawn S$0.00, days 9 of 365.
@@ -875,17 +933,21 @@ Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked: the page goes on to save and leaves for the encounter Summary within a moment. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
-Observed in the capture of 2026-12-21: `REFERRED`, error codes ERR-31; the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-23: `REFERRED`, error codes ERR-31; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-XR` | Work-injury X-ray | 200 |
+| HCPCS | `OS-WI-XR` | Work-injury X-ray | 800 |
 
 ![input](screenshots/27-s38-disputed-referred-input.png)
 
 ![output](screenshots/27-s38-disputed-referred-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `800.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/27-s38-disputed-referred-printout.png)
 <!-- END step:S38 -->
 
 <!-- BEGIN step:S39 -->
@@ -899,7 +961,7 @@ Expected (class P): `REFERRED`, error codes ERR-32.
 
 The module sends the REFERRED claim; the medical officer review is a task in OmniSyn (step 29).
 
-Observed in the capture of 2026-12-21: `REFERRED`, error codes ERR-32.
+Observed in the capture of 2026-12-23: `REFERRED`, error codes ERR-32.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -910,6 +972,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/28-s39-chronic-referred-input.png)
 
 ![output](screenshots/28-s39-chronic-referred-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `250.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/28-s39-chronic-referred-printout.png)
 <!-- END step:S39 -->
 
 <!-- BEGIN step:S38-rulings -->
@@ -919,10 +985,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6. Find the tasks of the accidents `WICA-P06-DISPUTED` (S38, held for a MOM ruling) and `WICA-P06-CHRONIC` (S39, causation to be established by a medical officer). Open each task, write a reason and press "Approve". The task type shown for each is recorded below, not assumed. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions.
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-DISPUTED`: task `HITL-20261221-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
-- Accident `WICA-P06-CHRONIC`: task `HITL-20261221-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-DISPUTED`: task `HITL-20261223-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-CHRONIC`: task `HITL-20261223-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/29-mom-and-medical-rulings-input.png)
 
@@ -940,17 +1006,21 @@ Expected (class P): `ADVISORY`, error codes ERR-33 (corporate 180).
 
 A late presentation does not block the claim: it is priced and an adjuster check runs alongside (step 31).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-33; corporate 180, cash 0.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-33; corporate 180, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 250 |
+| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 180 |
 
 ![input](screenshots/30-s40-late-presentation-input.png)
 
 ![output](screenshots/30-s40-late-presentation-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$180` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/30-s40-late-presentation-printout.png)
 <!-- END step:S40 -->
 
 <!-- BEGIN step:S40-review -->
@@ -960,9 +1030,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 6. Find the adjuster review task of the accident `WICA-P06-LATE`, open it with the button "Review", write a reason and press "Approve" (incident report verified). The claim stays as it was priced. The module has no call for this review.
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-LATE`: task `HITL-20261221-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
+- Accident `WICA-P06-LATE`: task `HITL-20261223-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED`.
 
 ![input](screenshots/31-adjuster-review-late-input.png)
 
@@ -982,7 +1052,7 @@ The e-LOG request, its approval and the final bill that come before this check a
 
 `OSD-2B-POLYP` is a seeded demo code of the band `2B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -993,6 +1063,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/32-s22-clean-claim-input.png)
 
 ![output](screenshots/32-s22-clean-claim-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/32-s22-clean-claim-printout.png)
 <!-- END step:S22 -->
 
 <!-- BEGIN step:S26 -->
@@ -1008,7 +1082,7 @@ The e-LOG request (approved 8500), its approval and the final bill are Not perfo
 
 `OSD-3B-KNEESCOPE` is a seeded demo code of the band `3B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1019,6 +1093,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/33-s26-clean-claim-input.png)
 
 ![output](screenshots/33-s26-clean-claim-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8750` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/33-s26-clean-claim-printout.png)
 <!-- END step:S26 -->
 
 <!-- BEGIN step:S22-elog -->
@@ -1028,7 +1106,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 In the OmniSyn web app (back-office), open Screen 7, the e-LOG payer desk. The pending requests and the list "Episodes with an e-LOG" are shown, read only, with no decision. They are evidence of the e-LOG history seeded on the OmniSyn side for S22 and S26. The e-LOG request, approval and final bill of S22 and S26 are Not performed (module has no such call).
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
 - Pending requests: 1; rows in "Episodes with an e-LOG": 4.
 
@@ -1307,7 +1385,7 @@ Needs the `admin` login of the throwaway stack (documented default, see "Credent
 
 Log in as `admin` and open the module's settings page (Administration, Modules, Manage Modules, the OmniSyn "Configure" button). The input screenshot is the top of the page, the output screenshot the bottom. The Base URL and Integration id fields are hidden in the pictures. The **Integration key** field is empty and write only: the text under it says "A key is set. Leave blank to keep it." The role mapping table, the TOSP code type (`CPT4`), the residency field and the "Reset demo" section are on the page.
 
-Observed in the capture of 2026-12-21: the Integration key field is empty; Base URL and Integration id hidden.
+Observed in the capture of 2026-12-23: the Integration key field is empty; Base URL and Integration id hidden.
 
 ![input](screenshots/35-settings-page-input.png)
 
@@ -1321,7 +1399,7 @@ Observed in the capture of 2026-12-21: the Integration key field is empty; Base 
 
 Press **Test connection** (it is enabled while the module is switched on). The page asks OmniSyn through the module and shows the result next to the button: a success text, or "Could not reach OmniSyn" with a reason code. The admin's own ACL group must map to a role (the demo role map maps `Administrators` to CLINIC_DOCTOR), otherwise no request is sent. The input screenshot shows the buttons with nothing next to Test connection; the output screenshot shows the result text.
 
-Observed in the capture of 2026-12-21: Test connection succeeded: "Connected to OmniSyn"
+Observed in the capture of 2026-12-23: Test connection succeeded: "Connected to OmniSyn"
 
 ![input](screenshots/36-test-connection-input.png)
 
@@ -1337,7 +1415,7 @@ Captured as `admin`, because changing the Base URL is admin-only setup; the fee 
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-21: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-23: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1348,6 +1426,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/37-replay-late-delivery-1-input.png)
 
 ![output](screenshots/37-replay-late-delivery-1-output.png)
+
+**Printout after Save.** Not captured for this step: OmniSyn is unreachable on purpose, so the check is skipped and queued: the panel is the "not checked" badge and offers no Print button.
 <!-- END step:replay-late-1 -->
 
 <!-- BEGIN step:replay-late-2 -->
@@ -1361,7 +1441,7 @@ What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reaso
 
 Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
-Observed in the capture of 2026-12-21: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
+Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
 ![input](screenshots/38-replay-late-delivery-2-input.png)
 
@@ -1373,9 +1453,9 @@ Observed in the capture of 2026-12-21: after 420 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-edf7f7f2...`, NETWORK_ERROR, occurred at 2026-12-21T07:56:14.947Z. It is the entry this walkthrough produced in step 37 (the integration id printed in it is hidden). Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-aff709b4...`, NETWORK_ERROR, occurred at 2026-12-23T01:36:00.443Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
-Observed in the capture of 2026-12-21:
+Observed in the capture of 2026-12-23:
 
 - Chain status: Chain intact.
 - "Checks that did not run" is listed with 1 entry (integration id hidden): the original "not checked" entry, not the late delivery.
@@ -1390,9 +1470,9 @@ Observed in the capture of 2026-12-21:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 180, queued events removed 1, with 1 billing row among them) are read from the result page and recorded in `observed.json`.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 39, queued events removed 1, with 1 billing row among them) are read from the result page and recorded in `observed.json`.
 
-Observed in the capture of 2026-12-21: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 180 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 16 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 16 billing 1 clinical_rules_log 54 patie"
+Observed in the capture of 2026-12-23: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -1414,7 +1494,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S04 is "CORRECTED"; the engine fixture, and so this step, expects `CLEARED` (see "Workbook v12 versus the engine fixture").
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1425,6 +1505,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/41-s04-band-4a-employer-pays-input.png)
 
 ![output](screenshots/41-s04-band-4a-employer-pays-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/41-s04-band-4a-employer-pays-printout.png)
 <!-- END step:S04 -->
 
 <!-- BEGIN step:S05 -->
@@ -1438,17 +1522,21 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S05 is "Intercepted (Setting Alert)"; the engine fixture expects `CLEARED`. The claim type `DAY_SURGERY` with the care setting `INPATIENT` is a stand-in: the fixture has no claim type for this scenario.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 3600 |
+| CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 6800 |
 
 ![input](screenshots/42-s05-band-3a-inpatient-clean-input.png)
 
 ![output](screenshots/42-s05-band-3a-inpatient-clean-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/42-s05-band-3a-inpatient-clean-printout.png)
 <!-- END step:S05 -->
 
 <!-- BEGIN step:S06 -->
@@ -1462,17 +1550,21 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S06 is "Settlement Gate"; the engine fixture expects `CLEARED`.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
+| CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 8900 |
 
 ![input](screenshots/43-s06-panel-specialist-input.png)
 
 ![output](screenshots/43-s06-panel-specialist-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8900` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/43-s06-panel-specialist-printout.png)
 <!-- END step:S06 -->
 
 <!-- BEGIN step:S07 -->
@@ -1486,7 +1578,7 @@ Expected (class R): `ADVISORY`, error codes ERR-05. Source of the expectation: e
 
 `OSD-MSP-SKIN` is a seeded demo code of the band `MSP`.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-05.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-05.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1497,6 +1589,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/44-s07-superficial-excision-msp-input.png)
 
 ![output](screenshots/44-s07-superficial-excision-msp-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$1100` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/44-s07-superficial-excision-msp-printout.png)
 <!-- END step:S07 -->
 
 <!-- BEGIN step:S11 -->
@@ -1512,7 +1608,7 @@ Captured before S09 (step 46), S10 (step 12) and S25 (step 14), on purpose: each
 
 The panel printed ERR-11 in this capture's observed text (see the observed line). The engine fixture lists no error code for S11 and the recorded run of 2026-12-14 lists none either (it answered `CLEARED`), so the expected codes stay empty: this is a gap of the fixture, not a difference of this capture.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-11.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-11.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1524,6 +1620,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/45-s11-cdmp-complex-lab-input.png)
 
 ![output](screenshots/45-s11-cdmp-complex-lab-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$420` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/45-s11-cdmp-complex-lab-printout.png)
 <!-- END step:S11 -->
 
 <!-- BEGIN step:S09 -->
@@ -1537,7 +1637,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 Captured after S11 (step 45) on purpose, because of the CDMP balances of `SYN-P03` (see "Order and usage").
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1548,6 +1648,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/46-s09-cdmp-complex-chas-input.png)
 
 ![output](screenshots/46-s09-cdmp-complex-chas-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$135` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/46-s09-cdmp-complex-chas-printout.png)
 <!-- END step:S09 -->
 
 <!-- BEGIN step:S13 -->
@@ -1561,7 +1665,7 @@ Expected (class R): `ADVISORY`, error codes ERR-06. Source of the expectation: e
 
 `OS-XR-PLAIN` is a plain X-ray, which the scan bucket excludes (the fixture error code is ERR-06).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-06.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-06.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1572,6 +1676,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/47-s13-xray-excluded-from-scan-input.png)
 
 ![output](screenshots/47-s13-xray-excluded-from-scan-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$85` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/47-s13-xray-excluded-from-scan-printout.png)
 <!-- END step:S13 -->
 
 <!-- BEGIN step:S14 -->
@@ -1585,7 +1693,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 `SYN-P04` is used again by S15 (step 49) and ERR-15 (step 10).
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1596,6 +1704,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/48-s14-specialist-followup-referral-input.png)
 
 ![output](screenshots/48-s14-specialist-followup-referral-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/48-s14-specialist-followup-referral-printout.png)
 <!-- END step:S14 -->
 
 <!-- BEGIN step:S15 -->
@@ -1609,7 +1721,7 @@ Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: e
 
 The "Named doctor" field is the one of step 10, in another scenario: the fixture expects `ADVISORY` with ERR-36 here and `BLOCKED` with ERR-15 there.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-36.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-36.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1620,6 +1732,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/49-s15-named-doctor-voids-subsidy-input.png)
 
 ![output](screenshots/49-s15-named-doctor-voids-subsidy-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/49-s15-named-doctor-voids-subsidy-printout.png)
 <!-- END step:S15 -->
 
 <!-- BEGIN step:S16 -->
@@ -1633,7 +1749,7 @@ Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: e
 
 `SYN-P07` is used again by S27 (step 57).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-36.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-36.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1644,6 +1760,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/50-s16-non-chas-gp-referral-input.png)
 
 ![output](screenshots/50-s16-non-chas-gp-referral-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/50-s16-non-chas-gp-referral-printout.png)
 <!-- END step:S16 -->
 
 <!-- BEGIN step:S17 -->
@@ -1657,7 +1777,7 @@ Expected (class R): `ADVISORY`, error codes ERR-04. Source of the expectation: e
 
 An acute GP visit (claim type `ACUTE_GP`) with the chronic scheme `CDMP` set in "More OmniSyn fields".
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-04.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-04.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1668,6 +1788,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/51-s17-acute-visit-chronic-scheme-input.png)
 
 ![output](screenshots/51-s17-acute-visit-chronic-scheme-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$65` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/51-s17-acute-visit-chronic-scheme-printout.png)
 <!-- END step:S17 -->
 
 <!-- BEGIN step:S19 -->
@@ -1681,7 +1805,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The shared accident policy of `SYN-P01` (S19, S20 and S44 to S48 in "Order and usage") can make an answer depend on the order. S44 (step 16) is captured earlier than S19, in group H, because its visit is dated.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1692,6 +1816,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/52-s19-accident-72h-window-input.png)
 
 ![output](screenshots/52-s19-accident-72h-window-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/52-s19-accident-72h-window-printout.png)
 <!-- END step:S19 -->
 
 <!-- BEGIN step:S20 -->
@@ -1705,17 +1833,21 @@ Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: e
 
 Shares the accident policy of `SYN-P01` with S19 (step 52), S44 (step 16) and S45 (step 64).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-34.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-34.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 480 |
+| HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 350 |
 
 ![input](screenshots/53-s20-accident-window-missed-input.png)
 
 ![output](screenshots/53-s20-accident-window-missed-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$350` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/53-s20-accident-window-missed-printout.png)
 <!-- END step:S20 -->
 
 <!-- BEGIN step:S21 -->
@@ -1729,7 +1861,7 @@ Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: e
 
 Captured after S11 and S09 (steps 45 and 46) on the same patient, `SYN-P03`.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-17.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-17.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1741,6 +1873,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/54-s21-two-scopes-3b-2b-input.png)
 
 ![output](screenshots/54-s21-two-scopes-3b-2b-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$6500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/54-s21-two-scopes-3b-2b-printout.png)
 <!-- END step:S21 -->
 
 <!-- BEGIN step:S23 -->
@@ -1754,17 +1890,21 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 This walkthrough gives no OmniSyn back-office answer for `SYN-P12`: the accident status is the one the fee sheet sends.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 4000 |
+| CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 22000 |
 
 ![input](screenshots/55-s23-work-injury-domestic-worker-input.png)
 
 ![output](screenshots/55-s23-work-injury-domestic-worker-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/55-s23-work-injury-domestic-worker-printout.png)
 <!-- END step:S23 -->
 
 <!-- BEGIN step:S24 -->
@@ -1778,7 +1918,7 @@ Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenar
 
 `SYN-P11` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-21: `ADVISORY`.
+Observed in the capture of 2026-12-23: `ADVISORY`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1789,6 +1929,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/56-s24-depleted-medisave-input.png)
 
 ![output](screenshots/56-s24-depleted-medisave-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/56-s24-depleted-medisave-printout.png)
 <!-- END step:S24 -->
 
 <!-- BEGIN step:S27 -->
@@ -1802,7 +1946,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S27 is "Claim Covered, e-LOG Declined (Pre-Check #7)"; the engine fixture expects `CLEARED`. The e-LOG side is Not performed (module has no such call). `SYN-P07` was used by S16 (step 50) before.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1813,6 +1957,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/57-s27-tenure-clears-wait-input.png)
 
 ![output](screenshots/57-s27-tenure-clears-wait-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/57-s27-tenure-clears-wait-printout.png)
 <!-- END step:S27 -->
 
 <!-- BEGIN step:S28 -->
@@ -1826,18 +1974,22 @@ Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: e
 
 Captured after S21 (step 54) on the same patient, `SYN-P03`.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-17.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-17.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| CPT4 | `OSD-2B-POLYP` | [2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 6200 |
+| CPT4 | `OSD-2B-POLYP` | [2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 2000.00 |
 | CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
 ![input](screenshots/58-s28-dual-scope-2b-1b-input.png)
 
 ![output](screenshots/58-s28-dual-scope-2b-1b-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/58-s28-dual-scope-2b-1b-printout.png)
 <!-- END step:S28 -->
 
 <!-- BEGIN step:S29 -->
@@ -1851,7 +2003,7 @@ Expected (class R): `ADVISORY`, error codes ERR-35. Source of the expectation: e
 
 The visit is dated 2026-11-27 (the as-of date of the seeded usage; the scenario carries this date in the module's `data/demo_scenarios.json`): the capture sets the Date of Service field of the New Encounter form to that date before it presses Save, the same way as for S44 (step 16). It runs in group J, right after the dated group H and before group A, on a patient with no visit yet. S46 (step 65) uses the same patient and the same date after it.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-35; visit dated 2026-11-27.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-35; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1862,6 +2014,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/59-s29-repeat-screening-input.png)
 
 ![output](screenshots/59-s29-repeat-screening-output.png)
+
+**Printout after Save.** Not captured for this step: the step uses a dated visit (a second save and reopen would need a second visit on that date).
 <!-- END step:S29 -->
 
 <!-- BEGIN step:S30 -->
@@ -1875,7 +2029,7 @@ Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenar
 
 `SYN-P13` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-21: `ADVISORY`.
+Observed in the capture of 2026-12-23: `ADVISORY`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1886,6 +2040,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/60-s30-band-5b-day-surgery-input.png)
 
 ![output](screenshots/60-s30-band-5b-day-surgery-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/60-s30-band-5b-day-surgery-printout.png)
 <!-- END step:S30 -->
 
 <!-- BEGIN step:S32 -->
@@ -1899,7 +2057,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The same service line `OS-SPEC-CI` and gross as ERR-25 (step 18) on the same patient `SYN-P14`; here no "Other payer paid SGD" is entered.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1910,6 +2068,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/61-s32-cob-exactly-100-input.png)
 
 ![output](screenshots/61-s32-cob-exactly-100-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/61-s32-cob-exactly-100-printout.png)
 <!-- END step:S32 -->
 
 <!-- BEGIN step:S42 -->
@@ -1923,7 +2085,7 @@ Expected (class R): `ADVISORY`, error codes ERR-07. Source of the expectation: e
 
 `SYN-P10` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-07.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-07.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1934,6 +2096,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/62-s42-tenure-inside-wait-input.png)
 
 ![output](screenshots/62-s42-tenure-inside-wait-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/62-s42-tenure-inside-wait-printout.png)
 <!-- END step:S42 -->
 
 <!-- BEGIN step:S43 -->
@@ -1947,17 +2113,21 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The accident reference `WICA-P16-SCALD` comes from the scenario; this walkthrough gives no OmniSyn back-office answer for `SYN-P16`.
 
-Observed in the capture of 2026-12-21: `CLEARED`.
+Observed in the capture of 2026-12-23: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 250 |
+| HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 380 |
 
 ![input](screenshots/63-s43-work-injury-strips-chas-input.png)
 
 ![output](screenshots/63-s43-work-injury-strips-chas-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$380` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/63-s43-work-injury-strips-chas-printout.png)
 <!-- END step:S43 -->
 
 <!-- BEGIN step:S45 -->
@@ -1971,17 +2141,21 @@ Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: e
 
 The gross 11000 is the fixture's gross, not the fee of the single code line (see "Fill a scenario from the fee sheet"). Shares the accident policy of `SYN-P01` with S19, S20 (steps 52 and 53) and S44 (step 16).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-37.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-37.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-ACC-PROC` | Accident treatment procedure (non-TOSP, medical benefit) | 9000 |
+| HCPCS | `OS-ACC-PROC` | Accident treatment procedure (non-TOSP, medical benefit) | 11000 |
 
 ![input](screenshots/64-s45-two-policies-exhausted-input.png)
 
 ![output](screenshots/64-s45-two-policies-exhausted-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$11000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/64-s45-two-policies-exhausted-printout.png)
 <!-- END step:S45 -->
 
 <!-- BEGIN step:S46 -->
@@ -1995,17 +2169,19 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 Dated 2026-11-27 like S29 (step 59), which ran before it on the same patient `SYN-P05`, in group J. The module's scenario data says that undated this scenario answers `ADVISORY`; this capture does not run it undated.
 
-Observed in the capture of 2026-12-21: `CLEARED`; visit dated 2026-11-27.
+Observed in the capture of 2026-12-23: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 240 |
+| HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 1200 |
 
 ![input](screenshots/65-s46-physio-inside-sublimit-input.png)
 
 ![output](screenshots/65-s46-physio-inside-sublimit-output.png)
+
+**Printout after Save.** Not captured for this step: the step uses a dated visit (a second save and reopen would need a second visit on that date).
 <!-- END step:S46 -->
 
 <!-- BEGIN step:S47 -->
@@ -2019,7 +2195,7 @@ Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: e
 
 Shares the accident policy of `SYN-P05` with S46 (step 65) and S48 (step 67).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-34.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-34.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2030,6 +2206,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 ![input](screenshots/66-s47-window-24h-missed-input.png)
 
 ![output](screenshots/66-s47-window-24h-missed-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/66-s47-window-24h-missed-printout.png)
 <!-- END step:S47 -->
 
 <!-- BEGIN step:S48 -->
@@ -2043,17 +2223,21 @@ Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: e
 
 Shares the accident policy of `SYN-P05` with S46 (step 65) and S47 (step 66).
 
-Observed in the capture of 2026-12-21: `ADVISORY`, error codes ERR-37.
+Observed in the capture of 2026-12-23: `ADVISORY`, error codes ERR-37.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
-| HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 240 |
+| HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 2400 |
 
 ![input](screenshots/67-s48-physio-above-sublimit-input.png)
 
 ![output](screenshots/67-s48-physio-above-sublimit-output.png)
+
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2400` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+
+![printout](screenshots/67-s48-physio-above-sublimit-printout.png)
 <!-- END step:S48 -->
 
 ## Coverage of CLERK_PARITY.md
@@ -2185,7 +2369,7 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 66 | S47 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-34 |
 | 67 | S48 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-37 |
 
-The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (`docs/evidence/clerk-parity-live-2026-12-14.json`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. The recorded run differs from the fixture for S11, S14, S17, S19, S23, S29, S43, S46. These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (2026-12-22) observed S11 `ADVISORY`, S14 `CLEARED`, S17 `ADVISORY`, S19 `CLEARED`, S23 `CLEARED`, S29 `ADVISORY`, S43 `CLEARED`, S46 `CLEARED`.
+The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (`docs/evidence/clerk-parity-live-2026-12-14.json`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. The recorded run differs from the fixture for S11, S14, S17, S19, S23, S29, S43, S46. These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (2026-12-23) observed S11 `ADVISORY`, S14 `CLEARED`, S17 `ADVISORY`, S19 `CLEARED`, S23 `CLEARED`, S29 `ADVISORY`, S43 `CLEARED`, S46 `CLEARED`.
 
 - **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and, as recorded by the person running the capture (not preserved in observed.json or the screenshots), a capture earlier on 2026-12-15 on a stack built from OmniSyn main at efa07c5 answered `ADVISORY` ERR-21; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. This capture ran on 27c1043a20 (commit recorded by the person running the capture, not by the script) and matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.

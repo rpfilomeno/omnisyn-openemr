@@ -500,7 +500,19 @@ function textTokens() {
     const entry = /ENC-([0-9a-f]{8})[0-9a-f]*: ([A-Z_]+) \(.*?(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z?)/.exec(audit) ?? [];
     const billingRows = number(reset, /Rows deleted per table.*?\bbilling (\d+)/);
     const counted = (value, one, many) => (typeof value === 'number' ? plural(value, one, many) : undefined);
+    const outbox2 = of('replay-late-2').outbox;
+    const outboxRecorded = outbox2 !== undefined && of('replay-late-1').outbox !== undefined;
+    const pageWaiting = of('replay-late-2').pageEventsWaiting;
+    // Only recorded facts are printed: without the hand-recorded SQL counts or an audit entry, the text says so.
+    const outboxSentence = outboxRecorded
+        ? `Recorded in this capture (the outbox counts are SQL counts hand-recorded by \`record-outbox.mjs\`, not produced by the page): before the restore the outbox held ${plural(of('replay-late-1').outbox.waiting, 'waiting event', 'waiting events')} (step 37); after the wait it held ${outbox2.waiting} waiting and ${outbox2.delivered} delivered, ${outbox2.failed} failed (see the observed line below).`
+        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded${typeof pageWaiting === 'number' ? `, and the settings page still counted ${plural(pageWaiting, 'event', 'events')} waiting after the wait, so this capture does not show the delivery` : ''}.`;
+    const auditSentence = entry[3] === undefined
+        ? 'In this capture the list was empty: no "not checked" entry had reached OmniSyn when the page was photographed, so no encounter, reason or time of it is quoted here.'
+        : `The list "Checks that did not run" shows ${counted(of('replay-audit').notCheckedItems, 'entry', 'entries')} in this capture: \`ENC-${entry[1]}...\`, ${entry[2]}, occurred at ${entry[3]}.`;
     return {
+        outboxSentence,
+        auditSentence,
         waitedSeconds: of('replay-late-2').waitedSeconds,
         outbox1Waiting: (of('replay-late-1').outbox ?? {}).waiting,
         outbox1WaitingEvents: counted((of('replay-late-1').outbox ?? {}).waiting, 'waiting event', 'waiting events'),
@@ -558,7 +570,35 @@ function stepBlock(step) {
         parts.push(linesTable(record), '');
     }
     parts.push(`![input](screenshots/${imageName(step, 'input')})`, '', `![output](screenshots/${imageName(step, 'output')})`);
+    parts.push(...printoutBlock(step, record));
     return parts.join('\n');
+}
+
+/** The file name of the printout picture a step's record names, or null (a step without a printout after Save). */
+function printoutFile(step) {
+    const record = records.get(step.id);
+    return record && !record.failed && typeof record.printoutShot === 'string' ? record.printoutShot : null;
+}
+
+/** The "Printout after Save" lines of a step: what the capture recorded about the printout, then the picture. */
+function printoutBlock(step, record) {
+    const file = printoutFile(step);
+    if (file === null) {
+        // The first full capture wrote the reason as printoutSkippedReason; later captures write printoutSkipReason.
+        let reason = record ? record.printoutSkipReason ?? record.printoutSkippedReason : undefined;
+        // An earlier capture wrote "the panel offers no Print button" for answers whose panel did have the button (the
+        // record says so itself: panelPrintButton true). The cause is then the capture's status rule, derived here from the record.
+        if (record && record.printoutSkipReason === undefined && record.panelPrintButton === true && /offers no Print button/.test(String(reason ?? ''))) {
+            reason = `the panel offers the Print button, but the capture that recorded this step took the printout after Save only for CLEARED and ADVISORY answers, and this answer is ${record.observedStatus}; no Save was attempted (the current capture script prints every answer whose panel offers the button)`;
+        }
+        return typeof reason === 'string' && reason !== '' ? ['', `**Printout after Save.** Not captured for this step: ${reason}.`] : [];
+    }
+    const other = record.printoutSameStatusAsCheck === false ? ` The saved sheet locks its Gross to the sum of the saved fees (${tick(record.printoutGrossAfterSave)}), so this second Check answered ${tick(record.printoutSavedStatus)} and the printout belongs to that answer.` : '';
+    const money = (cents) => (typeof cents === 'number' ? (cents / 100).toFixed(2) : 'not readable');
+    const facts = record.printoutItemsWithheld === true
+        ? `the saved fee sheet lines (together ${tick(money(record.printoutSavedFeeSumCents))}) do not add up to the Total of the panel (${tick(money(record.printoutPanelTotalCents))}), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))})`
+        : `the printout lists ${record.printoutItemCount} saved fee sheet item(s), its total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))}), and no total-only confirm box appeared`;
+    return ['', `**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": ${facts}. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.${other}`, '', `![printout](screenshots/${file})`];
 }
 
 function pngFiles() {
@@ -587,7 +627,7 @@ function shotsSummary() {
     const last = dates.at(-1);
     const when = !first ? 'No capture of this redo has been recorded yet' : first === last ? `Screenshots were captured on ${first}` : `Screenshots were captured between ${first} and ${last}`;
     const kb = (bytes) => Math.round(bytes / 1024);
-    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above.`;
+    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each, and ${files.length - steps.length * 2} printout pictures taken after a Save); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above.`;
 }
 
 /** The facts of the PDF file itself (readme-text.json, "pdf"): they belong to that file, not to the folder as it is now. */
@@ -596,8 +636,9 @@ const pdfFacts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')
 function pdfNote() {
     const firstFee = steps.find((s) => s.kind === 'fee');
     const lastBefore = steps.filter((s) => s.group !== 'K').at(-1);
-    const early = ` Steps ${firstFee.n} to ${lastBefore.n} were captured before the saved-sheet toolbar and the Print button existed, so their pictures show the older toolbar and no Print button.`;
-    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pdfFacts.stepScreenshots} step screenshots and the ${pdfFacts.dropdownScreenshots} dropdown screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` of S05, S06, S08, S20, S23, S25, S28, S34, S35, S37, S38, S40, S43, S44, S45, S46 and S48 still show the old catalogue price until a recapture; the dropdown now fills the scenario's own fee (see the module README, "Demo scenario dropdown").`;
+    const dates = [...records.values()].map((r) => r.capturedOn).filter(Boolean).sort();
+    const early = dates.length === 0 ? '' : ` Every step from ${firstFee.n} to ${lastBefore.n} shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured ${dates[0] === dates.at(-1) ? `on ${dates[0]}` : `between ${dates[0]} and ${dates.at(-1)}`}).`;
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. The step screenshots are ${steps.length * 2} input and output pictures and ${pngFiles().length - steps.length * 2} printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.`;
 }
 
 function pdfRegenerate() {
@@ -703,7 +744,7 @@ function dropdownBlock() {
         lines.push(`The browser asks for a confirmation after each choice (a native dialog, which a screenshot cannot show). Its text in this capture: "${dropdownRecord.confirmText}"`, '');
     }
     if ([...records.values()].some((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true))) {
-        lines.push(`**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); these screenshots predate that change and the next capture refreshes them. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
+        lines.push(`**Diagnosis lines.** In this capture a diagnosis added by the dropdown shows its code but a blank description (core's code-adding path does not look diagnosis descriptions up). The module now fills the stored ICD10 description into the line on screen after the reload (display only, Save unchanged, the same text core stores); this capture was taken before that change. Steps affected in this capture: ${[...records.values()].filter((r) => Array.isArray(r.lines) && r.lines.some((l) => l.descriptionBlank === true)).map((r) => r.id).join(', ')}.`, '');
     }
     lines.push(`The list has ${dropdownRecord.optionCount} scenarios (the options of the module's \`data/demo_scenarios.json\`).`, '', fillSummary());
     const trailDrop = steps.find((s) => s.id === 'trail-dropdown');
@@ -711,7 +752,7 @@ function dropdownBlock() {
     const trailBefore = steps.find((s) => s.id === 'trail-print-before-save');
     const trailAfter = steps.find((s) => s.id === 'trail-check-print-saved');
     if (trailDrop && trailSaved && trailBefore && trailAfter) {
-        lines.push('', `The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; steps ${steps.find((s) => s.kind === 'fee').n} to ${steps.filter((s) => s.group !== 'K').at(-1).n} were captured before that rule, so they show the toolbar of the earlier version. Step ${trailDrop.n} shows the choice on a new sheet, step ${trailBefore.n} the print before Save (total only), step ${trailSaved.n} the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step ${trailAfter.n} the print with the items after Save.`);
+        lines.push('', `The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from ${steps.find((s) => s.kind === 'fee').n} to ${steps.filter((s) => s.group !== 'K').at(-1).n} follows this rule in the current capture. Step ${trailDrop.n} shows the choice on a new sheet, step ${trailBefore.n} the print before Save (total only), step ${trailSaved.n} the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step ${trailAfter.n} the print with the items after Save.`);
     }
     const style = stylingSentence();
     if (style !== '') {
@@ -731,7 +772,7 @@ function lineDescriptionSentence() {
     }
     const kinds = ['CPT4', 'HCPCS', 'ICD10'].map((type) => ({ type, n: shown.filter((l) => l.type === type).length })).filter(({ n }) => n > 0);
     const blanks = lines.filter(blank);
-    const blankText = blanks.length === 0 ? 'No line shows an empty description.' : `${plural(blanks.length, 'line shows', 'lines show')} no description, only the code: ${blanks.map((l) => `${l.type} ${l.code} of ${l.step}`).join(', ')} (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, and the next capture refreshes the screenshots, see "Diagnosis lines" under "The dropdown in screenshots").`;
+    const blankText = blanks.length === 0 ? 'No line shows an empty description.' : `${plural(blanks.length, 'line shows', 'lines show')} no description, only the code: ${blanks.map((l) => `${l.type} ${l.code} of ${l.step}`).join(', ')} (a diagnosis added through the dropdown showed its code only when this was captured; the module now fills its stored description in, see "Diagnosis lines" under "The dropdown in screenshots").`;
     return `${base} In this capture ${plural(shown.length, 'line', 'lines')} show a description (${kinds.map(({ type, n }) => `${n} ${type}`).join(', ')}). ${blankText}`;
 }
 
@@ -875,7 +916,7 @@ function replaceBlock(text, name, content) {
 }
 
 function expectedImages() {
-    return steps.flatMap((s) => [imageName(s, 'input'), imageName(s, 'output')]);
+    return steps.flatMap((s) => [imageName(s, 'input'), imageName(s, 'output'), ...(printoutFile(s) === null ? [] : [printoutFile(s)])]);
 }
 
 function render() {

@@ -14,8 +14,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
-    REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP,
+    REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, MODULE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP, printoutPlan,
 } from './lib.mjs';
 import { K_CHECKS } from './checks-k.mjs';
 
@@ -171,7 +171,7 @@ export function c1_links() {
     if (otherRefs.length) {
         r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
     }
-    const wantImages = scenarioSteps().length * 2;
+    const wantImages = scenarioSteps().length * 2 + printoutPlan().need.length;
     if (scenarioSteps().length < BASE_STEPS || stepRefs.length < BASE_STEPS * 2) {
         r.fails.push(`${stepRefs.length} step images referenced, ${scenarioSteps().length} steps; at least ${BASE_STEPS} steps = ${BASE_STEPS * 2} images`);
     }
@@ -181,7 +181,7 @@ export function c1_links() {
         r.fails.push(`${ddFiles.length} files in screenshots-dropdown/, observed.json records ${ddCaptured} captured dropdown shots, floor ${DROPDOWN_PNG_FLOOR}`);
     }
     if (stepRefs.length !== wantImages) {
-        r.fails.push(`${stepRefs.length} step images referenced, scenarios.json has ${scenarioSteps().length} steps = ${wantImages} images`);
+        r.fails.push(`${stepRefs.length} step images referenced, scenarios.json has ${scenarioSteps().length} steps plus ${printoutPlan().need.length} printouts = ${wantImages} images`);
     }
     for (const t of ddRefs) {
         if (!ddFiles.includes(t.slice('screenshots-dropdown/'.length))) {
@@ -260,8 +260,9 @@ export function c2_steps_and_screenshots() {
     if (files.length !== pngs.length) {
         r.fails.push(`non-PNG files in screenshots/: ${files.filter((f) => !f.endsWith('.png')).join(', ')}`);
     }
-    if (pngs.length !== scen.length * 2) {
-        r.fails.push(`${pngs.length} PNGs, scenarios.json has ${scen.length} steps = ${scen.length * 2} PNGs`);
+    const printouts = printoutPlan().need;
+    if (pngs.length !== scen.length * 2 + printouts.length) {
+        r.fails.push(`${pngs.length} PNGs, scenarios.json has ${scen.length} steps = ${scen.length * 2} PNGs plus ${printouts.length} printouts`);
     }
     for (const s of scen) {
         // Group H (S44, S36) is captured first but stays under its narrative section C or G, so step numbers do not move.
@@ -304,7 +305,7 @@ export function c2_steps_and_screenshots() {
         }
     }
     // PNGs not belonging to a scenarios.json step
-    const wanted = new Set(scen.flatMap((s) => [`${s.n}-${s.slug}-input.png`, `${s.n}-${s.slug}-output.png`]));
+    const wanted = new Set([...scen.flatMap((s) => [`${s.n}-${s.slug}-input.png`, `${s.n}-${s.slug}-output.png`]), ...printouts.map((x) => x.file)]);
     for (const f of pngs) {
         if (!wanted.has(f)) {
             r.fails.push(`PNG not tied to a scenarios.json step: ${f}`);
@@ -325,7 +326,7 @@ export function c2_steps_and_screenshots() {
     const sizes = pngs.map((f) => statSync(join(SHOTS, f)).size);
     const max = Math.max(...sizes);
     const total = sizes.reduce((a, b) => a + b, 0);
-    const claim = /There are (\d+) PNG files \((\d+) steps, an input and an output each\); the largest is (\d+) KiB and together they are (\d+) KiB \(1 KiB = 1024 bytes\)/.exec(readme);
+    const claim = /There are (\d+) PNG files \((\d+) steps, [^)]*\); the largest is (\d+) KiB and together they are (\d+) KiB \(1 KiB = 1024 bytes\)/.exec(readme);
     if (!claim) {
         r.fails.push('README does not state "There are N PNG files (M steps, an input and an output each); the largest is X KiB and together they are Y KiB (1 KiB = 1024 bytes)"');
     } else {
@@ -797,6 +798,13 @@ export function c6_c7_code_descriptions_and_payload() {
     const bands = new Set(cat.manifest.bands);
     const site = json(join(CAPTURE, 'scenarios.json')).siteLocalCode;
     let lineCount = 0;
+    let ownFeeLines = 0;
+    let noFeeSource = 0;
+    const demo = new Map(json(join(MODULE, 'data', 'demo_scenarios.json')).scenarios.map((d) => [d.id, d]));
+    const demoScenarioFee = (id, line) => {
+        const c = (demo.get(id)?.codes ?? []).find((x) => x.type === line.type && x.code === line.code);
+        return c && c.fee !== undefined && c.fee !== null && c.fee !== '' ? Number(c.fee) : null;
+    };
     for (const s of scen) {
         if (!s.codes) {
             continue;
@@ -917,9 +925,22 @@ export function c6_c7_code_descriptions_and_payload() {
             if (!accepted.some((t) => norm30(t) === norm30(l.description))) {
                 r.fails.push(`${where}: description "${l.description.slice(0, 50)}" != catalogue "${String(accepted[0]).slice(0, 50)}" (30-char prefix, case-insensitive)`);
             }
-            if (l.type !== 'ICD10' && e.fee !== null && e.fee !== undefined && e.fee !== '') {
-                if (Number(l.fee) !== Number(e.fee)) {
-                    r.fails.push(`${where}: fee shown ${l.fee} != catalogue ${e.fee}`);
+            if (l.type !== 'ICD10') {
+                // The dropdown fills the scenario's own fee (demo_scenarios.json); only a line without one shows the catalogue price.
+                const own = demoScenarioFee(s.id, l);
+                const catFee = e.fee !== null && e.fee !== undefined && e.fee !== '' ? Number(e.fee) : null;
+                if (own !== null) {
+                    ownFeeLines++;
+                    if (Number(l.fee) !== own) {
+                        r.fails.push(`${where}: fee shown ${l.fee} != the scenario's own fee ${own} in demo_scenarios.json`);
+                    }
+                    if (catFee !== null && catFee !== own && Number(l.fee) === catFee) {
+                        r.fails.push(`${where}: fee shown ${l.fee} is the catalogue price, demo_scenarios.json says the scenario's own fee is ${own}`);
+                    }
+                } else if (catFee !== null && Number(l.fee) !== catFee) {
+                    r.fails.push(`${where}: fee shown ${l.fee} != catalogue ${catFee} (the scenario has no own fee in demo_scenarios.json)`);
+                } else if (catFee === null) {
+                    noFeeSource++;
                 }
             }
         }
@@ -943,7 +964,7 @@ export function c6_c7_code_descriptions_and_payload() {
     if (/OmniSyn demo code \d/.test(text(README)) || /OmniSyn demo code \d/.test(text(join(CAPTURE, 'observed.json')))) {
         r.fails.push('placeholder "OmniSyn demo code <band>" still present in README or observed.json');
     }
-    r.notes.push(`${lineCount} observed fee-sheet lines checked against the catalogue`);
+    r.notes.push(`${lineCount} observed fee-sheet lines checked against the catalogue; ${ownFeeLines} against the scenario's own fee; ${noFeeSource} lines have neither an own fee nor a catalogue fee (band codes), fee NOT asserted`);
     return r;
 }
 
@@ -1649,7 +1670,7 @@ export function c14_outbox_audit_prose_backed() {
         }
     }
     if (times.size === 0) {
-        r.fails.push('observed.json replay-audit notCheckedText has no audit entry time to back the README times');
+        r.fails.push(`observed.json replay-audit notCheckedText has no audit entry time to back the README times (record: notCheckedListed ${audit?.notCheckedListed}, notCheckedItems ${audit?.notCheckedItems}, notCheckedText ${JSON.stringify(audit?.notCheckedText)}, capturedOn ${audit?.capturedOn})`);
     }
 
     // step 40 (reset-demo): README numbers equal the observed result-page record
@@ -1863,8 +1884,62 @@ export function c18_bootstrap_styling() {
     if (!has(st.toolbar?.demoSelect?.classes, 'form-control') || st.toolbar?.demoSelectHasFormControlClass !== true) {
         r.fails.push(`dropdown classes "${st.toolbar?.demoSelect?.classes}" lack form-control`);
     }
-    if (!has(st.badge?.classes, 'badge') || st.badge?.hasBadgeClass !== true) {
-        r.fails.push(`badge classes "${st.badge?.classes}" lack badge`);
+    // The status badge of the current panel is a pill: class omnisyn-pill plus omnisyn-pill--<STATUS> (result_panel.html.twig, omnisyn.css).
+    const twig = text(join(MODULE, 'templates', 'omnisyn', 'result_panel.html.twig'));
+    const css = text(join(MODULE, 'public', 'css', 'omnisyn.css'));
+    if (!/class="omnisyn-pill omnisyn-pill--\{\{ view\.status\|attr \}\}"/.test(twig)) {
+        r.fails.push('result_panel.html.twig does not render the status as class="omnisyn-pill omnisyn-pill--{{ view.status|attr }}"');
+    }
+    const statusClasses = ['CLEARED', 'ADVISORY', 'BLOCKED', 'REFERRED', 'STATUTORY_OVERRIDE', 'UNPRICED'];
+    for (const status of statusClasses) {
+        if (!new RegExp(`^\\.omnisyn-pill--${status} \\{`, 'm').test(css)) {
+            r.fails.push(`omnisyn.css has no .omnisyn-pill--${status} rule`);
+        }
+    }
+    if (!/^\.omnisyn-pill \{/m.test(css)) {
+        r.fails.push('omnisyn.css has no .omnisyn-pill rule');
+    }
+    // The "not checked" state of a skipped check is a Bootstrap badge, not a pill (badge.html.twig, omnisyn-fee-sheet.js renderNotChecked).
+    const badgeTwig = text(join(MODULE, 'templates', 'omnisyn', 'badge.html.twig'));
+    const feeJs = text(join(MODULE, 'public', 'js', 'omnisyn-fee-sheet.js'));
+    if (!/state == 'skipped' %\}\s*<span class="badge badge-warning">\{\{ 'OmniSyn: not checked'\|xlt \}\}<\/span>/.test(badgeTwig)) {
+        r.fails.push(`badge.html.twig no longer renders the skipped state as <span class="badge badge-warning">OmniSyn: not checked</span>`);
+    }
+    if (!/label\.className = 'badge badge-warning';/.test(feeJs) || !/NOT_CHECKED_TEXT = 'OmniSyn: not checked'/.test(feeJs)) {
+        r.fails.push('omnisyn-fee-sheet.js no longer renders the not-checked state as a "badge badge-warning" with the text "OmniSyn: not checked"');
+    }
+    const bClasses = String(st.badge?.classes ?? '');
+    if (st.badge?.text === 'OmniSyn: not checked') {
+        // the recorded badge is the not-checked state: a warning badge, and the step it was read on is a skipped one
+        if (!has(bClasses, 'badge') || !has(bClasses, 'badge-warning') || st.badge?.hasBadgeClass !== true || st.badge?.hasPillClass !== false) {
+            r.fails.push(`not-checked badge classes "${bClasses}" are not "badge badge-warning" (hasBadgeClass ${st.badge?.hasBadgeClass}, hasPillClass ${st.badge?.hasPillClass})`);
+        }
+        const shown = observedRecords().observed.find((o) => o.id === st.badge?.step);
+        if (!shown || shown.observedStatus !== 'skipped') {
+            r.fails.push(`styling badge is the not-checked state but observed.json step ${st.badge?.step} says ${shown?.observedStatus}`);
+        }
+    } else {
+        if (!has(bClasses, 'omnisyn-pill') || st.badge?.hasPillClass !== true) {
+            r.fails.push(`badge classes "${bClasses}" lack omnisyn-pill`);
+        }
+        const wantClass = `omnisyn-pill--${st.badge?.text}`;
+        if (!statusClasses.includes(String(st.badge?.text)) || !has(bClasses, wantClass)) {
+            r.fails.push(`badge classes "${bClasses}" lack ${wantClass} for its text "${st.badge?.text}"`);
+        }
+        const shown = observedRecords().observed.find((o) => o.id === st.badge?.step);
+        if (shown && shown.observedStatus !== st.badge?.text) {
+            r.fails.push(`styling badge says ${st.badge?.text}, observed.json step ${st.badge?.step} says ${shown.observedStatus}`);
+        }
+    }
+    // step 37 (skipped) shows the not-checked badge text on its panel
+    const late = observedRecords().observed.find((o) => o.id === 'replay-late-1');
+    if (late && !/^OmniSyn: not checked\b/.test(String(late.observedText ?? ''))) {
+        r.fails.push(`replay-late-1 observedText does not start with "OmniSyn: not checked": "${String(late.observedText).slice(0, 60)}"`);
+    }
+    for (const status of new Set(observedRecords().observed.map((o) => o.observedStatus).filter((x) => typeof x === 'string' && x === x.toUpperCase()))) {
+        if (!statusClasses.includes(status)) {
+            r.fails.push(`observed status ${status} has no .omnisyn-pill--${status} class in the check list`);
+        }
     }
     return r;
 }

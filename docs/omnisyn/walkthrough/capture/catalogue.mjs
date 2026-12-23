@@ -126,8 +126,10 @@ export function checkScenarioCodes(catalogue, steps) {
 /**
  * Judges the lines read from the fee sheet: the description starts like the seeded text, is not the old
  * placeholder, and the fee equals the seeded fee where the catalogue has one. Returns annotated lines and problems.
+ * feeOverrides ("TYPE|CODE" to a plain decimal) holds the fee a scenario of the module's demo_scenarios.json
+ * declares for a code: the dropdown fills that fee into the line, so it replaces the catalogue price in the check.
  */
-export function judgeLines(catalogue, stepId, lines) {
+export function judgeLines(catalogue, stepId, lines, feeOverrides = new Map()) {
     const problems = [];
     const judged = lines.map((line) => {
         const entry = entryFor(catalogue, line.type, line.code);
@@ -140,9 +142,10 @@ export function judgeLines(catalogue, stepId, lines) {
             });
         }
         let feeOk = null;
-        if (entry !== null && entry.fee !== null) {
+        const wantFee = feeOverrides.get(`${line.type}|${line.code}`) ?? (entry !== null ? entry.fee : null);
+        if (entry !== null && wantFee !== null && wantFee !== undefined) {
             const seen = Number.parseFloat(String(line.fee ?? '').replace(/,/g, ''));
-            feeOk = Number.isFinite(seen) && Math.abs(seen - Number.parseFloat(entry.fee)) < 0.005;
+            feeOk = Number.isFinite(seen) && Math.abs(seen - Number.parseFloat(wantFee)) < 0.005;
         }
         if (!descriptionOk) {
             problems.push(`${stepId}: the description shown for ${line.type} ${line.code} ("${line.description}") is not the seeded one`);

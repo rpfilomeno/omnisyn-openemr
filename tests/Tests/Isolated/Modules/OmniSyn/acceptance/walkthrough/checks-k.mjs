@@ -16,7 +16,7 @@ import { join, relative, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
     REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
-    scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, PLAN_COMMIT,
+    scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, PLAN_COMMIT, pngInfo, printoutPlan,
 } from './lib.mjs';
 
 const DEMO_SCENARIOS = join(MODULE, 'data', 'demo_scenarios.json');
@@ -281,23 +281,286 @@ export function k3_allow_list_helper() {
     return r;
 }
 
-// ---------------------------------------------------------------- criterion 14 and 16: nothing existing changes
-export function k14_existing_untouched() {
-    const r = res();
+// ---------------------------------------------------------------- recapture (a): no PNG lost, the set is complete, each is a valid PNG under 400 KiB
+const MAX_PNG_BYTES = 400 * 1024;
+const WALK_REL = 'docs/omnisyn/walkthrough';
+
+/** `git diff --name-status` of the two picture folders against the plan commit, or null when git cannot read it. */
+function diffAgainstPlan() {
     if (sh(['cat-file', '-e', `${PLAN_COMMIT}^{commit}`]) === null) {
-        r.notes.push(`git cannot read ${PLAN_COMMIT}: untouched PNGs NOT verified`);
-        return r;
+        return null;
     }
-    const out = sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', 'docs/omnisyn/walkthrough/screenshots', 'docs/omnisyn/walkthrough/screenshots-dropdown']) ?? '';
-    for (const l of out.split('\n').filter(Boolean)) {
-        const [st, p] = l.split('\t');
-        if (st !== 'A') {
-            r.fails.push(`${st} ${p}: an existing walkthrough file is modified or deleted (only additions are allowed; a dropdown retake must be stated in the PR)`);
+    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`]) ?? '';
+}
+
+export function k14_existing_untouched(paths = {}) {
+    const r = res();
+    const shotsDir = paths.shots ?? SHOTS;
+    const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
+    const diff = paths.diff !== undefined ? paths.diff : diffAgainstPlan();
+    if (diff === null) {
+        r.notes.push(`git cannot read ${PLAN_COMMIT}: deleted or renamed PNGs NOT verified`);
+    } else {
+        for (const l of diff.split('\n').filter(Boolean)) {
+            const [st, p] = l.split('\t');
+            if (st === 'D' || st.startsWith('R')) {
+                r.fails.push(`${st} ${p}: a PNG of the plan commit ${PLAN_COMMIT} was deleted or renamed (modification is allowed, deletion and rename are not)`);
+            }
         }
     }
-    const untracked = (sh(['ls-files', '--others', '--exclude-standard', 'docs/omnisyn/walkthrough/screenshots-dropdown']) ?? '').split('\n').filter(Boolean);
-    for (const u of untracked) {
-        r.notes.push(`new untracked dropdown picture ${u}`);
+    // the file names of steps 1 to 78: exactly an input and an output per step
+    const steps78 = (paths.steps ?? scenarioSteps()).slice(0, 78);
+    if (steps78.length !== 78) {
+        r.fails.push(`scenarios.json has ${steps78.length} steps, expected 78`);
+    }
+    const files = new Set(existsSync(shotsDir) ? readdirSync(shotsDir) : []);
+    const plan = paths.plan ?? printoutPlan();
+    const want = new Set();
+    for (const s of steps78) {
+        for (const kind of ['input', 'output']) {
+            want.add(`${s.n}-${s.slug}-${kind}.png`);
+        }
+    }
+    for (const x of plan.need) {
+        want.add(x.file);
+    }
+    for (const name of want) {
+        if (!files.has(name)) {
+            r.fails.push(`screenshots/${name} is missing`);
+        }
+    }
+    for (const f of files) {
+        if (f.endsWith('.png') && !want.has(f)) {
+            r.fails.push(`screenshots/${f} is not expected: two PNGs per step plus a printout for each step 05 to 67 whose first panel shows the Print button and which has no skip reason`);
+        }
+    }
+    const nPng = [...files].filter((f) => f.endsWith('.png')).length;
+    if (nPng !== want.size) {
+        r.fails.push(`screenshots/ holds ${nPng} PNG files, expected ${want.size} (${steps78.length * 2} step files + ${plan.need.length} printouts)`);
+    }
+    // the README shows each printout image under its own step
+    const readmeSrc = paths.readme !== undefined ? readFileSync(paths.readme, 'utf8') : text(README);
+    for (const x of plan.need) {
+        const sec = readmeSrc.split(new RegExp(`^### Step ${x.n}: .*$`, 'm'))[1]?.split(/^(?:##|###) /m)[0] ?? '';
+        if (!sec.includes(`](screenshots/${x.file})`)) {
+            r.fails.push(`README step ${x.n} does not show screenshots/${x.file} in its section`);
+        }
+        if (x.shape === 'B') {
+            if (!/do not add up to the Total of the panel/.test(sec) || !/printed the total only/.test(sec)) {
+                r.fails.push(`README step ${x.n}: the printout is shape B (items withheld), the section must say the saved fee lines "do not add up to the Total of the panel" and that the module "printed the total only"`);
+            }
+        } else if (x.shape === 'A') {
+            const m = /the printout lists (\d+) saved fee sheet item/.exec(sec);
+            if (!m || Number(m[1]) !== x.itemCount) {
+                r.fails.push(`README step ${x.n}: the printout lists items, the section must say "the printout lists ${x.itemCount} saved fee sheet item(s)" (it says ${m?.[1]})`);
+            }
+            if (/do not add up to the Total of the panel/.test(sec)) {
+                r.fails.push(`README step ${x.n}: the section says the fee lines do not add up, but the record is shape A (items listed)`);
+            }
+        }
+    }
+    // a step excused from its printout says why in the README and shows no printout image
+    for (const x of plan.skips ?? []) {
+        const sec = readmeSrc.split(new RegExp(`^### Step ${x.n}: .*$`, 'm'))[1]?.split(/^(?:##|###) /m)[0] ?? '';
+        if (!sec.includes(`Not captured for this step: ${x.reason}`)) {
+            r.fails.push(`README step ${x.n} does not say "Not captured for this step: ${x.reason}"`);
+        }
+        if (sec.includes(`-printout.png)`)) {
+            r.fails.push(`README step ${x.n} shows a printout image although the printout was skipped (${x.reason})`);
+        }
+    }
+    for (const m of readmeSrc.matchAll(/\]\(screenshots\/(\d\d)-[^)]*-printout\.png\)/g)) {
+        if (!plan.need.some((x) => x.n === m[1])) {
+            r.fails.push(`README shows a printout image for step ${m[1]}, which has no printout (no Print button, or a skip reason)`);
+        }
+    }
+    // every PNG (steps and dropdown) is a valid PNG of 400 KiB at most
+    for (const [dir, label] of [[shotsDir, 'screenshots'], [ddDir, 'screenshots-dropdown']]) {
+        if (!existsSync(dir)) {
+            r.fails.push(`${label}/ does not exist`);
+            continue;
+        }
+        for (const f of readdirSync(dir).filter((x) => x.endsWith('.png'))) {
+            const info = pngInfo(join(dir, f));
+            if (!info.ok) {
+                r.fails.push(`${label}/${f} is not a valid PNG: ${info.why}`);
+            } else if (info.size > MAX_PNG_BYTES) {
+                r.fails.push(`${label}/${f} is ${info.size} bytes, over the limit of ${MAX_PNG_BYTES} (400 KiB)`);
+            }
+        }
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture (b): README says the screenshots show the current UI
+export function k_recapture_readme(paths = {}) {
+    const r = res();
+    const src = paths.readme !== undefined ? readFileSync(paths.readme, 'utf8') : text(README);
+    const old = [
+        [/steps?\s+0?5\s+to\s+67[^\n]*(predate|were captured before|before that rule|do not show|show the toolbar of the)/i, 'says steps 05 to 67 were captured before a change'],
+        [/predate[^\n.]*(toolbar|print button|print patient)/i, 'says screenshots predate the toolbar or the Print button'],
+        [/(toolbar|print button)[^\n.]*predate/i, 'says the toolbar or Print button predate the screenshots'],
+        [/old catalogue price/i, 'still mentions the old catalogue price'],
+        [/until a recapture/i, 'still says "until a recapture"'],
+        [/fee column[^\n]*still show/i, 'still says the fee column still shows an old value'],
+    ];
+    for (const [re, why] of old) {
+        const m = re.exec(src);
+        if (m) {
+            r.fails.push(`README ${why}: "${m[0].slice(0, 120)}"`);
+        }
+    }
+    const summary = /<!-- BEGIN shots-summary -->([\s\S]*?)<!-- END shots-summary -->/.exec(src)?.[1] ?? '';
+    const dates = [...summary.matchAll(/\d{4}-\d\d-\d\d/g)].map((m) => m[0]);
+    if (dates.length === 0) {
+        r.fails.push('README shots-summary has no capture date');
+    } else {
+        const obs = Object.values(observedRecords().observed ?? {}).map((v) => v.capturedOn).filter((x) => typeof x === 'string').sort();
+        const last = paths.lastCapture ?? obs[obs.length - 1];
+        if (last !== undefined && dates[dates.length - 1] !== last) {
+            r.fails.push(`README capture date ends on ${dates[dates.length - 1]}, the latest capturedOn in observed.json is ${last}`);
+        }
+    }
+    if (!/\bscreenshots?\b[^\n]{0,200}\bcurrent\s+(UI|user interface|design|interface|module UI|panel)/i.test(src)
+        && !/\bcurrent\s+(UI|user interface|design|interface|module UI)\b[^\n]{0,200}\bscreenshots?/i.test(src)) {
+        r.fails.push('README does not say that the screenshots show the current UI');
+    }
+    if (/predate/i.test(src)) {
+        r.notes.push(`README still uses "predate": ${/[^\n]*predate[^\n]*/i.exec(src)?.[0].slice(0, 160)}`);
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture (c): observed.json against scenarios.json, Print button present
+const PRINT_FIELDS = ['printButtonPresent', 'printButton'];
+
+export function k_recapture_observed(paths = {}) {
+    const r = res();
+    const observed = paths.observed ?? observedRecords();
+    const steps78 = paths.steps ?? scenarioSteps();
+    const records = Object.values(observed.observed ?? {});
+    const byStep = new Map(records.map((v) => [String(v.step), v]));
+    for (const s of steps78) {
+        const rec = byStep.get(s.n);
+        const exp = s.expected;
+        if (exp === undefined || exp === null || typeof exp.status !== 'string') {
+            continue;
+        }
+        if (!rec) {
+            r.fails.push(`step ${s.n} (${s.id}): no record in observed.json`);
+        } else if (rec.observedStatus !== exp.status) {
+            r.fails.push(`step ${s.n} (${s.id}): observed status ${JSON.stringify(rec.observedStatus)}, scenarios.json expects ${exp.status}`);
+        }
+    }
+    for (const p of (paths.plan ?? printoutPlan(observed, steps78)).problems) {
+        r.fails.push(p);
+    }
+    const panelSteps = records.filter((v) => Number(v.step) >= 5 && Number(v.step) <= 67 && (v.observedStatus === 'CLEARED' || v.observedStatus === 'ADVISORY'));
+    if (panelSteps.length === 0) {
+        r.fails.push('no CLEARED or ADVISORY record for steps 05 to 67 in observed.json');
+    }
+    const fieldOf = (v) => PRINT_FIELDS.find((f) => f in v);
+    const withField = panelSteps.filter((v) => fieldOf(v) !== undefined);
+    if (withField.length === 0) {
+        r.notes.push(`observed.json records no Print-button field for the ${panelSteps.length} CLEARED/ADVISORY records of steps 05 to 67 (looked for ${PRINT_FIELDS.join(', ')}; trail steps use printButtonPresent): "Print patient cost estimate" on those panels is NOT verified from observed.json`);
+    } else {
+        for (const v of panelSteps) {
+            const f = fieldOf(v);
+            if (f === undefined) {
+                r.fails.push(`step ${v.step} (${v.id}, ${v.observedStatus}): no Print-button field recorded (others record ${PRINT_FIELDS.join('/')})`);
+            } else if (v[f] !== true) {
+                r.fails.push(`step ${v.step} (${v.id}, ${v.observedStatus}): ${f} is ${JSON.stringify(v[f])}, the Print button must be present`);
+            }
+        }
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture (d): capture.mjs keeps K out of the default and still asserts statuses
+export function k_recapture_capture_static(paths = {}) {
+    const r = res();
+    const src = paths.capture !== undefined ? readFileSync(paths.capture, 'utf8') : text(join(CAPTURE, 'capture.mjs'));
+    if (!/const DEFAULT_GROUPS\s*=\s*GROUP_ORDER\.filter\(\(g\)\s*=>\s*g\s*!==\s*'K'\)/.test(src)) {
+        r.fails.push("capture.mjs no longer defines DEFAULT_GROUPS as GROUP_ORDER without 'K'");
+    }
+    if (!/new Set\(DEFAULT_GROUPS\)/.test(src)) {
+        r.fails.push('capture.mjs no longer uses DEFAULT_GROUPS as the group set when none is given');
+    }
+    if (!/statusOk\s*=\s*result\.observedStatus\s*===\s*want\.status/.test(src)) {
+        r.fails.push('capture.mjs no longer compares the observed status with the expected status (statusOk = observedStatus === want.status)');
+    }
+    if (!/result\.matchesExpectation\s*=\s*statusOk\b/.test(src)) {
+        r.fails.push('capture.mjs matchesExpectation no longer depends on statusOk');
+    }
+    if (!/expected \$\{want\.status\}[^`\n]*observed/.test(src)) {
+        r.fails.push('capture.mjs lost the "expected <status> ... observed" problem message');
+    }
+    if (!/problems\.push\(`\$\{step\.id\}: the answer panel shows no badge`\)/.test(src)) {
+        r.fails.push('capture.mjs lost the "shows no badge" problem');
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------- recapture (e): README figures equal the folders
+export function k_recapture_figures(paths = {}) {
+    const r = res();
+    const src = paths.readme !== undefined ? readFileSync(paths.readme, 'utf8') : text(README);
+    const shotsDir = paths.shots ?? SHOTS;
+    const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
+    const list = (d) => readdirSync(d).filter((f) => f.endsWith('.png'));
+    const nSteps = list(shotsDir).length;
+    const nDrop = list(ddDir).length;
+    const summary = /<!-- BEGIN shots-summary -->([\s\S]*?)<!-- END shots-summary -->/.exec(src)?.[1] ?? '';
+    const m = /There are (\d+) PNG files \((\d+) steps?,/.exec(summary);
+    if (!m) {
+        r.fails.push('README shots-summary has no "There are N PNG files (M steps, ..." sentence');
+    } else {
+        if (Number(m[1]) !== nSteps) {
+            r.fails.push(`README says ${m[1]} step PNG files, screenshots/ holds ${nSteps}`);
+        }
+        const stepCount = (paths.steps ?? scenarioSteps()).length;
+        if (Number(m[2]) !== stepCount) {
+            r.fails.push(`README says ${m[2]} steps, scenarios.json has ${stepCount}`);
+        }
+    }
+    const sizes = list(shotsDir).map((f) => statSync(join(shotsDir, f)).size);
+    const largest = Math.round(Math.max(...sizes) / 1024);
+    const total = Math.round(sizes.reduce((a, b) => a + b, 0) / 1024);
+    const l = /largest is (\d+) KiB and together they are (\d+) KiB/.exec(summary);
+    if (!l) {
+        r.fails.push('README shots-summary has no "largest is N KiB and together they are M KiB" sentence');
+    } else {
+        if (Number(l[1]) !== largest) {
+            r.fails.push(`README says the largest PNG is ${l[1]} KiB, it is ${largest} KiB`);
+        }
+        if (Number(l[2]) !== total) {
+            r.fails.push(`README says the PNGs total ${l[2]} KiB, they total ${total} KiB`);
+        }
+    }
+    const d = /are (\d+) more PNG files in \[`screenshots-dropdown\/`\]/.exec(summary);
+    if (!d || Number(d[1]) !== nDrop) {
+        r.fails.push(`README dropdown PNG sentence says ${d?.[1]}, screenshots-dropdown/ holds ${nDrop}`);
+    }
+    // the PDF note figures against pdfinfo and the folders (the full PDF checks are in k_pdf_regenerated)
+    const note = /<!-- BEGIN pdf-note -->([\s\S]*?)<!-- END pdf-note -->/.exec(src)?.[1] ?? '';
+    const pdf = paths.pdf ?? join(WALK, 'omnisyn-walkthrough.pdf');
+    const nm = /all (\d+) step screenshots and the (\d+) dropdown screenshots embedded; (\d+) pages/.exec(note);
+    if (!nm) {
+        r.fails.push('pdf-note has no "all N step screenshots and the M dropdown screenshots embedded; P pages" sentence');
+    } else {
+        if (Number(nm[1]) !== nSteps || Number(nm[2]) !== nDrop) {
+            r.fails.push(`pdf-note says ${nm[1]} step and ${nm[2]} dropdown screenshots, folders hold ${nSteps} and ${nDrop}`);
+        }
+        let pages = null;
+        try {
+            const out = execFileSync('pdfinfo', [pdf], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+            pages = Number(/^Pages:\s+(\d+)/m.exec(out)?.[1]);
+        } catch {
+            r.notes.push('pdfinfo not available or the PDF is unreadable: pdf-note page count NOT verified');
+        }
+        if (pages !== null && Number(nm[3]) !== pages) {
+            r.fails.push(`pdf-note says ${nm[3]} pages, pdfinfo says ${pages}`);
+        }
     }
     return r;
 }
@@ -380,9 +643,6 @@ export function k5_readme_structure() {
     }
     if (!/until (the clerk presses )?\*{0,2}Save|not (yet )?(stored|saved)/i.test(ddSec)) {
         r.fails.push('"Fill a scenario from the fee sheet" does not say the lines the dropdown adds are not stored until Save');
-    }
-    if (!/recapture/i.test(src) || !/stale|still show/i.test(src)) {
-        r.fails.push('README lost the "recapture" and "stale/still show" wording');
     }
     // the credentials and regenerate texts know group K
     if (!/\bK\b[^\n]*(admin|OMNISYN_WEB)|(admin|OMNISYN_WEB)[^\n]*\bK\b|--group[^\n]*\bK\b/.test(section(/Regenerate/))) {
@@ -1658,7 +1918,11 @@ export const K_CHECKS = [
     ['K 11', 'checks-k.mjs:k11_omnisyn_records', k11_omnisyn_records],
     ['K 12', 'checks-k.mjs:k12_readme_text', k12_readme_text],
     ['K 13', 'checks-k.mjs:k13_new_png_secrets', k13_new_png_secrets],
-    ['K 14', 'checks-k.mjs:k14_existing_untouched', k14_existing_untouched],
+    ['recapture a', 'checks-k.mjs:k14_existing_untouched', () => k14_existing_untouched()],
+    ['recapture b', 'checks-k.mjs:k_recapture_readme', () => k_recapture_readme()],
+    ['recapture c', 'checks-k.mjs:k_recapture_observed', () => k_recapture_observed()],
+    ['recapture d', 'checks-k.mjs:k_recapture_capture_static', () => k_recapture_capture_static()],
+    ['recapture e', 'checks-k.mjs:k_recapture_figures', () => k_recapture_figures()],
     ['K PDF', 'checks-k.mjs:k_pdf_regenerated', () => k_pdf_regenerated()],
     ['K static', 'checks-k.mjs:k_static_capture', k_static_capture],
     ['K R2-1', 'checks-k.mjs:k_readme_no_placeholders_and_complete_lines', k_readme_no_placeholders_and_complete_lines],

@@ -202,3 +202,141 @@ export const BASE_STEPS = 67;
 export const K_GROUP = 'K';
 /** The commit that holds the plan of the refresh; the committed walkthrough of steps 01 to 67 is read from it. */
 export const PLAN_COMMIT = 'e3a53d6828';
+
+/** The skip reason of a record: the new field name, or the one the earlier capture code wrote. Empty string when none. */
+export function skipReasonOf(rec) {
+    for (const f of ['printoutSkipReason', 'printoutSkippedReason']) {
+        if (typeof rec?.[f] === 'string' && rec[f].trim() !== '') {
+            return rec[f];
+        }
+    }
+    return '';
+}
+
+/**
+ * The printout pictures the recapture requires: one `<NN>-<slug>-printout.png` for EVERY step 05 to 67 whose first panel
+ * shows the Print button (printButtonPresent or panelPrintButton true), whatever its status, unless the record carries a
+ * non-empty skip reason (printoutSkipReason, or printoutSkippedReason of the earlier capture code). A step with a printout
+ * must record printoutItemsListed true, printoutTotalEqualsPanel true, printoutShot equal to the file name, and the saved
+ * status equal to the first panel's status (printoutSavedStatus === observedStatus, printoutSameStatusAsCheck true).
+ * A step with a skip reason has no file and no printoutShot; its reason must be truthful: "no Print button" needs a
+ * record without the button, "dated visit" needs an encounterDate, "the answer is X" needs observedStatus X. A step with
+ * an answer panel and neither a button nor a reason fails (a skipped scenario, status "skipped", is exempt: it has no panel).
+ * `skips` lists the excused steps with their reason.
+ */
+export function printoutPlan(observed = observedRecords(), steps = scenarioSteps()) {
+    const byStep = new Map(Object.values(observed.observed ?? {}).map((v) => [String(v.step), v]));
+    const need = [];
+    const skips = [];
+    const problems = [];
+    for (const s of steps) {
+        const n = Number(s.n);
+        const rec = byStep.get(s.n);
+        if (n < 5 || n > 67 || !rec) {
+            continue;
+        }
+        const file = `${s.n}-${s.slug}-printout.png`;
+        const reason = skipReasonOf(rec);
+        const button = rec.printButtonPresent === true || rec.panelPrintButton === true;
+        const status = rec.observedStatus;
+        const where = `step ${s.n} (${s.id}, ${status})`;
+        if (reason !== '') {
+            skips.push({ n: s.n, slug: s.slug, id: s.id, reason, file });
+            if (rec.printoutShot !== undefined && rec.printoutShot !== null) {
+                problems.push(`${where}: has a skip reason and also records printoutShot ${JSON.stringify(rec.printoutShot)}`);
+            }
+            if (/no Print button/i.test(reason) && button) {
+                problems.push(`${where}: the skip reason says there is no Print button, the record says printButtonPresent ${rec.printButtonPresent} / panelPrintButton ${rec.panelPrintButton}`);
+            }
+            if (/dated visit/i.test(reason) && (typeof rec.encounterDate !== 'string' || rec.encounterDate === '' || !button)) {
+                problems.push(`${where}: the skip reason says dated visit, the record has encounterDate ${JSON.stringify(rec.encounterDate)} and Print button ${button}`);
+            }
+            const said = /the answer is ([A-Z_]+)/.exec(reason)?.[1];
+            if (said !== undefined && said !== status) {
+                problems.push(`${where}: the skip reason says the answer is ${said}`);
+            }
+        } else if (button) {
+            if (status === 'skipped') {
+                problems.push(`${where}: skipped scenario with a Print button has no printoutSkipReason or printoutSkippedReason`);
+                continue;
+            }
+            const withheld = rec.printoutItemsWithheld === true;
+            need.push({ n: s.n, slug: s.slug, id: s.id, file, shape: withheld ? 'B' : 'A', itemCount: rec.printoutItemCount });
+            const money = (v) => {
+                const m = /(\d+(?:\.\d+)?)/.exec(String(v ?? '').replace(/,/g, ''));
+                return m ? Math.round(Number(m[1]) * 100) : null;
+            };
+            if (withheld) {
+                // shape B: the saved fee lines do not add up to the panel Total (FeeTotalMatcher), so the items are withheld and the module asks first
+                if (rec.printoutItemsListed !== false) {
+                    problems.push(`${where}: shape B (items withheld) needs printoutItemsListed false, it is ${JSON.stringify(rec.printoutItemsListed)}`);
+                }
+                if (rec.printoutItemCount !== 0) {
+                    problems.push(`${where}: shape B needs printoutItemCount 0, it is ${JSON.stringify(rec.printoutItemCount)}`);
+                }
+                if (rec.printoutConfirmShown !== true) {
+                    problems.push(`${where}: shape B needs printoutConfirmShown true, it is ${JSON.stringify(rec.printoutConfirmShown)}`);
+                }
+                if (typeof rec.printoutConfirmText !== 'string' || rec.printoutConfirmText.trim() === '') {
+                    problems.push(`${where}: shape B needs a non-empty printoutConfirmText`);
+                }
+                if (typeof rec.printoutWithheldBecause !== 'string' || rec.printoutWithheldBecause.trim() === '') {
+                    problems.push(`${where}: shape B needs a non-empty printoutWithheldBecause`);
+                }
+                const sum = rec.printoutSavedFeeSumCents;
+                const tot = rec.printoutPanelTotalCents;
+                if (!Number.isInteger(sum) || !Number.isInteger(tot)) {
+                    problems.push(`${where}: shape B needs printoutSavedFeeSumCents and printoutPanelTotalCents as whole numbers (${JSON.stringify(sum)}, ${JSON.stringify(tot)})`);
+                } else {
+                    if (sum === tot) {
+                        problems.push(`${where}: shape B says the saved fee lines do not add up to the panel Total, but printoutSavedFeeSumCents equals printoutPanelTotalCents (${sum})`);
+                    }
+                    if (money(rec.printoutTotal) !== tot) {
+                        problems.push(`${where}: printoutTotal ${JSON.stringify(rec.printoutTotal)} is not printoutPanelTotalCents ${tot}`);
+                    }
+                }
+            } else {
+                // shape A: the items are listed and no confirm box appears; the saved fees add up to the panel Total
+                if (rec.printoutItemsListed !== true) {
+                    problems.push(`${where}: printoutItemsListed is ${JSON.stringify(rec.printoutItemsListed)}, expected true`);
+                }
+                if (!(typeof rec.printoutItemCount === 'number' && rec.printoutItemCount > 0)) {
+                    problems.push(`${where}: shape A needs printoutItemCount > 0, it is ${JSON.stringify(rec.printoutItemCount)}`);
+                }
+                if (rec.printoutConfirmShown !== false) {
+                    problems.push(`${where}: shape A needs printoutConfirmShown false, it is ${JSON.stringify(rec.printoutConfirmShown)}`);
+                }
+                // printoutSavedFeeCents is null when a diagnosis line (no fee) is on the sheet: then the billable lines recorded in `lines` are summed
+                const billable = (rec.lines ?? []).filter((l) => l.type !== 'ICD10' && l.deleted !== true);
+                const fromLines = billable.length > 0 && billable.every((l) => /^\d+(\.\d+)?$/.test(String(l.fee ?? ''))) ? Math.round(billable.reduce((a, l) => a + Number(l.fee), 0) * 100) : null;
+                const saved = rec.printoutSavedFeeSumCents ?? rec.printoutSavedFeeCents ?? fromLines;
+                const panel = rec.printoutPanelTotalCents ?? rec.panelTotalCents ?? money(rec.printoutTotal);
+                if (!Number.isInteger(saved) || !Number.isInteger(panel) || saved !== panel) {
+                    problems.push(`${where}: shape A needs the saved fee sum to equal the panel Total (${JSON.stringify(saved)} vs ${JSON.stringify(panel)} cents)`);
+                }
+            }
+            if (rec.printoutTotalEqualsPanel !== true) {
+                problems.push(`${where}: printoutTotalEqualsPanel is ${JSON.stringify(rec.printoutTotalEqualsPanel)}, expected true`);
+            }
+            if (rec.printoutShot !== file) {
+                problems.push(`${where}: printoutShot is ${JSON.stringify(rec.printoutShot)}, expected ${file}`);
+            }
+            if (rec.printoutSavedStatus !== status) {
+                problems.push(`${where}: printoutSavedStatus is ${JSON.stringify(rec.printoutSavedStatus)}, the first panel's status is ${status}`);
+            }
+            if (rec.printoutSameStatusAsCheck !== true) {
+                problems.push(`${where}: printoutSameStatusAsCheck is ${JSON.stringify(rec.printoutSameStatusAsCheck)}, expected true`);
+            }
+        } else if (status === 'skipped') {
+            if (rec.printButtonPresent !== false && rec.panelPrintButton !== false) {
+                problems.push(`${where}: skipped scenario records neither a Print button nor printButtonPresent/panelPrintButton false`);
+            }
+        } else if (typeof status === 'string') {
+            problems.push(`${where}: no Print button and no skip reason (a step without the button must record why)`);
+            if (rec.printoutShot !== undefined && rec.printoutShot !== null) {
+                problems.push(`${where}: records printoutShot ${JSON.stringify(rec.printoutShot)} but has no Print button`);
+            }
+        }
+    }
+    return { need, skips, problems };
+}
