@@ -54,9 +54,9 @@ final class BillTotalMappingTest extends TestCase
     /**
      * @param array<string, bool|int|float|string> $clerk
      */
-    private function map(BillTotal $total, ?string $claimType = null, int|float|null $typed = null, array $clerk = []): MappingResult
+    private function map(BillTotal $total, ?string $claimType = null, int|float|null $typed = null, array $clerk = [], bool $grossTyped = false): MappingResult
     {
-        $snapshot = new FeeSheetSnapshot(1, 2, '2026-11-27', 5, [], $claimType, null, $typed, new ClerkFields($clerk), $total);
+        $snapshot = new FeeSheetSnapshot(1, 2, '2026-11-27', 5, [], $claimType, null, $typed, new ClerkFields($clerk), $total, $grossTyped);
         $mapper = new FeeSheetMapper(
             new PatientTokenFactory(Wire::FAKE_SALT, 'default', [1 => 'OEMR-0123456789abcdef01234567']),
             new EncounterRefFactory(Wire::FAKE_SALT, 'default'),
@@ -95,7 +95,9 @@ final class BillTotalMappingTest extends TestCase
         $this->assertTrue($this->total([self::row('1.005')])->unreadable);
         $this->assertTrue($this->total([self::row('abc')])->unreadable);
         $this->assertFalse($this->total([])->hasLines());
-        $this->assertSame(0, $this->total([self::row('')])->cents);
+        $this->assertSame(0, $this->total([self::row(''), self::row('0')])->cents);
+        $this->assertSame(0, $this->total([self::row('0')])->cents);
+        $this->assertFalse($this->total([self::row(''), self::row('')])->hasLines());
     }
 
     #[Test]
@@ -130,5 +132,24 @@ final class BillTotalMappingTest extends TestCase
         $big = $this->map(BillTotal::ofCents(100000000 * 100 + 1));
         $this->assertArrayNotHasKey('gross_sgd', $big->body);
         $this->assertContains(FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED, $big->notes);
+    }
+
+    #[Test]
+    public function aHugeUnitsValueIsOutOfRangeNotAnOverflow(): void
+    {
+        $total = $this->total([self::row('10', ['units' => (string) PHP_INT_MAX])]);
+
+        $this->assertTrue($total->isTooLarge());
+        $result = $this->map($total);
+        $this->assertArrayNotHasKey('gross_sgd', $result->body);
+        $this->assertContains(FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED, $result->notes);
+    }
+
+    #[Test]
+    public function aRejectedTypedGrossIsNeverReplacedByTheSum(): void
+    {
+        $result = $this->map(BillTotal::ofCents(7100), 'COB', null, [], true);
+
+        $this->assertArrayNotHasKey('gross_sgd', $result->body);
     }
 }

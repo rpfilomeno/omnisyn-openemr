@@ -112,15 +112,8 @@ final class CheckControllerPassThroughTest extends TestCase
     {
         $result = $this->check(['omnisyn_gross_sgd' => $typed]);
 
-        if (in_array($typed, ['100000001', '100000000.01', '999999999999999999999'], true)) {
-            // A well formed amount above the maximum is rejected by the mapper and nothing is sent in its place.
-            $this->assertArrayNotHasKey('gross_sgd', $result['json']);
-            $this->assertStringNotContainsString('gross_sgd', $result['body']);
-        } else {
-            // A value that cannot be read counts as nothing typed, so the total of the posted lines is sent; the unpriced line adds up to 0.
-            $this->assertSame(0, $result['json']['gross_sgd'] ?? null);
-            $this->assertSame(1, preg_match('/"gross_sgd":0[,}]/', $result['body']));
-        }
+        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
+        $this->assertStringNotContainsString('gross_sgd', $result['body']);
         $this->assertStringNotContainsString($typed, $result['body']);
         $this->assertSame(1, substr_count($result['html'], FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED));
         $this->assertSame('checked', $result['state'], 'the check itself still runs');
@@ -131,8 +124,7 @@ final class CheckControllerPassThroughTest extends TestCase
     {
         $result = $this->check(['omnisyn_gross_sgd' => '   ']);
 
-        // Nothing typed, so the total of the posted lines is sent; the unpriced line adds up to 0.
-        $this->assertSame(0, $result['json']['gross_sgd'] ?? null);
+        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
         $this->assertStringNotContainsString(FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED, $result['html']);
     }
 

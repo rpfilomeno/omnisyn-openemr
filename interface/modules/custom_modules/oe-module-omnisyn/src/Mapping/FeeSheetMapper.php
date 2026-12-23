@@ -91,7 +91,7 @@ final readonly class FeeSheetMapper
             } else {
                 $notes[] = self::NOTE_PASSTHROUGH_DROPPED;
             }
-        } elseif ($snapshot->billTotal !== null && !$this->pricedFromLineItems($body, $snapshot)) {
+        } elseif (!$snapshot->grossTyped && $snapshot->billTotal !== null && !$this->pricedFromLineItems($body, $snapshot)) {
             // OmniSyn rejects a claim with no gross_sgd, so the posted line fees are summed. Typed values win above.
             $this->addBillTotal($body, $snapshot->billTotal, $notes);
         }
@@ -130,11 +130,11 @@ final readonly class FeeSheetMapper
             $notes[] = self::NOTE_FEE_UNREADABLE;
             return;
         }
-        if ($total->cents === null) {
+        if ($total->isTooLarge()) {
+            $notes[] = self::NOTE_PASSTHROUGH_DROPPED;
             return;
         }
-        if ($total->cents > self::MAX_GROSS * 100) {
-            $notes[] = self::NOTE_PASSTHROUGH_DROPPED;
+        if ($total->cents === null) {
             return;
         }
         // Whole amounts go as integers; the rest is cents / 100, the nearest double to the exact two-decimal value.

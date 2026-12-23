@@ -78,6 +78,25 @@ final class GrossSgdServerMessageTest extends TestCase
     }
 
     #[Test]
+    public function aValidationErrorWithAMessageShowsTheCorrectionHintInsteadOfTheRecordedLaterSentence(): void
+    {
+        $result = $this->post400(400, '{"error":"' . self::MESSAGE . '","code":"VALIDATION"}');
+
+        $this->assertStringContainsString('Correct the Gross and check again', $result['html']);
+        $this->assertStringNotContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
+    }
+
+    #[Test]
+    public function otherSkippedReasonsKeepTheRecordedLaterSentence(): void
+    {
+        $result = $this->post400(500, '{"error":"boom","code":"INTERNAL"}');
+
+        $this->assertSame('skipped', $result['state']);
+        $this->assertStringContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
+        $this->assertStringNotContainsString('Correct the Gross and check again', $result['html']);
+    }
+
+    #[Test]
     public function theRealPullRequest40ShapeWithAMissingListShowsTheMessage(): void
     {
         $message = 'gross_sgd is required for this claim type';

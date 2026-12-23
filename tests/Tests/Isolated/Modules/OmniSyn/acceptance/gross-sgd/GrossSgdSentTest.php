@@ -306,7 +306,6 @@ final class GrossSgdSentTest extends TestCase
     public static function allZeroProvider(): iterable
     {
         yield 'prices 0 and 0.00' => [[self::row('CPT4', '99213', '0'), self::row('CPT4', '99214', '0.00')]];
-        yield 'empty prices' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '')]];
         yield 'one empty and one zero' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '0.00', '3')]];
     }
 
@@ -335,6 +334,10 @@ final class GrossSgdSentTest extends TestCase
         yield 'only a deleted row' => [[self::row('CPT4', '99213', '10.00', '1', ['del' => '1'])]];
         yield 'only a row priced X' => [[self::row('CPT4', '99213', 'X')]];
         yield 'only rows without a code' => [[self::row('CPT4', '', '10.00')]];
+        yield 'every counted price is empty' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '')]];
+        yield 'every counted price is missing' => [[self::row('CPT4', '99213', null), self::row('CPT4', '99214', null)]];
+        yield 'one empty price only' => [[self::row('CPT4', '99213', '')]];
+        yield 'empty prices next to a deleted priced row' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '9.00', '1', ['del' => '1'])]];
     }
 
     /**
@@ -379,6 +382,59 @@ final class GrossSgdSentTest extends TestCase
         $this->assertStringContainsString(self::UNREADABLE, $result['html']);
         $this->assertSame(1, substr_count($result['html'], self::UNREADABLE));
         $this->assertStringNotContainsString($price, $result['body']);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function rejectedTypedGrossProvider(): iterable
+    {
+        yield 'text' => ['abc'];
+        yield 'negative' => ['-5'];
+        yield 'exponent' => ['1e3'];
+        yield 'above the maximum' => ['100000001'];
+        yield 'above the maximum with a fraction' => ['100000000.01'];
+        yield 'integer overflow' => ['999999999999999999999'];
+    }
+
+    #[Test]
+    #[DataProvider('rejectedTypedGrossProvider')]
+    public function aRejectedTypedGrossIsNotReplacedByTheComputedTotal(string $typed): void
+    {
+        $result = $this->check(self::twoLines(), ['omnisyn_claim_type' => 'COB', 'omnisyn_gross_sgd' => $typed]);
+
+        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
+        $this->assertStringNotContainsString('gross_sgd', $result['body']);
+        $this->assertSame(1, substr_count($result['html'], FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED));
+    }
+
+    /**
+     * @return iterable<string, array{list<array<string, mixed>>}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function hugeUnitsProvider(): iterable
+    {
+        yield 'price 10 times the largest integer' => [[self::row('CPT4', '99213', '10.00', '9223372036854775807')]];
+        yield 'maximum price times a huge count' => [[self::row('CPT4', '99213', '100000000.00', '999999999999')]];
+        yield 'two huge rows' => [[self::row('CPT4', '99213', '10.00', '9223372036854775807'), self::row('CPT4', '99214', '10.00', '9223372036854775807')]];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $bill
+     */
+    #[Test]
+    #[DataProvider('hugeUnitsProvider')]
+    public function aHugeUnitsValueDoesNotThrowAndSendsNoGrossWithTheFixedNote(array $bill): void
+    {
+        $result = $this->check($bill, ['omnisyn_claim_type' => 'COB']);
+
+        $this->assertSame('checked', $result['state']);
+        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
+        $this->assertStringNotContainsString('gross_sgd', $result['body']);
+        $this->assertSame(1, substr_count($result['html'], FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED));
     }
 
     #[Test]

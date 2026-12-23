@@ -105,7 +105,7 @@ final readonly class CheckController
         $notes = array_merge($notes, $clerk->notes);
         $bill = $request->request->all('bill');
         // Every check, Save or the toolbar button, reads the lines posted from the open form.
-        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross, $clerk->fields);
+        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross, $clerk->fields, trim($request->request->getString('omnisyn_gross_sgd')) !== '');
         if ($snapshot === null) {
             return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
         }

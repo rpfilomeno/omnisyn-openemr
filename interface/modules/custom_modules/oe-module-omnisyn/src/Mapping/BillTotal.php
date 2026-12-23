@@ -16,10 +16,22 @@ namespace OpenEMR\Modules\OmniSyn\Mapping;
 
 final readonly class BillTotal
 {
+    /** Largest total that can be sent, in cents (S$100,000,000). */
+    public const MAX_CENTS = 10000000000;
+
     private function __construct(
         public ?int $cents,
         public bool $unreadable,
+        public bool $outOfRange = false,
     ) {
+    }
+
+    /**
+     * The sum, or one of its parts, is above what can be sent.
+     */
+    public static function outOfRange(): self
+    {
+        return new self(null, false, true);
     }
 
     /**
@@ -46,5 +58,10 @@ final readonly class BillTotal
     public function hasLines(): bool
     {
         return $this->cents !== null;
+    }
+
+    public function isTooLarge(): bool
+    {
+        return $this->outOfRange || ($this->cents !== null && $this->cents > self::MAX_CENTS);
     }
 }
