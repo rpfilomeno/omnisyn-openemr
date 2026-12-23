@@ -294,8 +294,9 @@ export class OmniSynWeb {
 
     // ---- Screen 3, governance and audit ----
 
-    async openAudit() {
-        await this.goto('/audit');
+    /** Opens the audit trail; pageSize (10, 25, 50 or 100) sets the page size key of its URL (the screen shows 10 rows by default). */
+    async openAudit(pageSize = null) {
+        await this.goto(pageSize === null ? '/audit' : `/audit?audit.size=${pageSize}`);
         await this.page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('Audit'), null, { timeout: 30000 });
         await this.page.waitForTimeout(2500);
     }
@@ -326,9 +327,10 @@ export class OmniSynWeb {
 
     // ---- Screen 4, the claims (read only) ----
 
-    async openClaims() {
+    /** Opens the claim queue; pageSize (10, 25, 50 or 100) sets the page size key of its URL (the screen shows 10 rows by default). */
+    async openClaims(pageSize = null) {
         this.claimsSnapshots = [];
-        await this.goto('/claims');
+        await this.goto(pageSize === null ? '/claims' : `/claims?claims.size=${pageSize}`);
         await this.page.waitForFunction(() => document.querySelector('h1')?.textContent?.includes('Claims Decision Engine'), null, { timeout: 30000 });
         await this.page.waitForSelector('table.dt-table, .dt-empty, p', { timeout: 30000 });
         await this.settleList();
