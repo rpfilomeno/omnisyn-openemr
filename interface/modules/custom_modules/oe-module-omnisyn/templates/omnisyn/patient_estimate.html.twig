@@ -2,7 +2,8 @@
  # Patient cost estimate, printed at the counter. A complete standalone document, loaded into a hidden frame.
  # Every amount keeps its digits (OmniSyn's, or for items the stored fee) and is written in one format:
  # whole amounts without decimals, others with at least two, never rounded, no thousands separator.
- # The patient name appears here and nowhere else.
+ # The patient name appears here and nowhere else. The patient token, the pseudonym OmniSyn already knows, always prints,
+ # with or without the name, so the insurer can find the claim.
  #
  # @package   OpenEMR
  # @link      https://www.open-emr.org
@@ -35,10 +36,15 @@
         </header>
 
         <h1 class="omnisyn-est-title">{{ 'Your bill, before treatment'|xlt }}</h1>
-        <p class="omnisyn-est-for">{{ 'For'|xlt }} {% if view.patientName is not null %}{{ view.patientName|text }}{% else %}{{ view.patientToken|text }}{% endif %}{% if view.claimTypeLabel is not null %} &middot; {{ view.claimTypeLabel|text }}{% endif %}</p>
+        {% if view.patientName is not null %}
+            <p class="omnisyn-est-for">{{ 'For'|xlt }} {{ view.patientName|text }}{% if view.claimTypeLabel is not null %} &middot; {{ view.claimTypeLabel|text }}{% endif %}</p>
+        {% elseif view.claimTypeLabel is not null %}
+            <p class="omnisyn-est-for">{{ view.claimTypeLabel|text }}</p>
+        {% endif %}
         {% if view.patientName is null %}
             <p class="omnisyn-est-name-blank">{{ 'Patient name'|xlt }}: ______________________________</p>
         {% endif %}
+        <p class="omnisyn-est-token"><span class="omnisyn-est-token-label">{{ 'Patient token'|xlt }}</span> <code class="omnisyn-est-token-value">{{ view.patientToken|text }}</code> <span class="omnisyn-est-token-hint">{{ 'Give this token with your ID to your insurer.'|xlt }}</span></p>
 
         <section class="omnisyn-est-pay">
             <div class="omnisyn-est-pay-main">

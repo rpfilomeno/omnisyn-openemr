@@ -3,7 +3,9 @@
 /**
  * Patient cost estimate endpoint: re-reads a stored claim result and renders the printout. Writes nothing to
  * OmniSyn. The patient name, facility and saved fee-sheet lines are read from OpenEMR and appear in this
- * response only: never in a request to OmniSyn, in a log, in the outbox or on the on-screen panel.
+ * response only: never in a request to OmniSyn, in a log, in the outbox or on the on-screen panel. The patient token,
+ * which OmniSyn already receives, also appears on paper and in this response, always, besides the OmniSyn requests;
+ * it is never logged.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -97,12 +99,18 @@ final readonly class PrintController
             return $this->refusal(Response::HTTP_CONFLICT, 'not-printable');
         }
 
+        $token = $this->tokens->forPid($pid);
+        // The printout must always carry the token; without a usable one nothing is rendered or audited as printed.
+        if (trim($token) === '') {
+            return $this->refusal(Response::HTTP_CONFLICT, 'no-token');
+        }
+
         $view = PrintViewModel::from(
             $claim,
             $this->facilities->forFacility($header->facilityId),
             // Without the demographics permission the name is not even read.
             $this->nameAccess?->mayReadPatientName() === true ? $this->names->fullName($pid) : null,
-            $this->tokens->forPid($pid),
+            $token,
             $this->billing->savedLines($pid, $encounter),
             $header->serviceDate,
             $this->clock->now(),

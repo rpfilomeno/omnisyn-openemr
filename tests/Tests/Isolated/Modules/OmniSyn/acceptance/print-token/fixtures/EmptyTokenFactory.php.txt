@@ -1,0 +1,17 @@
+namespace OpenEMR\Modules\OmniSyn\Mapping;
+
+final class PatientTokenFactory
+{
+    /**
+     * @param array<int, string> $overrides
+     */
+    public function __construct(string $salt, string $siteId, array $overrides = [])
+    {
+    }
+
+    public function forPid(int $pid): string
+    {
+        $value = getenv('OMNISYN_TEST_TOKEN');
+        return $value === false ? '' : $value;
+    }
+}
