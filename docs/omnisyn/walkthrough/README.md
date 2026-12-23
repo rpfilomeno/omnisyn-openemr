@@ -5,11 +5,11 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 197 PNG files (131 steps, an input and an output each, and -65 printout pictures taken after a Save); the largest is 395 KiB and together they are 34761 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured on 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 221 PNG files (131 steps, an input and an output each, and -41 printout pictures taken after a Save); the largest is 395 KiB and together they are 38657 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 197 step screenshots and the 5 dropdown screenshots embedded; 175 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 262 input and output pictures and -65 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-23). The links in the PDF are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 221 step screenshots and the 5 dropdown screenshots embedded; 175 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 262 input and output pictures and -41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-23). The links in the PDF are not clickable between files.
 
 Note: the fee column in the screenshots and `observed.json` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.
 <!-- END pdf-note -->
@@ -291,7 +291,7 @@ The list has 14 scenarios (the options of the module's `data/demo_scenarios.json
 
 The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from 05 to 67 follows this rule in the current capture. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
 
-Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S01 `omnisyn-pill omnisyn-pill--CLEARED` (CLEARED). These are the Bootstrap classes of the OpenEMR theme.
+Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S34 `omnisyn-pill omnisyn-pill--BLOCKED` (BLOCKED). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
@@ -325,6 +325,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 79).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 79.
 
 ![input](screenshots/05-s01-cleared-input.png)
@@ -355,6 +357,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA702B` | [2C] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (UNILATERAL) | 1600 |
 
+This step has no printout, so the insurer view (step 80) uses the patient token `SYN-P01` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 80.
 
 ![input](screenshots/06-s02-screening-blocked-input.png)
@@ -383,6 +387,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA706B` | [2C] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, > 1 LESIONS | 1200 |
 | CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 3600 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 81).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 81.
 
@@ -413,6 +419,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA702R` | [5A] RADIOTHERAPY, INTERSTITIAL BRACHYTHERAPY (WITHOUT OPEN SURGERY): PROSTATE | 3800 |
+
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 82).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 82.
 
@@ -446,6 +454,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 6200 |
 
+This step has no printout, so the insurer view (step 83) uses the patient token `SYN-P09` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 83.
 
 ![input](screenshots/09-s08-minor-no-guardian-input.png)
@@ -471,6 +481,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA704B` | [2B] BREAST, LUMPS, IMAGING GUIDED VACUUM ASSISTED BIOPSY, SINGLE LESION | 210 |
+
+This step has no printout, so the insurer view (step 84) uses the patient token `SYN-P04` of the result panel.
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 84.
 
@@ -498,6 +510,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `OSD-2B-POLYP` | [2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 6200 |
 
+This step has no printout, so the insurer view (step 85) uses the patient token `SYN-P01` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 85.
 
 ![input](screenshots/11-err18-approved-log-input.png)
@@ -523,6 +537,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-CDMP-SG` | Chronic disease consultation - single condition (CDMP) | 110 |
+
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 86).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 86.
 
@@ -554,6 +570,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-SCAN-MRI` | Outpatient MRI - MediSave outpatient scan bucket | 580 |
 
+The bill (the printout) shows the patient token `SYN-P05` in the box "Patient token"; the insurer finds the claim by it (step 87).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 87.
 
 ![input](screenshots/13-s12-referral-input.png)
@@ -581,6 +599,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5200 |
+
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 88).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 88.
 
@@ -616,6 +636,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | HCPCS | `OS-ONC-PALB` | Palbociclib - Cancer Drug List drug line | 800 |
 | HCPCS | `OS-ONC-SVC` | Cancer services (drug administration, consult, monitoring) | 700 |
 
+The bill (the printout) shows the patient token `SYN-P14` in the box "Patient token"; the insurer finds the claim by it (step 89).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 89.
 
 ![input](screenshots/15-s31-oncology-lines-input.png)
@@ -647,6 +669,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 1350 |
+
+This step has no printout, so the insurer view (step 90) uses the patient token `SYN-P01` of the result panel.
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 90.
 
@@ -684,6 +708,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | ICD10 | `K80.20` | Calculus of gallbladder without cholecystitis without obstruction | not shown |
 | HCPCS | `OS-POSTOP` | Post-hospitalisation follow-up consultation with imaging | 640 |
+
+The bill (the printout) shows the patient token `SYN-P15` in the box "Patient token"; the insurer finds the claim by it (step 91).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 91.
 
@@ -723,6 +749,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-SPEC-CI` | Specialist consultation with imaging | 5200 |
 
+The bill (the printout) shows the patient token `SYN-P14` in the box "Patient token"; the insurer finds the claim by it (step 92).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 92.
 
 ![input](screenshots/18-err25-cob-referred-input.png)
@@ -760,6 +788,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SITE-LOCAL-1` | Site-local procedure (not in the MOH TOSP list) | 4800 |
+
+This step has no printout, so the insurer view (step 93) uses the patient token `SYN-P01` of the result panel.
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 93.
 
@@ -811,6 +841,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 450 |
 
+This step has no printout, so the insurer view (step 94) uses the patient token `SYN-P06` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 94.
 
 ![input](screenshots/21-s34-work-injury-unconfirmed-input.png)
@@ -829,7 +861,8 @@ In the OmniSyn web app (back-office), open Screen 6, the human work queue. The t
 
 Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261223-0001`, type `CONFIRM_ACCIDENT`, answered "Yes - work accident", recorded `APPROVED` (recorded by an earlier capture; recapture group G to see which task it was).
+- S34, accident `WICA-P06-WRIST`: the task of the Check of S34, `HITL-20261223-0017` (type `CONFIRM_ACCIDENT`), found through its claim `CLM-353` (detail.hitl_task_ref of the claim); answered "Yes - work accident" with the reason "Walkthrough: the accident is a work accident (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `UNCONFIRMED` and is now `CONFIRMED`; 1 other task of the accident (`HITL-20261223-0001` CONFIRM_ACCIDENT) was pending and is left undecided (1 still pending afterwards).
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/22-s34-confirm-accident-answer-input.png)
 
@@ -856,6 +889,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 450 |
+
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 95).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 95.
 
@@ -891,6 +926,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-PROC` | Work-injury follow-up procedure (fixation / implant removal), billed as a service | 5000 |
 
+This step has no printout, so the insurer view (step 96) uses the patient token `SYN-P06` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 96.
 
 ![input](screenshots/24-s36-cap-spill-input.png)
@@ -916,6 +953,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-WI-PROC` | Work-injury follow-up procedure (fixation / implant removal), billed as a service | 3200 |
+
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 97).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 97.
 
@@ -980,6 +1019,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-XR` | Work-injury X-ray | 800 |
 
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 98).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 98.
 
 ![input](screenshots/27-s38-disputed-referred-input.png)
@@ -1010,6 +1051,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 250 |
 
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 99).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 99.
 
 ![input](screenshots/28-s39-chronic-referred-input.png)
@@ -1030,8 +1073,9 @@ In the OmniSyn web app (back-office), open Screen 6. The tasks to answer are the
 
 Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-DISPUTED`: task `HITL-20261223-0002`, type `MOM_RULING`, answered "Approve", recorded `APPROVED` (recorded by an earlier capture; recapture group G to see which task it was).
-- Accident `WICA-P06-CHRONIC`: task `HITL-20261223-0003`, type `MEDICAL_OFFICER`, answered "Approve", recorded `APPROVED` (recorded by an earlier capture; recapture group G to see which task it was).
+- S38, accident `WICA-P06-DISPUTED`: the task of the Check of S38, `HITL-20261223-0018` (type `MOM_RULING`), found through its claim `CLM-356` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: MOM ruled the injury not work-related (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `DISPUTED` and is now `DISMISSED`; 1 other task of the accident (`HITL-20261223-0002` MOM_RULING) was pending and is left undecided (1 still pending afterwards).
+- S39, accident `WICA-P06-CHRONIC`: the task of the Check of S39, `HITL-20261223-0019` (type `MEDICAL_OFFICER`), found through its claim `CLM-357` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: work causation not established, degenerative condition (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `CONFIRMED` and is now `DISMISSED`; 1 other task of the accident (`HITL-20261223-0003` MEDICAL_OFFICER) was pending and is left undecided (1 still pending afterwards).
+- Decision requests sent by this step: 2; other writes: 0.
 
 ![input](screenshots/29-mom-and-medical-rulings-input.png)
 
@@ -1057,6 +1101,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 180 |
 
+The bill (the printout) shows the patient token `SYN-P06` in the box "Patient token"; the insurer finds the claim by it (step 100).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 100.
 
 ![input](screenshots/30-s40-late-presentation-input.png)
@@ -1077,7 +1123,8 @@ In the OmniSyn web app (back-office), open Screen 6. The task to answer is the a
 
 Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-LATE`: task `HITL-20261223-0004`, type `ADJUSTER_REVIEW`, answered "Approve", recorded `APPROVED` (recorded by an earlier capture; recapture group G to see which task it was).
+- S40, accident `WICA-P06-LATE`: the task of the Check of S40, `HITL-20261223-0020` (type `ADJUSTER_REVIEW`), found through its claim `CLM-358` (detail.hitl_task_ref of the claim); answered "Approve" with the reason "Walkthrough: incident report verified (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `CONFIRMED` and is now `CONFIRMED` (unchanged: this task never changes the accident); 1 other task of the accident (`HITL-20261223-0004` ADJUSTER_REVIEW) was pending and is left undecided (1 still pending afterwards).
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/31-adjuster-review-late-input.png)
 
@@ -1104,6 +1151,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `OSD-2B-POLYP` | [2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 6200 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 101).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 101.
 
@@ -1136,6 +1185,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `OSD-3B-KNEESCOPE` | [3B] KNEE, ARTHROSCOPY, DIAGNOSTIC/THERAPEUTIC - OMNISYN DEMO CODE (WORKBOOK BAND 3B) | 8750 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 102).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 102.
 
@@ -1444,28 +1495,28 @@ Every claim as the insurer sees it (generated from `capture/observed.json`; the 
 <!-- BEGIN insurer-claims -->
 | Step | Scenario | Token on the bill, and where it was read | Claim | OmniSyn status | Decision | Reason | Audit reference | Status before / after |
 |---|---|---|---|---|---|---|---|---|
-| 79 | S01 | not captured | | | | | | |
-| 80 | S02 | not captured | | | | | | |
-| 81 | S03 | not captured | | | | | | |
+| 79 | S01 | `SYN-P01`, printout of step 05 | `CLM-314` | CLEARED | visual check only | | | CLEARED |
+| 80 | S02 | `SYN-P01`, result panel of step 06 (no printout) | `CLM-315` | BLOCKED | Decline | Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data) | `AUD-20261223-000979` | BLOCKED / BLOCKED |
+| 81 | S03 | `SYN-P01`, printout of step 07 | `CLM-316` | ADVISORY | Approve | Walkthrough: the two corrections the system applied are accepted (synthetic data) | `AUD-20261223-000980` | ADVISORY / ADVISORY |
 | 82 | S18 | not captured | | | | | | |
 | 83 | S08 | not captured | | | | | | |
 | 84 | ERR-15 | not captured | | | | | | |
 | 85 | ERR-18 | not captured | | | | | | |
-| 86 | S10 | not captured | | | | | | |
+| 86 | S10 | `SYN-P03`, printout of step 12 | `CLM-346` | ADVISORY | Hold for review | Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) | `AUD-20261223-000981` | ADVISORY / ADVISORY |
 | 87 | S12 | not captured | | | | | | |
 | 88 | S25 | not captured | | | | | | |
 | 89 | S31 | not captured | | | | | | |
 | 90 | S44 | not captured | | | | | | |
 | 91 | S33 | not captured | | | | | | |
 | 92 | ERR-25 | not captured | | | | | | |
-| 93 | UNPRICED | not captured | | | | | | |
-| 94 | S34 | not captured | | | | | | |
+| 93 | UNPRICED | `SYN-P01`, result panel of step 19 (no printout) | `CLM-352` | UNPRICED | Hold for review | Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) | `AUD-20261223-000982` | UNPRICED / UNPRICED |
+| 94 | S34 | `SYN-P06`, result panel of step 21 (no printout) | `CLM-353` | BLOCKED | Approve | Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) | `AUD-20261223-000983` | BLOCKED / BLOCKED |
 | 95 | S35 | not captured | | | | | | |
-| 96 | S36 | not captured | | | | | | |
+| 96 | S36 | `SYN-P06`, result panel of step 24 (no printout) | `CLM-311` | ADVISORY | Approve | Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) | `AUD-20261223-000984` | ADVISORY / ADVISORY |
 | 97 | S37 | not captured | | | | | | |
-| 98 | S38 | not captured | | | | | | |
-| 99 | S39 | not captured | | | | | | |
-| 100 | S40 | not captured | | | | | | |
+| 98 | S38 | `SYN-P06`, printout of step 27 | `CLM-356` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000985` | REFERRED / REFERRED |
+| 99 | S39 | `SYN-P06`, printout of step 28 | `CLM-357` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000986` | REFERRED / REFERRED |
+| 100 | S40 | `SYN-P06`, printout of step 30 | `CLM-358` | ADVISORY | Approve | Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) | `AUD-20261223-000987` | ADVISORY / ADVISORY |
 | 101 | S22 | not captured | | | | | | |
 | 102 | S26 | not captured | | | | | | |
 | 103 | S04 | not captured | | | | | | |
@@ -1502,9 +1553,15 @@ Every claim as the insurer sees it (generated from `capture/observed.json`; the 
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S01 (step 05). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S01 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S01 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S01 (step 05). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 05 (the bill); the claim of S01 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S01 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 05 (the bill). The claim `CLM-314` (reference from the result panel) is row 14 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 2200 and known total 2200. The panel of step 05 showed status `CLEARED`, settlement total 2200 and Bill 2200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/79-omnisyn-claim-s01-cleared-input.png)
 
@@ -1516,9 +1573,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S02 (step 06) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S02 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S02 (step 06) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 06 (that step has no printout, see below); the claim of S02 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 06 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-315` (reference from the result panel) is row 13 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1600 and known total 1600. The panel of step 06 showed status `BLOCKED`, settlement total 1600 and Bill 1600; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000979` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:57:55.453Z: Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data) (AUD-20261223-000979)"
+- The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/80-omnisyn-claim-s02-screening-blocked-input.png)
 
@@ -1530,9 +1594,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S03 (step 07) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S03 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the two corrections the system applied are accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S03 (step 07) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 07 (the bill); the claim of S03 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the two corrections the system applied are accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 07 (the bill). The claim `CLM-316` (reference from the result panel) is row 12 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 4800 and known total 4800. The panel of step 07 showed status `ADVISORY`, settlement total 4800 and Bill 4800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the two corrections the system applied are accepted (synthetic data)". OmniSyn recorded it as `AUD-20261223-000980` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:01.485Z: Walkthrough: the two corrections the system applied are accepted (synthetic data) (AUD-20261223-000980)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/81-omnisyn-claim-s03-unbundling-advisory-input.png)
 
@@ -1544,7 +1615,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S18 (step 08) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S18 (step 08) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 08 (the bill); the claim of S18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1558,7 +1629,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S08 (step 09) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S08 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S08 (step 09) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 09 (that step has no printout, see below); the claim of S08 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1572,7 +1643,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-15 (step 10) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of ERR-15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-15 (step 10) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 10 (that step has no printout, see below); the claim of ERR-15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1586,7 +1657,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-18 (step 11) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of ERR-18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-18 (step 11) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 11 (that step has no printout, see below); the claim of ERR-18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1600,9 +1671,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S10 (step 12) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S10 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S10 (step 12) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 12 (the bill); the claim of S10 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 12 (the bill). The claim `CLM-346` (reference from the result panel) is row 2 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 110 and known total 110. The panel of step 12 showed status `ADVISORY`, settlement total 110 and Bill 110; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data)". OmniSyn recorded it as `AUD-20261223-000981` and the claim page shows: "HELD by superuser.sg at 2026-12-23T09:58:07.570Z: Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) (AUD-20261223-000981)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/86-omnisyn-claim-s10-cdmp-input.png)
 
@@ -1614,7 +1692,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S12 (step 13). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S12 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S12 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S12 (step 13). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 13 (the bill); the claim of S12 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S12 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1628,7 +1706,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S25 (step 14) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S25 (step 14) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 14 (the bill); the claim of S25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1642,7 +1720,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S31 (step 15) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S31 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S31 (step 15) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 15 (the bill); the claim of S31 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1656,7 +1734,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S44 (step 16). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S44 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S44 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S44 (step 16). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 16 (that step has no printout, see below); the claim of S44 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S44 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1670,7 +1748,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S33 (step 17). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S33 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S33 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S33 (step 17). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 17 (the bill); the claim of S33 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S33 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1684,7 +1762,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-25 (step 18) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of ERR-25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-25 (step 18) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 18 (the bill); the claim of ERR-25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1698,9 +1776,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of UNPRICED (step 19) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of UNPRICED is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of UNPRICED (step 19) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 19 (that step has no printout, see below); the claim of UNPRICED is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 19 (that step has no printout, see below): the panel of the UNPRICED answer offers no Print button. The claim `CLM-352` (reference from the result panel) is row 3 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `UNPRICED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total not assessed and known total 4800. The panel of step 19 showed status `UNPRICED`, settlement total not assessed and Bill not assessed; the claim equals the panel in token, status, type, source and both totals: no (differs in knownTotal). The scenario expects `UNPRICED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data)". OmniSyn recorded it as `AUD-20261223-000982` and the claim page shows: "HELD by superuser.sg at 2026-12-23T09:58:13.721Z: Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) (AUD-20261223-000982)"
+- The decision is audit only: the stored status was `UNPRICED` before and `UNPRICED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/93-omnisyn-claim-unpriced-site-local-input.png)
 
@@ -1712,9 +1797,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S34 (step 21) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S34 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S34 (step 21) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 21 (that step has no printout, see below); the claim of S34 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 21 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-353` (reference from the result panel) is row 6 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 21 showed status `BLOCKED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000983` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:19.833Z: Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) (AUD-20261223-000983)"
+- The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/94-omnisyn-claim-s34-work-injury-unconfirmed-input.png)
 
@@ -1726,7 +1818,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S35 (step 23). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S35 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S35 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S35 (step 23). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 23 (the bill); the claim of S35 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S35 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1740,9 +1832,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S36 (step 24) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S36 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S36 (step 24) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 24 (that step has no printout, see below); the claim of S36 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 24 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-311` (reference from the result panel) is row 8 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5000 and known total 5000. The panel of step 24 showed status `ADVISORY`, settlement total 5000 and Bill 5000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data)". OmniSyn recorded it as `AUD-20261223-000984` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:25.950Z: Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) (AUD-20261223-000984)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/96-omnisyn-claim-s36-cap-spill-input.png)
 
@@ -1754,7 +1853,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S37 (step 25) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S37 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S37 (step 25) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 25 (the bill); the claim of S37 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1768,9 +1867,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S38 (step 27) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S38 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S38 (step 27) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 27 (the bill); the claim of S38 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 27 (the bill). The claim `CLM-356` (reference from the result panel) is row 3 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 27 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000985` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:58:32.001Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000985)"
+- The decision is audit only: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/98-omnisyn-claim-s38-disputed-referred-input.png)
 
@@ -1782,9 +1888,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S39 (step 28) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S39 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S39 (step 28) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 28 (the bill); the claim of S39 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 28 (the bill). The claim `CLM-357` (reference from the result panel) is row 2 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 28 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000986` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:58:38.072Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000986)"
+- The decision is audit only: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/99-omnisyn-claim-s39-chronic-referred-input.png)
 
@@ -1796,9 +1909,16 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S40 (step 30) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S40 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S40 (step 30) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 30 (the bill); the claim of S40 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 30 (the bill). The claim `CLM-358` (reference from the result panel) is row 1 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 180 and known total 180. The panel of step 30 showed status `ADVISORY`, settlement total 180 and Bill 180; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000987` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:44.203Z: Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) (AUD-20261223-000987)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/100-omnisyn-claim-s40-late-presentation-input.png)
 
@@ -1810,7 +1930,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S22 (step 32). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S22 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S22 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S22 (step 32). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 32 (the bill); the claim of S22 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S22 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1824,7 +1944,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S26 (step 33). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S26 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S26 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S26 (step 33). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 33 (the bill); the claim of S26 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S26 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1838,7 +1958,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S04 (step 41). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S04 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S04 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S04 (step 41). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 41 (the bill); the claim of S04 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S04 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1852,7 +1972,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S05 (step 42). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S05 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S05 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S05 (step 42). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 42 (the bill); the claim of S05 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S05 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1866,7 +1986,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S06 (step 43). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S06 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S06 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S06 (step 43). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 43 (the bill); the claim of S06 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S06 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1880,7 +2000,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S07 (step 44) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S07 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S07 (step 44) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 44 (the bill); the claim of S07 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1894,7 +2014,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S11 (step 45) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S11 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S11 (step 45) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 45 (the bill); the claim of S11 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1908,7 +2028,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S09 (step 46). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S09 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S09 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S09 (step 46). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 46 (the bill); the claim of S09 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S09 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1922,7 +2042,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S13 (step 47) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S13 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S13 (step 47) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 47 (the bill); the claim of S13 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1936,7 +2056,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S14 (step 48). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S14 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S14 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S14 (step 48). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 48 (the bill); the claim of S14 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S14 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -1950,7 +2070,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S15 (step 49) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S15 (step 49) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 49 (the bill); the claim of S15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1964,7 +2084,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S16 (step 50) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S16 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S16 (step 50) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 50 (the bill); the claim of S16 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1978,7 +2098,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S17 (step 51) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S17 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S17 (step 51) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 51 (the bill); the claim of S17 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -1992,7 +2112,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S19 (step 52). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S19 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S19 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S19 (step 52). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 52 (the bill); the claim of S19 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S19 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2006,7 +2126,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S20 (step 53) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S20 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S20 (step 53) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 53 (the bill); the claim of S20 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2020,7 +2140,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S21 (step 54) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S21 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S21 (step 54) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 54 (the bill); the claim of S21 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2034,7 +2154,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S23 (step 55). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S23 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S23 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S23 (step 55). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 55 (the bill); the claim of S23 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S23 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2048,7 +2168,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S24 (step 56) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S24 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S24 (step 56) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 56 (the bill); the claim of S24 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2062,7 +2182,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S27 (step 57). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S27 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S27 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S27 (step 57). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 57 (the bill); the claim of S27 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S27 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2076,7 +2196,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S28 (step 58) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S28 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S28 (step 58) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 58 (the bill); the claim of S28 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2090,7 +2210,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S29 (step 59) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S29 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S29 (step 59) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 59 (that step has no printout, see below); the claim of S29 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2104,7 +2224,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S30 (step 60) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S30 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S30 (step 60) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 60 (the bill); the claim of S30 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2118,7 +2238,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S32 (step 61). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S32 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S32 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S32 (step 61). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 61 (the bill); the claim of S32 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S32 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2132,7 +2252,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S42 (step 62) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S42 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S42 (step 62) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 62 (the bill); the claim of S42 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2146,7 +2266,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S43 (step 63). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S43 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S43 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S43 (step 63). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 63 (the bill); the claim of S43 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S43 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2160,7 +2280,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S45 (step 64) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S45 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S45 (step 64) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 64 (the bill); the claim of S45 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2174,7 +2294,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S46 (step 65). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S46 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S46 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S46 (step 65). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 65 (that step has no printout, see below); the claim of S46 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S46 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
 Observed: not captured yet.
 
@@ -2188,7 +2308,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S47 (step 66) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S47 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S47 (step 66) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 66 (the bill); the claim of S47 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2202,7 +2322,7 @@ Observed: not captured yet.
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S48 (step 67) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of the fee step (or, for a scenario without a printout, the result panel); the claim of S48 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S48 (step 67) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 67 (the bill); the claim of S48 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
 Observed: not captured yet.
 
@@ -2218,7 +2338,11 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 6, the work queue after the four task decisions (read only: no decision is given here). **Input:** the pending queue as it opens. **Output:** the table of pending tasks. The four tasks that steps 22, 29 and 31 decided (the tasks the checks of S34, S38, S39 and S40 created) are gone from it; the other tasks of the same accidents, seeded demo tasks that no step of this walkthrough decides, are still pending.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The pending queue holds 4 tasks. The tasks decided in steps 22, 29 and 31: `HITL-20261223-0017` (S34, CONFIRM_ACCIDENT, APPROVED), `HITL-20261223-0018` (S38, MOM_RULING, DECLINED), `HITL-20261223-0019` (S39, MEDICAL_OFFICER, DECLINED), `HITL-20261223-0020` (S40, ADJUSTER_REVIEW, APPROVED). Any of them still pending: none.
+- Other tasks of the same accidents, pending when the tasks were decided and decided by no step: 4, of which still pending: 4.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/130-omnisyn-queue-after-decisions-input.png)
 
@@ -2232,7 +2356,12 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the audit table filtered by the action `ADJUDICATION_DECLINED`. **Output:** the table filtered by `ADJUDICATION_APPROVED`. The rows of `ADJUDICATION_HELD` and the four rows of `HITL_APPROVED` and `HITL_DECLINED` (the task decisions of steps 22, 29 and 31) are read from the table in the same way and checked against the decisions of the steps above; they have no picture of their own.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- Chain status: Chain intact.
+- Rows of the audit trail by action: `ADJUDICATION_APPROVED` 4, `ADJUDICATION_HELD` 2, `ADJUDICATION_DECLINED` 3; every row is the audit reference that a claim step recorded (0 of 0 found), written by the user that decided.
+- Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): `HITL_APPROVED` 2 row(s) (2 expected; 10 in all), `HITL_DECLINED` 2 row(s) (2 expected; 6 in all).
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/131-omnisyn-audit-after-decisions-input.png)
 
@@ -2367,6 +2496,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
 
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 103).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 103.
 
 ![input](screenshots/41-s04-band-4a-employer-pays-input.png)
@@ -2396,6 +2527,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA701B` | [3A] BREAST, DUCTAL LESIONS, MICRODOCHECTOMY (BILATERAL) | 6800 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 104).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 104.
 
@@ -2427,6 +2560,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 8900 |
 
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 105).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 105.
 
 ![input](screenshots/43-s06-panel-specialist-input.png)
@@ -2456,6 +2591,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `OSD-MSP-SKIN` | [MSP] SKIN, SUPERFICIAL LUMP, SIMPLE EXCISION (MINOR SURGICAL PROCEDURE, NON-CLAIMABLE) - OMNISYN DEMO CODE | 1100 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 106).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 106.
 
@@ -2490,6 +2627,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | HCPCS | `OS-CDMP-CX` | Chronic disease consultation - complex / multiple conditions (CDMP) | 135 |
 | HCPCS | `OS-LAB-CHR` | Chronic disease monitoring labs (HbA1c, lipids, renal panel) | 285 |
 
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 107).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 107.
 
 ![input](screenshots/45-s11-cdmp-complex-lab-input.png)
@@ -2519,6 +2658,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-CDMP-CX` | Chronic disease consultation - complex / multiple conditions (CDMP) | 135 |
+
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 108).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 108.
 
@@ -2550,6 +2691,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-XR-PLAIN` | Plain X-ray - excluded from the outpatient scan bucket | 85 |
 
+The bill (the printout) shows the patient token `SYN-P02` in the box "Patient token"; the insurer finds the claim by it (step 109).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 109.
 
 ![input](screenshots/47-s13-xray-excluded-from-scan-input.png)
@@ -2579,6 +2722,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-SOC-FU` | Public SOC - follow-up consultation with medication | 240 |
+
+The bill (the printout) shows the patient token `SYN-P04` in the box "Patient token"; the insurer finds the claim by it (step 110).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 110.
 
@@ -2610,6 +2755,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-SOC-NEW` | Public specialist outpatient clinic (SOC) - first consultation | 210 |
 
+The bill (the printout) shows the patient token `SYN-P04` in the box "Patient token"; the insurer finds the claim by it (step 111).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 111.
 
 ![input](screenshots/49-s15-named-doctor-voids-subsidy-input.png)
@@ -2639,6 +2786,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-SOC-NEW` | Public specialist outpatient clinic (SOC) - first consultation | 210 |
+
+The bill (the printout) shows the patient token `SYN-P07` in the box "Patient token"; the insurer finds the claim by it (step 112).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 112.
 
@@ -2670,6 +2819,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-GP-ACUTE` | Acute GP consultation with medication | 65 |
 
+The bill (the printout) shows the patient token `SYN-P08` in the box "Patient token"; the insurer finds the claim by it (step 113).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 113.
 
 ![input](screenshots/51-s17-acute-visit-chronic-scheme-input.png)
@@ -2700,6 +2851,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 480 |
 
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 114).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 114.
 
 ![input](screenshots/52-s19-accident-72h-window-input.png)
@@ -2729,6 +2882,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 350 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 115).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 115.
 
@@ -2761,6 +2916,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 4000 |
 | CPT4 | `OSD-2B-UMBH` | [2B] ABDOMINAL WALL, UMBILICAL HERNIA, REPAIR - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 2500 |
 
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 116).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 116.
 
 ![input](screenshots/54-s21-two-scopes-3b-2b-input.png)
@@ -2790,6 +2947,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA711B` | [3B] BREAST, VARIOUS LESIONS, WIRE LOCALISATION, EXCISION (MULTIPLE) | 22000 |
+
+The bill (the printout) shows the patient token `SYN-P12` in the box "Patient token"; the insurer finds the claim by it (step 117).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 117.
 
@@ -2821,6 +2980,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-SOC-FU` | Public SOC - follow-up consultation with medication | 240 |
 
+The bill (the printout) shows the patient token `SYN-P11` in the box "Patient token"; the insurer finds the claim by it (step 118).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 118.
 
 ![input](screenshots/56-s24-depleted-medisave-input.png)
@@ -2850,6 +3011,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
+
+The bill (the printout) shows the patient token `SYN-P07` in the box "Patient token"; the insurer finds the claim by it (step 119).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 119.
 
@@ -2882,6 +3045,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | CPT4 | `OSD-2B-POLYP` | [2B] COLON, COLONOSCOPY WITH POLYPECTOMY - OMNISYN DEMO CODE (WORKBOOK BAND 2B) | 2000.00 |
 | CPT4 | `SA710B` | [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE) | 2200 |
 
+The bill (the printout) shows the patient token `SYN-P03` in the box "Patient token"; the insurer finds the claim by it (step 120).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 120.
 
 ![input](screenshots/58-s28-dual-scope-2b-1b-input.png)
@@ -2912,6 +3077,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | CPT4 | `OSD-1C-SCRCOL` | [1C] COLON, COLONOSCOPY (SCREENING) - OMNISYN DEMO CODE (WORKBOOK BAND 1C) | 1600 |
 
+This step has no printout, so the insurer view (step 121) uses the patient token `SYN-P05` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 121.
 
 ![input](screenshots/59-s29-repeat-screening-input.png)
@@ -2939,6 +3106,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA804B` | [5B] BREAST, DROOPING, MASTOPEXY/REDUCTION (BILATERAL) | 22000 |
+
+The bill (the printout) shows the patient token `SYN-P13` in the box "Patient token"; the insurer finds the claim by it (step 122).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 122.
 
@@ -2970,6 +3139,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-SPEC-CI` | Specialist consultation with imaging | 5200 |
 
+The bill (the printout) shows the patient token `SYN-P14` in the box "Patient token"; the insurer finds the claim by it (step 123).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 123.
 
 ![input](screenshots/61-s32-cob-exactly-100-input.png)
@@ -2999,6 +3170,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | CPT4 | `SA705B` | [4A] BREAST, LUMP (REMOVAL) WITH PARENCHYMAL FLAP CLOSURE (UNILATERAL) | 5500 |
+
+The bill (the printout) shows the patient token `SYN-P10` in the box "Patient token"; the insurer finds the claim by it (step 124).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 124.
 
@@ -3030,6 +3203,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-WI-CONS` | Work-injury consultation (incl. dressing) | 380 |
 
+The bill (the printout) shows the patient token `SYN-P16` in the box "Patient token"; the insurer finds the claim by it (step 125).
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 125.
 
 ![input](screenshots/63-s43-work-injury-strips-chas-input.png)
@@ -3059,6 +3234,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-ACC-PROC` | Accident treatment procedure (non-TOSP, medical benefit) | 11000 |
+
+The bill (the printout) shows the patient token `SYN-P01` in the box "Patient token"; the insurer finds the claim by it (step 126).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 126.
 
@@ -3090,6 +3267,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 |---|---|---|---|
 | HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 1200 |
 
+This step has no printout, so the insurer view (step 127) uses the patient token `SYN-P05` of the result panel.
+
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 127.
 
 ![input](screenshots/65-s46-physio-inside-sublimit-input.png)
@@ -3117,6 +3296,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-ACC-CONS` | Accident consultation (A&E / GP / specialist) | 480 |
+
+The bill (the printout) shows the patient token `SYN-P05` in the box "Patient token"; the insurer finds the claim by it (step 128).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 128.
 
@@ -3147,6 +3328,8 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 | Type | Code | Description shown | Fee shown |
 |---|---|---|---|
 | HCPCS | `OS-ACC-PHYS` | Accident physiotherapy | 2400 |
+
+The bill (the printout) shows the patient token `SYN-P05` in the box "Patient token"; the insurer finds the claim by it (step 129).
 
 **Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step 129.
 

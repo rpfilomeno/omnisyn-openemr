@@ -1567,6 +1567,9 @@ async function runFeeStep(page, step) {
         patientToken: panelFacts.patientToken,
         panelBill: figures === null || figures.bill === undefined ? null : figures.bill,
         panelTotal: figures === null || figures.total === undefined ? null : figures.total,
+        // The amount of each payer row of the panel (null = not assessed): where the panel has no Bill (UNPRICED), the
+        // Known total of Screen 4 is the sum of these known amounts.
+        panelRows: answer && answer.figures ? Object.fromEntries(Object.entries(answer.figures.rows).map(([key, text]) => [key, moneyNumber(text)])) : null,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
         observedText: answer ? answer.text : null,
         observedAmounts: answer ? amountsIn(answer) : null,
@@ -3617,6 +3620,44 @@ function planInsurerView(views) {
 }
 
 /**
+ * The input picture of a claim step: the claim queue with the search box and the claim's own row, which is outlined. The row
+ * can lie below the first screen (a patient has many claims), so the window is grown to take it in, up to 1600 px; beyond that
+ * the picture is taken with the row scrolled into view instead (the search box is then above the picture). Returns which of
+ * the two framings was used.
+ */
+async function shotClaimRow(site, claimRef, file, stepId) {
+    const link = site.page.locator(`a[href="/claims/${encodeURIComponent(claimRef)}"]`).first();
+    if ((await link.count()) === 0) {
+        throw new Error(`${stepId}: the row of ${claimRef} has no link on the page (the list changed?)`);
+    }
+    await link.evaluate((anchor) => {
+        const row = anchor.closest('tr');
+        if (row) {
+            row.style.outline = '3px solid #0a7a8c';
+        }
+    });
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    const box = await link.boundingBox();
+    const bottom = box === null ? 0 : box.y + box.height + 50;
+    let framing = 'top of the list';
+    if (bottom > VIEWPORT.height && bottom <= 1600) {
+        await site.page.setViewportSize({ width: VIEWPORT.width, height: Math.ceil(bottom) });
+        await site.page.waitForTimeout(400);
+        framing = 'window grown to the row';
+    } else if (bottom > 1600) {
+        await link.scrollIntoViewIfNeeded();
+        await site.page.evaluate(() => window.scrollBy(0, 200));
+        framing = 'row scrolled into view';
+    }
+    try {
+        await site.shot(file, stepId);
+    } finally {
+        await site.page.setViewportSize(VIEWPORT);
+    }
+    return framing;
+}
+
+/**
  * One claimview step. Input picture: the Claims list (Screen 4) with the Source filter OPENEMR and the search box holding the
  * token read from the bill. Output picture: the page of the claim; for a claim that is not CLEARED, after the insurer's
  * decision (the "Recorded decision" block). The claim is picked among the rows by its claim reference.
@@ -3626,7 +3667,8 @@ async function runClaimViewStep(site, item, decidedClaims) {
     const started = Date.now();
     const bad = (text) => problems.push(`${view.id}: ${text}`);
     site.beginReadOnly();
-    await site.openClaims();
+    // The screen shows 10 rows a page by default; the largest page (100 rows) keeps a patient's claims on one page.
+    await site.openClaims(100);
     await site.filterClaims('Source', 'OPENEMR');
     await site.searchClaim(token);
     let listed = site.latestClaims();
@@ -3647,7 +3689,7 @@ async function runClaimViewStep(site, item, decidedClaims) {
     let hit = listed.find((claim) => claim.claim_ref === claimRef);
     let narrowedByType = false;
     if (hit === undefined && panelType !== null) {
-        // The list shows one page (50 rows, newest first). A patient with many claims: narrow by the claim type.
+        // The list shows one page (100 rows, newest first). A patient with more claims: narrow by the claim type.
         await site.filterClaims('Type', panelType);
         narrowedByType = true;
         listed = site.latestClaims();
@@ -3657,8 +3699,7 @@ async function runClaimViewStep(site, item, decidedClaims) {
         throw new Error(`${view.id}: the claim ${claimRef} of ${fee.id} is not on the page of the claim queue searched for ${token}${narrowedByType ? ` and narrowed to the type ${panelType}` : ''} (${listed.length} row(s) shown, total ${site.claimsSnapshots.at(-1)?.total ?? 'unknown'}); nothing was posted`);
     }
     const rowPosition = listed.indexOf(hit) + 1;
-    await site.page.evaluate(() => window.scrollTo(0, 0));
-    await site.shot(stepFile(view, 'input'), view.id);
+    const framing = await shotClaimRow(site, claimRef, stepFile(view, 'input'), view.id);
 
     // The page of the claim, before any decision.
     const before = await site.openClaim(claimRef);
@@ -3668,17 +3709,28 @@ async function runClaimViewStep(site, item, decidedClaims) {
     const settlement = hit.settlement ?? {};
     const pageSettlement = before.response?.settlement ?? {};
     const statusBefore = before.response?.status ?? null;
+    // Known total: the Bill of the panel. An answer with no Bill (UNPRICED shows "Not assessed") has only the known part of the
+    // settlement: Screen 4 then holds the sum of the known amounts of the panel's payer rows (and no claimable total, which the
+    // claimable comparison below keeps), never a total the panel does not show.
+    const knownRows = rec.panelRows ?? (rec.observedAmounts === null || rec.observedAmounts === undefined ? null : { corporate: rec.observedAmounts.corporate, cash: rec.observedAmounts.cash });
+    if (rec.panelBill === null && knownRows === null) {
+        throw new Error(`${view.id}: the panel of ${fee.id} showed no Bill and its record holds no payer rows to compare the Known total with (nothing was posted)`);
+    }
+    const wantKnown = rec.panelBill !== null ? figure(rec.panelBill) : Object.values(knownRows).filter((value) => typeof value === 'number').reduce((sum, value) => sum + value, 0);
     const matches = {
         member: hit.patient_token === token && before.patient_token === token,
         status: hit.status === rec.observedStatus && statusBefore === rec.observedStatus,
         claimType: hit.claim_type === panelType && before.claim_type === panelType,
         source: hit.source === 'OPENEMR' && before.source === 'OPENEMR',
         claimableTotal: figure(settlement.total) === figure(rec.panelTotal) && figure(pageSettlement.total) === figure(rec.panelTotal),
-        knownTotal: figure(settlement.known_total_sgd) === figure(rec.panelBill) && figure(pageSettlement.known_total_sgd) === figure(rec.panelBill),
+        knownTotal: figure(settlement.known_total_sgd) === wantKnown && figure(pageSettlement.known_total_sgd) === wantKnown,
     };
     const mismatches = Object.entries(matches).filter(([, ok]) => !ok).map(([key]) => key);
     for (const key of mismatches) {
-        bad(`the claim ${claimRef} on Screen 4 differs from the panel of ${fee.id} in ${key}`);
+        bad(`the claim ${claimRef} on Screen 4 differs from the panel of ${fee.id} in ${key} (Known total expected ${wantKnown}, the panel Bill is ${rec.panelBill ?? 'not assessed'})`);
+    }
+    if (mismatches.length > 0 && decision !== null) {
+        throw new Error(`${view.id}: the claim ${claimRef} differs from the panel of ${fee.id} in ${mismatches.join(', ')}, so no decision was posted`);
     }
     const accidentBefore = before.accident?.status ?? null;
     const fields = {
@@ -3689,6 +3741,7 @@ async function runClaimViewStep(site, item, decidedClaims) {
         claimRef,
         claimRefSource,
         rowPosition,
+        inputFraming: framing,
         rowsOnPage: listed.length,
         listTotal: site.claimsSnapshots.at(-1)?.total ?? null,
         narrowedByType,
@@ -3700,6 +3753,7 @@ async function runClaimViewStep(site, item, decidedClaims) {
         statusStored: statusBefore,
         claimableTotal: pageSettlement.total ?? null,
         knownTotal: pageSettlement.known_total_sgd ?? null,
+        expectedKnownTotal: wantKnown,
         panelTotal: rec.panelTotal,
         panelBill: rec.panelBill,
         matchesPanel: mismatches.length === 0,
@@ -3830,8 +3884,11 @@ async function runAuditAfterStep(site, step, claimSteps) {
     const claims = claimSteps.map((claimStep) => ({ step: claimStep, record: needRecord(step.id, claimStep.id) })).filter(({ record }) => record.claimDecision !== undefined);
     const tasks = decidedTasks(step.id);
     site.beginReadOnly();
-    await site.openAudit();
+    // 100 rows a page: the screen shows 10 by default and 12 claims are approved.
+    await site.openAudit(100);
     const chain = await site.maskedText('#s3-chain-h', 120);
+    // The audit table has a region only while it has rows; without rows the filter bar is shown instead.
+    const tableOrBar = async () => ((await site.page.locator('[role=region][aria-label="audit log table"]').count()) > 0 ? '[role=region][aria-label="audit log table"]' : '[role=search][aria-label="Find in audit log"]');
     const rowsOf = async (action) => {
         await site.filterAudit('Action', action);
         return site.latestAuditRows().filter((row) => row.action === action);
@@ -3841,10 +3898,10 @@ async function runAuditAfterStep(site, step, claimSteps) {
         found[action] = await rowsOf(action);
     }
     found.ADJUDICATION_DECLINED = await rowsOf('ADJUDICATION_DECLINED');
-    await site.scrollTo('[role=region][aria-label="audit log table"]');
+    await site.scrollTo(await tableOrBar());
     await site.shot(stepFile(step, 'input'), step.id);
     found.ADJUDICATION_APPROVED = await rowsOf('ADJUDICATION_APPROVED');
-    await site.scrollTo('[role=region][aria-label="audit log table"]');
+    await site.scrollTo(await tableOrBar());
     await site.shot(stepFile(step, 'output'), step.id);
     const counts = {};
     const adjudications = [];
@@ -3870,16 +3927,17 @@ async function runAuditAfterStep(site, step, claimSteps) {
     const hitl = {};
     for (const [action, state] of [['HITL_APPROVED', 'APPROVED'], ['HITL_DECLINED', 'DECLINED']]) {
         const wanted = tasks.filter((task) => task.decision === state);
-        const rows = found[action];
+        // The OmniSyn demo seed holds HITL rows of its own (other users), so only the rows of the user that decided count.
+        const deciders = [...new Set(tasks.map((task) => task.decidedBy).filter((user) => user !== null))];
+        const all = found[action];
+        const rows = deciders.length === 0 ? all : all.filter((row) => deciders.includes(row.actor_user));
         counts[action] = rows.length;
-        hitl[action] = { wanted: wanted.length, rows: rows.length, taskRefs: wanted.map((task) => task.taskRef) };
-        if (rows.length !== wanted.length) {
-            problems.push(`${step.id}: ${rows.length} ${action} row(s) in the audit trail, ${wanted.length} expected (the tasks decided in steps 22, 29 and 31)`);
+        hitl[action] = { wanted: wanted.length, rows: rows.length, totalRows: all.length, taskRefs: wanted.map((task) => task.taskRef) };
+        if (deciders.length === 0) {
+            problems.push(`${step.id}: the task records name no deciding user, so the ${action} rows of that user cannot be told from the seeded ones`);
         }
-        const deciders = [...new Set(wanted.map((task) => task.decidedBy).filter((user) => user !== null))];
-        const strangers = rows.filter((row) => deciders.length > 0 && !deciders.includes(row.actor_user));
-        if (strangers.length > 0) {
-            problems.push(`${step.id}: ${strangers.length} ${action} row(s) were not written by the user that decided the tasks`);
+        if (rows.length !== wanted.length) {
+            problems.push(`${step.id}: ${rows.length} ${action} row(s) written by ${deciders.join(', ') || 'the deciding user'} in the audit trail, ${wanted.length} expected (the tasks decided in steps 22, 29 and 31)`);
         }
     }
     const decisionsPosted = site.decisionsSince();
