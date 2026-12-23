@@ -2,7 +2,10 @@
   "_comment": "Prose of the README steps that render-readme.mjs cannot derive from scenarios.json: description replaces the generated input sentence (setup, gap, admin and back-office steps), notes follow it (fee steps). Facts that come from a capture (statuses, task references, counts, descriptions shown) are never written here; they are rendered from observed.json.",
   "labels": {
     "actorHiddenIntegration": "clinic user {user}, acting through the OpenEMR integration (the integration id is hidden)",
-    "actorUnknown": "not shown"
+    "actorUnknown": "not shown",
+    "insurerViewLink": "**Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step {viewStep}.",
+    "tokenOnBill": "The bill (the printout) shows the patient token {token} in the box \"Patient token\"; the insurer finds the claim by it (step {viewStep}).",
+    "tokenFromPanel": "This step has no printout, so the insurer view (step {viewStep}) uses the patient token {token} of the result panel."
   },
   "steps": {
     "login-picker": {
@@ -82,11 +85,11 @@
     },
     "s34-work-injury-unconfirmed": {
       "notes": [
-        "The BLOCKED answer holds the claim and should create a pending task in OmniSyn (step 22 looks for it there)."
+        "The BLOCKED answer holds the claim and should create a pending task in OmniSyn (step {step:S34-answer} answers it)."
       ]
     },
     "s34-confirm-accident-answer": {
-      "description": "In the OmniSyn web app (back-office), open Screen 6, the human work queue. Find the pending task of the accident `WICA-P06-WRIST` (the task type shown is recorded below, not assumed), write a reason and press the answer \"Yes - work accident\". The module has no call for this answer; a person gives it in OmniSyn. The accident becomes CONFIRMED, which step 23 relies on. The input screenshot shows the task with the reason typed; the output screenshot shows the \"Recorded\" notice."
+      "description": "In the OmniSyn web app (back-office), open Screen 6, the human work queue. The task to answer is the one that the Check of S34 (step {step:S34}) created: the capture opens the page of that claim on Screen 4, reads the task reference from it, selects that task in the queue (the demo seed also holds an older pending task for the same accident, which this step leaves pending), writes a reason and presses \"Yes - work accident\". The module has no call for this answer; a person gives it in OmniSyn. Why this answer: step {step:S35} (S35) is a confirmed work injury and resends the accident as CONFIRMED, so S34's accident is a work accident. The accident becomes CONFIRMED (the capture reads it back from the claim page). The input screenshot shows the task with the reason typed; the output screenshot shows the queue afterwards."
     },
     "s35-work-injury-confirmed": {
       "notes": [
@@ -115,7 +118,7 @@
       ]
     },
     "mom-and-medical-rulings": {
-      "description": "In the OmniSyn web app (back-office), open Screen 6. Find the tasks of the accidents `WICA-P06-DISPUTED` (S38, held for a MOM ruling) and `WICA-P06-CHRONIC` (S39, causation to be established by a medical officer). Open each task, write a reason and press \"Approve\". The task type shown for each is recorded below, not assumed. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions."
+      "description": "In the OmniSyn web app (back-office), open Screen 6. The tasks to answer are the ones that the Checks of S38 (step {step:S38}, held for a MOM ruling, accident `WICA-P06-DISPUTED`) and S39 (step {step:S39}, causation to be established by a medical officer, accident `WICA-P06-CHRONIC`) created; the capture finds each through the page of its claim on Screen 4 and leaves the older seeded task of the same accident pending. For each task it writes a reason and presses \"Decline\": the employer's dispute is upheld (the MOM ruling finds the injury not work-related) and the medical officer does not establish work causation (chronic wear and tear), so both accidents become DISMISSED, which the capture reads back from the claim page. No later step uses these two accidents. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions."
     },
     "s40-late-presentation": {
       "notes": [
@@ -123,7 +126,7 @@
       ]
     },
     "adjuster-review-late": {
-      "description": "In the OmniSyn web app (back-office), open Screen 6. Find the adjuster review task of the accident `WICA-P06-LATE`, open it with the button \"Review\", write a reason and press \"Approve\" (incident report verified). The claim stays as it was priced. The module has no call for this review."
+      "description": "In the OmniSyn web app (back-office), open Screen 6. The task to answer is the adjuster review task that the Check of S40 (step {step:S40}, accident `WICA-P06-LATE`) created, found through the page of its claim on Screen 4 (the older seeded task of the accident stays pending). The capture opens it, writes a reason and presses \"Approve\" (incident report verified): a late presentation is paid in parallel, and verified is the normal result. The adjuster review never changes the accident, so it stays CONFIRMED, and the claim stays as it was priced. The module has no call for this review."
     },
     "s22-clean-claim": {
       "notes": [
@@ -333,5 +336,17 @@
     "dropdownScreenshots": 5,
     "pages": 175,
     "printedOn": "2026-12-23"
+  },
+  "insurer": {
+    "intro": [
+      "This section is group L of the capture, {range} ({count} steps). It shows what the insurer sees. The patient takes the printed bill and an ID to the insurer. The bill shows the patient token (the box \"Patient token\" of the cost estimate, a pseudonym that OmniSyn already knows; the name, if shown, stays on the bill and never goes to OmniSyn), and the insurer finds the claim in OmniSyn Claims (Screen 4) by that token: the claim queue is filtered by Source `OPENEMR` and searched for the token that the capture read from the printout of the fee step. For a scenario without a printout (a BLOCKED or UNPRICED answer has no Print button, and the dated visits cannot be saved a second time) the token of its result panel is used, and the step says so and gives the reason.",
+      "For {cleared} claims (the scenarios whose status is CLEARED) the insurer only looks at the claim: a visual check. For the other {decided} claims a person is needed, and the insurer decides on the claim page: {approve} times Approve, {hold} times Hold for review and {decline} times Decline, each with a reason (a reason is required). The choice follows the status and the rules that fired for the scenario; the reason of each decision is in `capture/scenarios.json` (`claimDecision`) and in the table below.",
+      "**A claim decision is audit only.** OmniSyn records one sealed audit row, `ADJUDICATION_<decision>`, and nothing else: the stored claim and its status, the accident, the tasks, the usage and the later checks do not change. The capture asserts that the stored status and the accident status are the same before and after each decision, that the claim page then shows \"Recorded decision\" with the audit reference, and that exactly one decision request and no other write was sent. Approve is not offered while the accident of the claim is UNCONFIRMED or DISPUTED, so the claim decisions come after the task decisions of steps {taskSteps}, which confirm or dismiss those accidents.",
+      "**Where decisions are posted.** Decisions are posted only in steps {taskSteps} (Screen 6 tasks) and in the group L claim steps that carry a decision (Screen 4); all other steps send no decision. A claim takes one decision here: OmniSyn would accept a second one, so the capture refuses to give it. Neither the task decisions nor the claim decisions can be repeated on the same OmniSyn stack, so each full run needs a fresh pair of stacks."
+    ],
+    "claimviewCleared": "OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of {scenario} (step {feeStep}). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from {tokenWhere}; the claim of {scenario} is one of the rows, picked by its claim reference. **Output:** the page of that claim. {scenario} is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.",
+    "claimviewDecided": "OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of {scenario} (step {feeStep}) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from {tokenWhere}; the claim of {scenario} is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **{button}**, given with the reason \"{reason}\": the block \"Recorded decision\" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.",
+    "queue": "OmniSyn web app, Screen 6, the work queue after the four task decisions (read only: no decision is given here). **Input:** the pending queue as it opens. **Output:** the table of pending tasks. The four tasks that steps {taskSteps} decided (the tasks the checks of S34, S38, S39 and S40 created) are gone from it; the other tasks of the same accidents, seeded demo tasks that no step of this walkthrough decides, are still pending.",
+    "audit": "OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the audit table filtered by the action `ADJUDICATION_DECLINED`. **Output:** the table filtered by `ADJUDICATION_APPROVED`. The rows of `ADJUDICATION_HELD` and the four rows of `HITL_APPROVED` and `HITL_DECLINED` (the task decisions of steps {taskSteps}) are read from the table in the same way and checked against the decisions of the steps above; they have no picture of their own."
   }
 }

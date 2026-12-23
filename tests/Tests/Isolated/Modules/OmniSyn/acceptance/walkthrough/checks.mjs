@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, MODULE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP, printoutPlan,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, printoutPlan,
 } from './lib.mjs';
 import { K_CHECKS } from './checks-k.mjs';
 
@@ -26,7 +26,8 @@ const SITE_LOCAL_TEXT = 'Site-local procedure (not in the MOH TOSP list)';
 const GROUP_ORDER = ['A', 'B', 'C', 'D', 'E', 'G', 'F'];
 // Round 2: the new steps (appended after step 40) belong to groups I and J, which may add README headings.
 // The walkthrough refresh appends group K after step 67; its own heading sits between G and F (checks-k.mjs).
-const NEW_GROUPS = ['I', 'J', 'K'];
+// Group L (the insurer in OmniSyn, steps after K_END) has its own heading between K and F (checks-l.mjs).
+const NEW_GROUPS = ['I', 'J', 'K', 'L'];
 // Steps 01 to 40 of the round-1 walkthrough; the round-2 steps are appended after them.
 const ORIGINAL_STEPS = 40;
 // Steps 01 to 67 (BASE_STEPS, 40 original + 27 of round 2) are unchanged. The size of the walkthrough is derived from
@@ -207,8 +208,14 @@ export function c2_steps_and_screenshots() {
     if (scen.length < BASE_STEPS) {
         r.fails.push(`scenarios.json has ${scen.length} steps, fewer than the ${BASE_STEPS} of the walkthrough before group K`);
     }
-    if (scen.slice(BASE_STEPS).some((x) => x.group !== 'K')) {
-        r.fails.push(`rows after step ${BASE_STEPS} that are not group K: ${scen.slice(BASE_STEPS).filter((x) => x.group !== 'K').map((x) => x.id)}`);
+    if (kRows(scen).some((x) => x.group !== K_GROUP)) {
+        r.fails.push(`rows ${BASE_STEPS + 1} to ${K_END} that are not group K: ${kRows(scen).filter((x) => x.group !== K_GROUP).map((x) => x.id)}`);
+    }
+    if (lRows(scen).some((x) => x.group !== L_GROUP)) {
+        r.fails.push(`rows after step ${K_END} that are not group L: ${lRows(scen).filter((x) => x.group !== L_GROUP).map((x) => x.id)}`);
+    }
+    if (scen.some((x) => x.group === K_GROUP && !kRows(scen).includes(x))) {
+        r.fails.push(`group K rows outside steps ${BASE_STEPS + 1} to ${K_END}: ${scen.filter((x) => x.group === K_GROUP && !kRows(scen).includes(x)).map((x) => x.id)}`);
     }
     ORIGINAL_SLUGS.forEach((want, i) => {
         const got = scen[i] ? `${scen[i].id}:${scen[i].slug}` : 'missing';
@@ -219,10 +226,10 @@ export function c2_steps_and_screenshots() {
     if (st.length !== scen.length) {
         r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${scen.length} steps`);
     }
-    // README order: steps in number order, except that the group K block (steps after 67) sits before the first group F step.
-    const readmeOrder = scen.filter((x) => x.group !== K_GROUP);
+    // README order: steps in number order, except that the group K block (steps 68 to K_END), then the group L block (steps after K_END), sit before the first group F step.
+    const readmeOrder = scen.filter((x) => x.group !== K_GROUP && x.group !== L_GROUP);
     const firstF = readmeOrder.findIndex((x) => x.group === 'F');
-    readmeOrder.splice(firstF < 0 ? readmeOrder.length : firstF, 0, ...scen.filter((x) => x.group === K_GROUP));
+    readmeOrder.splice(firstF < 0 ? readmeOrder.length : firstF, 0, ...scen.filter((x) => x.group === K_GROUP), ...scen.filter((x) => x.group === L_GROUP));
     st.forEach((s, i) => {
         if (s.n !== readmeOrder[i]?.n) {
             r.fails.push(`README step order: position ${i + 1} is step ${s.n}, expected step ${readmeOrder[i]?.n}`);
@@ -234,7 +241,14 @@ export function c2_steps_and_screenshots() {
     if (headings.filter((h) => !NEW_GROUPS.includes(h)).join('') !== GROUP_ORDER.join('')) {
         r.fails.push(`group headings are [${headings}], expected ${GROUP_ORDER.join(',')} (plus optional ${NEW_GROUPS.join(',')})`);
     }
-    if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('F') - 1) {
+    const hasL = lRows(scen).length > 0 || headings.includes(L_GROUP);
+    if (hasL) {
+        // K, then L, then F: exactly one K directly before L, exactly one L directly before F
+        if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('L') - 1
+            || headings.filter((h) => h === 'L').length !== 1 || headings.indexOf('L') !== headings.indexOf('F') - 1) {
+            r.fails.push(`group headings are [${headings}]: exactly one K directly before exactly one L, and L directly before F, is expected`);
+        }
+    } else if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('F') - 1) {
         r.fails.push(`group headings are [${headings}]: exactly one K, directly before F, is expected`);
     }
     // each step sits under the heading of its scenarios.json group
@@ -250,7 +264,7 @@ export function c2_steps_and_screenshots() {
         } else if (/^## /.test(line)) {
             group = null;
         }
-        const h = /^### Step (\d\d): /.exec(line);
+        const h = /^### Step (\d{2,3}): /.exec(line);
         if (h) {
             groupOfStep.set(h[1], group);
         }
@@ -972,8 +986,10 @@ export function c6_c7_code_descriptions_and_payload() {
 export function c8_backoffice_records() {
     const r = res();
     const all = scenarioSteps().filter((s) => s.system === 'omnisyn-backoffice');
-    // steps 01 to 67: the six of the earlier plans; group K adds screen 4 (Claims), 6, 3 and nothing else (checks-k.mjs reads their values)
+    // steps 01 to 67: the six of the earlier plans; group K (68 to K_END) adds screen 4 (Claims), 6, 3 and nothing else (checks-k.mjs reads their values);
+    // group L (after K_END) is also back-office on screens 4, 6, 3 (checks-l.mjs reads their values); the observed screen of both must equal scenarios.json
     const scen = all.filter((s) => Number(s.n) <= BASE_STEPS);
+    const kOnly = kRows(all);
     const kBack = all.filter((s) => Number(s.n) > BASE_STEPS);
     const obs = new Map(observedRecords().observed.map((o) => [o.id, o]));
     const st = steps();
@@ -983,7 +999,7 @@ export function c8_backoffice_records() {
     if (scen.map((s) => s.n).join() !== '22,26,29,31,34,39') {
         r.fails.push(`back-office steps before group K are [${scen.map((s) => s.n)}], plan says 22,26,29,31,34,39`);
     }
-    const kScreens = new Set(kBack.map((s) => s.screen));
+    const kScreens = new Set(kOnly.map((s) => s.screen));
     for (const need of [4, 6, 3]) {
         if (!kScreens.has(need)) {
             r.fails.push(`group K has no back-office step on screen ${need}`);
@@ -1752,7 +1768,9 @@ export function c16_dropdown_fill() {
                 r.fails.push(`${o.id}: filledBy dropdown but dropdownFillMatches is ${JSON.stringify(o.dropdownFillMatches)}`);
             }
             // a group K record has its own id (trail-...); its scenario is the scenario field or the id at the end of its slug
-            const sid = o.group === 'K' ? (o.scenario ?? /-(s\d\d)$/.exec(o.slug ?? '')?.[1]?.toUpperCase()) : o.id;
+            const sid = o.group === 'K' ? (o.scenario ?? /-(s\d\d)$/.exec(o.slug ?? '')?.[1]?.toUpperCase())
+                : o.group === 'L' ? (listed.has(o.scenario) ? o.scenario : [...listed].find((x) => x.toLowerCase() === String(o.scenario ?? o.id).replace(/^claim-/, '').toLowerCase()))
+                    : o.id;
             if (!listed.has(sid)) {
                 r.fails.push(`${o.id}: filledBy dropdown but the scenario ${sid} is not in demo_scenarios.json`);
             }

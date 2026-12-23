@@ -1,12 +1,14 @@
 /**
  * Screenshot capture for the OmniSyn module walkthrough. It drives a headless Chromium through the OpenEMR
  * tabbed UI of a throwaway demo stack, runs the steps of scenarios.json (the fee sheet, the settings page and,
- * where the module has no call, the OmniSyn back-office screens 2, 3, 6 and 7), and writes one input and one
+ * where the module has no call, the OmniSyn back-office screens 2, 3, 4, 6 and 7), and writes one input and one
  * output PNG per step plus observed.json. A fee step whose id the fee sheet's "Demo scenario" dropdown lists is filled
  * through that dropdown (confirm dialog accepted, fill read back and compared with scenarios.json); other fee steps
  * are filled by hand. Group A also photographs the dropdown itself (screenshots-dropdown/). Group K follows one check
  * from the dropdown to its records: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print
- * and the OmniSyn Claims, Work Queue and Audit screens, which it only reads. It reads settings from
+ * and the OmniSyn Claims, Work Queue and Audit screens, which it only reads. Group L then shows the insurer's side of every
+ * fee scenario: the claim found on Screen 4 by the patient token printed on the bill, and for every claim that is not
+ * CLEARED the insurer's decision on that claim. It reads settings from
  * the environment only and never prints, types or stores a secret. Groups run on their own: node capture.mjs --group B
  *
  * @package   OpenEMR
@@ -19,7 +21,7 @@ import { existsSync, readFileSync, mkdirSync, unlinkSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
-import { mergeRecords, OBSERVED_FILE } from './observed.mjs';
+import { mergeRecords, OBSERVED_FILE, readObserved } from './observed.mjs';
 import { OmniSynWeb } from './omnisyn-web.mjs';
 import { assertNoSecrets, maskSecretsInPage, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
 
@@ -44,13 +46,23 @@ const DEFAULT_OUTBOX_WAIT_S = 420;
 // from the dropdown to the OmniSyn records (steps 68 and later): it runs after G (read only on the OmniSyn side, and
 // it uses the admin login for the OpenEMR audit log) and before F, which resets the demo. The rows of H, I, J and K
 // are not in group order in the file (I, J and K are appended after F so that steps 01 to 40 keep their numbers),
-// so the file order check below skips them.
-const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'K', 'F'];
-const OUT_OF_FILE_ORDER = ['H', 'I', 'J', 'K'];
+// so the file order check below skips them. L is the insurer's view (steps 79 and later): it runs after G (it needs the
+// claims, the printouts and the task decisions of the groups before it) and before K and F, and it gives the claim
+// decisions of the insurer, so it needs a fresh pair like G.
+const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'L', 'K', 'F'];
+const OUT_OF_FILE_ORDER = ['H', 'I', 'J', 'K', 'L'];
 const FILE_ORDER = GROUP_ORDER.filter((g) => !OUT_OF_FILE_ORDER.includes(g));
-const BACKOFFICE_GROUPS = ['G', 'K', 'F'];
+const BACKOFFICE_GROUPS = ['G', 'L', 'K', 'F'];
 const ADMIN_GROUPS = ['D', 'K', 'F'];
-const APPENDED_GROUPS = ['I', 'J', 'K'];
+const APPENDED_GROUPS = ['I', 'J', 'K', 'L'];
+// The claim decisions of Screen 4 (API value and the name of the button), the task states and accident statuses of Screen 6.
+const CLAIM_DECISIONS = { APPROVED: 'Approve', HELD: 'Hold for review', DECLINED: 'Decline' };
+const TASK_DECISION_STATES = ['APPROVED', 'DECLINED'];
+const ACCIDENT_STATUSES = ['UNCONFIRMED', 'CONFIRMED', 'DISPUTED', 'DISMISSED'];
+const UNRESOLVED_ACCIDENT_STATUSES = ['UNCONFIRMED', 'DISPUTED'];
+const SYNTHETIC_TAIL = '(synthetic data)';
+const TOKEN_LABEL = 'Patient token';
+const DECISION_PATH = /decision|decide|adjudicat/i;
 // K is not in the default run: it checks S34 on patients that group G also uses and needs its own fresh stacks.
 const DEFAULT_GROUPS = GROUP_ORDER.filter((g) => g !== 'K');
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
@@ -81,10 +93,13 @@ const USAGE = [
     '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core,',
     '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
     '  C clerk fields, D edge statuses, E gap by design,',
-    '  G class P extras (module steps and OmniSyn back-office steps), K the trail from the dropdown to the OmniSyn records',
+    '  G class P extras (module steps and OmniSyn back-office steps: the four Screen 6 task decisions), L the insurer in OmniSyn',
+    '  (steps 79 and later: for every fee scenario the claim found on Screen 4 by the patient token read from its printout, the',
+    '  insurer\'s claim decision for every claim that is not CLEARED, the queue and the audit trail afterwards; after G, needs the',
+    '  records of the groups before it and a fresh pair), K the trail from the dropdown to the OmniSyn records',
     '  (steps 68 and later: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print, and the OmniSyn',
     '  Claims, Work Queue and Audit screens, read only), F admin (last, destructive).',
-    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, K, F (I and J draw CDMP balances,',
+    '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, L, K, F (L and G post decisions that cannot be repeated; I and J draw CDMP balances,',
     '  the shared accident policy and dated visits on the OmniSyn side; K checks SYN-P01 (three claims: Check, the check before Save, Check on the saved sheet) and SYN-P06, and a',
     '  patient has one visit a day). The groups need no extra variable: I and J use the clerk login only, like B; K needs the',
     '  admin login and the OmniSyn web variables like D and G.',
@@ -92,6 +107,9 @@ const USAGE = [
     'Options:',
     '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups except K, which runs on its own',
     '                           fresh stacks: node capture.mjs --group K)',
+    '  --only <ids>             SMOKE MODE of group L (also CAPTURE_L_ONLY): only the claim steps of these fee scenarios (comma list,',
+    '                           e.g. S01,S34); every real action and per-row assertion still runs, the queue and audit steps check',
+    '                           only these claims; the run is partial and must not be committed',
     '  --check                  offline: validate scenarios.json against the seeded catalogue, no network, exit 0 or 1',
     '',
     'Environment (values are read from the process environment, never printed or stored):',
@@ -100,11 +118,11 @@ const USAGE = [
     '  OPENEMR_ADMIN_USER       required for groups D, K and F, admin login (D creates the site-local code of step 19, K reads the',
     '                           audit log of the printouts, F is the admin group)',
     '  OPENEMR_ADMIN_PASSWORD   required for groups D, K and F, admin password',
-    '  OMNISYN_WEB_URL          required for groups G, K and F, base URL of the OmniSyn web app',
-    '  OMNISYN_WEB_USER         required for groups G, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
+    '  OMNISYN_WEB_URL          required for groups G, L, K and F, base URL of the OmniSyn web app',
+    '  OMNISYN_WEB_USER         required for groups G, L, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
     '                           (group K reads the Claims, Work Queue, Audit and e-LOG screens, so the user needs the capabilities',
-    '                           of all of them, as the OmniSyn demo user superuser.sg has)',
-    '  OMNISYN_WEB_PASSWORD     needed for groups G, K and F only when the login page has no demo dropdown',
+    '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also decides claims, which needs s4.adjudicate)',
+    '  OMNISYN_WEB_PASSWORD     needed for groups G, L, K and F only when the login page has no demo dropdown',
     '  OMNISYN_BASE_URL, OMNISYN_INTEGRATION_ID, OMNISYN_INTEGRATION_KEY  optional here; if set, the script refuses to',
     '                           screenshot a page that still shows one of them',
     '  CAPTURE_GROUPS           comma list of groups, same as --group',
@@ -232,6 +250,80 @@ function validateTrail() {
     return found;
 }
 
+/**
+ * Offline checks of the task decisions (group G, Screen 6) and of group L (the insurer in OmniSyn). Every task entry of a
+ * Screen 6 answer names its scenario (a fee step with the same accident reference), the task type it expects, the
+ * answer, a reason and what it expects afterwards (task state and accident status, with the source of that rule). Group L
+ * has one claimview row per fee row, in fee-row order, then the queue and the audit rows; a fee row has a claimDecision
+ * exactly when its expected status is not CLEARED.
+ */
+function validateInsurerView() {
+    const found = [];
+    const feeRows = steps.filter((s) => s.kind === 'fee');
+    for (const step of steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G')) {
+        if (!Array.isArray(step.tasks) || step.tasks.length === 0) {
+            found.push(`${step.id}: a Screen 6 answer has no tasks`);
+            continue;
+        }
+        for (const task of step.tasks) {
+            const label = `${step.id}, task of ${task.accidentRef}`;
+            const fee = feeRows.find((f) => f.id === task.scenario);
+            if (fee === undefined) {
+                found.push(`${label}: scenario ${task.scenario} is not a fee step`);
+            } else if (fee.extra?.accident_ref !== task.accidentRef) {
+                found.push(`${label}: the accident reference of scenario ${task.scenario} is ${fee.extra?.accident_ref}, not ${task.accidentRef}`);
+            }
+            for (const key of ['taskType', 'answer', 'reason']) {
+                if (typeof task[key] !== 'string' || task[key] === '') {
+                    found.push(`${label}: no ${key}`);
+                }
+            }
+            if (typeof task.reason === 'string' && (task.reason.length > 500 || !task.reason.endsWith(SYNTHETIC_TAIL))) {
+                found.push(`${label}: the reason must be at most 500 characters and end with ${SYNTHETIC_TAIL}`);
+            }
+            const after = task.expectAfter;
+            if (after === undefined || !TASK_DECISION_STATES.includes(after.taskState) || !ACCIDENT_STATUSES.includes(after.accidentStatus) || typeof after.source !== 'string' || after.source === '') {
+                found.push(`${label}: expectAfter needs taskState (${TASK_DECISION_STATES.join(' or ')}), accidentStatus and a source`);
+            }
+        }
+    }
+    const lRows = steps.filter((s) => s.group === 'L');
+    const views = lRows.filter((s) => s.kind === 'claimview');
+    if (views.length !== feeRows.length || views.some((v, i) => v.scenario !== feeRows[i]?.id)) {
+        found.push('group L needs one claimview row per fee row, in the order of the fee rows');
+    }
+    for (const view of views) {
+        const fee = feeRows.find((f) => f.id === view.scenario);
+        if (fee !== undefined && (view.patient !== fee.patient || view.screen !== 4 || view.system !== 'omnisyn-backoffice' || view.id !== `claim-${fee.id.toLowerCase()}` || view.slug !== `omnisyn-claim-${fee.slug}`)) {
+            found.push(`${view.id}: a claimview row must be a Screen 4 row of the back-office with the patient of ${view.scenario} (id claim-<id>, slug omnisyn-claim-<slug of the fee row>)`);
+        }
+    }
+    const tail = lRows.filter((s) => s.kind !== 'claimview').map((s) => s.id);
+    if (tail.join() !== 'queue-after-decisions,audit-after-decisions' || lRows.slice(views.length).map((s) => s.id).join() !== tail.join()) {
+        found.push('group L ends with queue-after-decisions and audit-after-decisions, after the claimview rows');
+    }
+    for (const fee of feeRows) {
+        const cleared = fee.expected?.status === 'CLEARED';
+        const decision = fee.claimDecision;
+        if (cleared && decision !== undefined) {
+            found.push(`${fee.id}: a CLEARED claim is a visual check only and has no claimDecision`);
+        }
+        if (!cleared && decision === undefined) {
+            found.push(`${fee.id}: a claim that is not CLEARED needs a claimDecision`);
+        }
+        if (decision === undefined) {
+            continue;
+        }
+        if (!Object.keys(CLAIM_DECISIONS).includes(decision.decision)) {
+            found.push(`${fee.id}: claimDecision.decision ${decision.decision} is not ${Object.keys(CLAIM_DECISIONS).join(', ')}`);
+        }
+        if (typeof decision.reason !== 'string' || decision.reason === '' || decision.reason.length > 500 || !decision.reason.endsWith(SYNTHETIC_TAIL)) {
+            found.push(`${fee.id}: claimDecision.reason must be 1 to 500 characters and end with ${SYNTHETIC_TAIL}`);
+        }
+    }
+    return found;
+}
+
 function validateConfig() {
     const problems = [];
     const seen = new Set();
@@ -269,6 +361,7 @@ function validateConfig() {
         }
     }
     problems.push(...validateTrail());
+    problems.push(...validateInsurerView());
     problems.push(...validateDropdownDemo());
     const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
@@ -294,6 +387,27 @@ if (argv.includes('--check')) {
 }
 
 const groups = parseGroups(argv, process.env);
+// Smoke mode of group L: CAPTURE_L_ONLY=S01,S34 or --only S01,S34 restricts the claim steps to those scenarios.
+function parseOnly(args, env) {
+    let raw = env.CAPTURE_L_ONLY ?? '';
+    for (let i = 0; i < args.length; i++) {
+        if (args[i] === '--only' && i + 1 < args.length) {
+            raw = args[i + 1];
+        } else if (args[i].startsWith('--only=')) {
+            raw = args[i].slice('--only='.length);
+        }
+    }
+    const ids = raw.split(',').map((id) => id.trim()).filter((id) => id !== '');
+    const unknown = ids.filter((id) => !steps.some((step) => step.kind === 'fee' && step.id === id));
+    if (unknown.length > 0) {
+        fail2(`--only / CAPTURE_L_ONLY names no fee scenario: ${unknown.join(', ')}.`);
+    }
+    if (ids.length > 0 && !groups.has('L')) {
+        fail2('--only / CAPTURE_L_ONLY restricts group L, which was not requested.');
+    }
+    return ids.length === 0 ? null : new Set(ids);
+}
+const onlyScenarios = parseOnly(argv, process.env);
 const baseUrl = (process.env.OPENEMR_BASE_URL ?? '').replace(/\/+$/, '');
 if (baseUrl === '') {
     fail2('OPENEMR_BASE_URL is not set.');
@@ -308,10 +422,10 @@ const adminPassword = process.env.OPENEMR_ADMIN_PASSWORD ?? '';
 const webUrl = process.env.OMNISYN_WEB_URL ?? '';
 const needsBackoffice = BACKOFFICE_GROUPS.some((g) => groups.has(g));
 if (needsBackoffice && webUrl === '') {
-    fail2('OMNISYN_WEB_URL is not set, and group G, K or F was requested (they use the OmniSyn back-office screens).');
+    fail2('OMNISYN_WEB_URL is not set, and group G, L, K or F was requested (they use the OmniSyn back-office screens).');
 }
 if (needsBackoffice && (process.env.OMNISYN_WEB_USER ?? '') === '') {
-    fail2('OMNISYN_WEB_USER is not set, and group G, K or F was requested.');
+    fail2('OMNISYN_WEB_USER is not set, and group G, L, K or F was requested.');
 }
 if (ADMIN_GROUPS.some((g) => groups.has(g)) && (adminUser === '' || adminPassword === '')) {
     fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group D, K or F was requested (D creates the site-local code of step 19 as admin, K reads the audit log of the printouts).');
@@ -1436,6 +1550,7 @@ async function runFeeStep(page, step) {
     await recordBadgeStyling(sheet, step, answer);
     const submitted = save ? await sheet.evaluate(() => window.__walkthroughSubmitted === true).catch(() => null) : null;
     const panelFacts = await readTrailPanel(sheet);
+    const figures = answer ? panelFigures(answer) : null;
     const result = {
         klass: step.klass,
         patient: step.patient,
@@ -1445,6 +1560,13 @@ async function runFeeStep(page, step) {
         recordedLive: step.recordedLive ?? null,
         observedStatus: answer ? answer.status : null,
         panelPrintButton: panelFacts.printButton,
+        // What the insurer view (group L) and the task decisions (group G) need from this check: the claim the panel
+        // names, the patient token of the panel and the figures of the panel (the Bill and the settlement total).
+        claimRef: figures === null ? null : figures.claimRef,
+        claimRefSource: figures === null || figures.claimRef === null ? null : 'panel',
+        patientToken: panelFacts.patientToken,
+        panelBill: figures === null || figures.bill === undefined ? null : figures.bill,
+        panelTotal: figures === null || figures.total === undefined ? null : figures.total,
         observedErrors: answer ? errorCodesIn(answer.fullText) : [],
         observedText: answer ? answer.text : null,
         observedAmounts: answer ? amountsIn(answer) : null,
@@ -1649,6 +1771,9 @@ async function ensureSiteLocalCode(browser, step) {
     }
 }
 
+/** The claim reference and patient token of the Check of each fee step run by this process (the task decisions of group G use them). */
+const checkClaims = new Map();
+
 /** One fresh browser session per step: a clean fee sheet (lines saved by an earlier run are deleted first). */
 async function runInSession(browser, step) {
     const prepared = {};
@@ -1669,6 +1794,7 @@ async function runInSession(browser, step) {
         }
         if (step.kind === 'fee') {
             Object.assign(fields, await runPrintoutAfterSave(browser, step, fields));
+            checkClaims.set(step.id, { claimRef: fields.claimRef, patientToken: fields.patientToken });
         }
         record(step, { ...fields, ...prepared });
     } finally {
@@ -1687,8 +1813,19 @@ const PRINT_STATUSES = ['CLEARED', 'ADVISORY'];
  * `<n>-<slug>-printout.png`. After a Save the printout must list the saved items and must not ask the total-only
  * confirm. The saved lines are deleted again at the end, so a later step on the same patient starts from an empty sheet.
  * Returns the fields recorded in observed.json. A step that cannot do this says why in printoutSkipReason.
+ * The printout is also where the token is read that the insurer uses in group L (tokenOnPrintout, printoutToken,
+ * tokenSource printout); a step without a printout records tokenOnPrintout null and tokenSource panel.
  */
 async function runPrintoutAfterSave(browser, step, first) {
+    const printout = await takePrintoutAfterSave(browser, step, first);
+    // The token link of the insurer view: with a printout, the token read from it; without one, the token of the panel.
+    if (typeof printout.printoutShot === 'string') {
+        return printout;
+    }
+    return { ...printout, tokenOnPrintout: null, printoutToken: null, tokenSource: 'panel' };
+}
+
+async function takePrintoutAfterSave(browser, step, first) {
     const printable = PRINT_STATUSES.includes(first.observedStatus);
     if (printable && first.panelPrintButton !== true) {
         problems.push(`${step.id}: the ${first.observedStatus} panel shows no "Print patient cost estimate" button`);
@@ -1780,9 +1917,26 @@ async function runPrintoutAfterSave(browser, step, first) {
         if (!totalEquals) {
             bad('the total of the printout differs from the Bill of the panel');
         }
+        stage = 'the token on the bill';
+        // The bill carries the patient token in a box labelled "Patient token"; the insurer finds the claim by it. It must
+        // be there, and equal the token of the panel of the Check that produced the printout and of the first Check.
+        const tokenOnPrintout = typeof printed.printoutToken === 'string' && printed.printoutToken !== '';
+        if (!tokenOnPrintout) {
+            bad('the printout shows no patient token (.omnisyn-est-token code.omnisyn-est-token-value is missing or empty)');
+        } else {
+            if (printed.printoutTokenLabel !== TOKEN_LABEL) {
+                bad(`the token box of the printout is labelled "${printed.printoutTokenLabel}", not "${TOKEN_LABEL}"`);
+            }
+            if (printed.printoutToken !== checked.patientToken) {
+                bad('the token of the printout differs from the patient token of the panel of the Check that produced it');
+            }
+            if (first.patientToken !== null && printed.printoutToken !== first.patientToken) {
+                bad('the token of the printout differs from the patient token of the panel of the first Check');
+            }
+        }
         stage = 'clear the saved lines';
         await clearLines(reopened);
-        log(`${step.id}: printout after Save, ${printed.printoutItems.length} item row(s), saved fee sum ${feeCents}`);
+        log(`${step.id}: printout after Save, ${printed.printoutItems.length} item row(s), saved fee sum ${feeCents}, patient token on the bill: ${tokenOnPrintout}`);
         return {
             printButtonPresent: true,
             printoutShot: fileName,
@@ -1802,6 +1956,10 @@ async function runPrintoutAfterSave(browser, step, first) {
             printoutSaveClaimRef: saved.saveCheck.claimRef,
             printoutClaimRef: printed.claimRef,
             printoutPhotographedFrom: printed.printoutPhotographedFrom,
+            tokenOnPrintout,
+            printoutToken: tokenOnPrintout ? printed.printoutToken : null,
+            printoutTokenLabel: printed.printoutTokenLabel,
+            tokenSource: 'printout',
         };
     } catch (error) {
         // The error is rethrown with the stage of the printout visit it came from.
@@ -1868,22 +2026,66 @@ async function getWeb(browser) {
 
 const stepFile = (step, kind) => join(SHOTS, `${step.n}-${step.slug}-${kind}.png`);
 
+/**
+ * The claim reference of the Check of a fee step: from this process, else from the record that an earlier run of the
+ * same group left in observed.json. There is no other way to find the task: a task is the one the Check created.
+ */
+function claimRefOfCheck(scenarioId, stepId) {
+    const ref = checkClaims.get(scenarioId)?.claimRef ?? readObserved(VERSION).find((r) => r.id === scenarioId && r.failed !== true)?.claimRef ?? null;
+    if (typeof ref !== 'string' || ref === '') {
+        throw new Error(`${stepId}: the Check of ${scenarioId} left no claim reference, so its task cannot be found (run group G as a whole: the task to decide is the one that Check created)`);
+    }
+    return ref;
+}
+
+/**
+ * The task a Check created, from the page of its claim: the task reference the stored answer carries (detail.hitl_task_ref,
+ * or hitl_task.task_ref); where neither is there, the newest pending task of the expected type on that page (task
+ * references are HITL-<date>-<sequence>, so they sort in creation order). Returns null when there is none.
+ */
+function taskOfClaim(detail, wanted) {
+    const fromDetail = detail.response?.detail?.hitl_task_ref;
+    if (typeof fromDetail === 'string' && fromDetail !== '') {
+        return { taskRef: fromDetail, from: 'detail.hitl_task_ref of the claim' };
+    }
+    const fromTask = detail.response?.hitl_task?.task_ref;
+    if (typeof fromTask === 'string' && fromTask !== '') {
+        return { taskRef: fromTask, from: 'hitl_task.task_ref of the claim' };
+    }
+    const newest = (detail.tasks ?? []).filter((task) => task.state === 'PENDING' && task.task_type === wanted.taskType).map((task) => task.task_ref).sort().at(-1);
+    return newest === undefined ? null : { taskRef: newest, from: 'the newest pending task of the type on the claim page' };
+}
+
+/** The tasks of a Screen 6 answer step. Each is the task that the Check of its scenario created, found through that Check's claim. */
 async function runQueueStep(site, step) {
-    await site.openQueue();
+    site.beginReadOnly();
     const results = [];
     let inputTaken = false;
     for (const wanted of step.tasks) {
-        const found = await site.findTask(wanted.accidentRef);
-        if (found === null) {
-            results.push({ accidentRef: wanted.accidentRef, taskRef: 'no task found', taskType: null, decision: null });
-            problems.push(`${step.id}: no task found for ${wanted.accidentRef}`);
-            continue;
+        const label = `${step.id}, ${wanted.scenario}`;
+        const claimRef = claimRefOfCheck(wanted.scenario, step.id);
+        // The page of the claim of the Check names its own task and the accident as it is now (no picture).
+        const before = await site.openClaim(claimRef);
+        const own = taskOfClaim(before, wanted);
+        if (own === null) {
+            throw new Error(`${label}: the claim ${claimRef} names no task, and no pending ${wanted.taskType} task is on its page`);
         }
+        const ownRow = (before.tasks ?? []).find((task) => task.task_ref === own.taskRef);
+        if (ownRow === undefined || ownRow.state !== 'PENDING' || ownRow.task_type !== wanted.taskType) {
+            throw new Error(`${label}: the task ${own.taskRef} of the claim ${claimRef} is ${ownRow === undefined ? 'not listed on the claim page' : `${ownRow.task_type} ${ownRow.state}`}, expected a pending ${wanted.taskType} task (nothing was decided)`);
+        }
+        const accidentBefore = before.accident?.status ?? null;
+        await site.openQueue();
+        const found = await site.findTask(wanted.accidentRef, 30000, own.taskRef);
+        if (found === null) {
+            throw new Error(`${label}: the task ${own.taskRef} of the claim ${claimRef} is not in the pending queue for ${wanted.accidentRef} (nothing was decided)`);
+        }
+        const siblings = (site.queueSnapshots.at(-1) ?? []).filter((task) => task.accident_ref === wanted.accidentRef && task.task_ref !== own.taskRef).map((task) => ({ taskRef: task.task_ref, taskType: task.task_type }));
         await site.selectTask(found.taskRef);
         if (!(await site.canDecide(found.taskRef))) {
             throw new Error(`the OmniSyn web role may not decide the ${found.taskType} task of ${wanted.accidentRef}`);
         }
-        await site.writeReason(found.taskRef, step.reason);
+        await site.writeReason(found.taskRef, wanted.reason);
         if (!inputTaken) {
             await site.shot(stepFile(step, 'input'), step.id);
             inputTaken = true;
@@ -1893,16 +2095,65 @@ async function runQueueStep(site, step) {
         if (state === null) {
             throw new Error(`the notice after the decision does not record a state for ${found.taskRef}`);
         }
-        results.push({ accidentRef: wanted.accidentRef, ...found, answer: wanted.answer, decision: state[1], notice: scrub(notice) });
-        log(`${step.id}: ${found.taskType} task for ${wanted.accidentRef} recorded as ${state[1]}`);
+        // The claim page again: the task state and the accident status as OmniSyn holds them now.
+        const after = await site.openClaim(claimRef);
+        const afterRow = (after.tasks ?? []).find((task) => task.task_ref === found.taskRef);
+        const accidentAfter = after.accident?.status ?? null;
+        const want = wanted.expectAfter;
+        if (state[1] !== want.taskState) {
+            problems.push(`${label}: the task ${found.taskRef} was recorded ${state[1]}, expected ${want.taskState}`);
+        }
+        if (afterRow === undefined || afterRow.state !== want.taskState) {
+            problems.push(`${label}: the claim page shows the task ${found.taskRef} as ${afterRow === undefined ? 'missing' : afterRow.state}, expected ${want.taskState}`);
+        }
+        if (accidentAfter !== want.accidentStatus) {
+            problems.push(`${label}: the accident ${wanted.accidentRef} is ${accidentAfter} after the decision, expected ${want.accidentStatus} (${want.source})`);
+        }
+        results.push({
+            scenario: wanted.scenario,
+            accidentRef: wanted.accidentRef,
+            claimRef,
+            taskRef: found.taskRef,
+            taskRefFrom: own.from,
+            taskType: found.taskType,
+            patient: found.patient,
+            accidentStatus: found.accidentStatus,
+            accidentStatusBefore: accidentBefore,
+            answer: wanted.answer,
+            reason: wanted.reason,
+            decision: state[1],
+            notice: scrub(notice),
+            claimPageTaskState: afterRow === undefined ? null : afterRow.state,
+            decidedBy: afterRow === undefined || typeof afterRow.decided_by !== 'string' ? null : scrub(afterRow.decided_by),
+            accidentStatusAfter: accidentAfter,
+            expectAfter: want,
+            seededSiblingsPending: siblings,
+        });
+        log(`${step.id}: ${found.taskType} task ${found.taskRef} of the Check of ${wanted.scenario} (${own.from}) recorded as ${state[1]}, accident ${accidentAfter}`);
     }
-    if (!inputTaken) {
-        await site.shot(stepFile(step, 'input'), step.id);
+    // The picture of the result: the queue as it is after the decision(s).
+    await site.openQueue();
+    const pending = await site.pendingTasks();
+    const pendingRefs = (pending ?? []).map((task) => task.task_ref);
+    for (const result of results) {
+        if (pendingRefs.includes(result.taskRef)) {
+            problems.push(`${step.id}: the decided task ${result.taskRef} is still in the pending queue`);
+        }
+        const gone = result.seededSiblingsPending.filter((sibling) => !pendingRefs.includes(sibling.taskRef));
+        if (gone.length > 0) {
+            problems.push(`${step.id}: a task that this step did not decide left the pending queue: ${gone.map((sibling) => sibling.taskRef).join(', ')}`);
+        }
+        result.seededSiblingsPendingAfter = result.seededSiblingsPending.filter((sibling) => pendingRefs.includes(sibling.taskRef)).length;
     }
     await site.page.evaluate(() => window.scrollTo(0, 0));
     await site.page.waitForTimeout(800);
     await site.shot(stepFile(step, 'output'), step.id);
-    return { tasks: results };
+    const decisionsPosted = site.decisionsSince();
+    const otherWrites = site.writesSince().filter((write) => !DECISION_PATH.test(write)).length;
+    if (decisionsPosted !== step.tasks.length || otherWrites !== 0) {
+        problems.push(`${step.id}: ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) were sent, expected ${step.tasks.length} and 0`);
+    }
+    return { tasks: results, decisionsPosted, otherWrites, pendingTasksAfter: pendingRefs.length };
 }
 
 async function runRegistryStep(site, step) {
@@ -2366,6 +2617,9 @@ async function photographPrintout(context, html, step, file) {
                 payers: [...document.querySelectorAll('.omnisyn-est-payer, .omnisyn-est-you')].length,
                 stylesheetLinked: document.querySelector('link[rel=stylesheet]') !== null,
                 forLine: text('.omnisyn-est-for'),
+                // The patient token box of the bill (the insurer finds the claim by it): label and value.
+                token: text('.omnisyn-est-token code.omnisyn-est-token-value'),
+                tokenLabel: text('.omnisyn-est-token .omnisyn-est-token-label'),
             };
         });
         const values = secrets();
@@ -2374,6 +2628,7 @@ async function photographPrintout(context, html, step, file) {
         await printPage.screenshot({ path: file, fullPage: true });
         const { forLine, ...rest } = facts;
         // The patient name is synthetic; only whether the printout carries a name is recorded, never the name itself.
+        // The token is a pseudonym that OmniSyn already knows, and is recorded.
         return { ...rest, nameShown: forLine !== null && /Synthetic/.test(forLine) };
     } finally {
         await printPage.close();
@@ -2600,6 +2855,8 @@ async function pressPrint(page, context, step, facts, expectConfirm, options = {
         printoutItems: printout.items,
         printoutPayerRows: printout.payers,
         printoutNameShown: printout.nameShown,
+        printoutToken: printout.token,
+        printoutTokenLabel: printout.tokenLabel,
         printoutStylesheetLinked: printout.stylesheetLinked,
         itemSumCents: itemSum,
         printoutTotalCents: totalCents,
@@ -3303,6 +3560,374 @@ async function runTrailRecordStep(site, step) {
     return runAuditValidationsStep(site, step);
 }
 
+// ---- Group L: the insurer in OmniSyn (steps 79 and later) ----
+//
+// Story: the patient takes the printed bill and the ID to the insurer; the bill shows the patient token; the insurer looks
+// the claim up on Screen 4 by that token. Most claims are a visual check; where a person is needed the insurer decides on
+// the claim. A claim decision is audit only in OmniSyn (one sealed ADJUDICATION_<decision> audit row): it changes neither
+// the stored claim, nor the accident, nor a task, so the capture asserts that too. The functions here are separate from
+// the read only functions of group K, which never use the decision form.
+
+/** A figure of a claim or a panel as a number, null staying null (a "not assessed" amount is never 0). */
+const figure = (value) => (value === null || value === undefined ? null : Number(value));
+
+/**
+ * Before anything is posted: every claimview row has a usable record of its fee step (written by the groups before L on
+ * this pair), with the token the insurer reads (from the printout where the step has one, else from the panel), and no two
+ * decision rows resolve to the same claim, because the claim takes one decision.
+ */
+function planInsurerView(views) {
+    const recorded = new Map(readObserved(VERSION).map((record) => [record.id, record]));
+    const plan = [];
+    for (const view of views) {
+        const fee = steps.find((candidate) => candidate.id === view.scenario);
+        const rec = recorded.get(fee.id);
+        if (rec === undefined || rec.failed === true) {
+            throw new Error(`${view.id}: the fee step ${fee.id} has no usable record in observed.json (run the groups before L, H J A B I C D E G, on this pair first)`);
+        }
+        const absent = ['claimRef', 'patientToken', 'panelBill', 'panelTotal', 'observedStatus'].filter((key) => !(key in rec));
+        if (absent.length > 0) {
+            throw new Error(`${view.id}: the record of ${fee.id} lacks ${absent.join(', ')}: it was captured by an older capture.mjs; recapture the groups before L`);
+        }
+        if (typeof rec.patientToken !== 'string' || rec.patientToken === '') {
+            throw new Error(`${view.id}: the record of ${fee.id} holds no patient token of the panel`);
+        }
+        const printed = typeof rec.printoutShot === 'string';
+        if (printed && (rec.tokenOnPrintout !== true || typeof rec.printoutToken !== 'string' || rec.printoutToken === '')) {
+            throw new Error(`${view.id}: ${fee.id} has a printout picture but its record holds no token read from the bill (tokenOnPrintout ${rec.tokenOnPrintout})`);
+        }
+        if (!printed && (rec.tokenOnPrintout !== null || rec.tokenSource !== 'panel' || typeof rec.printoutSkipReason !== 'string' || rec.printoutSkipReason === '')) {
+            throw new Error(`${view.id}: ${fee.id} has no printout, so its record must say tokenOnPrintout null, tokenSource panel and why there is no printout`);
+        }
+        const token = printed ? rec.printoutToken : rec.patientToken;
+        if (token !== rec.patientToken) {
+            throw new Error(`${view.id}: the token read from the bill of ${fee.id} differs from the patient token of its panel`);
+        }
+        plan.push({ view, fee, rec, token, tokenSource: printed ? 'printout' : 'panel', decision: fee.claimDecision ?? null });
+    }
+    const byClaim = new Map();
+    for (const item of plan.filter((entry) => entry.decision !== null && typeof entry.rec.claimRef === 'string')) {
+        const prior = byClaim.get(item.rec.claimRef);
+        if (prior !== undefined) {
+            throw new Error(`${item.view.id}: the decisions of ${prior} and ${item.fee.id} resolve to the same claim ${item.rec.claimRef}; a claim takes one decision, so the plan is wrong (nothing was posted)`);
+        }
+        byClaim.set(item.rec.claimRef, item.fee.id);
+    }
+    return plan;
+}
+
+/**
+ * One claimview step. Input picture: the Claims list (Screen 4) with the Source filter OPENEMR and the search box holding the
+ * token read from the bill. Output picture: the page of the claim; for a claim that is not CLEARED, after the insurer's
+ * decision (the "Recorded decision" block). The claim is picked among the rows by its claim reference.
+ */
+async function runClaimViewStep(site, item, decidedClaims) {
+    const { view, fee, rec, token, tokenSource, decision } = item;
+    const started = Date.now();
+    const bad = (text) => problems.push(`${view.id}: ${text}`);
+    site.beginReadOnly();
+    await site.openClaims();
+    await site.filterClaims('Source', 'OPENEMR');
+    await site.searchClaim(token);
+    let listed = site.latestClaims();
+    const panelType = fee.panel?.claimType ?? null;
+    let claimRef = rec.claimRef;
+    let claimRefSource = rec.claimRefSource ?? null;
+    if (claimRef === null) {
+        // The panel named no claim reference: the only claim of this token with the type, status and Bill of the panel.
+        const candidates = listed.filter((claim) => claim.patient_token === token && claim.claim_type === panelType && claim.status === rec.observedStatus && figure(claim.settlement?.known_total_sgd) === figure(rec.panelBill));
+        if (candidates.length !== 1) {
+            throw new Error(`${view.id}: the panel of ${fee.id} showed no claim reference and ${candidates.length} row(s) of the list match its token, type, status and Bill, so the claim cannot be told apart (nothing was posted)`);
+        }
+        claimRef = candidates[0].claim_ref;
+        claimRefSource = 'list';
+        mergeRecords(VERSION, [{ id: fee.id, claimRef, claimRefSource }], true);
+        log(`${view.id}: the panel showed no claim reference; the claim ${claimRef} was found in the list by token, type, status and Bill`);
+    }
+    let hit = listed.find((claim) => claim.claim_ref === claimRef);
+    let narrowedByType = false;
+    if (hit === undefined && panelType !== null) {
+        // The list shows one page (50 rows, newest first). A patient with many claims: narrow by the claim type.
+        await site.filterClaims('Type', panelType);
+        narrowedByType = true;
+        listed = site.latestClaims();
+        hit = listed.find((claim) => claim.claim_ref === claimRef);
+    }
+    if (hit === undefined) {
+        throw new Error(`${view.id}: the claim ${claimRef} of ${fee.id} is not on the page of the claim queue searched for ${token}${narrowedByType ? ` and narrowed to the type ${panelType}` : ''} (${listed.length} row(s) shown, total ${site.claimsSnapshots.at(-1)?.total ?? 'unknown'}); nothing was posted`);
+    }
+    const rowPosition = listed.indexOf(hit) + 1;
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(view, 'input'), view.id);
+
+    // The page of the claim, before any decision.
+    const before = await site.openClaim(claimRef);
+    if (before.adjudication !== null && before.adjudication !== undefined) {
+        throw new Error(`${view.id}: the claim ${claimRef} already carries a decision (${before.adjudication.decision}); the walkthrough gives one decision per claim and posted nothing (a second run of group L needs a fresh pair)`);
+    }
+    const settlement = hit.settlement ?? {};
+    const pageSettlement = before.response?.settlement ?? {};
+    const statusBefore = before.response?.status ?? null;
+    const matches = {
+        member: hit.patient_token === token && before.patient_token === token,
+        status: hit.status === rec.observedStatus && statusBefore === rec.observedStatus,
+        claimType: hit.claim_type === panelType && before.claim_type === panelType,
+        source: hit.source === 'OPENEMR' && before.source === 'OPENEMR',
+        claimableTotal: figure(settlement.total) === figure(rec.panelTotal) && figure(pageSettlement.total) === figure(rec.panelTotal),
+        knownTotal: figure(settlement.known_total_sgd) === figure(rec.panelBill) && figure(pageSettlement.known_total_sgd) === figure(rec.panelBill),
+    };
+    const mismatches = Object.entries(matches).filter(([, ok]) => !ok).map(([key]) => key);
+    for (const key of mismatches) {
+        bad(`the claim ${claimRef} on Screen 4 differs from the panel of ${fee.id} in ${key}`);
+    }
+    const accidentBefore = before.accident?.status ?? null;
+    const fields = {
+        patient: fee.patient,
+        searchedBy: token,
+        tokenSource,
+        tokenOnPrintout: rec.tokenOnPrintout ?? null,
+        claimRef,
+        claimRefSource,
+        rowPosition,
+        rowsOnPage: listed.length,
+        listTotal: site.claimsSnapshots.at(-1)?.total ?? null,
+        narrowedByType,
+        memberToken: before.patient_token,
+        source: before.source,
+        claimType: before.claim_type,
+        expectedStatus: fee.expected.status,
+        panelStatus: rec.observedStatus,
+        statusStored: statusBefore,
+        claimableTotal: pageSettlement.total ?? null,
+        knownTotal: pageSettlement.known_total_sgd ?? null,
+        panelTotal: rec.panelTotal,
+        panelBill: rec.panelBill,
+        matchesPanel: mismatches.length === 0,
+        mismatches,
+        adjudicationBefore: null,
+        accidentStatusBefore: accidentBefore,
+    };
+    let decisionsExpected = 0;
+    if (decision === null) {
+        // CLEARED: a visual check, the page as it opens. No decision control is touched.
+        await site.page.evaluate(() => window.scrollTo(0, 0));
+        await site.shot(stepFile(view, 'output'), view.id);
+    } else {
+        decisionsExpected = 1;
+        const liveAccident = accidentBefore ?? before.response?.detail?.accident_status ?? null;
+        if (decision.decision === 'APPROVED' && UNRESOLVED_ACCIDENT_STATUSES.includes(liveAccident)) {
+            throw new Error(`${view.id}: Approve is not available on ${claimRef}: its accident is ${liveAccident}; the planned decision cannot be given (nothing was posted)`);
+        }
+        if (decidedClaims.has(claimRef)) {
+            throw new Error(`${view.id}: the claim ${claimRef} was already decided by an earlier row of this run (nothing was posted)`);
+        }
+        if (!(await site.hasVerdictControls())) {
+            throw new Error(`${view.id}: the page of ${claimRef} shows no decision form: the signed-in OmniSyn role does not hold s4.adjudicate (nothing was posted)`);
+        }
+        const verdict = await site.payerVerdictOnClaim(claimRef, CLAIM_DECISIONS[decision.decision], decision.reason);
+        decidedClaims.add(claimRef);
+        // Reload the page data: the recorded decision, the stored claim and the accident as OmniSyn holds them now.
+        const after = await site.openClaim(claimRef);
+        const adjudication = after.adjudication ?? null;
+        if (adjudication === null || adjudication.decision !== decision.decision || adjudication.reason !== decision.reason || adjudication.audit_ref !== verdict.auditRef) {
+            bad(`the claim page shows ${adjudication === null ? 'no decision' : `${adjudication.decision} (${adjudication.audit_ref})`} after the decision ${decision.decision} (${verdict.auditRef})`);
+        }
+        const statusAfter = after.response?.status ?? null;
+        const accidentAfter = after.accident?.status ?? null;
+        if (statusAfter !== statusBefore) {
+            bad(`the stored status of ${claimRef} changed from ${statusBefore} to ${statusAfter}; a claim decision is audit only`);
+        }
+        if (accidentAfter !== accidentBefore) {
+            bad(`the accident of ${claimRef} changed from ${accidentBefore} to ${accidentAfter}; a claim decision is audit only`);
+        }
+        const recorded = scrub(await site.text('[data-testid=s4-recorded]'));
+        if (!recorded.includes(verdict.auditRef)) {
+            bad(`the recorded decision on the page does not show the audit reference ${verdict.auditRef}`);
+        }
+        await site.scrollTo('#s4-prev-h');
+        await site.shot(stepFile(view, 'output'), view.id);
+        Object.assign(fields, {
+            claimDecision: { decision: decision.decision, button: CLAIM_DECISIONS[decision.decision], reason: decision.reason },
+            statusBefore,
+            statusAfter,
+            accidentStatusAfter: accidentAfter,
+            adjudicationAfter: { decision: adjudication?.decision ?? null, reason: adjudication?.reason ?? null, decidedBy: typeof adjudication?.decided_by === 'string' ? scrub(adjudication.decided_by) : null, decidedAt: adjudication?.decided_at ?? null },
+            auditRef: adjudication?.audit_ref ?? null,
+            recordedText: recorded,
+        });
+    }
+    const decisionsPosted = site.decisionsSince();
+    const otherWrites = site.writesSince().filter((write) => !DECISION_PATH.test(write)).length;
+    if (decisionsPosted !== decisionsExpected || otherWrites !== 0) {
+        bad(`${decisionsPosted} decision request(s) and ${otherWrites} other write(s) were sent, expected ${decisionsExpected} and 0`);
+    }
+    log(`${view.id}: claim ${claimRef} found by ${tokenSource} token (row ${rowPosition} of ${listed.length}), status ${statusBefore}, equals the panel: ${mismatches.length === 0}, ${decision === null ? 'visual check only' : `decision ${decision.decision} recorded as ${fields.auditRef}`}`);
+    return { ...fields, decisionsPosted, otherWrites, seconds: Math.round((Date.now() - started) / 1000) };
+}
+
+/** The record of a step of this run that group L reads; a missing or failed record stops the step. */
+function needRecord(stepId, id) {
+    const record = readObserved(VERSION).find((candidate) => candidate.id === id);
+    if (record === undefined || record.failed === true) {
+        throw new Error(`${stepId}: the record of ${id} is missing or failed in observed.json; run the groups before it on this pair first`);
+    }
+    return record;
+}
+
+/** The four decided tasks of steps 22, 29 and 31, from their records: [{ stepId, scenario, taskRef, taskType, decision, decidedBy, seededSiblingsPending }]. */
+function decidedTasks(stepId) {
+    return steps.filter((candidate) => candidate.kind === 'backoffice' && candidate.screen === 6 && candidate.group === 'G').flatMap((candidate) => {
+        const record = needRecord(stepId, candidate.id);
+        return (record.tasks ?? []).map((task) => ({ stepId: candidate.id, scenario: task.scenario, taskRef: task.taskRef, taskType: task.taskType, decision: task.decision, decidedBy: task.decidedBy ?? null, seededSiblingsPending: task.seededSiblingsPending ?? [] }));
+    });
+}
+
+/** Step queue-after-decisions: the work queue after the four task decisions (read only). */
+async function runQueueAfterStep(site, step) {
+    const decided = decidedTasks(step.id);
+    if (decided.length === 0 || decided.some((task) => typeof task.taskRef !== 'string')) {
+        throw new Error(`${step.id}: the records of the task decisions hold no task reference; recapture group G with the current capture.mjs`);
+    }
+    site.beginReadOnly();
+    await site.openQueue();
+    const pending = await site.pendingTasks();
+    if (pending === null) {
+        throw new Error(`${step.id}: the work queue was not loaded`);
+    }
+    const pendingRefs = pending.map((task) => task.task_ref);
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(stepFile(step, 'input'), step.id);
+    await site.scrollTo('.dt');
+    await site.shot(stepFile(step, 'output'), step.id);
+    const decidedStillPending = decided.filter((task) => pendingRefs.includes(task.taskRef)).map((task) => task.taskRef);
+    for (const ref of decidedStillPending) {
+        problems.push(`${step.id}: the decided task ${ref} is still pending`);
+    }
+    const siblings = decided.flatMap((task) => task.seededSiblingsPending.map((sibling) => ({ ...sibling, accidentOfTask: task.taskRef })));
+    const siblingsGone = siblings.filter((sibling) => !pendingRefs.includes(sibling.taskRef));
+    for (const sibling of siblingsGone) {
+        problems.push(`${step.id}: the task ${sibling.taskRef}, which no step decided, is not pending any more`);
+    }
+    const decisionsPosted = site.decisionsSince();
+    const otherWrites = site.writesSince().length;
+    if (decisionsPosted !== 0 || otherWrites !== 0) {
+        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s)`);
+    }
+    log(`${step.id}: ${decided.length} decided tasks, none pending: ${decidedStillPending.length === 0}; ${siblings.length - siblingsGone.length} of ${siblings.length} other tasks of their accidents still pending`);
+    return {
+        decidedTasks: decided.map((task) => ({ stepId: task.stepId, scenario: task.scenario, taskRef: task.taskRef, taskType: task.taskType, decision: task.decision, decidedBy: task.decidedBy })),
+        decidedStillPending,
+        seededSiblingsPending: siblings,
+        seededSiblingsStillPending: siblings.length - siblingsGone.length,
+        pendingTasks: pending.length,
+        decisionsPosted,
+        otherWrites,
+    };
+}
+
+/** Step audit-after-decisions: the audit trail rows of the claim decisions and of the task decisions (read only). */
+async function runAuditAfterStep(site, step, claimSteps) {
+    const claims = claimSteps.map((claimStep) => ({ step: claimStep, record: needRecord(step.id, claimStep.id) })).filter(({ record }) => record.claimDecision !== undefined);
+    const tasks = decidedTasks(step.id);
+    site.beginReadOnly();
+    await site.openAudit();
+    const chain = await site.maskedText('#s3-chain-h', 120);
+    const rowsOf = async (action) => {
+        await site.filterAudit('Action', action);
+        return site.latestAuditRows().filter((row) => row.action === action);
+    };
+    const found = {};
+    for (const action of ['ADJUDICATION_HELD', 'HITL_APPROVED', 'HITL_DECLINED']) {
+        found[action] = await rowsOf(action);
+    }
+    found.ADJUDICATION_DECLINED = await rowsOf('ADJUDICATION_DECLINED');
+    await site.scrollTo('[role=region][aria-label="audit log table"]');
+    await site.shot(stepFile(step, 'input'), step.id);
+    found.ADJUDICATION_APPROVED = await rowsOf('ADJUDICATION_APPROVED');
+    await site.scrollTo('[role=region][aria-label="audit log table"]');
+    await site.shot(stepFile(step, 'output'), step.id);
+    const counts = {};
+    const adjudications = [];
+    for (const decisionName of Object.keys(CLAIM_DECISIONS)) {
+        const action = `ADJUDICATION_${decisionName}`;
+        const wanted = claims.filter(({ record }) => record.claimDecision.decision === decisionName);
+        const wantedRefs = wanted.map(({ record }) => record.auditRef).sort();
+        const rows = found[action];
+        const rowRefs = rows.map((row) => row.audit_ref).sort();
+        counts[action] = rows.length;
+        if (wantedRefs.join() !== rowRefs.join()) {
+            problems.push(`${step.id}: the ${action} rows of the audit trail (${rows.length}) are not the ${wanted.length} decisions of the claim steps (audit references differ)`);
+        }
+        for (const { step: claimStep, record } of wanted) {
+            const row = rows.find((candidate) => candidate.audit_ref === record.auditRef);
+            const actorOk = row !== undefined && (record.adjudicationAfter.decidedBy === null || row.actor_user === record.adjudicationAfter.decidedBy);
+            if (row !== undefined && !actorOk) {
+                problems.push(`${step.id}: the ${action} row ${record.auditRef} names another actor than the decision of ${claimStep.id}`);
+            }
+            adjudications.push({ stepId: claimStep.id, scenario: claimStep.scenario, claimRef: record.claimRef, decision: decisionName, auditRef: record.auditRef, found: row !== undefined, actorUser: row === undefined || typeof row.actor_user !== 'string' ? null : scrub(row.actor_user), actorRole: row === undefined || typeof row.actor_role !== 'string' ? null : scrub(row.actor_role) });
+        }
+    }
+    const hitl = {};
+    for (const [action, state] of [['HITL_APPROVED', 'APPROVED'], ['HITL_DECLINED', 'DECLINED']]) {
+        const wanted = tasks.filter((task) => task.decision === state);
+        const rows = found[action];
+        counts[action] = rows.length;
+        hitl[action] = { wanted: wanted.length, rows: rows.length, taskRefs: wanted.map((task) => task.taskRef) };
+        if (rows.length !== wanted.length) {
+            problems.push(`${step.id}: ${rows.length} ${action} row(s) in the audit trail, ${wanted.length} expected (the tasks decided in steps 22, 29 and 31)`);
+        }
+        const deciders = [...new Set(wanted.map((task) => task.decidedBy).filter((user) => user !== null))];
+        const strangers = rows.filter((row) => deciders.length > 0 && !deciders.includes(row.actor_user));
+        if (strangers.length > 0) {
+            problems.push(`${step.id}: ${strangers.length} ${action} row(s) were not written by the user that decided the tasks`);
+        }
+    }
+    const decisionsPosted = site.decisionsSince();
+    const otherWrites = site.writesSince().length;
+    if (decisionsPosted !== 0 || otherWrites !== 0) {
+        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s)`);
+    }
+    log(`${step.id}: ADJUDICATION rows approved ${counts.ADJUDICATION_APPROVED}, held ${counts.ADJUDICATION_HELD}, declined ${counts.ADJUDICATION_DECLINED}; HITL rows approved ${counts.HITL_APPROVED}, declined ${counts.HITL_DECLINED}; chain "${chain}"`);
+    return {
+        chain,
+        counts,
+        adjudicationRows: claims.length,
+        adjudications,
+        hitl,
+        decisionsPosted,
+        otherWrites,
+    };
+}
+
+/** Group L, after G: for every fee scenario the claim found by the token of its bill, the insurer's decisions, then the queue and the audit trail. */
+async function runGroupL(browser, lSteps) {
+    const views = lSteps.filter((s) => s.kind === 'claimview');
+    const byId = Object.fromEntries(lSteps.map((s) => [s.id, s]));
+    let current = views[0];
+    try {
+        const smoke = onlyScenarios !== null;
+        if (smoke) {
+            log('SMOKE MODE: partial, do not commit');
+            process.stderr.write('SMOKE MODE: partial, do not commit\n');
+        }
+        const picked = smoke ? views.filter((view) => onlyScenarios.has(view.scenario)) : views;
+        const plan = planInsurerView(picked);
+        const site = await getWeb(browser);
+        const decidedClaims = new Set();
+        for (const item of plan) {
+            current = item.view;
+            record(current, await runClaimViewStep(site, item, decidedClaims));
+        }
+        current = byId['queue-after-decisions'];
+        record(current, await runQueueAfterStep(site, current));
+        current = byId['audit-after-decisions'];
+        record(current, await runAuditAfterStep(site, current, picked));
+    } catch (error) {
+        error.stepId = current.id;
+        throw error;
+    }
+}
+
 // ---- Main ----
 
 async function runGroup(browser, letter) {
@@ -3317,6 +3942,10 @@ async function runGroup(browser, letter) {
     }
     if (letter === 'K') {
         await runGroupK(browser, groupSteps);
+        return;
+    }
+    if (letter === 'L') {
+        await runGroupL(browser, groupSteps);
         return;
     }
     for (const step of groupSteps) {
@@ -3367,6 +3996,9 @@ if (problems.length > 0) {
         process.stderr.write(`PROBLEM ${scrub(problem)}\n`);
     }
     process.exit(1);
+}
+if (onlyScenarios !== null) {
+    process.stderr.write('SMOKE MODE: partial, do not commit\n');
 }
 log(`groups ${GROUP_ORDER.filter((g) => groups.has(g)).join(', ')} done, observed.json merged`);
 process.exit(0);
