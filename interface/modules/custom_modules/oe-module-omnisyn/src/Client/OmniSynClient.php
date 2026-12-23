@@ -38,6 +38,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
 {
     private const PREFIX = '/integration/v1/';
     private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
+    public const MAX_SERVER_MESSAGE = 300;
     private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 
     public function __construct(
@@ -183,7 +184,8 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true));
         }
         if ($status === 400 || $status === 404 || $status === 422) {
-            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404));
+            $message = $status === 400 ? $this->errorMessage($raw) : null;
+            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404, $message));
         }
         // 429, other 4xx and unexpected statuses have no enum value of their own.
         return $this->skip(SkipReason::NetworkError, $method, $route, $status, $started, $useBreaker, null, $isolated);
@@ -226,6 +228,29 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         }
         $code = $data['code'] ?? null;
         return is_string($code) ? $code : null;
+    }
+
+    /**
+     * OmniSyn's own `error` text of a 400, for the clerk. It carries field paths, never values. Control characters
+     * are removed, whitespace is collapsed and the length is capped. It is never logged or stored.
+     */
+    private function errorMessage(string $raw): ?string
+    {
+        try {
+            $data = $this->decoder->parseJson($raw);
+        } catch (ResponseDecodeException) {
+            return null;
+        }
+        $error = $data['error'] ?? null;
+        if (!is_string($error)) {
+            return null;
+        }
+        $clean = preg_replace('/[\p{Cc}\p{Cf}\s]+/u', ' ', $error);
+        if ($clean === null) {
+            return null;
+        }
+        $clean = mb_substr(trim($clean), 0, self::MAX_SERVER_MESSAGE);
+        return $clean === '' ? null : $clean;
     }
 
     /**

@@ -14,10 +14,12 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Mapping;
 
+use OpenEMR\Modules\OmniSyn\Print\FeeTotalMatcher;
+
 final class FeeSheetPostParser
 {
     /**
-     * Rows flagged for deletion or already billed are skipped. Prices are never read.
+     * Rows flagged for deletion or already billed are skipped. Prices are not carried on the lines; see billTotal().
      *
      * @param array<array-key, mixed> $bill the posted bill[] array
      * @return list<FeeSheetLine>
@@ -47,6 +49,41 @@ final class FeeSheetPostParser
             );
         }
         return $lines;
+    }
+
+    /**
+     * Sum of price x units of the rows the form would save as billable fees, in whole cents. A row counts when it is
+     * not flagged for deletion, has a code type and code, and is not a diagnosis (code type ICD*, or price X). Billed
+     * rows count, as they do in the saved-sheet total. An empty price is 0, as core saves it. Only the sum is
+     * returned: no price or fee is kept per line.
+     *
+     * @param array<array-key, mixed> $bill the posted bill[] array
+     */
+    public function billTotal(array $bill): BillTotal
+    {
+        $total = 0;
+        $counted = false;
+        foreach ($bill as $row) {
+            if (!is_array($row) || $this->flagged($row['del'] ?? null)) {
+                continue;
+            }
+            $codeType = $this->text($row['code_type'] ?? null);
+            if ($codeType === '' || $this->text($row['code'] ?? null) === '' || str_starts_with(strtoupper($codeType), 'ICD')) {
+                continue;
+            }
+            $price = $this->text($row['price'] ?? null);
+            if (strtoupper($price) === 'X') {
+                continue;
+            }
+            $counted = true;
+            $cents = $price === '' ? 0 : FeeTotalMatcher::cents($price);
+            if ($cents === null) {
+                return BillTotal::unreadable();
+            }
+            $units = filter_var($row['units'] ?? null, FILTER_VALIDATE_INT);
+            $total += $cents * (is_int($units) && $units > 0 ? $units : 1);
+        }
+        return $counted ? BillTotal::ofCents($total) : BillTotal::none();
     }
 
     private function flagged(mixed $value): bool

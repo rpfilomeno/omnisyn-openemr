@@ -17,6 +17,9 @@
         {% if contractFault %}
             <div class="omnisyn-contract-fault text-danger">{{ 'Contract fault, contact an administrator'|xlt }}</div>
         {% endif %}
+        {% if serverMessage is defined and serverMessage is not null %}
+            <div class="omnisyn-server-message small">{{ serverMessage|text }}</div>
+        {% endif %}
         <div class="omnisyn-skip-note small">{{ 'Billing can continue. The check will be recorded when OmniSyn is reachable.'|xlt }}</div>
     {% elseif state == 'unavailable' %}
         <span class="badge border">{{ 'OmniSyn: not available for your role'|xlt }}</span>

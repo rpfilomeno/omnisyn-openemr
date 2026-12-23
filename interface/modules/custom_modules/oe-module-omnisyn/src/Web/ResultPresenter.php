@@ -75,6 +75,7 @@ final readonly class ResultPresenter
                     'reason' => $outcome->reason->value,
                     'configurationFault' => $outcome->isConfigurationFault(),
                     'contractFault' => $outcome->contractFault,
+                    'serverMessage' => $outcome->serverMessage,
                     'notes' => $notes,
                 ]),
             );
