@@ -26,6 +26,7 @@ final readonly class PrintViewModel
 {
     public const SENTENCE_NONE = 'none';
     public const SENTENCE_COVERED = 'covered';
+    public const SENTENCE_COVERED_MAF = 'covered_maf';
     public const SENTENCE_OWING = 'owing';
 
     private const MAF_LABEL = 'Medication Assistance Fund (MAF)';
@@ -125,7 +126,7 @@ final readonly class PrintViewModel
             self::claimTypeLabel($claimType),
             $total,
             $settlement->cash,
-            self::sentence($total, $settlement->cash),
+            self::sentence($total, $settlement->cash, $gross !== null && $maf !== null),
             $items,
             $listed,
             $payers,
@@ -134,12 +135,15 @@ final readonly class PrintViewModel
         );
     }
 
-    private static function sentence(int|float|null $total, int|float|null $cash): string
+    private static function sentence(int|float|null $total, int|float|null $cash, bool $mafShown): string
     {
         if ($total === null || $cash === null) {
             return self::SENTENCE_NONE;
         }
-        return $cash > 0 ? self::SENTENCE_OWING : self::SENTENCE_COVERED;
+        if ($cash > 0) {
+            return self::SENTENCE_OWING;
+        }
+        return $mafShown ? self::SENTENCE_COVERED_MAF : self::SENTENCE_COVERED;
     }
 
     /**

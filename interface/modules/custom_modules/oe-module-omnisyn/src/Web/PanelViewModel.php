@@ -83,7 +83,7 @@ final readonly class PanelViewModel
         $step = 0;
         foreach (self::KINDS as $key => $kind) {
             $value = $values[$key];
-            if ($key === 'maf' && !($value !== null && $value > 0)) {
+            if ($key === 'maf' && !($gross !== null && $value !== null && $value > 0)) {
                 continue;
             }
             $step++;

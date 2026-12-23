@@ -47,6 +47,8 @@
             </div>
             {% if view.sentence == 'covered' %}
                 <p class="omnisyn-est-pay-note">{{ 'Your plans and government assistance cover the full bill of'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'Nothing is billed to you later for this visit.'|xlt }}</p>
+            {% elseif view.sentence == 'covered_maf' %}
+                <p class="omnisyn-est-pay-note">{{ 'Your plans, government assistance and the Medication Assistance Fund cover the full bill of'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'Nothing is billed to you later for this visit.'|xlt }}</p>
             {% elseif view.sentence == 'owing' %}
                 <p class="omnisyn-est-pay-note">{{ 'Your bill is'|xlt }} <strong>S${{ view.totalText }}</strong>. {{ 'The table below shows who pays what, and what you pay today.'|xlt }}</p>
             {% endif %}

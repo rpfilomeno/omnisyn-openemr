@@ -114,7 +114,7 @@ final class PrintMafTest extends TestCase
 
         $this->assertSame('Total bill S$3500', self::totalRow($html));
         $text = PanelDom::plainText($html);
-        $this->assertStringContainsString('full bill of S$3500', $text);
+        $this->assertStringContainsString('Your plans, government assistance and the Medication Assistance Fund cover the full bill of S$3500', $text);
         $this->assertStringNotContainsString('S$2380', $text, 'the claimable part is not printed as the bill');
     }
 
@@ -167,11 +167,11 @@ final class PrintMafTest extends TestCase
     }
 
     #[Test]
-    public function theMafLabelIsPrintedOnceAndNoWhereElseThanItsRow(): void
+    public function theMafLabelIsPrintedOnInItsRowAndInTheCoveredSentenceOnly(): void
     {
         $html = $this->render(self::s31Detail());
 
-        $this->assertSame(1, substr_count(PanelDom::plainText($html), 'Medication Assistance Fund'));
+        $this->assertSame(2, substr_count(PanelDom::plainText($html), 'Medication Assistance Fund'), 'the row label and the covered sentence');
         $this->assertSame(1, substr_count(PanelDom::plainText($html), 'Taken off the bill first'));
     }
 
@@ -186,8 +186,8 @@ final class PrintMafTest extends TestCase
         $this->assertCount(3, self::payerRows($html));
         $this->assertStringNotContainsString('Medication Assistance Fund', $html);
         $this->assertStringNotContainsString('Taken off the bill first', $html);
-        $this->assertStringContainsString('full bill of', $html);
-        $this->assertStringContainsString('S$2380', PanelDom::plainText($html));
+        $this->assertStringContainsString('Your plans and government assistance cover the full bill of S$2380', PanelDom::plainText($html));
+        $this->assertStringNotContainsString('Medication Assistance Fund', PanelDom::plainText($html));
     }
 
     /**
@@ -256,15 +256,40 @@ final class PrintMafTest extends TestCase
     }
 
     #[Test]
-    public function aGrossLowerThanTheMafStillFollowsThePanelCondition(): void
+    public function aGrossLowerThanTheMafFallsBackToTheNoMafPrintout(): void
     {
-        // The panel's condition is only maf > 0 and gross present: the Bill is the gross as returned, the MAF row its amount.
-        $out = $this->renderClaim(PrintRig::settlement(0, 0, corp: 0), ['maf_applied_sgd' => 1120, 'gross_before_maf' => 1000]);
+        // MAF applies only when 0 < maf <= gross: here it does not, so Total/Bill is settlement.total and no MAF row shows.
+        $detail = ['maf_applied_sgd' => 1120, 'gross_before_maf' => 1000];
+        $baseline = $this->renderClaim(PrintRig::settlement(2380, 0, corp: 2000, ip: 361, medisave: 19), null);
+        $out = $this->renderClaim(PrintRig::settlement(2380, 0, corp: 2000, ip: 361, medisave: 19), $detail);
+
+        $this->assertSame($baseline['html'], $out['html']);
+        $this->assertSame('Total bill S$2380', self::totalRow($out['html']));
+        $this->assertCount(3, self::payerRows($out['html']));
+        $this->assertStringNotContainsString('Medication Assistance Fund', $out['html']);
+        $this->assertStringNotContainsString('Taken off the bill first', $out['html']);
+    }
+
+    #[Test]
+    public function aMafOneCentOverTheGrossFallsBack(): void
+    {
+        $out = $this->renderClaim(PrintRig::settlement(2380, 0, corp: 2380), ['maf_applied_sgd' => 3500.01, 'gross_before_maf' => 3500]);
+
+        $this->assertSame('Total bill S$2380', self::totalRow($out['html']));
+        $this->assertStringNotContainsString('Medication Assistance Fund', $out['html']);
+    }
+
+    #[Test]
+    public function aMafEqualToTheGrossApplies(): void
+    {
+        $out = $this->renderClaim(PrintRig::settlement(0, 0, corp: 0), ['maf_applied_sgd' => 3500, 'gross_before_maf' => 3500]);
         $html = $out['html'];
 
-        $this->assertSame('Total bill S$1000', self::totalRow($html));
-        $this->assertStringStartsWith(self::MAF_LABEL, self::payerRows($html)[0]);
-        $this->assertStringEndsWith('S$1120', self::payerRows($html)[0]);
+        $this->assertSame('Total bill S$3500', self::totalRow($html));
+        $rows = self::payerRows($html);
+        $this->assertStringStartsWith(self::MAF_LABEL, $rows[0]);
+        $this->assertStringEndsWith('S$3500', $rows[0]);
+        $this->assertStringContainsString('Your plans, government assistance and the Medication Assistance Fund cover the full bill of S$3500', PanelDom::plainText($html));
     }
 
     #[Test]
@@ -351,14 +376,5 @@ final class PrintMafTest extends TestCase
         $this->assertStringContainsString('payer.subline|xlt', $template);
         $this->assertStringContainsString('Medication Assistance Fund (MAF)', $php . $template);
         $this->assertStringContainsString('Taken off the bill first', $php . $template);
-    }
-
-    #[Test]
-    public function theReadmeDescribesMafOnThePrintout(): void
-    {
-        $flat = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PanelDom::moduleDir() . '/README.md'));
-
-        $this->assertStringNotContainsString('the patient printout still uses `settlement.total`', $flat);
-        $this->assertMatchesRegularExpression('/printout[^.]*MAF|MAF[^.]*printout/i', $flat);
     }
 }

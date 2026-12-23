@@ -27,11 +27,14 @@ final readonly class ClaimDetail
     }
 
     /**
-     * The bill before MAF, only when MAF applies (above 0) and the gross is present: the one rule the panel and the
-     * printout share for the Bill figure. Null otherwise.
+     * The bill before MAF, only when MAF applies (above 0, and not more than the gross) and the gross is present: the
+     * one rule the panel and the printout share for the Bill figure. Null otherwise, and both then show the
+     * settlement.total with no MAF row.
      */
     public function grossWhenMafApplies(): int|float|null
     {
-        return $this->mafAppliedSgd !== null && $this->mafAppliedSgd > 0 ? $this->grossBeforeMafSgd : null;
+        $maf = $this->mafAppliedSgd;
+        $gross = $this->grossBeforeMafSgd;
+        return $maf !== null && $gross !== null && $maf > 0 && $maf <= $gross ? $gross : null;
     }
 }

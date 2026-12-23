@@ -215,6 +215,26 @@ final class PanelDesignTest extends TestCase
     }
 
     #[Test]
+    public function aMafAboveTheGrossFallsBackToTheSettlementTotalLikeNoMaf(): void
+    {
+        $html = PanelFixtures::html(PanelFixtures::s31(['detail' => ['maf_applied_sgd' => 3500.01, 'gross_before_maf' => 3500]]));
+
+        $this->assertSame('S$2,380', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-bill')[0]));
+        $this->assertStringEndsWith('S$2,380', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-total-row')[0]));
+        $this->assertStringNotContainsString('Claimable total', PanelDom::text($html));
+        $this->assertNull(PanelFixtures::rowCells($html, 'maf'));
+    }
+
+    #[Test]
+    public function aMafEqualToTheGrossStillApplies(): void
+    {
+        $html = PanelFixtures::html(PanelFixtures::s31(['detail' => ['maf_applied_sgd' => 3500, 'gross_before_maf' => 3500]]));
+
+        $this->assertSame('S$3,500', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-bill')[0]));
+        $this->assertNotNull(PanelFixtures::rowCells($html, 'maf'));
+    }
+
+    #[Test]
     public function aNullTotalIsADashInTheBillAndNotAssessedInTheFooter(): void
     {
         $html = PanelFixtures::html(PanelFixtures::s01(['settlement' => PanelFixtures::settlement(['corp' => 1, 'total' => null])]));
@@ -604,7 +624,8 @@ final class PanelDesignTest extends TestCase
      */
     public static function printoutFileProvider(): iterable
     {
-        yield 'template' => ['/templates/omnisyn/patient_estimate.html.twig', '0c30c2427ac772d759932778e2b83a71d356d24a6ed726d1c5186e34d9ff0c9e'];
+        // Re-pinned: the covered sentence was reworded for MAF in this task (the Medication Assistance Fund is named among the payers).
+        yield 'template' => ['/templates/omnisyn/patient_estimate.html.twig', '7a4da790de795f69cd6e38841912043c770796b703d6ce432b1a8381693d7dcb'];
         yield 'stylesheet' => ['/public/css/omnisyn-print.css', 'bd9be8b7e0831ee0558cf7a57fc756edaf7b1854fef9c0579bc529fe495b6f04'];
         yield 'controller' => ['/src/Web/PrintController.php', '0257660fb6cc1c549c69f77dce1ff80e114f9691bb25592bfff6733aeac1f90a'];
     }
