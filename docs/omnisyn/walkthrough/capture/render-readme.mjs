@@ -381,6 +381,9 @@ function tokenWhere(record, fee) {
 }
 
 /** The G steps (Screen 6 task decisions) as "22, 29 and 31", from scenarios.json. */
+/** The same steps with the number of tasks each decides: "22 (one), 29 (two) and 31 (one)". */
+const taskStepCounts = () => joinWords(steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G').map((s) => `${s.n} (${['none', 'one', 'two', 'three', 'four'][s.tasks.length] ?? s.tasks.length})`));
+
 const taskStepNumbers = () => joinWords(steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G').map((s) => s.n));
 
 function insurerDescription(step) {
@@ -396,7 +399,7 @@ function insurerDescription(step) {
             .replaceAll('{button}', decision === undefined ? '' : DECISION_WORDS[decision.decision])
             .replaceAll('{reason}', decision === undefined ? '' : decision.reason);
     }
-    return (step.id === 'queue-after-decisions' ? insurerText.queue : insurerText.audit).replaceAll('{taskSteps}', taskStepNumbers());
+    return (step.id === 'queue-after-decisions' ? insurerText.queue : insurerText.audit).replaceAll('{taskSteps}', taskStepNumbers()).replaceAll('{taskStepCounts}', taskStepCounts());
 }
 
 function insurerObserved(step, record) {
@@ -456,14 +459,23 @@ function insurerLinks(step, record) {
     return parts;
 }
 
+/** An example of how many claims a token narrows the list to, from the first captured claim step; empty when none is captured. */
+function rowExample() {
+    const first = steps.filter((s) => s.kind === 'claimview').map((s) => records.get(s.id)).find((r) => r && !r.failed && typeof r.rowPosition === 'number');
+    return first === undefined ? '' : `(in this capture the list for \`${first.searchedBy}\` holds ${first.rowsOnPage} claims, and the claim of step ${first.step} is row ${first.rowPosition} of them)`;
+}
+
 /** What the capture recorded about the estimate number on the printouts (the printout pictures are photographed from the real print answer). */
 function printoutSentence() {
     const printed = [...records.values()].filter((r) => r.kind !== 'claimview' && !r.failed && typeof r.printoutShot === 'string');
     if (printed.length === 0) {
         return 'No printout has been captured yet.';
     }
-    const same = printed.filter((r) => r.printoutClaimRef !== undefined && r.printoutClaimRef === r.claimRef).length;
-    return `In this capture ${printed.length} printouts were photographed (the pictures of "Printout after Save" in the fee steps); every one carries the estimate number, and for ${same} of them it equals the claim reference of the Check of that step, which is the claim the insurer step opens.`;
+    const wrong = printed.filter((r) => typeof r.printoutClaimRef !== 'string' || r.printoutClaimRef === '' || r.printoutClaimRef !== r.claimRef);
+    if (wrong.length > 0) {
+        throw new MissingFieldError(`observed.json: the printout of ${wrong.map((r) => r.id).join(', ')} does not carry an estimate number (printoutClaimRef) equal to the claim reference of the Check (claimRef); the insurer step would open another claim than the bill names`);
+    }
+    return `In this capture ${printed.length} printouts were photographed (the pictures of "Printout after Save" in the fee steps); every one carries the estimate number, and on every one it equals the claim reference of the Check of that step, which is the claim the insurer step opens.`;
 }
 
 /** The intro of group L, with the counts read from scenarios.json (never typed). */
@@ -481,6 +493,7 @@ function insurerIntroBlock() {
         .replaceAll('{hold}', String(count('HELD')))
         .replaceAll('{decline}', String(count('DECLINED')))
         .replaceAll('{printoutSentence}', printoutSentence())
+        .replaceAll('{rowExample}', rowExample())
         .replaceAll('{taskSteps}', taskStepNumbers());
     return insurerText.intro.map(fill).join('\n\n');
 }
