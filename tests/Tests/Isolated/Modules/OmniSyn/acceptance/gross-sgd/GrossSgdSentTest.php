@@ -16,6 +16,7 @@ namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Acceptance\GrossSgd;
 
 require_once dirname(__DIR__, 2) . '/Support/autoload.php';
 
+use OpenEMR\Modules\OmniSyn\Mapping\BillTotal;
 use OpenEMR\Modules\OmniSyn\Mapping\BodyAllowList;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ControllerRig;
@@ -468,6 +469,35 @@ final class GrossSgdSentTest extends TestCase
 
         $this->assertArrayNotHasKey('gross_sgd', $result['json']);
         $this->assertSame(1, substr_count($result['html'], FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED));
+    }
+
+    #[Test]
+    public function theTypedAndTheComputedBoundAreTheSameAmount(): void
+    {
+        $atBound = intdiv(BillTotal::MAX_CENTS, 100) . '.00';
+        $aboveBound = intdiv(BillTotal::MAX_CENTS + 1, 100) . '.' . str_pad((string) ((BillTotal::MAX_CENTS + 1) % 100), 2, '0', STR_PAD_LEFT);
+
+        $at = $this->check([self::row('CPT4', '99213', $atBound)], ['omnisyn_claim_type' => 'COB']);
+        $above = $this->check([self::row('CPT4', '99213', $aboveBound)], ['omnisyn_claim_type' => 'COB']);
+
+        $this->assertSame(FeeSheetMapper::MAX_GROSS, $at['json']['gross_sgd'] ?? null, 'the computed bound is the typed bound');
+        $this->assertArrayNotHasKey('gross_sgd', $above['json']);
+    }
+
+    #[Test]
+    public function aTypedAndAComputedGrossAtTheMaximumAreSentAndOneCentAboveIsDroppedForBoth(): void
+    {
+        $line = static fn (string $price): array => [self::row('CPT4', '99213', $price)];
+
+        $typedAt = $this->check($line('1.00'), ['omnisyn_claim_type' => 'COB', 'omnisyn_gross_sgd' => '100000000']);
+        $computedAt = $this->check($line('100000000.00'), ['omnisyn_claim_type' => 'COB']);
+        $typedAbove = $this->check($line('1.00'), ['omnisyn_claim_type' => 'COB', 'omnisyn_gross_sgd' => '100000000.01']);
+        $computedAbove = $this->check($line('100000000.01'), ['omnisyn_claim_type' => 'COB']);
+
+        $this->assertSame(self::MAX, $typedAt['json']['gross_sgd'] ?? null);
+        $this->assertSame(self::MAX, $computedAt['json']['gross_sgd'] ?? null);
+        $this->assertArrayNotHasKey('gross_sgd', $typedAbove['json']);
+        $this->assertArrayNotHasKey('gross_sgd', $computedAbove['json']);
     }
 
     #[Test]

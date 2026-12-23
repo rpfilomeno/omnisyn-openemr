@@ -17,7 +17,7 @@ namespace OpenEMR\Modules\OmniSyn\Mapping;
 final readonly class BillTotal
 {
     /** Largest total that can be sent, in cents (S$100,000,000). */
-    public const MAX_CENTS = 10000000000;
+    public const MAX_CENTS = FeeSheetMapper::MAX_GROSS * 100;
 
     private function __construct(
         public ?int $cents,

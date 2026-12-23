@@ -82,8 +82,20 @@ final class GrossSgdServerMessageTest extends TestCase
     {
         $result = $this->post400(400, '{"error":"' . self::MESSAGE . '","code":"VALIDATION"}');
 
-        $this->assertStringContainsString('Correct the Gross and check again', $result['html']);
+        $this->assertStringContainsString('Correct the entry named above and check again', $result['html']);
         $this->assertStringNotContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
+    }
+
+    #[Test]
+    public function aMessageNamingAnotherFieldShowsTheMessageAndTheNeutralHintWithoutMentioningGross(): void
+    {
+        $message = 'invalid body: claim_type: Invalid enum value';
+        $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION"}');
+
+        $this->assertSame($message, trim((string) self::messageElement($result['html'])));
+        $this->assertStringContainsString('Correct the entry named above and check again', $result['html']);
+        $this->assertStringNotContainsString('Gross', $result['html']);
+        $this->assertStringNotContainsString('gross', $result['html']);
     }
 
     #[Test]
@@ -93,7 +105,7 @@ final class GrossSgdServerMessageTest extends TestCase
 
         $this->assertSame('skipped', $result['state']);
         $this->assertStringContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
-        $this->assertStringNotContainsString('Correct the Gross and check again', $result['html']);
+        $this->assertStringNotContainsString('Correct the entry named above and check again', $result['html']);
     }
 
     #[Test]

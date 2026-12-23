@@ -28,7 +28,7 @@ final readonly class FeeSheetMapper
     private const DIAGNOSIS_PATTERN = '/^[A-Z]\d{2}(\.\d{1,4})?$/D';
     private const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
     private const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
-    private const MAX_GROSS = 100000000;
+    public const MAX_GROSS = 100000000;
 
     /**
      * @param list<string> $tospCodeTypes billing code types that hold TOSP codes
