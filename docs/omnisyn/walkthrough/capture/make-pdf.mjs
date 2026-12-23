@@ -66,7 +66,7 @@ function inline(text, base) {
     out = out.replace(/<(https?:\/\/[^>\s]+)>/g, (_, u) => `\uE001${escapeHtml(u)}\uE001`);
     out = escapeHtml(out);
     out = out.replace(/\uE001([^\uE001]+)\uE001/g, (_, u) => `<a href="${u}">${u}</a>`);
-    out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => `<img alt="${alt}" src="${pathToFileURL(insideWalkthrough(base, src.replace(/&amp;/g, '&'))).href}">`);
+    out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, src) => `<span class="shot"><span class="shot-caption">${alt}</span><img alt="${alt}" src="${pathToFileURL(insideWalkthrough(base, src.replace(/&amp;/g, '&'))).href}"></span>`);
     out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => `<a href="${href}">${label}</a>`);
     out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     return out.replace(/\uE000(\d+)\uE000/g, (_, i) => codes[Number(i)]);
@@ -148,6 +148,9 @@ table { border-collapse: collapse; width: 100%; margin: 6pt 0; table-layout: aut
 th, td { border: 1px solid #999; padding: 2px 4px; vertical-align: top; overflow-wrap: anywhere; }
 th { background: #e8e8e8; } thead { display: table-header-group; } tr { break-inside: avoid; }
 img { display: block; max-width: 100%; max-height: 120mm; width: auto; height: auto; border: 1px solid #bbb; margin: 4pt 0; break-inside: avoid; }
+/* The input picture and the output picture of a step follow each other: a caption and a gap keep them apart. */
+.shot { display: block; margin: 8pt 0 12pt; break-inside: avoid; }
+.shot-caption { display: block; font-size: 8pt; color: #555; text-transform: capitalize; break-after: avoid; }
 p, li { overflow-wrap: anywhere; } a { color: #0b4f9c; }
 `;
 

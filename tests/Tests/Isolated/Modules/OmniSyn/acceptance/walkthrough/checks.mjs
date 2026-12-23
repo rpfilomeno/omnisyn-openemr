@@ -1264,6 +1264,8 @@ export function c12_license_spelling_scope() {
         'docs/work/omnisyn-walkthrough-redo/',
         'docs/work/omnisyn-walkthrough-divergences/',
         'docs/work/omnisyn-walkthrough-refresh/',
+        'docs/work/omnisyn-walkthrough-claims-decisions/',
+        '.claude/skills/omnisyn-walkthrough/SKILL.md',
         'interface/modules/custom_modules/oe-module-omnisyn/README.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/MAPPING.md',

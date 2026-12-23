@@ -362,7 +362,7 @@ function trailObserved(step, record) {
     case 'trail-check':
         return line([
             `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
-            `The panel shows the claim reference ${tick(record.claimRef)}, Total ${amount(record.total)} and Known total ${amount(record.knownTotal)}, and the patient token ${tick(record.patientToken)}.`,
+            `The panel shows the claim reference ${tick(record.claimRef)}, Bill ${amount(record.bill)}, the settlement total ${amount(record.total)} (the same number as the Bill, or the Claimable total when MAF made the Bill the gross), and the patient token ${tick(record.patientToken)}.`,
             `The Check sent claim type ${tick(needValue(record, 'claimTypeSent'))} and care setting ${tick(needValue(record, 'careSettingSent'))} (the values the toolbar held when the button was pressed).`,
             `The panel offers "Print patient cost estimate": ${yes(record.printButtonPresent)}.`,
         ]);
@@ -371,11 +371,11 @@ function trailObserved(step, record) {
             `The sheet counts as saved before Print: ${yes(record.sheetSavedBeforePrint)}; code lines on the page: ${record.linesOnPageBeforePrint}; saved billing lines: ${record.savedLineCount === null ? 'not recorded' : record.savedLineCount}.`,
             `Confirm box shown: ${yes(record.confirmShown)} (${record.confirmType}). Its text equals the \`data-omnisyn-print-confirm\` text of the button: ${yes(record.confirmTextEqualsButtonAttribute)}. Text: "${record.confirmText}"`,
             `The confirmation was accepted; items listed in the printout: ${yes(record.itemsListed)}, item rows ${(record.printoutItems ?? []).length}. Note under the button: "${record.noteShown}"`,
-            `Printout total ${tick(record.printoutTotal)} equals the panel Total: ${yes(record.printoutTotalCents === record.panelTotalCents)}; you pay today ${tick(record.printoutPay)}; payer rows ${record.printoutPayerRows}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here); print requests seen: ${record.printRequests} (the first, withheld, wrote no audit event).`,
+            `Printout total ${tick(record.printoutTotal)} equals the panel Bill: ${yes(record.printoutTotalCents === record.panelTotalCents)}; you pay today ${tick(record.printoutPay)}; payer rows ${record.printoutPayerRows}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here); print requests seen: ${record.printRequests} (the first, withheld, wrote no audit event).`,
         ]);
     case 'trail-save-reopen':
         return line([
-            `Save pressed: ${yes(record.saveSubmitted)}. The check before Save returned claim ${tick(record.saveClaimRef)}, the same claim as step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}, status ${tick(record.saveCheckStatus ?? 'no answer')}, Total ${amount(record.saveCheckTotal)}, Known total ${amount(record.saveCheckKnownTotal)}; check requests seen ${record.saveCheckRequests}; Continue pressed: ${yes(record.continuePressed)}.`,
+            `Save pressed: ${yes(record.saveSubmitted)}. The check before Save returned claim ${tick(record.saveClaimRef)}, the same claim as step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}, status ${tick(record.saveCheckStatus ?? 'no answer')}, Bill ${amount(record.saveCheckBill)}, settlement total ${amount(record.saveCheckTotal)}; check requests seen ${record.saveCheckRequests}; Continue pressed: ${yes(record.continuePressed)}.`,
             `After reopening the visit the sheet counts as saved: ${yes(record.savedMarker)}.`,
             `Claim type ${tick(record.claimTypeValue)}: disabled ${yes(record.claimTypeDisabled)}, equal to the one the Check used (${tick(record.claimTypeOfCheck)}).`,
             `Care setting ${tick(record.careSettingValue)}: disabled ${yes(record.careSettingDisabled)}, equal to the one the Check used (${tick(record.careSettingOfCheck)}).`,
@@ -384,9 +384,9 @@ function trailObserved(step, record) {
         ]);
     case 'trail-check-print-saved':
         return line([
-            `Status ${tick(record.observedStatus ?? 'no answer')}, claim reference ${tick(record.claimRef)} (the same as that of step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}; the same as that of the Save: ${yes(record.sameClaimAsSave)}; re-checking the same content returns the same claim), Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}. The locked values posted were claim type ${tick(record.claimTypeUsed)} and care setting ${tick(record.careSettingUsed)}.`,
+            `Status ${tick(record.observedStatus ?? 'no answer')}, claim reference ${tick(record.claimRef)} (the same as that of step ${stepNo('trail-check')}: ${yes(record.sameClaimAsStep69)}; the same as that of the Save: ${yes(record.sameClaimAsSave)}; re-checking the same content returns the same claim), Bill ${amount(record.bill)}, settlement total ${amount(record.total)}. The locked values posted were claim type ${tick(record.claimTypeUsed)} and care setting ${tick(record.careSettingUsed)}.`,
             `Confirm box shown: ${yes(record.confirmShown)}. Items listed in the printout: ${yes(record.itemsListed)}; note under the button: ${record.noteShown ? 'shown' : 'none'}.`,
-            `Printout total ${tick(record.printoutTotal)} equals the panel Total: ${yes(record.printoutTotalCents === record.panelTotalCents)}, item rows ${(record.printoutItems ?? []).length}, the item amounts add up to the printout total: ${yes(record.itemSumCents !== null && record.itemSumCents === record.printoutTotalCents)}; you pay today ${tick(record.printoutPay)}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here).`,
+            `Printout total ${tick(record.printoutTotal)} equals the panel Bill: ${yes(record.printoutTotalCents === record.panelTotalCents)}, item rows ${(record.printoutItems ?? []).length}, the item amounts add up to the printout total: ${yes(record.itemSumCents !== null && record.itemSumCents === record.printoutTotalCents)}; you pay today ${tick(record.printoutPay)}; the printout carries the patient name: ${yes(record.printoutNameShown)} (the synthetic name, not recorded here).`,
             ...(record.printoutItems ?? []).map((item) => `Item: ${item.description}, ${tick(item.fee)}.`),
         ]);
     case 'trail-print-audit-log':
@@ -398,17 +398,18 @@ function trailObserved(step, record) {
     case 'trail-held-s34':
         return line([
             `Status ${tick(record.observedStatus ?? 'no answer')}; the scenario's expected status is ${tick(record.expectedStatus)}, matched: ${yes(record.matchesExpectation)}.`,
-            `Claim reference ${tick(record.claimRef)}, Total ${amount(record.total)}, Known total ${amount(record.knownTotal)}, accident reference ${tick(record.accidentRef)}. The Check sent claim type ${tick(needValue(record, 'claimTypeSent'))} and care setting ${tick(needValue(record, 'careSettingSent'))}.`,
+            `Claim reference ${tick(record.claimRef)}, Bill ${amount(record.bill)}, settlement total ${amount(record.total)}, accident reference ${tick(record.accidentRef)}. The Check sent claim type ${tick(needValue(record, 'claimTypeSent'))} and care setting ${tick(needValue(record, 'careSettingSent'))}.`,
             `A "Print patient cost estimate" button on the panel: ${yes(record.printButtonPresent)}. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.`,
         ]);
     case 'omnisyn-claims-list': {
         (record.claims ?? []).forEach((claim) => needFields(claim, ['claimRef', 'member', 'claimType', 'status', 'claimableTotal', 'knownTotal', 'source', 'matchesPanel'], `the claim row of ${claim?.claimRef}`));
         const rows = (record.claims ?? []).map((claim) => `| ${fromSteps(claim)} | ${tick(claim.claimRef)} | ${cell(claim.member)} | ${cell(claim.claimType)} | ${cell(claim.status)} | ${amount(claim.claimableTotal)} | ${amount(claim.knownTotal)} | ${cell(claim.source)} | ${yes(claim.matchesPanel)} |`);
-        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}`;
+        const labelNote = 'The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.';
+        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${labelNote}`;
     }
     case 'omnisyn-claim-detail-held':
         return line([
-            `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)}; accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
+            `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)} (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
             ...(record.tasks ?? []).map((task) => `Task ${tick(task.taskRef)}, type ${tick(task.taskType)}, state ${tick(task.state)}.`),
             `The task created by the check of step ${stepNo('trail-held-s34')} is the newest pending ${tick(needValue(record, 'createdTask').taskType)} task: ${tick(needValue(record, 'createdTask').taskRef)}${needValue(record, 'olderPendingTasks').length === 0 ? '' : `; older pending tasks for the same accident (seeded demo data, not created by this check): ${needValue(record, 'olderPendingTasks').map((task) => tick(task.taskRef)).join(', ')}`}.`,
             `The task is listed under "What a human still owns" on the page: ${yes(record.taskListedOnPage)}.`,
@@ -460,7 +461,7 @@ function omnisynRecordsBlock() {
     const claims = stepRecord('omnisyn-claims-list');
     const queue = stepRecord('omnisyn-queue-held');
     const audit = stepRecord('omnisyn-audit-validations');
-    const heading = '| Step | Check | Claim reference | Status | Total / Known total | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |\n|---|---|---|---|---|---|---|---|---|';
+    const heading = '| Step | Check | Claim reference | Status | Settlement total / Bill | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |\n|---|---|---|---|---|---|---|---|---|';
     if (![claims, queue, audit].some(usable)) {
         return 'Not captured yet.';
     }
@@ -471,7 +472,7 @@ function omnisynRecordsBlock() {
         const raw = stepRecord(id);
         // The check before Save is recorded in the fields of step 71 with a Save prefix.
         const own = id === 'trail-save-reopen' && usable(raw)
-            ? { claimRef: raw.saveClaimRef, observedStatus: raw.saveCheckStatus, total: raw.saveCheckTotal, knownTotal: raw.saveCheckKnownTotal, patientToken: (stepRecord('trail-check') ?? {}).patientToken }
+            ? { claimRef: raw.saveClaimRef, observedStatus: raw.saveCheckStatus, total: raw.saveCheckTotal, bill: raw.saveCheckBill, patientToken: (stepRecord('trail-check') ?? {}).patientToken }
             : raw;
         if (!usable(raw)) {
             return `| ${stepNo(id)} | ${label} | not captured | | | | | | |`;
@@ -482,7 +483,7 @@ function omnisynRecordsBlock() {
         const taskText = id === 'trail-held-s34' && usable(queue)
             ? `task ${tick(queue.taskRef)} (${queue.taskType}) pending`
             : pending === undefined ? 'not recorded' : `${plural(pending, 'pending task', 'pending tasks')} for the patient`;
-        return `| ${stepNo(id)} | ${label} | ${tick(own.claimRef)} | ${tick(own.observedStatus)} | ${amount(own.total)} / ${amount(own.knownTotal)} | ${inClaims ? `listed, source ${inClaims.source}, status ${inClaims.status}` : 'not found'} | ${inAudit && inAudit.found ? `VALIDATED row ${tick(inAudit.auditRef)}` : 'not found'} | ${taskText} | ${elog} |`;
+        return `| ${stepNo(id)} | ${label} | ${tick(own.claimRef)} | ${tick(own.observedStatus)} | ${amount(own.total)} / ${amount(own.bill)} | ${inClaims ? `listed, source ${inClaims.source}, status ${inClaims.status}` : 'not found'} | ${inAudit && inAudit.found ? `VALIDATED row ${tick(inAudit.auditRef)}` : 'not found'} | ${taskText} | ${elog} |`;
     });
     return `${heading}\n${rows.join('\n')}\n\nOmniSyn answers the same fee-sheet content with the same claim: re-checking it returns the same claim reference, so the Check, the check before Save and the Check on the saved sheet are one claim, listed once on Screen 4 and answered by one audit row, and the printouts of the trail carry that one reference.`;
 }
@@ -504,14 +505,19 @@ function textTokens() {
     const outboxRecorded = outbox2 !== undefined && of('replay-late-1').outbox !== undefined;
     const pageWaiting = of('replay-late-2').pageEventsWaiting;
     // Only recorded facts are printed: without the hand-recorded SQL counts or an audit entry, the text says so.
+    const waitText = of('replay-late-2').waitedSeconds ?? 'an unrecorded number of';
     const outboxSentence = outboxRecorded
         ? `Recorded in this capture (the outbox counts are SQL counts hand-recorded by \`record-outbox.mjs\`, not produced by the page): before the restore the outbox held ${plural(of('replay-late-1').outbox.waiting, 'waiting event', 'waiting events')} (step 37); after the wait it held ${outbox2.waiting} waiting and ${outbox2.delivered} delivered, ${outbox2.failed} failed (see the observed line below).`
-        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded${typeof pageWaiting === 'number' ? `, and the settings page still counted ${plural(pageWaiting, 'event', 'events')} waiting after the wait, so this capture does not show the delivery` : ''}.`;
+        : `In this capture the outbox row counts (\`record-outbox.mjs\`, SQL counts) were not recorded, so the delivery was not observed${typeof pageWaiting === 'number' ? `; the settings page showed ${plural(pageWaiting, 'event', 'events')} waiting after the wait of ${waitText} s for the retry` : ''}.`;
+    const outboxTail = outboxRecorded
+        ? 'The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts.'
+        : 'Expected, not observed in this capture: the row stays in the table, marked recorded, until Reset demo deletes it, and the settings page counts only unrecorded rows, so after a delivery it would read "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran a delivery (the in-app browser poller or a cron-style call), and it shows no delivery.';
     const auditSentence = entry[3] === undefined
         ? 'In this capture the list was empty: no "not checked" entry had reached OmniSyn when the page was photographed, so no encounter, reason or time of it is quoted here.'
         : `The list "Checks that did not run" shows ${counted(of('replay-audit').notCheckedItems, 'entry', 'entries')} in this capture: \`ENC-${entry[1]}...\`, ${entry[2]}, occurred at ${entry[3]}.`;
     return {
         outboxSentence,
+        outboxTail,
         auditSentence,
         waitedSeconds: of('replay-late-2').waitedSeconds,
         outbox1Waiting: (of('replay-late-1').outbox ?? {}).waiting,
@@ -594,14 +600,14 @@ function printoutBlock(step, record) {
         return typeof reason === 'string' && reason !== '' ? ['', `**Printout after Save.** Not captured for this step: ${reason}.`] : [];
     }
     const money = (cents) => (typeof cents === 'number' ? (cents / 100).toFixed(2) : 'not readable');
-    // A withheld printout carries no items; when the panel Total is 0 it shows S$0, so it says so (recorded fields only).
+    // A withheld printout carries no items; when the panel Bill is 0 it shows S$0, so it says so (recorded fields only).
     const weak = record.printoutItemsWithheld === true
-        ? ` This printout is a weak illustration: ${record.printoutPanelTotalCents === 0 ? `the answer carries no bill (the panel Total is ${money(0)}), so the module withheld the saved items and the picture shows ${tick(record.printoutTotal)}` : 'the module withheld the saved items, so the picture shows the total only'}; the saved fee lines are listed in the table above.`
+        ? ` This printout is a weak illustration: ${record.printoutPanelTotalCents === 0 ? `the answer carries no bill (the panel Bill is ${money(0)}), so the module withheld the saved items and the picture shows ${tick(record.printoutTotal)}` : 'the module withheld the saved items, so the picture shows the total only'}; the saved fee lines are listed in the table above.`
         : '';
     const other = record.printoutSameStatusAsCheck === false ? ` The saved sheet locks its Gross to the sum of the saved fees (${tick(record.printoutGrossAfterSave)}), so this second Check answered ${tick(record.printoutSavedStatus)} and the printout belongs to that answer.` : '';
     const facts = record.printoutItemsWithheld === true
-        ? `the saved fee sheet lines (together ${tick(money(record.printoutSavedFeeSumCents))}) do not add up to the Total of the panel (${tick(money(record.printoutPanelTotalCents))}), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))})`
-        : `the printout lists ${record.printoutItemCount} saved fee sheet item(s), its total ${tick(record.printoutTotal)} equals the Total of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))}), and no total-only confirm box appeared`;
+        ? `the saved fee sheet lines (together ${tick(money(record.printoutSavedFeeSumCents))}) do not add up to the Bill of the panel (${tick(money(record.printoutPanelTotalCents))}), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total ${tick(record.printoutTotal)} equals the Bill of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))})`
+        : `the printout lists ${record.printoutItemCount} saved fee sheet item(s), its total ${tick(record.printoutTotal)} equals the Bill of the panel (${yesNo(String(record.printoutTotalEqualsPanel === true))}), and no total-only confirm box appeared`;
     return ['', `**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": ${facts}. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.${other}${weak}`, '', `![printout](screenshots/${file})`];
 }
 

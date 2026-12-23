@@ -5,11 +5,11 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured between 2026-12-22 and 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 197 PNG files (78 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 371 KiB and together they are 33443 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured on 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 197 PNG files (78 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 395 KiB and together they are 34761 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 78; all 197 step screenshots and the 5 dropdown screenshots embedded; 168 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 156 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured between 2026-12-22 and 2026-12-23). The links in the PDF are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 78; all 197 step screenshots and the 5 dropdown screenshots embedded; 175 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 156 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-23). The links in the PDF are not clickable between files.
 
 Note: the fee column in the screenshots and `observed.json` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.
 <!-- END pdf-note -->
@@ -290,7 +290,7 @@ The list has 14 scenarios (the options of the module's `data/demo_scenarios.json
 
 The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from 05 to 67 follows this rule in the current capture. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
 
-Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S34 `omnisyn-pill omnisyn-pill--BLOCKED` (BLOCKED). These are the Bootstrap classes of the OpenEMR theme.
+Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S01 `omnisyn-pill omnisyn-pill--CLEARED` (CLEARED). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
@@ -328,7 +328,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/05-s01-cleared-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/05-s01-cleared-printout.png)
 <!-- END step:S01 -->
@@ -383,7 +383,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/07-s03-unbundling-advisory-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4800` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/07-s03-unbundling-advisory-printout.png)
 <!-- END step:S03 -->
@@ -411,7 +411,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/08-s18-statutory-override-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3800` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/08-s18-statutory-override-printout.png)
 <!-- END step:S18 -->
@@ -441,7 +441,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/09-s08-minor-no-guardian-output.png)
 
-**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
+**Printout after Save.** Not captured for this step: the panel of the BLOCKED answer offers no Print button.
 <!-- END step:S08 -->
 
 <!-- BEGIN step:ERR-15 -->
@@ -465,7 +465,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/10-err15-named-doctor-output.png)
 
-**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
+**Printout after Save.** Not captured for this step: the panel of the BLOCKED answer offers no Print button.
 <!-- END step:ERR-15 -->
 
 <!-- BEGIN step:ERR-18 -->
@@ -489,7 +489,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/11-err18-approved-log-output.png)
 
-**Printout after Save.** Not captured for this step: the answer is BLOCKED; the panel offers no Print button for it.
+**Printout after Save.** Not captured for this step: the panel of the BLOCKED answer offers no Print button.
 <!-- END step:ERR-18 -->
 
 <!-- BEGIN step:S10 -->
@@ -513,7 +513,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/12-s10-cdmp-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$110` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$110` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/12-s10-cdmp-printout.png)
 <!-- END step:S10 -->
@@ -541,7 +541,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/13-s12-referral-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$580` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$580` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/13-s12-referral-printout.png)
 <!-- END step:S12 -->
@@ -567,7 +567,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/14-s25-exclusion-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/14-s25-exclusion-printout.png)
 <!-- END step:S25 -->
@@ -599,7 +599,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/15-s31-oncology-lines-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 3 saved fee sheet item(s), its total `S$3500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 3 saved fee sheet item(s), its total `S$3500` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/15-s31-oncology-lines-printout.png)
 <!-- END step:S31 -->
@@ -664,7 +664,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/17-s33-diagnosis-code-match-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$640` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$640` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/17-s33-diagnosis-code-match-printout.png)
 <!-- END step:S33 -->
@@ -700,7 +700,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/18-err25-cob-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `5200.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `5200.00`) do not add up to the Bill of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Bill of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Bill is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/18-err25-cob-referred-printout.png)
 <!-- END step:ERR-25 -->
@@ -828,7 +828,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/23-s35-work-injury-confirmed-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$450` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$450` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/23-s35-work-injury-confirmed-printout.png)
 <!-- END step:S35 -->
@@ -884,7 +884,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/25-s37-window-expired-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$3200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/25-s37-window-expired-printout.png)
 <!-- END step:S37 -->
@@ -945,7 +945,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/27-s38-disputed-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `800.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `800.00`) do not add up to the Bill of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Bill of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Bill is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/27-s38-disputed-referred-printout.png)
 <!-- END step:S38 -->
@@ -973,7 +973,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/28-s39-chronic-referred-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `250.00`) do not add up to the Total of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Total of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Total is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the saved fee sheet lines (together `250.00`) do not add up to the Bill of the panel (`0.00`), so the module asked first (the confirm box was accepted) and printed the total only, without items; the printout total `S$0` equals the Bill of the panel (Yes). The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog. This printout is a weak illustration: the answer carries no bill (the panel Bill is 0.00), so the module withheld the saved items and the picture shows `S$0`; the saved fee lines are listed in the table above.
 
 ![printout](screenshots/28-s39-chronic-referred-printout.png)
 <!-- END step:S39 -->
@@ -1018,7 +1018,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/30-s40-late-presentation-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$180` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$180` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/30-s40-late-presentation-printout.png)
 <!-- END step:S40 -->
@@ -1064,7 +1064,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/32-s22-clean-claim-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/32-s22-clean-claim-printout.png)
 <!-- END step:S22 -->
@@ -1094,7 +1094,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/33-s26-clean-claim-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8750` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8750` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/33-s26-clean-claim-printout.png)
 <!-- END step:S26 -->
@@ -1131,12 +1131,12 @@ There is no screen of that name for the settlement: see "Which screens are used"
 Where a check shows up in OmniSyn (generated from `capture/observed.json`):
 
 <!-- BEGIN omnisyn-records -->
-| Step | Check | Claim reference | Status | Total / Known total | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |
+| Step | Check | Claim reference | Status | Settlement total / Bill | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |
 |---|---|---|---|---|---|---|---|---|
-| 69 | Check on the new sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 71 | Check before Save | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 72 | Check on the saved sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261222-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 74 | Held claim (S34) | `CLM-311` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261222-000911` | task `HITL-20261222-0017` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 69 | Check on the new sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 71 | Check before Save | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 72 | Check on the saved sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 74 | Held claim (S34) | `CLM-311` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261223-000911` | task `HITL-20261223-0017` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
 
 OmniSyn answers the same fee-sheet content with the same claim: re-checking it returns the same claim reference, so the Check, the check before Save and the Check on the saved sheet are one claim, listed once on Screen 4 and answered by one audit row, and the printouts of the trail carry that one reference.
 <!-- END omnisyn-records -->
@@ -1148,7 +1148,7 @@ OmniSyn answers the same fee-sheet content with the same claim: re-checking it r
 
 Patient `SYN-P01`, a new visit, the Fee Sheet with no code line yet. **Input:** the "Demo scenario" list in the OmniSyn toolbar, expanded in place (a headless browser cannot photograph the native pop-up; the page and the entries are the real ones). Choose the scenario S01 and accept the browser's confirmation. **Output:** the fee sheet after the choice: the scenario's code line is on the sheet (not stored yet) and the toolbar is filled. This is the step that shows what the dropdown does on a sheet that is still new; it is offered on a new sheet only (see "Fill a scenario from the fee sheet").
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - The "Demo scenario" dropdown is offered on the new sheet: yes; it lists 14 scenarios, S01 among them: yes. The entries are: "S01: cleared with no corrections", "S02: screening colonoscopy under the age gate (ERR-03)", "S03: unbundling pair, two corrections", "ERR-18: approved e-LOG amount", "S44: personal accident with an accident reference (visit must be dated 2026-11-27)", "S22: clean claim after an e-LOG variance", "S26: clean claim, final bill above the e-LOG approval", "S04: surgical band 4A, employer pays first", "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)", "S06: panel specialist, employer pays first", "S07: superficial excision ranks MSP (ERR-05)", "S19: personal accident inside the 72 hour window", "S20: personal accident after the first-treatment window (ERR-34)", "S45: personal accident, two policies, sub-limit exhausted (ERR-37)".
 - Chosen: "S01: cleared with no corrections". Confirm text: "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
@@ -1171,12 +1171,12 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 **System:** OpenEMR module (logged in as `demo_clerk`).
 
-Same page, same visit as step 68. Press **Check with OmniSyn**. **Input:** the sheet as the dropdown left it. **Output:** the answer panel with the status, the claim reference ("Claim CLM-nnn", the reference that OmniSyn shows for this check), the Total and the Known total, and the **Print patient cost estimate** button. The scenario and its expected status are those of the S01 step (step 05).
+Same page, same visit as step 68. Press **Check with OmniSyn**. **Input:** the sheet as the dropdown left it. **Output:** the answer panel with the status, the claim reference ("Claim CLM-nnn", the reference that OmniSyn shows for this check), the Bill (the gross when MAF applies) and the settlement total, and the **Print patient cost estimate** button. The scenario and its expected status are those of the S01 step (step 05).
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - Status `CLEARED`; the scenario's expected status is `CLEARED`, matched: yes.
-- The panel shows the claim reference `CLM-310`, Total 2200 and Known total 2200, and the patient token `SYN-P01`.
+- The panel shows the claim reference `CLM-310`, Bill 2200, the settlement total 2200 (the same number as the Bill, or the Claimable total when MAF made the Bill the gross), and the patient token `SYN-P01`.
 - The Check sent claim type `DAY_SURGERY` and care setting `DAY_SURGERY` (the values the toolbar held when the button was pressed).
 - The panel offers "Print patient cost estimate": yes.
 
@@ -1198,12 +1198,12 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Same page, same visit as step 69; nothing has been saved yet. Press **Print patient cost estimate**. The module asks OmniSyn again for the stored claim (nothing is written to OmniSyn) and reads the saved fee-sheet lines and the patient's name from OpenEMR. The code lines that the dropdown added are on the page but are not stored until Save, so the saved lines do not add up to the OmniSyn Total, and the browser asks first ("Print anyway?"). The capture accepts. **Input:** the answer panel with the button. **Output:** the printout, which shows the total and no item lines; the confirmation text is the button's own `data-omnisyn-print-confirm` text. A native confirmation box cannot be photographed, so its text is quoted below. In OpenEMR the printout is loaded into a hidden frame and printed with the browser's print dialog, which a screenshot cannot show; the picture here is the same document (the `html` of the module's answer), opened in a page of the same browser with the stack's own stylesheet. The name on it is the synthetic patient's.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - The sheet counts as saved before Print: no; code lines on the page: 1; saved billing lines: 0.
 - Confirm box shown: yes (confirm). Its text equals the `data-omnisyn-print-confirm` text of the button: yes. Text: "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?"
 - The confirmation was accepted; items listed in the printout: no, item rows 0. Note under the button: "Items not listed: the saved fee sheet total differs from the OmniSyn bill. Save the fee sheet and check again."
-- Printout total `S$2200` equals the panel Total: yes; you pay today `S$0`; payer rows 2; the printout carries the patient name: yes (the synthetic name, not recorded here); print requests seen: 2 (the first, withheld, wrote no audit event).
+- Printout total `S$2200` equals the panel Bill: yes; you pay today `S$0`; payer rows 2; the printout carries the patient name: yes (the synthetic name, not recorded here); print requests seen: 2 (the first, withheld, wrote no audit event).
 
 ![input](screenshots/70-trail-print-before-save-input.png)
 
@@ -1217,9 +1217,9 @@ Observed in the capture of 2026-12-22:
 
 Choose the rendering provider and press **Save**. The module checks before it saves, which is one more check of the same fee-sheet content. OmniSyn answers the same content with the same claim, so this check returns the claim reference of the Check of step 69 and adds no claim and no audit row (listed below and on the OmniSyn screens); if the panel asks for a confirmation the capture ticks it and presses Continue. The lines become billing lines. Then open the visit again and **Administrative > Fee Sheet**. **Input:** the sheet just before Save. **Output:** the reloaded fee sheet of the saved visit. On a saved sheet the module refills the claim type and care setting from the last check and locks them, shows Gross read only at the sum of the saved fees, and offers no "Demo scenario" dropdown. The values that the Check of step 69 used and the sum of the saved fees are listed below.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
-- Save pressed: yes. The check before Save returned claim `CLM-310`, the same claim as step 69: yes, status `CLEARED`, Total 2200, Known total 2200; check requests seen 1; Continue pressed: no.
+- Save pressed: yes. The check before Save returned claim `CLM-310`, the same claim as step 69: yes, status `CLEARED`, Bill 2200, settlement total 2200; check requests seen 1; Continue pressed: no.
 - After reopening the visit the sheet counts as saved: yes.
 - Claim type `DAY_SURGERY`: disabled yes, equal to the one the Check used (`DAY_SURGERY`).
 - Care setting `DAY_SURGERY`: disabled yes, equal to the one the Check used (`DAY_SURGERY`).
@@ -1244,11 +1244,11 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 On the reopened, saved sheet press **Check with OmniSyn** again (the locked values are posted), then **Print patient cost estimate**. The saved lines now add up to the Total, so **no confirmation box appears** and the printout lists the fee-sheet items. **Input:** the answer panel of the check on the saved sheet, with the button. **Output:** the printout, made as described at step 70. The claim reference is the same as that of step 69 and of the Save: re-checking the same content returns the same claim, so the three checks are one claim.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
-- Status `CLEARED`, claim reference `CLM-310` (the same as that of step 69: yes; the same as that of the Save: yes; re-checking the same content returns the same claim), Total 2200, Known total 2200. The locked values posted were claim type `DAY_SURGERY` and care setting `DAY_SURGERY`.
+- Status `CLEARED`, claim reference `CLM-310` (the same as that of step 69: yes; the same as that of the Save: yes; re-checking the same content returns the same claim), Bill 2200, settlement total 2200. The locked values posted were claim type `DAY_SURGERY` and care setting `DAY_SURGERY`.
 - Confirm box shown: no. Items listed in the printout: yes; note under the button: none.
-- Printout total `S$2200` equals the panel Total: yes, item rows 1, the item amounts add up to the printout total: yes; you pay today `S$0`; the printout carries the patient name: yes (the synthetic name, not recorded here).
+- Printout total `S$2200` equals the panel Bill: yes, item rows 1, the item amounts add up to the printout total: yes; you pay today `S$0`; the printout carries the patient name: yes (the synthetic name, not recorded here).
 - Item: [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE), `S$2200`.
 
 ![input](screenshots/72-trail-check-print-saved-input.png)
@@ -1263,7 +1263,7 @@ Observed in the capture of 2026-12-22:
 
 Log in as `admin` and open **Administration > Logs** (the Logs viewer). **Input:** the filter "Name of Events" set to the print event (the viewer lists an event without its last part and matches events that start with it). Press Submit. **Output:** the rows of the event `omnisyn-estimate-print`: one row for each printout that was produced (steps 70 and 72), with the comment `claim_ref=<claim reference>`. Both printouts carry the same claim reference, because the checks they stand on are one claim, so that reference has two rows. The first, withheld request of step 70 wrote no row, and no row of the refused event exists.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - Logs filter "Name of Events": `omnisyn-estimate`. Printouts produced by this capture: 2.
 - Rows of the event `omnisyn-estimate-print`: 2; rows of the refused event: 0; rows of other events with that prefix: 0. One row per printout produced, and no row of the refused event: yes.
@@ -1282,10 +1282,10 @@ Observed in the capture of 2026-12-22:
 
 Patient `SYN-P06`, a new visit: choose the scenario S34 in the dropdown and press **Check with OmniSyn**. The answer is the held claim of S34 (work injury, accident not confirmed). **Input:** the sheet as the dropdown left it. **Output:** the answer panel. A BLOCKED claim is not printable, so no printout is made in this step. The scenario and its expected status are those of the S34 step (step 21).
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - Status `BLOCKED`; the scenario's expected status is `BLOCKED`, matched: yes.
-- Claim reference `CLM-311`, Total 0, Known total 0, accident reference `WICA-P06-WRIST`. The Check sent claim type `WORK_INJURY` and care setting `OUTPATIENT`.
+- Claim reference `CLM-311`, Bill 0, settlement total 0, accident reference `WICA-P06-WRIST`. The Check sent claim type `WORK_INJURY` and care setting `OUTPATIENT`.
 - A "Print patient cost estimate" button on the panel: no. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.
 
 ![input](screenshots/74-trail-held-s34-input.png)
@@ -1298,14 +1298,16 @@ Observed in the capture of 2026-12-22:
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the "Claimable total" (the panel's Total) and the "Known total". The three checks of the same sheet (steps 69, 71 and 72) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step 74 is another row. Each is compared with its panel below.
+OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the "Claimable total" (the panel's settlement total) and the "Known total". The three checks of the same sheet (steps 69, 71 and 72) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step 74 is another row. Each is compared with its panel below: the status, the claimable total (with the panel total), the member, the source, and the Known total with the Bill of the panel.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 | From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |
 |---|---|---|---|---|---|---|---|---|
 | 69, 71, 72 | `CLM-310` | SYN-P01 | DAY_SURGERY | CLEARED | 2200 | 2200 | OPENEMR | yes |
 | 74 | `CLM-311` | SYN-P06 | WORK_INJURY | BLOCKED | 0 | 0 | OPENEMR | yes |
+
+The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.
 
 ![input](screenshots/75-omnisyn-claims-list-input.png)
 
@@ -1319,12 +1321,12 @@ Observed in the capture of 2026-12-22:
 
 OmniSyn web app, Screen 4, the page of one claim (read only: the decision form of this page is never used). **Input:** the top of the page of the held claim of step 74. **Output:** the part of the page that lists the decisions still owed: a task to confirm the accident, pending, for the accident reference of the scenario.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
-- Claim `CLM-311`, source `OPENEMR`, status `BLOCKED`; accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
-- Task `HITL-20261222-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
-- Task `HITL-20261222-0017`, type `CONFIRM_ACCIDENT`, state `PENDING`.
-- The task created by the check of step 74 is the newest pending `CONFIRM_ACCIDENT` task: `HITL-20261222-0017`; older pending tasks for the same accident (seeded demo data, not created by this check): `HITL-20261222-0001`.
+- Claim `CLM-311`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
+- Task `HITL-20261223-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
+- Task `HITL-20261223-0017`, type `CONFIRM_ACCIDENT`, state `PENDING`.
+- The task created by the check of step 74 is the newest pending `CONFIRM_ACCIDENT` task: `HITL-20261223-0017`; older pending tasks for the same accident (seeded demo data, not created by this check): `HITL-20261223-0001`.
 - The task is listed under "What a human still owns" on the page: yes.
 
 ![input](screenshots/76-omnisyn-claim-detail-held-input.png)
@@ -1339,9 +1341,9 @@ Observed in the capture of 2026-12-22:
 
 OmniSyn web app, Screen 6, the work queue (read only: no decision is given here; the decisions of this walkthrough are those of group G). **Input:** the pending queue. **Output:** the task of the held claim of step 74, selected to show its evidence. Its task reference is the one the claim page shows.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261222-0017` (the task created by the check of step 74), type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
+- Accident `WICA-P06-WRIST`: task `HITL-20261223-0017` (the task created by the check of step 74), type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
 - Pending tasks per patient of the trail: SYN-P01 0, SYN-P06 5.
 - Decisions sent by the capture so far: 0. The task was selected to show its evidence; the decision form was not used.
 
@@ -1357,7 +1359,7 @@ Observed in the capture of 2026-12-22:
 
 OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the top of the page, with the chain status. **Output:** the audit table filtered by the action `VALIDATED`: one row for each distinct claim of the trail (three checks of the same content are one audit row, not three), with the patient token, the validation result, the actor (a check that came through an integration shows the clinic user and role; the integration id is hidden) and the "Split" column, which holds the settlement total. The same rows give the status and total that the panels showed.
 
-Observed in the capture of 2026-12-22:
+Observed in the capture of 2026-12-23:
 
 - Chain status: Chain intact.
 - Rows of the Access log read: 14, of which 0 name a claim of the trail (reported, not asserted).
@@ -1415,7 +1417,7 @@ Captured as `admin`, because changing the Base URL is admin-only setup; the fee 
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-23: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-23: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox row counts: not recorded yet.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1439,9 +1441,9 @@ Put the original Base URL back on the settings page (the input screenshot shows 
 
 What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reason, `occurred_at`, the same Idempotency-Key, actor and facility token). It carries no patient identity and no fee-sheet lines. A same-key replay of the original check, which resends the check itself, is Not performed (module has no such call).
 
-Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
+In this capture the outbox row counts (`record-outbox.mjs`, SQL counts) were not recorded, so the delivery was not observed; the settings page showed 0 events waiting after the wait of 420 s for the retry. Expected, not observed in this capture: the row stays in the table, marked recorded, until Reset demo deletes it, and the settings page counts only unrecorded rows, so after a delivery it would read "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran a delivery (the in-app browser poller or a cron-style call), and it shows no delivery. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
-Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
+Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox row counts: not recorded yet.
 
 ![input](screenshots/38-replay-late-delivery-2-input.png)
 
@@ -1453,7 +1455,7 @@ Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-aff709b4...`, NETWORK_ERROR, occurred at 2026-12-23T01:36:00.443Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-ee247972...`, NETWORK_ERROR, occurred at 2026-12-23T07:12:14.215Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
 Observed in the capture of 2026-12-23:
 
@@ -1470,9 +1472,9 @@ Observed in the capture of 2026-12-23:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 39, queued events removed 1, with 1 billing row among them) are read from the result page and recorded in `observed.json`.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 310, queued events removed 1, with 49 billing rows among them) are read from the result page and recorded in `observed.json`.
 
-Observed in the capture of 2026-12-23: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b"
+Observed in the capture of 2026-12-23: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 310 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 16 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 16 billing 49 clinical_rules_log 136 pat"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -1506,7 +1508,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/41-s04-band-4a-employer-pays-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/41-s04-band-4a-employer-pays-printout.png)
 <!-- END step:S04 -->
@@ -1534,7 +1536,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/42-s05-band-3a-inpatient-clean-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6800` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$6800` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/42-s05-band-3a-inpatient-clean-printout.png)
 <!-- END step:S05 -->
@@ -1562,7 +1564,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/43-s06-panel-specialist-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8900` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$8900` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/43-s06-panel-specialist-printout.png)
 <!-- END step:S06 -->
@@ -1590,7 +1592,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/44-s07-superficial-excision-msp-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$1100` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$1100` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/44-s07-superficial-excision-msp-printout.png)
 <!-- END step:S07 -->
@@ -1621,7 +1623,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/45-s11-cdmp-complex-lab-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$420` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$420` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/45-s11-cdmp-complex-lab-printout.png)
 <!-- END step:S11 -->
@@ -1649,7 +1651,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/46-s09-cdmp-complex-chas-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$135` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$135` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/46-s09-cdmp-complex-chas-printout.png)
 <!-- END step:S09 -->
@@ -1677,7 +1679,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/47-s13-xray-excluded-from-scan-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$85` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$85` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/47-s13-xray-excluded-from-scan-printout.png)
 <!-- END step:S13 -->
@@ -1705,7 +1707,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/48-s14-specialist-followup-referral-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/48-s14-specialist-followup-referral-printout.png)
 <!-- END step:S14 -->
@@ -1733,7 +1735,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/49-s15-named-doctor-voids-subsidy-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/49-s15-named-doctor-voids-subsidy-printout.png)
 <!-- END step:S15 -->
@@ -1761,7 +1763,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/50-s16-non-chas-gp-referral-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$210` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/50-s16-non-chas-gp-referral-printout.png)
 <!-- END step:S16 -->
@@ -1789,7 +1791,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/51-s17-acute-visit-chronic-scheme-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$65` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$65` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/51-s17-acute-visit-chronic-scheme-printout.png)
 <!-- END step:S17 -->
@@ -1817,7 +1819,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/52-s19-accident-72h-window-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/52-s19-accident-72h-window-printout.png)
 <!-- END step:S19 -->
@@ -1845,7 +1847,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/53-s20-accident-window-missed-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$350` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$350` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/53-s20-accident-window-missed-printout.png)
 <!-- END step:S20 -->
@@ -1874,7 +1876,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/54-s21-two-scopes-3b-2b-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$6500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$6500` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/54-s21-two-scopes-3b-2b-printout.png)
 <!-- END step:S21 -->
@@ -1902,7 +1904,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/55-s23-work-injury-domestic-worker-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/55-s23-work-injury-domestic-worker-printout.png)
 <!-- END step:S23 -->
@@ -1930,7 +1932,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/56-s24-depleted-medisave-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$240` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/56-s24-depleted-medisave-printout.png)
 <!-- END step:S24 -->
@@ -1958,7 +1960,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/57-s27-tenure-clears-wait-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/57-s27-tenure-clears-wait-printout.png)
 <!-- END step:S27 -->
@@ -1987,7 +1989,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/58-s28-dual-scope-2b-1b-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 2 saved fee sheet item(s), its total `S$4200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/58-s28-dual-scope-2b-1b-printout.png)
 <!-- END step:S28 -->
@@ -2041,7 +2043,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/60-s30-band-5b-day-surgery-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$22000` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/60-s30-band-5b-day-surgery-printout.png)
 <!-- END step:S30 -->
@@ -2069,7 +2071,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/61-s32-cob-exactly-100-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5200` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/61-s32-cob-exactly-100-printout.png)
 <!-- END step:S32 -->
@@ -2097,7 +2099,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/62-s42-tenure-inside-wait-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$5500` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/62-s42-tenure-inside-wait-printout.png)
 <!-- END step:S42 -->
@@ -2125,7 +2127,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/63-s43-work-injury-strips-chas-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$380` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$380` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/63-s43-work-injury-strips-chas-printout.png)
 <!-- END step:S43 -->
@@ -2153,7 +2155,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/64-s45-two-policies-exhausted-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$11000` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$11000` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/64-s45-two-policies-exhausted-printout.png)
 <!-- END step:S45 -->
@@ -2207,7 +2209,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/66-s47-window-24h-missed-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$480` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/66-s47-window-24h-missed-printout.png)
 <!-- END step:S47 -->
@@ -2235,7 +2237,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 ![output](screenshots/67-s48-physio-above-sublimit-output.png)
 
-**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2400` equals the Total of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
+**Printout after Save.** The same scenario was saved on a fresh visit, the visit was reopened (saved-sheet toolbar), Check was pressed again and then "Print patient cost estimate": the printout lists 1 saved fee sheet item(s), its total `S$2400` equals the Bill of the panel (Yes), and no total-only confirm box appeared. The picture is the HTML of the module's print answer re-rendered in a browser page, because the real printout goes to the printer dialog.
 
 ![printout](screenshots/67-s48-physio-above-sublimit-printout.png)
 <!-- END step:S48 -->

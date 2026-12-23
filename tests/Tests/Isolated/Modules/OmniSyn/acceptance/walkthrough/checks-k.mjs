@@ -27,7 +27,7 @@ const KEY_ALIASES = {
     claimType: ['claimTypeSent', 'claimType', 'claimTypeValue', 'claimTypeUsed', 'claimTypeSelected'],
     careSetting: ['careSettingSent', 'careSetting', 'careSettingValue', 'careSettingUsed', 'careSettingSelected'],
     total: ['total', 'panelTotal', 'claimableTotal'],
-    known: ['knownTotal', 'known_total', 'panelKnownTotal'],
+    bill: ['bill', 'panelBill', 'saveCheckBill'],
     printout: ['printoutText', 'printout', 'printText', 'printoutHtml'],
     buttonConfirm: ['printConfirmAttribute', 'buttonConfirmText', 'dataConfirmText', 'confirmTextAttribute', 'printConfirmAttr'],
 };
@@ -133,25 +133,46 @@ function demoScenario(id) {
     return json(DEMO_SCENARIOS).scenarios.find((s) => s.id === id);
 }
 
-/** Claim reference, panel total and known total of a Check record (explicit fields, else the panel text). */
+/**
+ * Claim reference, panel Bill and panel total of a Check record (explicit fields, else the panel text). The redesigned
+ * panel shows "Bill S$n" in its header and, only when MAF applies, a "Claimable total S$n" line; total is the
+ * settlement total (the Claimable total when shown, else the Bill). The old "Known total" is not on the panel.
+ */
 function panelOf(o, r, label) {
     const t = String(o.observedText ?? '');
     const refText = /Claim (CLM-\d+)/.exec(t)?.[1];
-    const totalText = /(?:^|\s)Total ([\d,]+(?:\.\d+)?)/.exec(t)?.[1];
-    const knownText = /Known total ([\d,]+(?:\.\d+)?)/.exec(t)?.[1];
+    const billText = /(?:^|\s)Bill S\$([\d,]+(?:\.\d+)?)/.exec(t)?.[1];
+    const claimableText = /Claimable total S\$([\d,]+(?:\.\d+)?)/.exec(t)?.[1];
     const ref = o.claimRef ?? refText;
-    const total = num(pick(o, KEY_ALIASES.total) ?? totalText);
-    const known = num(pick(o, KEY_ALIASES.known) ?? knownText);
+    const bill = num(pick(o, KEY_ALIASES.bill) ?? billText);
+    // Strict total: an explicit recorded field, else the "Claimable total S$n" line. Only when neither exists may the total
+    // equal the Bill (no MAF line), and then only if the whole panel text was captured: observedText is cut at 1500 chars,
+    // so a text of 1490+ chars could hide a "Claimable total" line after the cut; that case needs an explicit field. The
+    // fallback also needs "Total accounted for S$n" equal to the Bill and no "Claimable total" anywhere in the text.
+    let total = num(pick(o, KEY_ALIASES.total) ?? claimableText);
+    let totalNote = '';
+    if (total === null) {
+        const accounted = num(/Total accounted for S\$([\d,]+(?:\.\d+)?)/.exec(t)?.[1]);
+        if (t.length >= 1490) {
+            totalNote = ' (observedText is truncated, so the Bill cannot stand in for the total: record an explicit total field)';
+        } else if (t.includes('Claimable total')) {
+            totalNote = ' (observedText has "Claimable total" without a readable amount)';
+        } else if (accounted === null || bill === null || accounted !== bill) {
+            totalNote = ` (no "Total accounted for S$n" equal to the Bill: accounted ${accounted}, Bill ${bill})`;
+        } else {
+            total = bill;
+        }
+    }
     if (o.claimRef !== undefined && refText !== undefined && o.claimRef !== refText) {
         r.fails.push(`${label}: claimRef ${o.claimRef} differs from the "Claim ..." in observedText ${refText}`);
     }
     if (total === null) {
-        r.fails.push(`${label}: no panel Total recorded (fields ${KEY_ALIASES.total.join('/')} or "Total n" in observedText)`);
+        r.fails.push(`${label}: no panel total recorded (fields ${KEY_ALIASES.total.join('/')} or "Claimable total S$n" / "Bill S$n" in observedText)${totalNote}`);
     }
-    if (known === null) {
-        r.fails.push(`${label}: no panel Known total recorded (fields ${KEY_ALIASES.known.join('/')} or "Known total n" in observedText)`);
+    if (bill === null) {
+        r.fails.push(`${label}: no panel Bill recorded (fields ${KEY_ALIASES.bill.join('/')} or "Bill S$n" in observedText)`);
     }
-    return { ref, total, known, status: o.observedStatus };
+    return { ref, total, bill, status: o.observedStatus };
 }
 
 function lineFees(o) {
@@ -346,15 +367,15 @@ export function k14_existing_untouched(paths = {}) {
             r.fails.push(`README step ${x.n} does not show screenshots/${x.file} in its section`);
         }
         if (x.shape === 'B') {
-            if (!/do not add up to the Total of the panel/.test(sec) || !/printed the total only/.test(sec)) {
-                r.fails.push(`README step ${x.n}: the printout is shape B (items withheld), the section must say the saved fee lines "do not add up to the Total of the panel" and that the module "printed the total only"`);
+            if (!/do not add up to the Bill of the panel/.test(sec) || !/printed the total only/.test(sec)) {
+                r.fails.push(`README step ${x.n}: the printout is shape B (items withheld), the section must say the saved fee lines "do not add up to the Bill of the panel" and that the module "printed the total only"`);
             }
         } else if (x.shape === 'A') {
             const m = /the printout lists (\d+) saved fee sheet item/.exec(sec);
             if (!m || Number(m[1]) !== x.itemCount) {
                 r.fails.push(`README step ${x.n}: the printout lists items, the section must say "the printout lists ${x.itemCount} saved fee sheet item(s)" (it says ${m?.[1]})`);
             }
-            if (/do not add up to the Total of the panel/.test(sec)) {
+            if (/do not add up to the Bill of the panel/.test(sec)) {
                 r.fails.push(`README step ${x.n}: the section says the fee lines do not add up, but the record is shape A (items listed)`);
             }
         }
@@ -851,8 +872,8 @@ export function k8_checks() {
             }
             if (origin) {
                 const op = panelOf(origin, r, `step ${scenarioRow(TRAIL_SCENARIO).n} (${TRAIL_SCENARIO})`);
-                if (p.total !== op.total || p.known !== op.known) {
-                    r.fails.push(`step ${role.n}: Total/Known total ${p.total}/${p.known} differ from the ${TRAIL_SCENARIO} step ${op.total}/${op.known}`);
+                if (p.total !== op.total || p.bill !== op.bill) {
+                    r.fails.push(`step ${role.n}: total/Bill ${p.total}/${p.bill} differ from the ${TRAIL_SCENARIO} step ${op.total}/${op.bill}`);
                 }
             }
         }
@@ -869,8 +890,8 @@ export function k8_checks() {
         }
         const pa = panels.get(ro.check);
         const pb = panels.get(ro.checkPrintSaved);
-        if (pa && pb && (pa.total !== pb.total || pa.known !== pb.known)) {
-            r.fails.push(`step ${ro.checkPrintSaved.n}: Total/Known total ${pb.total}/${pb.known} differ from step ${ro.check.n} ${pa.total}/${pa.known}`);
+        if (pa && pb && (pa.total !== pb.total || pa.bill !== pb.bill)) {
+            r.fails.push(`step ${ro.checkPrintSaved.n}: total/Bill ${pb.total}/${pb.bill} differ from step ${ro.check.n} ${pa.total}/${pa.bill}`);
         }
         if (a.observedStatus !== b.observedStatus) {
             r.fails.push(`step ${ro.checkPrintSaved.n}: status ${b.observedStatus} differs from step ${ro.check.n} ${a.observedStatus}`);
@@ -1118,8 +1139,16 @@ export function k11_omnisyn_records() {
                 if (h.claimableTotal !== undefined && num(h.claimableTotal) !== p.total) {
                     r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Claimable total ${h.claimableTotal} != the panel Total ${p.total}`);
                 }
-                if (h.knownTotal !== undefined && num(h.knownTotal) !== p.known) {
-                    r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Known total ${h.knownTotal} != the panel Known total ${p.known}`);
+                // Screen 4's own Known total is the OmniSyn web app's recorded value; the panel no longer shows it, but for a
+                // claim without MAF it is the amount the panel accounts for (its Bill)
+                if (h.knownTotal !== undefined && num(h.knownTotal) !== p.bill) {
+                    r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Known total ${h.knownTotal} != the panel Bill ${p.bill}`);
+                }
+                if (typeof h.knownTotal !== 'number') {
+                    r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Known total ${JSON.stringify(h.knownTotal)} of Screen 4 is not recorded as a number`);
+                }
+                if (h.panelBill !== undefined && num(h.panelBill) !== p.bill) {
+                    r.fails.push(`step ${ro.claimsList.n}: ${p.ref} panelBill ${h.panelBill} != the panel Bill ${p.bill}`);
                 }
                 if (h.status !== undefined && h.status !== p.status) {
                     r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Status ${h.status} != the panel status ${p.status}`);
@@ -1145,7 +1174,7 @@ export function k11_omnisyn_records() {
             if (!vals.some((v) => String(v).trim() === token)) {
                 r.fails.push(`step ${ro.claimsList.n}: ${p.ref} Member is not the patient token ${token}`);
             }
-            for (const [label, v] of [['Claimable total', p.total], ['Known total', p.known]]) {
+            for (const [label, v] of [['Claimable total', p.total], ['Known total (Screen 4, equals the Bill)', p.bill]]) {
                 if (v === null || !vals.some((x) => num(x) === v)) {
                     r.fails.push(`step ${ro.claimsList.n}: ${p.ref} ${label} ${v} is not among the recorded values`);
                 }

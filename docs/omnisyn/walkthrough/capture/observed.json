@@ -1,10 +1,10 @@
 {
   "styling": {
     "badge": {
-      "step": "S34",
-      "classes": "omnisyn-pill omnisyn-pill--BLOCKED",
-      "text": "BLOCKED",
-      "backgroundColor": "rgb(220, 24, 28)",
+      "step": "S01",
+      "classes": "omnisyn-pill omnisyn-pill--CLEARED",
+      "text": "CLEARED",
+      "backgroundColor": "rgb(4, 135, 160)",
       "color": "rgb(255, 255, 255)",
       "borderRadius": "999px",
       "fontSize": "11px",
@@ -236,7 +236,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$2200 Patient pays S$0 PAYER AMOUNT Corporate 2200 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 2200 Known total 2200 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1B=420.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$2,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$2,200 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$2,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1B=420.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 2200,
         "cash": 0
@@ -266,6 +266,7 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
       "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
@@ -301,7 +302,7 @@
       "observedErrors": [
         "ERR-03"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED SI-01 This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Bill S$1600 Patient pays S$0 OmniSyn codes: ERR-03 OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back PAYER AMOUNT Corporate 1600 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 1600 Known total 1600 Prevented leakage 160 Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Bill S$1,600 Patient pays S$0 OmniSyn codes: ERR-03 OmniSyn blocked this claim This screening procedure requires the patient to be 50 or older, or to have a symptom code. Neither is present. Ask the doctor to record a diagnostic symptom code, or rebook the procedure as a non-subsidised screening. ERR-03 Eligibility Priority 4 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$1,600 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,600 Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 1600,
         "cash": 0
@@ -353,7 +354,7 @@
         "ERR-17",
         "ERR-01"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$4800 Patient pays S$0 OmniSyn codes: ERR-17 ERR-01 PAYER AMOUNT Corporate 4800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 4800 Known total 4800 Prevented leakage 480 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. ERR-01 Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$4,800 Patient pays S$0 OmniSyn codes: ERR-17 ERR-01 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$4,800 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$4,800 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two procedure codes for the same anatomical site cannot both be billed — the diagnostic code is bundled into the therapeutic one. Nothing to do. Check the corrected code appears on the printed bill. ERR-01 Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + MOH-TOSP-2026-11-27-2C=1120.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": 0
@@ -391,6 +392,7 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
       "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
@@ -425,7 +427,7 @@
       "observedErrors": [
         "ERR-09"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 Checked in 0.0 s STATUTORY OVERRIDE SI-05 The accident box was left blank, but CORP-WICA-06 is a work-injury plan (Table 5B / MOM-WICA). This is a routing error: the claim was headed for MediSave when the employer is liable. Every other payer has been locked out. Bill S$3800 Patient pays S$0 OmniSyn codes: ERR-09 PAYER AMOUNT Corporate 3800 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 3800 Known total 3800 Prevented leakage 380 Advisories WICA-INFERRED-FROM-HRIS MOM-IREPORT-REQUIRED WICA-INFERRED-FROM-HRIS File the employer iReport within 10 days of the accident date. The injury date, diagnosis, MC days and light-duty days are already on this claim. MOM-IREPORT-REQUIRED OmniSyn corrections This is a workplace injury. The law requires it to be billed to the employer's work-injury insurer. Obtain the MOM iReport reference. Do not submit a CPF authorisation for this bill. ERR-09 COUNTER CHECKLIST Confirm the accident date with the patient File the employer iReport within 10 days Submit iReport to MOM Attach the employer Letter of Guarantee Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + WICA_INFERRED:CORP-WICA-06 + Table 5B / MOM-WICA Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 Checked in 0.0 s STATUTORY OVERRIDE Settlement instruction SI-05 The accident box was left blank, but CORP-WICA-06 is a work-injury plan (Table 5B / MOM-WICA). This is a routing error: the claim was headed for MediSave when the employer is liable. Every other payer has been locked out. Bill S$3,800 Patient pays S$0 OmniSyn codes: ERR-09 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan · CORP-WICA-06 Submit with itemised bill S$3,800 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$3,800 Advisories WICA-INFERRED-FROM-HRIS MOM-IREPORT-REQUIRED WICA-INFERRED-FROM-HRIS File the employer iReport within 10 days of the accident date. The injury date, diagnosis, MC days and light-duty days are already on this claim. MOM-IREPORT-REQUIRED OmniSyn corrections This is a workplace injury. The law requires it to be billed to the employer's work-injury insurer. Obtain the MOM iReport reference. Do not submit a CPF authorisation for this bill. ERR-09 COUNTER CHECKLIST Confirm the accident date with the patient File the employer iReport within 10 days Submit iReport to MOM Attach the employer Letter of Guarantee Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-",
       "observedAmounts": {
         "corporate": 3800,
         "cash": 0
@@ -455,6 +457,7 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
       "printoutFirstStatus": "STATUTORY_OVERRIDE",
       "printoutSavedStatus": "STATUTORY_OVERRIDE",
       "printoutSameStatusAsCheck": true,
@@ -489,7 +492,7 @@
       "observedErrors": [
         "ERR-14"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P09 claim type DAY_SURGERY Checked in 0.0 s BLOCKED SI-01 The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Bill S$6200 Patient pays S$60 OmniSyn codes: ERR-14 OmniSyn blocked this claim The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Capture the parent's signature on the MediSave authorisation and verify the birth certificate or parent NRIC. ERR-14 Consent Priority 8 Go back PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 1140 MediSave 0 Cash 60 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-343 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P09 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Bill S$6,200 Patient pays S$60 OmniSyn codes: ERR-14 OmniSyn blocked this claim The patient is a minor. MediSave must be drawn from a parent's account, and no signed authorisation is on file. Capture the parent's signature on the MediSave authorisation and verify the birth certificate or parent NRIC. ERR-14 Consent Priority 8 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,140 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$60 Total accounted for S$6,200 Claim CLM-343 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 60
@@ -515,7 +518,7 @@
       "seconds": 4,
       "matchesExpectation": true,
       "printButtonPresent": false,
-      "printoutSkippedReason": "the answer is BLOCKED; the panel offers no Print button for it",
+      "printoutSkipReason": "the panel of the BLOCKED answer offers no Print button",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -539,7 +542,7 @@
       "observedErrors": [
         "ERR-15"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type DAY_SURGERY Checked in 0.0 s BLOCKED SI-01 Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-15 OmniSyn blocked this claim Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Get the patient's written financial consent to the private rate before the consultation, or rebook without a named doctor and with a valid referral. ERR-15 Subsidy Priority 9 Go back PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Claim CLM-344 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-MSL-04-ded=210-coins=0 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-15 OmniSyn blocked this claim Requesting a named specialist, or using a non-CHAS referral, removes the public subsidy — the bill becomes private rate and costs the patient more. Get the patient's written financial consent to the private rate before the consultation, or rebook without a named doctor and with a valid referral. ERR-15 Subsidy Priority 9 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$210 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$210 Claim CLM-344 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-MSL-04-ded=210-coins=0 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -565,7 +568,7 @@
       "seconds": 4,
       "matchesExpectation": true,
       "printButtonPresent": false,
-      "printoutSkippedReason": "the answer is BLOCKED; the panel offers no Print button for it",
+      "printoutSkipReason": "the panel of the BLOCKED answer offers no Print button",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -589,7 +592,7 @@
       "observedErrors": [
         "ERR-18"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED SI-01 The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Bill S$6200 Patient pays S$0 OmniSyn codes: ERR-18 OmniSyn blocked this claim The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Capture a revised financial consent, or attach the doctor's note explaining the intra-operative change, before submitting. ERR-18 Pre-approval Priority 10 Go back PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 1140 MediSave 60 Cash 0 Total 6200 Known total 6200 Prevented leakage 620 Claim CLM-345 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s BLOCKED Settlement instruction SI-01 The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Bill S$6,200 Patient pays S$0 OmniSyn codes: ERR-18 OmniSyn blocked this claim The final bill is more than 10% above the pre-approved estimate, so the patient was counselled on an amount they will not be charged. Capture a revised financial consent, or attach the doctor's note explaining the intra-operative change, before submitting. ERR-18 Pre-approval Priority 10 Go back PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,140 4 MediSave MediSave form (MCAF) S$60 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$6,200 Claim CLM-345 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -615,7 +618,7 @@
       "seconds": 4,
       "matchesExpectation": true,
       "printButtonPresent": false,
-      "printoutSkippedReason": "the answer is BLOCKED; the panel offers no Print button for it",
+      "printoutSkipReason": "the panel of the BLOCKED answer offers no Print button",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -639,7 +642,7 @@
       "observedErrors": [
         "ERR-12"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s ADVISORY SI-03 Bill S$110 Patient pays S$9 OmniSyn codes: ERR-12 PAYER AMOUNT Corporate 0 Subsidy 50 Insurance 0 MediSave 51 Cash 9 Total 110 Known total 110 Prevented leakage 11 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The 15% chronic co-payment was waived, but this clinic is not the patient's enrolled Healthier SG clinic. Collect the co-payment, or tell the patient they can enrol at this clinic for future visits. ERR-12 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-346 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-SINGLE-50 + CDMP-SINGLE-cap=500 + EnrolledClinic=false Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s ADVISORY Settlement instruction SI-03 Bill S$110 Patient pays S$9 OmniSyn codes: ERR-12 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$50 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$51 5 Patient cash Collect at counter S$9 Total accounted for S$110 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The 15% chronic co-payment was waived, but this clinic is not the patient's enrolled Healthier SG clinic. Collect the co-payment, or tell the patient they can enrol at this clinic for future visits. ERR-12 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-346 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-SINGLE-50 + CDMP-SINGLE-cap=500 + EnrolledClinic=false Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 9
@@ -669,6 +672,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "110",
@@ -698,7 +703,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type SOC_OUTPATIENT Checked in 0.0 s CLEARED SI-02 Bill S$580 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 362.5 Insurance 0 MediSave 217.5 Cash 0 Total 580 Known total 580 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-347 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$2,300 < PCHI <= $3,600=50% + Merdeka_Generation:+25% + MSV:217.5 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type SOC_OUTPATIENT Checked in 0.0 s CLEARED Settlement instruction SI-02 Bill S$580 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$362.5 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$217.5 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$580 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-347 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$2,300 < PCHI <= $3,600=50% + Merdeka_Generation:+25% + MSV:217.5 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -728,6 +733,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "580",
@@ -761,7 +768,7 @@
       "observedErrors": [
         "ERR-08"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$5200 Patient pays S$1990 OmniSyn codes: ERR-08 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 3210 Cash 1990 Total 5200 Known total 5200 Prevented leakage 520 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections This condition is excluded under the patient's shield rider as pre-existing. Nothing to do. MediShield Life still applies. ERR-08 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-348 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-PRU-03-ded=3500-coins=170 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$5,200 Patient pays S$1,990 OmniSyn codes: ERR-08 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$3,210 5 Patient cash Collect at counter S$1,990 Total accounted for S$5,200 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections This condition is excluded under the patient's shield rider as pre-existing. Nothing to do. MediShield Life still applies. ERR-08 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-348 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-PRU-03-ded=3500-coins=170 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1990
@@ -791,6 +798,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "5200",
@@ -824,7 +833,7 @@
       "observedErrors": [
         "ERR-23"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type ONCOLOGY Checked in 0.0 s ADVISORY SI-09 is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. Bill S$3500 Patient pays S$0 OmniSyn codes: ERR-23 PAYER AMOUNT Corporate 2000 Subsidy 0 Insurance 1425 MediSave 75 Cash 0 Total 3500 Known total 3500 Prevented leakage 350 Advisories INDICATION-NOT-LISTED INDICATION-NOT-LISTED INDICATION-NOT-LISTED INDICATION-NOT-LISTED I have reviewed this advisory OmniSyn corrections This medicine is not on the Cancer Drug List, so it is not MediSave or MediShield claimable. Tell the patient before treatment if the rider does not cover it. ERR-23 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-349 2026-11-27 RULE_AS_OF=2026-11-27 + INDICATION_MISS:|no cancer type given + INDICATION_MISS:|no cancer type given + CDL_DRAWN=600(live ledger) + CORP:CORP-MNC-01(specialistLimit=2000) + IP:IP-AIA-BLITE|drugCap=0(5x per primary, 1 primary)|svcCap=18000 + POL-AIA-13(ded=0,coins=75) + MSV:cdl=0/0(headroom),services=75/2750 + CAP_OVERFLOW:cdl=0,services=0 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type ONCOLOGY Checked in 0.0 s ADVISORY Settlement instruction SI-09 is not on the Cancer Drug List at all. It is not MediSave or MediShield claimable and falls to the rider (if it covers it) or cash. Bill S$3,500 Patient pays S$0 OmniSyn codes: ERR-23 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$2,000 2 Government subsidy — S$0 3 Shield plan · IP-AIA-BLITE HealthShield Gold Max B Lite Submit balance + employer settlement letter S$1,425 4 MediSave MediSave form (MCAF) S$75 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$3,500 Advisories INDICATION-NOT-LISTED x2 INDICATION-NOT-LISTED INDICATION-NOT-LISTED I have reviewed this advisory OmniSyn corrections This medicine is not on the Cancer Drug List, so it is not MediSave or MediShield claimable. Tell the patient before treatment if the rider does not cover it. ERR-23 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-349 2026-11-27 RULE_AS_OF=2026-11-27 + INDICATION_MISS:|no cancer type given + INDICATION_MISS:|no cancer type given + CDL_DRAWN=600(live ledger) + CORP:CORP-MNC-01(specialistLimit=2000) + IP:IP-AIA-BLITE|drugCap=0(5x per primary, 1 primary)|svcCap=18000 + POL-AIA-13(ded=0,coins=75) + MSV:cdl=0/0(headroom),services=75/2750 + CAP_OVERFLOW:cdl=0,services=0 Refresh",
       "observedAmounts": {
         "corporate": 2000,
         "cash": 0
@@ -870,6 +879,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "3500",
@@ -899,7 +910,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED SI-06 Bill S$1350 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 1350 MediSave 0 Cash 0 Total 1350 Known total 1350 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-310 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + PA_LIMIT:limit=5000|paid=0|left=5000 + PA_SUB:MEDICAL=2000|drawn=0|left=2000 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED Settlement instruction SI-06 Bill S$1,350 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,350 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,350 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-310 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + PA_LIMIT:limit=5000|paid=0|left=5000 + PA_SUB:MEDICAL=2000|drawn=0|left=2000 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -946,7 +957,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P15 claim type PRE_POST Checked in 0.0 s CLEARED SI-11 Bill S$640 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 608 MediSave 32 Cash 0 Total 640 Known total 640 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-247d/180d,post=241d/365d + POL-AIA-01(window OK) Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P15 claim type PRE_POST Checked in 0.0 s CLEARED Settlement instruction SI-11 Bill S$640 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$608 4 MediSave MediSave form (MCAF) S$32 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$640 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-350 2026-11-27 RULE_AS_OF=2026-11-27 + WINDOW:pre=-247d/180d,post=241d/365d + POL-AIA-01(window OK) Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -993,8 +1004,8 @@
       "printoutSavedFeeCents": null,
       "printoutItemCount": 1,
       "printoutTotal": "S$640",
-      "printoutSaveClaimRef": "CLM-312",
-      "printoutClaimRef": "CLM-312",
+      "printoutSaveClaimRef": "CLM-350",
+      "printoutClaimRef": "CLM-350",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1020,7 +1031,7 @@
       "observedErrors": [
         "ERR-25"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type COB Checked in 0.0 s REFERRED SI-10 Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-25 Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. ERR-25 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 520 Advisories NON-DUPLICATION-BREACH NON-DUPLICATION-BREACH Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type COB Checked in 0.0 s REFERRED Settlement instruction SI-10 Another payer has already paid S$5200 against a S$5200 bill. Total payouts would reach or exceed 100% — this claim must be adjusted, not paid again. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-25 Items OmniSyn reported Another payer has already settled this bill in full. Paying again would take total payouts above 100%. Do not submit. Refer the claim for adjustment and confirm which payer is primary. ERR-25 STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$0 Advisories NON-DUPLICATION-BREACH NON-DUPLICATION-BREACH Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-351 2026-11-27 RULE_AS_OF=2026-11-27 + OTHER_PAYER_ALREADY_PAID=5200 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1051,7 +1062,7 @@
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": true,
       "printoutItemsWithheld": true,
-      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Total of the panel, so the module asks first and prints the total only",
+      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only",
       "printoutSavedFeeSumCents": 520000,
       "printoutPanelTotalCents": 0,
       "printoutConfirmText": "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?",
@@ -1063,8 +1074,8 @@
       "printoutSavedFeeCents": 520000,
       "printoutItemCount": 0,
       "printoutTotal": "S$0",
-      "printoutSaveClaimRef": "CLM-313",
-      "printoutClaimRef": "CLM-313",
+      "printoutSaveClaimRef": "CLM-351",
+      "printoutClaimRef": "CLM-351",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1089,7 +1100,7 @@
       "observedErrors": [
         "ERR-05"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s NOT PRICED SI-01 Bill — Patient pays — OmniSyn codes: ERR-05 NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap PAYER AMOUNT Corporate 4800 Subsidy 0 Insurance 0 MediSave Not assessed Cash Not assessed Total Not assessed Known total 4800 Prevented leakage 480 OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Claim CLM-314 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s NOT PRICED Settlement instruction SI-01 Bill — Patient pays — OmniSyn codes: ERR-05 NOT PRICED no published TOSP cap for SITE-LOCAL-1 as of 2026-11-27 Missing codes: SITE-LOCAL-1 Fill with: POST /api/admin/tosp-cap STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$4,800 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) Not assessed 5 Patient cash Collect at counter Not assessed Total accounted for Not assessed OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Claim CLM-352 2026-11-27 RULE_AS_OF=2026-11-27 + UNPRICED:SITE-LOCAL-1 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 4800,
         "cash": null
@@ -1154,7 +1165,7 @@
       "observedErrors": [
         "ERR-27"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s BLOCKED SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-27 OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 45 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Claim CLM-315 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=UNCONFIRMED + WICA:cap=53000|drawn=45",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s BLOCKED Settlement instruction SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-27 OmniSyn blocked this claim An acute injury is present but the work-related question was never answered, so nobody knows which payer is liable. Ask the patient or doctor whether this happened at work. Yes → bill the employer / WICA insurer. No → release subsidies and bill personal cover. ERR-27 Work injury Priority 11 Go back STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$0 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task CONFIRM_ACCIDENT PENDING Acute injury detected, but the work-related box was left blank. No bill can be raised until someone confirms whether this happened at work. Confirm with the patient or doctor: was this a work accident? Yes → bill the employer / WICA insurer. No → unlock subsidies and bill personal cover. Refresh tasks COUNTER",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1226,7 +1237,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s CLEARED SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$450 Patient pays S$0 PAYER AMOUNT Corporate 450 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 450 Known total 450 Prevented leakage 0 Advisories WICA-SUBSIDY-STRIPPED WICA-MOM-REPORT-READY WICA-SUBSIDY-STRIPPED The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-316 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52550 + DAYS_SINCE_ACCIDENT=26 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 < PCHI <= $3,600|MediSave withdrawal|personal shield POL-MSL-02 + WICA_STP:within cap, within window Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s CLEARED Settlement instruction SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$450 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$450 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$450 Advisories WICA-SUBSIDY-STRIPPED WICA-MOM-REPORT-READY WICA-SUBSIDY-STRIPPED The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-354 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WRIST|status=CONFIRMED + WICA:cap=53000|drawn=450|remaining=52",
       "observedAmounts": {
         "corporate": 450,
         "cash": 0
@@ -1265,8 +1276,8 @@
       "printoutSavedFeeCents": 45000,
       "printoutItemCount": 1,
       "printoutTotal": "S$450",
-      "printoutSaveClaimRef": "CLM-316",
-      "printoutClaimRef": "CLM-316",
+      "printoutSaveClaimRef": "CLM-354",
+      "printoutClaimRef": "CLM-354",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1295,7 +1306,7 @@
       "observedErrors": [
         "ERR-29"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$5000 Patient pays S$1500 OmniSyn codes: ERR-29 PAYER AMOUNT Corporate 3500 Subsidy 0 Insurance 0 MediSave 0 Cash 1500 Total 5000 Known total 5000 Prevented leakage 500 Advisories WICA-SUBSIDY-STRIPPED WICA-CAP-EXHAUSTED WICA-SUBSIDY-STRIPPED Only S$3500.00 remained under the S$53,000 WICA cap (S$49500.00 already drawn). S$1500.00 spills to personal insurance, with subsidies still blocked on the spillover. WICA-CAP-EXHAUSTED I have reviewed this advisory OmniSyn corrections The worker has nearly exhausted the S$53,000 WICA medical cap, so the bill cannot be met from one payer. Nothing to do. Subsidies stay blocked on the spillover — check the split before it is sent. ERR-29 COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-311 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-CAP|status=CONFIRMED + WICA:cap=53000|drawn=49500|remaining=3500 + DAYS_SINCE_ACCIDENT=191 + SUBSIDIES_STRIPPED=PCHI subsidy band $2,300 ",
+      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY Settlement instruction SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$5,000 Patient pays S$1,500 OmniSyn codes: ERR-29 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$3,500 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$1,500 Total accounted for S$5,000 Advisories WICA-SUBSIDY-STRIPPED WICA-CAP-EXHAUSTED WICA-SUBSIDY-STRIPPED Only S$3500.00 remained under the S$53,000 WICA cap (S$49500.00 already drawn). S$1500.00 spills to personal insurance, with subsidies still blocked on the spillover. WICA-CAP-EXHAUSTED I have reviewed this advisory OmniSyn corrections The worker has nearly exhausted the S$53,000 WICA medical cap, so the bill cannot be met from one payer. Nothing to do. Subsidies stay blocked on the spillover — check the split before it is sent. ERR-29 COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NR",
       "observedAmounts": {
         "corporate": 3500,
         "cash": 1500
@@ -1349,7 +1360,7 @@
       "observedErrors": [
         "ERR-30"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY SI-14 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$3200 Patient pays S$1670 OmniSyn codes: ERR-30 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 1530 MediSave 0 Cash 1670 Total 3200 Known total 3200 Prevented leakage 320 Advisories WICA-SUBSIDY-STRIPPED WICA-WINDOW-EXPIRED WICA-SUBSIDY-STRIPPED 1-Year WICA Window Expired — 396 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. WICA-WINDOW-EXPIRED I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. ERR-30 COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-317 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P06-WINDOW|status=CONFIRMED + WICA:cap=53000|drawn=20000|remaining=33000",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY Settlement instruction SI-14 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$3,200 Patient pays S$1,670 OmniSyn codes: ERR-30 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,530 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$1,670 Total accounted for S$3,200 Advisories WICA-SUBSIDY-STRIPPED WICA-WINDOW-EXPIRED WICA-SUBSIDY-STRIPPED 1-Year WICA Window Expired — 396 days since the accident. S$33000.00 of the statutory cap is untouched but cannot be used. The full bill moves to the patient's personal MediShield Life / Integrated Shield Plan. WICA-WINDOW-EXPIRED I have reviewed this advisory OmniSyn corrections More than 365 days have passed since the accident, so WICA medical cover has expired regardless of how much of the cap is left. Nothing to do, but tell the patient the employer cannot be billed even if the cap has room. ERR-30 COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patien",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1670
@@ -1388,8 +1399,8 @@
       "printoutSavedFeeCents": 320000,
       "printoutItemCount": 1,
       "printoutTotal": "S$3200",
-      "printoutSaveClaimRef": "CLM-317",
-      "printoutClaimRef": "CLM-317",
+      "printoutSaveClaimRef": "CLM-355",
+      "printoutClaimRef": "CLM-355",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1574,7 +1585,7 @@
       "observedErrors": [
         "ERR-31"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s REFERRED SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-31 Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. ERR-31 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 80 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-318 2026-11",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s REFERRED Settlement instruction SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-31 Items OmniSyn reported The employer disputes that this is a work injury. Subsidies cannot be released while the status is under investigation, and neither payer can be billed yet. Hold the claim in the Pending MOM Ruling queue. When MOM rules: Confirmed → bill WICA. Dismissed → release subsidies and bill personal cover. ERR-31 STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$0 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task MOM_RULING PENDING The employer disputes that this is a work injury. MOH rules forbid subsidies while work-injury status is under investigation, and neither payer can be billed yet. Hold until MOM issues its ruling. Confirmed → bill WICA. Dismissed → release the subsidy block and bill personal insurance. Refresh tasks COUNTER CHEC",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1605,7 +1616,7 @@
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": true,
       "printoutItemsWithheld": true,
-      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Total of the panel, so the module asks first and prints the total only",
+      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only",
       "printoutSavedFeeSumCents": 80000,
       "printoutPanelTotalCents": 0,
       "printoutConfirmText": "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?",
@@ -1617,8 +1628,8 @@
       "printoutSavedFeeCents": 80000,
       "printoutItemCount": 0,
       "printoutTotal": "S$0",
-      "printoutSaveClaimRef": "CLM-318",
-      "printoutClaimRef": "CLM-318",
+      "printoutSaveClaimRef": "CLM-356",
+      "printoutClaimRef": "CLM-356",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1643,7 +1654,7 @@
       "observedErrors": [
         "ERR-32"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s REFERRED SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-32 Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. ERR-32 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 0 Known total 0 Prevented leakage 25 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover. Refresh tasks COUNTER CHECKLIST PCHI subsidy band $2,300 < PCHI <= $3,600 — not applied Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in Op",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s REFERRED Settlement instruction SI-13 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$0 Patient pays S$0 OmniSyn codes: ERR-32 Items OmniSyn reported The diagnosis is chronic or degenerative, not an acute traumatic injury, so work causation has to be established before anyone pays. Send to the Medical Officer queue to verify work causation. Accepted → treat as a confirmed injury. Rejected → release subsidies and bill personal cover. ERR-32 STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$0 Advisories WICA-SUBSIDY-STRIPPED WICA-SUBSIDY-STRIPPED Review task MEDICAL_OFFICER PENDING The diagnosis is a chronic or degenerative condition, not an acute traumatic injury. Work causation has to be established by a medical officer before any payer is billed. Medical officer to verify work causation. If accepted as work-related, treat as a confirmed injury. If not, release subsidies and bill personal cover",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -1666,7 +1677,7 @@
       "dropdownReloaded": true,
       "dropdownFillMatches": true,
       "dropdownFillDiff": [],
-      "seconds": 4,
+      "seconds": 5,
       "matchesExpectation": true,
       "printButtonPresent": true,
       "printoutShot": "28-s39-chronic-referred-printout.png",
@@ -1674,7 +1685,7 @@
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": true,
       "printoutItemsWithheld": true,
-      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Total of the panel, so the module asks first and prints the total only",
+      "printoutWithheldBecause": "the saved fee sheet lines do not add up to the Bill of the panel, so the module asks first and prints the total only",
       "printoutSavedFeeSumCents": 25000,
       "printoutPanelTotalCents": 0,
       "printoutConfirmText": "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?",
@@ -1686,8 +1697,8 @@
       "printoutSavedFeeCents": 25000,
       "printoutItemCount": 0,
       "printoutTotal": "S$0",
-      "printoutSaveClaimRef": "CLM-319",
-      "printoutClaimRef": "CLM-319",
+      "printoutSaveClaimRef": "CLM-357",
+      "printoutClaimRef": "CLM-357",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1748,7 +1759,7 @@
       "observedErrors": [
         "ERR-33"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$180 Patient pays S$0 OmniSyn codes: ERR-33 PAYER AMOUNT Corporate 180 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 180 Known total 180 Prevented leakage 18 Advisories WICA-SUBSIDY-STRIPPED WICA-LATE-PRESENTATION WICA-MOM-REPORT-READY ERR-33 WICA-SUBSIDY-STRIPPED First visit 18 days after the accident. Priced normally, but queued for an adjuster because the MOM reporting window has closed. WICA-LATE-PRESENTATION The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY The first medical visit was more than 14 days after the accident, past MOM's 10-day reporting window, so the claim carries higher verification risk. ERR-33 An adjuster should confirm the employer incident report exists and the accident date holds. The claim is priced normally in the meantime. I have reviewed this advisory Review task ADJUSTER_REVIEW PENDING First medical visit was 18 days after the accident, beyond MOM's 10-day reporting window. Delayed presentation carries a higher verifi",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P06 claim type WORK_INJURY Checked in 0.0 s ADVISORY Settlement instruction SI-12 Subsidies this patient would otherwise hold were switched off for this episode: PCHI subsidy band $2,300 < PCHI <= $3,600, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$180 Patient pays S$0 OmniSyn codes: ERR-33 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$180 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$180 Advisories WICA-SUBSIDY-STRIPPED WICA-LATE-PRESENTATION WICA-MOM-REPORT-READY ERR-33 WICA-SUBSIDY-STRIPPED First visit 18 days after the accident. Priced normally, but queued for an adjuster because the MOM reporting window has closed. WICA-LATE-PRESENTATION The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY The first medical visit was more than 14 days after the accident, past MOM's 10-day reporting window, so the claim carries higher verification risk. ERR-33 An adjuster should confirm the employer incident report exists and the accident date holds. The c",
       "observedAmounts": {
         "corporate": 180,
         "cash": 0
@@ -1787,8 +1798,8 @@
       "printoutSavedFeeCents": 18000,
       "printoutItemCount": 1,
       "printoutTotal": "S$180",
-      "printoutSaveClaimRef": "CLM-320",
-      "printoutClaimRef": "CLM-320",
+      "printoutSaveClaimRef": "CLM-358",
+      "printoutClaimRef": "CLM-358",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1832,7 +1843,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$6200 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 1140 MediSave 60 Cash 0 Total 6200 Known total 6200 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$6,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,140 4 MediSave MediSave form (MCAF) S$60 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$6,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-359 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=60 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -1871,8 +1882,8 @@
       "printoutSavedFeeCents": 620000,
       "printoutItemCount": 1,
       "printoutTotal": "S$6200",
-      "printoutSaveClaimRef": "CLM-321",
-      "printoutClaimRef": "CLM-321",
+      "printoutSaveClaimRef": "CLM-359",
+      "printoutClaimRef": "CLM-359",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -1893,7 +1904,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$8750 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 3562.5 MediSave 187.5 Cash 0 Total 8750 Known total 8750 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-322 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=187.5 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$8,750 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$3,562.5 4 MediSave MediSave form (MCAF) S$187.5 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$8,750 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-360 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=187.5 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -1932,8 +1943,8 @@
       "printoutSavedFeeCents": 875000,
       "printoutItemCount": 1,
       "printoutTotal": "S$8750",
-      "printoutSaveClaimRef": "CLM-322",
-      "printoutClaimRef": "CLM-322",
+      "printoutSaveClaimRef": "CLM-360",
+      "printoutClaimRef": "CLM-360",
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
@@ -2018,12 +2029,7 @@
       "printoutSkipReason": "OmniSyn is unreachable on purpose, so the check is skipped and queued: the panel is the \"not checked\" badge and offers no Print button",
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
       "capturedOn": "2026-12-23",
-      "version": "2026-12-redo",
-      "outbox": {
-        "waiting": 1,
-        "delivered": 0,
-        "failed": 0
-      }
+      "version": "2026-12-redo"
     },
     {
       "id": "replay-late-2",
@@ -2038,12 +2044,7 @@
       "ok": true,
       "outboxCountsRecordedBy": "record-outbox.mjs (orchestrator SQL, counts only)",
       "capturedOn": "2026-12-23",
-      "version": "2026-12-redo",
-      "outbox": {
-        "waiting": 0,
-        "delivered": 1,
-        "failed": 0
-      }
+      "version": "2026-12-redo"
     },
     {
       "id": "replay-audit",
@@ -2056,7 +2057,7 @@
       "chain": "Chain intact",
       "notCheckedListed": true,
       "notCheckedItems": 1,
-      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-aff709b430b0ad5ba296fe63: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-23T01:36:00.443Z)",
+      "notCheckedText": "CHECKS THAT DID NOT RUN The clinic system reported these encounters as not checked by OmniSyn. ENC-ee24797247f8f573d2a8ab2d: NETWORK_ERROR ((hidden in the walkthrough), 2026-12-23T07:12:14.215Z)",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -2066,7 +2067,7 @@
       "group": "F",
       "slug": "reset-demo",
       "system": "openemr-admin",
-      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 39 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 0 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 1 billing 1 clinical_rules_log 1 patient_b",
+      "text": "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 310 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 16 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 16 billing 49 clinical_rules_log 136 pat",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -2087,7 +2088,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$5500 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 475 MediSave 25 Cash 0 Total 5500 Known total 5500 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-318 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=25 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$5,500 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$475 4 MediSave MediSave form (MCAF) S$25 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$5,500 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-318 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=25 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -2117,6 +2118,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "5500",
@@ -2147,7 +2150,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$6800 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 1710 MediSave 90 Cash 0 Total 6800 Known total 6800 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-319 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=90 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$6,800 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,710 4 MediSave MediSave form (MCAF) S$90 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$6,800 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-319 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3A=1390.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=90 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -2177,6 +2180,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "6800",
@@ -2207,7 +2212,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$8900 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 3705 MediSave 195 Cash 0 Total 8900 Known total 8900 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-320 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=195 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$8,900 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$3,705 4 MediSave MediSave form (MCAF) S$195 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$8,900 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-320 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=195 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -2237,6 +2242,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "8900",
@@ -2271,7 +2278,7 @@
       "observedErrors": [
         "ERR-05"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$1100 Patient pays S$0 OmniSyn codes: ERR-05 PAYER AMOUNT Corporate 1100 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 1100 Known total 1100 Prevented leakage 110 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-MSP=0.00 + Table 5B CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$1,100 Patient pays S$0 OmniSyn codes: ERR-05 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$1,100 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,100 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections A superficial excision ranks as a Minor Surgical Procedure — it carries no MediSave or MediShield entitlement. Claim it under the corporate minor-surgery benefit, or collect it as patient cash. ERR-05 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-321 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-MSP=0.00 + Table 5B CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 1100,
         "cash": 0
@@ -2301,6 +2308,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "1100",
@@ -2336,7 +2345,7 @@
       "observedErrors": [
         "ERR-11"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s ADVISORY SI-03 Bill S$420 Patient pays S$40 OmniSyn codes: ERR-11 PAYER AMOUNT Corporate 0 Subsidy 80 Insurance 0 MediSave 300 Cash 40 Total 420 Known total 420 Prevented leakage 42 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The claim asks for more MediSave than is left in the annual cap. Nothing to do. The patient's share is shown on the receipt. ERR-11 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-322 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-COMPLEX-80 + CDMP-COMPLEX-cap=700 + EnrolledClinic=true Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s ADVISORY Settlement instruction SI-03 Bill S$420 Patient pays S$40 OmniSyn codes: ERR-11 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$80 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$300 5 Patient cash Collect at counter S$40 Total accounted for S$420 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The claim asks for more MediSave than is left in the annual cap. Nothing to do. The patient's share is shown on the receipt. ERR-11 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-322 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-COMPLEX-80 + CDMP-COMPLEX-cap=700 + EnrolledClinic=true Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 40
@@ -2374,6 +2383,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "420",
@@ -2404,7 +2415,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s CLEARED SI-03 Bill S$135 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 80 Insurance 0 MediSave 55 Cash 0 Total 135 Known total 135 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-COMPLEX-80 + CDMP-COMPLEX-cap=700 + EnrolledClinic=true Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type CDMP Checked in 0.0 s CLEARED Settlement instruction SI-03 Bill S$135 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$80 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$55 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$135 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-323 2026-11-27 RULE_AS_OF=2026-11-27 + CHAS-Orange-COMPLEX-80 + CDMP-COMPLEX-cap=700 + EnrolledClinic=true Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2434,6 +2445,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "135",
@@ -2468,7 +2481,7 @@
       "observedErrors": [
         "ERR-06"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P02 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY SI-02 Bill S$85 Patient pays S$0 OmniSyn codes: ERR-06 PAYER AMOUNT Corporate 0 Subsidy 34 Insurance 0 MediSave 51 Cash 0 Total 85 Known total 85 Prevented leakage 8.5 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Plain X-rays are excluded from the outpatient scan MediSave limit; only MRI and CT count. Claim under the corporate outpatient benefit, or collect as cash. ERR-06 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$3,600 < PCHI <= $7,000=40% + SCAN_BUCKET_EXCLUDED:plain-xray + MSV:51 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P02 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY Settlement instruction SI-02 Bill S$85 Patient pays S$0 OmniSyn codes: ERR-06 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$34 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$51 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$85 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Plain X-rays are excluded from the outpatient scan MediSave limit; only MRI and CT count. Claim under the corporate outpatient benefit, or collect as cash. ERR-06 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-324 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$3,600 < PCHI <= $7,000=40% + SCAN_BUCKET_EXCLUDED:plain-xray + MSV:51 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2498,6 +2511,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "85",
@@ -2533,7 +2548,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type SOC_OUTPATIENT Checked in 0.0 s CLEARED SI-02 Bill S$240 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 204 Insurance 0 MediSave 36 Cash 0 Total 240 Known total 240 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$0 < PCHI <= $1,500=70% + Pioneer_Generation:+50% + MSV:36 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type SOC_OUTPATIENT Checked in 0.0 s CLEARED Settlement instruction SI-02 Bill S$240 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$204 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$36 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$240 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-325 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:$0 < PCHI <= $1,500=70% + Pioneer_Generation:+50% + MSV:36 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2563,6 +2578,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "240",
@@ -2597,7 +2614,7 @@
       "observedErrors": [
         "ERR-36"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY SI-02 Requesting a named senior consultant voids the SOC subsidy — the bill becomes the full private rate. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-36 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Advisories SOC-NAMED-DOCTOR ERR-36 SOC-NAMED-DOCTOR The public outpatient subsidy is void for this visit — a named doctor was requested, or the referral does not qualify. ERR-36 The visit still goes ahead at the full private rate. Nothing to correct on the claim; explain the rate to the patient before the consult if the difference is material. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + SUBSIDY_VOID:named-doctor + MSV:210 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P04 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY Settlement instruction SI-02 Requesting a named senior consultant voids the SOC subsidy — the bill becomes the full private rate. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-36 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$210 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$210 Advisories SOC-NAMED-DOCTOR ERR-36 SOC-NAMED-DOCTOR The public outpatient subsidy is void for this visit — a named doctor was requested, or the referral does not qualify. ERR-36 The visit still goes ahead at the full private rate. Nothing to correct on the claim; explain the rate to the patient before the consult if the difference is material. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-326 2026-11-27 RULE_AS_OF=2026-11-27 + SUBSIDY_VOID:named-doctor + MSV:210 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2627,6 +2644,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "210",
@@ -2661,7 +2680,7 @@
       "observedErrors": [
         "ERR-36"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P07 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY SI-02 Only a polyclinic, CHAS GP, A&E, inpatient-discharge, day-surgery or SOC cross-referral qualifies. A non-CHAS private GP letter does not. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-36 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 210 Cash 0 Total 210 Known total 210 Prevented leakage 21 Advisories SOC-INVALID-REFERRAL ERR-36 SOC-INVALID-REFERRAL The public outpatient subsidy is void for this visit — a named doctor was requested, or the referral does not qualify. ERR-36 The visit still goes ahead at the full private rate. Nothing to correct on the claim; explain the rate to the patient before the consult if the difference is material. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + SUBSIDY_VOID:invalid-referral + MSV:210 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P07 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY Settlement instruction SI-02 Only a polyclinic, CHAS GP, A&E, inpatient-discharge, day-surgery or SOC cross-referral qualifies. A non-CHAS private GP letter does not. Bill S$210 Patient pays S$0 OmniSyn codes: ERR-36 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$210 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$210 Advisories SOC-INVALID-REFERRAL ERR-36 SOC-INVALID-REFERRAL The public outpatient subsidy is void for this visit — a named doctor was requested, or the referral does not qualify. ERR-36 The visit still goes ahead at the full private rate. Nothing to correct on the claim; explain the rate to the patient before the consult if the difference is material. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-327 2026-11-27 RULE_AS_OF=2026-11-27 + SUBSIDY_VOID:invalid-referral + MSV:210 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2691,6 +2710,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "210",
@@ -2728,7 +2749,7 @@
       "observedErrors": [
         "ERR-04"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P08 claim type ACUTE_GP Checked in 0.0 s ADVISORY SI-07 An acute diagnosis is not on MOH's chronic-disease list, so chronic MediSave cannot be used for this visit. It routes to the employer GP benefit or to the patient. Bill S$65 Patient pays S$65 OmniSyn codes: ERR-04 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 65 Total 65 Known total 65 Prevented leakage 6.5 Advisories ACUTE-NOT-CHRONIC ACUTE-NOT-CHRONIC I have reviewed this advisory OmniSyn corrections This diagnosis is not on MOH's chronic-disease list, and the patient is under 60, so chronic MediSave cannot be used. Nothing to do unless the patient expected MediSave to cover it — in that case explain the chronic-list rule. ERR-04 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + CORP:CORP-EXP-08(no GP benefit) Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P08 claim type ACUTE_GP Checked in 0.0 s ADVISORY Settlement instruction SI-07 An acute diagnosis is not on MOH's chronic-disease list, so chronic MediSave cannot be used for this visit. It routes to the employer GP benefit or to the patient. Bill S$65 Patient pays S$65 OmniSyn codes: ERR-04 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$65 Total accounted for S$65 Advisories ACUTE-NOT-CHRONIC ACUTE-NOT-CHRONIC I have reviewed this advisory OmniSyn corrections This diagnosis is not on MOH's chronic-disease list, and the patient is under 60, so chronic MediSave cannot be used. Nothing to do unless the patient expected MediSave to cover it — in that case explain the chronic-list rule. ERR-04 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-328 2026-11-27 RULE_AS_OF=2026-11-27 + CORP:CORP-EXP-08(no GP benefit) Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 65
@@ -2758,6 +2779,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "65",
@@ -2793,7 +2816,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED SI-06 Bill S$480 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 480 MediSave 0 Cash 0 Total 480 Known total 480 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + PA_LIMIT:limit=5000|paid=0|left=5000 + PA_SUB:MEDICAL=2000|drawn=0|left=2000 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED Settlement instruction SI-06 Bill S$480 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$480 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$480 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-329 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + PA_LIMIT:limit=5000|paid=0|left=5000 + PA_SUB:MEDICAL=2000|drawn=0|left=2000 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -2823,6 +2846,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "480",
@@ -2857,7 +2882,7 @@
       "observedErrors": [
         "ERR-34"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY SI-06 Treatment began 10 days after the accident, outside this policy's 72-hour first-treatment window (PA-SOMPO-01). The accident rider cannot be used; the visit falls to the employer benefit or to cash. Bill S$350 Patient pays S$0 OmniSyn codes: ERR-34 PAYER AMOUNT Corporate 350 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 350 Known total 350 Prevented leakage 35 Advisories PA-WINDOW-EXPIRED ERR-34 PA-WINDOW-EXPIRED Treatment began outside the personal-accident first-treatment window, so the accident rider cannot be used for this visit. ERR-34 The visit is still payable from the employer specialist benefit or in cash. If the delay was clinical, ask the doctor to record why. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + CORP:CORP-MNC-01 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY Settlement instruction SI-06 Treatment began 10 days after the accident, outside this policy's 72-hour first-treatment window (PA-SOMPO-01). The accident rider cannot be used; the visit falls to the employer benefit or to cash. Bill S$350 Patient pays S$0 OmniSyn codes: ERR-34 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$350 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$350 Advisories PA-WINDOW-EXPIRED ERR-34 PA-WINDOW-EXPIRED Treatment began outside the personal-accident first-treatment window, so the accident rider cannot be used for this visit. ERR-34 The visit is still payable from the employer specialist benefit or in cash. If the delay was clinical, ask the doctor to record why. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-330 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-SOMPO-01|Sompo + CORP:CORP-MNC-01 Refresh",
       "observedAmounts": {
         "corporate": 350,
         "cash": 0
@@ -2887,6 +2912,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "350",
@@ -2921,7 +2948,7 @@
       "observedErrors": [
         "ERR-17"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$6500 Patient pays S$670 OmniSyn codes: ERR-17 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 2700 MediSave 3130 Cash 670 Total 6500 Known total 6500 Prevented leakage 650 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-331 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-PRU-03-ded=3500-coins=300 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$6,500 Patient pays S$670 OmniSyn codes: ERR-17 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$2,700 4 MediSave MediSave form (MCAF) S$3,130 5 Patient cash Collect at counter S$670 Total accounted for S$6,500 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-331 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-3B=1740.00 + MOH-TOSP-2026-11-27-2B=1120.00 + POL-PRU-03-ded=3500-coins=300 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 670
@@ -2959,6 +2986,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "6500",
@@ -2994,7 +3023,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P12 claim type WORK_INJURY Checked in 0.0 s CLEARED SI-05 MediSave withdrawal and the personal shield plan are switched off for this episode because a work injury is in scope. Billing both would be a statutory double-claim. Bill S$22000 Patient pays S$1750 PAYER AMOUNT Corporate 20250 Subsidy 0 Insurance 0 MediSave 0 Cash 1750 Total 22000 Known total 22000 Prevented leakage 0 Advisories WICA-SUBSIDIES-BLOCKED MDW-STATUTORY-SPLIT WICA-SUBSIDIES-BLOCKED Migrant domestic worker: the employer carries the first S$15,000 in full and 75% of the excess, so S$20250.00 falls to the employer and S$1750.00 to the worker's own cover. MDW-STATUTORY-SPLIT Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-332 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-SYN-P12-20261223|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=0 + SUBSIDIES_STRIPPED=MediSave withdrawal + MDW_STATUTORY:employer=20250,worker=1750 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P12 claim type WORK_INJURY Checked in 0.0 s CLEARED Settlement instruction SI-05 MediSave withdrawal and the personal shield plan are switched off for this episode because a work injury is in scope. Billing both would be a statutory double-claim. Bill S$22,000 Patient pays S$1,750 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$20,250 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$1,750 Total accounted for S$22,000 Advisories WICA-SUBSIDIES-BLOCKED MDW-STATUTORY-SPLIT WICA-SUBSIDIES-BLOCKED Migrant domestic worker: the employer carries the first S$15,000 in full and 75% of the excess, so S$20250.00 falls to the employer and S$1750.00 to the worker's own cover. MDW-STATUTORY-SPLIT Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-332 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-SYN-P12-20261223|status=CONFIRMED + WICA:cap=53000|drawn=0|remaining=53000 + DAYS_SINCE_ACCIDENT=0 + SUBSIDIES_STRIPPED=MediSave withdrawal + MDW_STATUTORY:employer=20250,worker=1750 Refresh",
       "observedAmounts": {
         "corporate": 20250,
         "cash": 1750
@@ -3024,6 +3053,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "22000",
@@ -3054,7 +3085,7 @@
       "observedStatus": "ADVISORY",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P11 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY SI-02 MediSave is depleted, so S$120.00 falls to the patient. Route to a Medical Social Worker for MediFund assessment rather than collecting at the counter. Bill S$240 Patient pays S$120 PAYER AMOUNT Corporate 0 Subsidy 120 Insurance 0 MediSave 0 Cash 120 Total 240 Known total 240 Prevented leakage 0 Advisories SOC-MSWeREFERRAL SOC-MSWeREFERRAL I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-333 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:No PCHI=0% + Pioneer_Generation:+50% Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P11 claim type SOC_OUTPATIENT Checked in 0.0 s ADVISORY Settlement instruction SI-02 MediSave is depleted, so S$120.00 falls to the patient. Route to a Medical Social Worker for MediFund assessment rather than collecting at the counter. Bill S$240 Patient pays S$120 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$120 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$120 Total accounted for S$240 Advisories SOC-MSWeREFERRAL SOC-MSWeREFERRAL I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-333 2026-11-27 RULE_AS_OF=2026-11-27 + PCHI:No PCHI=0% + Pioneer_Generation:+50% Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 120
@@ -3084,6 +3115,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "240",
@@ -3114,7 +3147,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P07 claim type DAY_SURGERY Checked in 0.0 s CLEARED SI-01 Bill S$5500 Patient pays S$390 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 1900 MediSave 3210 Cash 390 Total 5500 Known total 5500 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-334 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-INC-07-ded=3500-coins=100 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P07 claim type DAY_SURGERY Checked in 0.0 s CLEARED Settlement instruction SI-01 Bill S$5,500 Patient pays S$390 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,900 4 MediSave MediSave form (MCAF) S$3,210 5 Patient cash Collect at counter S$390 Total accounted for S$5,500 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-334 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + POL-INC-07-ded=3500-coins=100 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 390
@@ -3144,6 +3177,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "5500",
@@ -3178,7 +3213,7 @@
       "observedErrors": [
         "ERR-17"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$4200 Patient pays S$1410 OmniSyn codes: ERR-17 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 630 MediSave 2160 Cash 1410 Total 4200 Known total 4200 Prevented leakage 420 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-335 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + MOH-TOSP-2026-11-27-1B=420.00 + POL-PRU-03-ded=3500-coins=70 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P03 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$4,200 Patient pays S$1,410 OmniSyn codes: ERR-17 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$630 4 MediSave MediSave form (MCAF) S$2,160 5 Patient cash Collect at counter S$1,410 Total accounted for S$4,200 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections Two or more procedures were billed at their full individual limits, but MOH applies a tiered cap: 100% of the highest, 50% of the second, 25% of the third. Nothing to do. ERR-17 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-335 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-2B=1120.00 + MOH-TOSP-2026-11-27-1B=420.00 + POL-PRU-03-ded=3500-coins=70 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 1410
@@ -3216,6 +3251,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "4200",
@@ -3253,7 +3290,7 @@
       "observedErrors": [
         "ERR-35"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P05 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Screening was last performed on 2023-10-14, 3.1 years ago. Re-screening is claimable once every 10 years, so this test cannot be claimed as screening. It is still available — just not as a subsidised screen. Bill S$1600 Patient pays S$280 OmniSyn codes: ERR-35 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 1320 Cash 280 Total 1600 Known total 1600 Prevented leakage 160 Advisories ERR-35 ERR-35 I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1C=490.00 + POL-GE-05-ded=1600-coins=0 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P05 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Screening was last performed on 2023-10-14, 3.1 years ago. Re-screening is claimable once every 10 years, so this test cannot be claimed as screening. It is still available — just not as a subsidised screen. Bill S$1,600 Patient pays S$280 OmniSyn codes: ERR-35 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$1,320 5 Patient cash Collect at counter S$280 Total accounted for S$1,600 Advisories ERR-35 ERR-35 I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-312 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-1C=490.00 + POL-GE-05-ded=1600-coins=0 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 280
@@ -3280,7 +3317,7 @@
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
       "printButtonPresent": true,
-      "printoutSkippedReason": "the step uses a dated visit (a second save and reopen would need a second visit on that date)",
+      "printoutSkipReason": "the step uses a dated visit (a second save and reopen would need a second visit on that date)",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -3301,7 +3338,7 @@
       "observedStatus": "ADVISORY",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P13 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 TOSP 5B performed as day surgery is legitimate but requires an extended-recovery pathway: expected stay within 12 hours, post-op monitoring, escort and overnight carer confirmed. Bill S$22000 Patient pays S$0 PAYER AMOUNT Corporate 5000 Subsidy 0 Insurance 16150 MediSave 850 Cash 0 Total 22000 Known total 22000 Prevented leakage 0 Advisories AMB-HIGH AMB-HIGH I have reviewed this advisory COUNTER CHECKLIST Facility is an accredited ambulatory surgical centre Anaesthetist confirms suitability (ASA status, airway, PONV risk) Extended-recovery bay reserved Escort and overnight carer confirmed Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-336 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-5B=2660.00 + SETTING:AMBULATORY_OK(5B) + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=850 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P13 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 TOSP 5B performed as day surgery is legitimate but requires an extended-recovery pathway: expected stay within 12 hours, post-op monitoring, escort and overnight carer confirmed. Bill S$22,000 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$5,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$16,150 4 MediSave MediSave form (MCAF) S$850 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$22,000 Advisories AMB-HIGH AMB-HIGH I have reviewed this advisory COUNTER CHECKLIST Facility is an accredited ambulatory surgical centre Anaesthetist confirms suitability (ASA status, airway, PONV risk) Extended-recovery bay reserved Escort and overnight carer confirmed Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-336 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-5B=2660.00 + SETTING:AMBULATORY_OK(5B) + Table 5B CORP-MNC-01 + POL-AIA-01-ded=0-coins=850 Refresh",
       "observedAmounts": {
         "corporate": 5000,
         "cash": 0
@@ -3331,6 +3368,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "22000",
@@ -3361,7 +3400,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type COB Checked in 0.0 s CLEARED SI-10 Bill S$5200 Patient pays S$0 PAYER AMOUNT Corporate 2000 Subsidy 0 Insurance 3040 MediSave 160 Cash 0 Total 5200 Known total 5200 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-337 2026-11-27 RULE_AS_OF=2026-11-27 + CORP:CORP-MNC-01(limit=2000) + POL-AIA-13(ded=0,coins=160) Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P14 claim type COB Checked in 0.0 s CLEARED Settlement instruction SI-10 Bill S$5,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$2,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$3,040 4 MediSave MediSave form (MCAF) S$160 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$5,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-337 2026-11-27 RULE_AS_OF=2026-11-27 + CORP:CORP-MNC-01(limit=2000) + POL-AIA-13(ded=0,coins=160) Refresh",
       "observedAmounts": {
         "corporate": 2000,
         "cash": 0
@@ -3391,6 +3430,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "5200",
@@ -3425,7 +3466,7 @@
       "observedErrors": [
         "ERR-07"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P10 claim type DAY_SURGERY Checked in 0.0 s ADVISORY SI-01 Bill S$5500 Patient pays S$2290 OmniSyn codes: ERR-07 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 3210 Cash 2290 Total 5500 Known total 5500 Prevented leakage 550 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The policy has not been held long enough to cover this condition — the specified-condition waiting period is still running. Explain to the patient that the shortfall is a policy-tenure matter, not a clinic error. ERR-07 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-338 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B GOV-MSO-10 + POL-SGL-10-ded=3500-coins=100 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P10 claim type DAY_SURGERY Checked in 0.0 s ADVISORY Settlement instruction SI-01 Bill S$5,500 Patient pays S$2,290 OmniSyn codes: ERR-07 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$3,210 5 Patient cash Collect at counter S$2,290 Total accounted for S$5,500 OmniSyn reported an advisory for this claim. I have reviewed this advisory OmniSyn corrections The policy has not been held long enough to cover this condition — the specified-condition waiting period is still running. Explain to the patient that the shortfall is a policy-tenure matter, not a clinic error. ERR-07 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-338 2026-11-27 RULE_AS_OF=2026-11-27 + MOH-TOSP-2026-11-27-4A=2380.00 + Table 5B GOV-MSO-10 + POL-SGL-10-ded=3500-coins=100 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 2290
@@ -3455,6 +3496,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "5500",
@@ -3490,7 +3533,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P16 claim type WORK_INJURY Checked in 0.0 s CLEARED SI-12 Subsidies this patient would otherwise hold were switched off for this episode: CHAS Orange, PCHI subsidy band $1,500 < PCHI <= $2,300, Healthier SG co-pay waiver, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$380 Patient pays S$0 PAYER AMOUNT Corporate 380 Subsidy 0 Insurance 0 MediSave 0 Cash 0 Total 380 Known total 380 Prevented leakage 0 Advisories WICA-SUBSIDY-STRIPPED WICA-MOM-REPORT-READY WICA-SUBSIDY-STRIPPED The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY COUNTER CHECKLIST CHAS Orange — not applied PCHI subsidy band $1,500 < PCHI <= $2,300 — not applied Healthier SG co-pay waiver — not applied Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-339 2026-11-27 RULE_AS_OF=2026-11-27 + ACCIDENT:WICA-P16-SCALD|status=CONFIRMED + WICA:cap=53000|drawn=380|remaining=52620 + DAYS_SINCE_ACCIDENT=26 + SUBSIDIES_STRIPPED=CHAS Orange|PCHI subsidy band $1,500 < PCHI <= $2,300|Healthier SG co-pay waiver|Med",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P16 claim type WORK_INJURY Checked in 0.0 s CLEARED Settlement instruction SI-12 Subsidies this patient would otherwise hold were switched off for this episode: CHAS Orange, PCHI subsidy band $1,500 < PCHI <= $2,300, Healthier SG co-pay waiver, MediSave withdrawal, personal shield POL-MSL-02. A work injury is billed to the employer / WICA insurer in full; claiming a subsidy as well would create an MOH audit clawback. Bill S$380 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$380 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$380 Advisories WICA-SUBSIDY-STRIPPED WICA-MOM-REPORT-READY WICA-SUBSIDY-STRIPPED The 10-day MOM incident report pack is assembled from data already on this claim — injury date, diagnosis, MC days, light-duty days. Nothing to re-type. WICA-MOM-REPORT-READY COUNTER CHECKLIST CHAS Orange — not applied PCHI subsidy band $1,500 < PCHI <= $2,300 — not applied Healthier SG co-pay waiver — not applied Submit to MOM within 10 days of the accident Attach the employer Letter of Guarantee Confirm the worker's MC and light-duty dates Mark checklist complete Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-339 2026-11",
       "observedAmounts": {
         "corporate": 380,
         "cash": 0
@@ -3513,13 +3556,15 @@
       "dropdownReloaded": true,
       "dropdownFillMatches": true,
       "dropdownFillDiff": [],
-      "seconds": 5,
+      "seconds": 4,
       "matchesExpectation": true,
       "printButtonPresent": true,
       "printoutShot": "63-s43-work-injury-strips-chas-printout.png",
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "CLEARED",
       "printoutSavedStatus": "CLEARED",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "380",
@@ -3554,7 +3599,7 @@
       "observedErrors": [
         "ERR-37"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY SI-06 The medical sub-limit of S$2000 is exhausted on PA-SOMPO-01. S$11000.00 falls outside this benefit, even though S$3000.00 of the overall per-accident limit remains. Bill S$11000 Patient pays S$10000 OmniSyn codes: ERR-37 PAYER AMOUNT Corporate 1000 Subsidy 0 Insurance 0 MediSave 0 Cash 10000 Total 11000 Known total 11000 Prevented leakage 1100 Advisories PA-SUBLIMIT-EXHAUSTED PA-SECONDARY-PAID PA-EMPLOYER-NOT-APPLIED PA-PATIENT-CASH PA-SUBLIMIT-EXHAUSTED S$1000.00 of the shortfall is met by the secondary PA policy PA-MSIG-01 (MSIG), leaving S$10000.00. PA-SECONDARY-PAID The employer specialist benefit was not applied to the S$10000.00 shortfall: it is an outpatient allowance, not accident cover. Refer the patient to MediFund or a medical social worker rather than draining it on one visit. PA-EMPLOYER-NOT-APPLIED S$10000.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH I have reviewed this advisory OmniSyn corrections The accident policy's limit, or the sub-limit for this benefit, is exhausted, so the policy cannot meet the whole bill. Nothing to correct. Tell the patient what is not covered before treatment — the shortfall is theirs. ERR-37 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-340 2026-11-27 RULE_AS_OF=2026-",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P01 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY Settlement instruction SI-06 The medical sub-limit of S$2000 is exhausted on PA-SOMPO-01. S$11000.00 falls outside this benefit, even though S$3000.00 of the overall per-accident limit remains. Bill S$11,000 Patient pays S$10,000 OmniSyn codes: ERR-37 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$1,000 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$10,000 Total accounted for S$11,000 Advisories PA-SUBLIMIT-EXHAUSTED PA-SECONDARY-PAID PA-EMPLOYER-NOT-APPLIED PA-PATIENT-CASH PA-SUBLIMIT-EXHAUSTED S$1000.00 of the shortfall is met by the secondary PA policy PA-MSIG-01 (MSIG), leaving S$10000.00. PA-SECONDARY-PAID The employer specialist benefit was not applied to the S$10000.00 shortfall: it is an outpatient allowance, not accident cover. Refer the patient to MediFund or a medical social worker rather than draining it on one visit. PA-EMPLOYER-NOT-APPLIED S$10000.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH I have reviewed this advisory OmniSyn corrections The accident policy's limit, or the sub-limit for this benefit, is exhausted, so the policy cannot meet the whole bill. Nothing to correct. Tell the",
       "observedAmounts": {
         "corporate": 1000,
         "cash": 10000
@@ -3577,13 +3622,15 @@
       "dropdownReloaded": true,
       "dropdownFillMatches": true,
       "dropdownFillDiff": [],
-      "seconds": 4,
+      "seconds": 5,
       "matchesExpectation": true,
       "printButtonPresent": true,
       "printoutShot": "64-s45-two-policies-exhausted-printout.png",
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "11000",
@@ -3619,7 +3666,7 @@
       "observedStatus": "CLEARED",
       "panelPrintButton": true,
       "observedErrors": [],
-      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED SI-06 Bill S$1200 Patient pays S$0 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 1200 MediSave 0 Cash 0 Total 1200 Known total 1200 Prevented leakage 0 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG + PA_LIMIT:limit=10000|paid=0|left=10000 + PA_SUB:PHYSIO=1500|drawn=0|left=1500 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-11-27 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s CLEARED Settlement instruction SI-06 Bill S$1,200 Patient pays S$0 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$1,200 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Nothing left to pay Collect at counter S$0 Total accounted for S$1,200 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-313 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG + PA_LIMIT:limit=10000|paid=0|left=10000 + PA_SUB:PHYSIO=1500|drawn=0|left=1500 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 0
@@ -3646,7 +3693,7 @@
       "matchesExpectation": true,
       "encounterDate": "2026-11-27",
       "printButtonPresent": true,
-      "printoutSkippedReason": "the step uses a dated visit (a second save and reopen would need a second visit on that date)",
+      "printoutSkipReason": "the step uses a dated visit (a second save and reopen would need a second visit on that date)",
       "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
@@ -3671,7 +3718,7 @@
       "observedErrors": [
         "ERR-34"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY SI-06 Treatment began 2 days after the accident, outside this policy's 24-hour first-treatment window (PA-MSIG-01). The accident rider cannot be used; the visit falls to the employer benefit or to cash. Bill S$480 Patient pays S$480 OmniSyn codes: ERR-34 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 480 Total 480 Known total 480 Prevented leakage 48 Advisories PA-WINDOW-EXPIRED PA-PATIENT-CASH ERR-34 PA-WINDOW-EXPIRED S$480.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH Treatment began outside the personal-accident first-treatment window, so the accident rider cannot be used for this visit. ERR-34 The visit is still payable from the employer specialist benefit or in cash. If the delay was clinical, ask the doctor to record why. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-341 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY Settlement instruction SI-06 Treatment began 2 days after the accident, outside this policy's 24-hour first-treatment window (PA-MSIG-01). The accident rider cannot be used; the visit falls to the employer benefit or to cash. Bill S$480 Patient pays S$480 OmniSyn codes: ERR-34 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$480 Total accounted for S$480 Advisories PA-WINDOW-EXPIRED PA-PATIENT-CASH ERR-34 PA-WINDOW-EXPIRED S$480.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH Treatment began outside the personal-accident first-treatment window, so the accident rider cannot be used for this visit. ERR-34 The visit is still payable from the employer specialist benefit or in cash. If the delay was clinical, ask the doctor to record why. I have reviewed this advisory Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-341 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 480
@@ -3701,6 +3748,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "480",
@@ -3735,7 +3784,7 @@
       "observedErrors": [
         "ERR-37"
       ],
-      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY SI-06 The physio sub-limit of S$1500 is exhausted on PA-MSIG-01. S$2400.00 falls outside this benefit, even though S$8500.00 of the overall per-accident limit remains. Bill S$2400 Patient pays S$2400 OmniSyn codes: ERR-37 PAYER AMOUNT Corporate 0 Subsidy 0 Insurance 0 MediSave 0 Cash 2400 Total 2400 Known total 2400 Prevented leakage 240 Advisories PA-SUBLIMIT-EXHAUSTED PA-PATIENT-CASH PA-SUBLIMIT-EXHAUSTED S$2400.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH I have reviewed this advisory OmniSyn corrections The accident policy's limit, or the sub-limit for this benefit, is exhausted, so the policy cannot meet the whole bill. Nothing to correct. Tell the patient what is not covered before treatment — the shortfall is theirs. ERR-37 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-342 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG + PA_LIMIT:limit=10000|paid=1500|left=8500 + PA_SUB:PHYSIO=1500|drawn=1500|left=0 Refresh",
+      "observedText": "OMNISYN SG Encounter 2026-12-23 patient token SYN-P05 claim type PERSONAL_ACCIDENT Checked in 0.0 s ADVISORY Settlement instruction SI-06 The physio sub-limit of S$1500 is exhausted on PA-MSIG-01. S$2400.00 falls outside this benefit, even though S$8500.00 of the overall per-accident limit remains. Bill S$2,400 Patient pays S$2,400 OmniSyn codes: ERR-37 PAYER SEQUENCE: BILL IN THIS ORDER STEP PAYER WHAT THE COUNTER DOES AMOUNT 1 Employer plan Submit with itemised bill S$0 2 Government subsidy — S$0 3 Shield plan Submit balance + employer settlement letter S$0 4 MediSave MediSave form (MCAF) S$0 5 Patient cash Collect at counter S$2,400 Total accounted for S$2,400 Advisories PA-SUBLIMIT-EXHAUSTED PA-PATIENT-CASH PA-SUBLIMIT-EXHAUSTED S$2400.00 is not covered by any accident payer and falls to the patient. Explain this before treatment, not at the counter. PA-PATIENT-CASH I have reviewed this advisory OmniSyn corrections The accident policy's limit, or the sub-limit for this benefit, is exhausted, so the policy cannot meet the whole bill. Nothing to correct. Tell the patient what is not covered before treatment — the shortfall is theirs. ERR-37 Print patient cost estimate OmniSyn only receives the patient token. Names and NRIC stay in OpenEMR. Claim CLM-342 2026-11-27 RULE_AS_OF=2026-11-27 + PA:PA-MSIG-01|MSIG + PA_LIMIT:limit=10000|paid=1500|left=8500 + PA_SUB:PHYSIO=1500|drawn=1500|left=0 Refresh",
       "observedAmounts": {
         "corporate": 0,
         "cash": 2400
@@ -3765,6 +3814,8 @@
       "printoutItemsListed": true,
       "printoutTotalEqualsPanel": true,
       "printoutConfirmShown": false,
+      "printoutItemsWithheld": false,
+      "printoutFirstStatus": "ADVISORY",
       "printoutSavedStatus": "ADVISORY",
       "printoutSameStatusAsCheck": true,
       "printoutGrossAfterSave": "2400",
@@ -3839,7 +3890,7 @@
           "fee": "2200"
         }
       ],
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -3854,7 +3905,7 @@
       "observedErrors": [],
       "claimRef": "CLM-310",
       "total": 2200,
-      "knownTotal": 2200,
+      "bill": 2200,
       "patientToken": "SYN-P01",
       "printButtonPresent": true,
       "matchesExpectation": true,
@@ -3869,7 +3920,7 @@
           "fee": "2200"
         }
       ],
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -3900,7 +3951,7 @@
       "printoutTotalCents": 220000,
       "panelTotalCents": 220000,
       "printoutPhotographedFrom": "the html of the print.php answer, re-rendered in a page of the same browser context",
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -3916,7 +3967,7 @@
       "sameClaimAsStep69": true,
       "saveCheckStatus": "CLEARED",
       "saveCheckTotal": 2200,
-      "saveCheckKnownTotal": 2200,
+      "saveCheckBill": 2200,
       "saveCheckRequests": 1,
       "continuePressed": false,
       "toolbarPresent": true,
@@ -3939,7 +3990,7 @@
           "fee": "2200"
         }
       ],
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -3975,7 +4026,7 @@
       "observedStatus": "CLEARED",
       "observedErrors": [],
       "total": 2200,
-      "knownTotal": 2200,
+      "bill": 2200,
       "patientToken": "SYN-P01",
       "claimTypeUsed": "DAY_SURGERY",
       "careSettingUsed": "DAY_SURGERY",
@@ -3991,7 +4042,7 @@
           "fee": "2200"
         }
       ],
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4025,7 +4076,7 @@
       "refusedRows": 0,
       "otherEventRows": 0,
       "auditRowsMatch": true,
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4042,14 +4093,14 @@
       ],
       "claimRef": "CLM-311",
       "total": 0,
-      "knownTotal": 0,
+      "bill": 0,
       "patientToken": "SYN-P06",
       "printButtonPresent": false,
       "matchesExpectation": true,
       "claimTypeSent": "WORK_INJURY",
       "careSettingSent": "OUTPATIENT",
       "accidentRef": "WICA-P06-WRIST",
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4076,7 +4127,7 @@
           "knownTotal": 2200,
           "panelStatus": "CLEARED",
           "panelTotal": 2200,
-          "panelKnownTotal": 2200,
+          "panelBill": 2200,
           "matchesPanel": true
         },
         {
@@ -4093,7 +4144,7 @@
           "knownTotal": 0,
           "panelStatus": "BLOCKED",
           "panelTotal": 0,
-          "panelKnownTotal": 0,
+          "panelBill": 0,
           "matchesPanel": true
         }
       ],
@@ -4102,7 +4153,7 @@
         "pendingRequests": "1",
         "episodeRows": 4
       },
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4120,31 +4171,31 @@
       "accidentStatus": "UNCONFIRMED",
       "tasks": [
         {
-          "taskRef": "HITL-20261222-0001",
+          "taskRef": "HITL-20261223-0001",
           "taskType": "CONFIRM_ACCIDENT",
           "state": "PENDING"
         },
         {
-          "taskRef": "HITL-20261222-0017",
+          "taskRef": "HITL-20261223-0017",
           "taskType": "CONFIRM_ACCIDENT",
           "state": "PENDING"
         }
       ],
       "createdTask": {
-        "taskRef": "HITL-20261222-0017",
+        "taskRef": "HITL-20261223-0017",
         "taskType": "CONFIRM_ACCIDENT",
         "state": "PENDING"
       },
       "olderPendingTasks": [
         {
-          "taskRef": "HITL-20261222-0001",
+          "taskRef": "HITL-20261223-0001",
           "taskType": "CONFIRM_ACCIDENT",
           "state": "PENDING"
         }
       ],
       "taskListedOnPage": true,
       "decisionRecorded": false,
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4156,7 +4207,7 @@
       "screen": 6,
       "scenario": "S34",
       "accidentRef": "WICA-P06-WRIST",
-      "taskRef": "HITL-20261222-0017",
+      "taskRef": "HITL-20261223-0017",
       "taskType": "CONFIRM_ACCIDENT",
       "patient": "SYN-P06",
       "accidentStatus": "UNCONFIRMED",
@@ -4166,7 +4217,7 @@
         "SYN-P06": 5
       },
       "decisionsPosted": 0,
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     },
     {
@@ -4196,7 +4247,7 @@
           "viaIntegration": true,
           "actorUser": "(hidden in the walkthrough):5",
           "actorRole": null,
-          "auditRef": "AUD-20261222-000909"
+          "auditRef": "AUD-20261223-000909"
         },
         {
           "fromStep": "trail-held-s34",
@@ -4214,7 +4265,7 @@
           "viaIntegration": true,
           "actorUser": "(hidden in the walkthrough):5",
           "actorRole": null,
-          "auditRef": "AUD-20261222-000911"
+          "auditRef": "AUD-20261223-000911"
         }
       ],
       "accessLog": {
@@ -4233,7 +4284,7 @@
       "elogUnchanged": true,
       "decisionsPosted": 0,
       "otherWrites": 0,
-      "capturedOn": "2026-12-22",
+      "capturedOn": "2026-12-23",
       "version": "2026-12-redo"
     }
   ]
