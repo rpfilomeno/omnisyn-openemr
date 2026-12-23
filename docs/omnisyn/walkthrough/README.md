@@ -5,11 +5,11 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured on 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 221 PNG files (131 steps, an input and an output each, and -41 printout pictures taken after a Save); the largest is 395 KiB and together they are 38657 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured on 2026-12-23 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 303 PNG files (131 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 395 KiB and together they are 48666 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 221 step screenshots and the 5 dropdown screenshots embedded; 175 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 262 input and output pictures and -41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-23). The links in the PDF are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 303 step screenshots and the 5 dropdown screenshots embedded; 280 pages), printed on 2026-12-23 from the README of that day. The step screenshots are 262 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-23). The links in the PDF are not clickable between files.
 
 Note: the fee column in the screenshots and `observed.json` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.
 <!-- END pdf-note -->
@@ -291,7 +291,7 @@ The list has 14 scenarios (the options of the module's `data/demo_scenarios.json
 
 The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from 05 to 67 follows this rule in the current capture. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
 
-Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S34 `omnisyn-pill omnisyn-pill--BLOCKED` (BLOCKED). These are the Bootstrap classes of the OpenEMR theme.
+Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of replay-late-1 `badge badge-warning` (OmniSyn: not checked). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
@@ -1462,7 +1462,7 @@ OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the top of th
 Observed in the capture of 2026-12-23:
 
 - Chain status: Chain intact.
-- Rows of the Access log read: 14, of which 0 name a claim of the trail (reported, not asserted).
+- Rows of the Access log read: 13, of which 0 name a claim of the trail (reported, not asserted).
 - e-LOG desk before the first and after the last check of the trail: pending requests "1" and "1", episode rows 4 and 4; unchanged: yes.
 - Decisions or other writes sent to OmniSyn by group K: decisions 0, other writes 0.
 
@@ -1498,54 +1498,54 @@ Every claim as the insurer sees it (generated from `capture/observed.json`; the 
 | 79 | S01 | `SYN-P01`, printout of step 05 | `CLM-314` | CLEARED | visual check only | | | CLEARED |
 | 80 | S02 | `SYN-P01`, result panel of step 06 (no printout) | `CLM-315` | BLOCKED | Decline | Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data) | `AUD-20261223-000979` | BLOCKED / BLOCKED |
 | 81 | S03 | `SYN-P01`, printout of step 07 | `CLM-316` | ADVISORY | Approve | Walkthrough: the two corrections the system applied are accepted (synthetic data) | `AUD-20261223-000980` | ADVISORY / ADVISORY |
-| 82 | S18 | not captured | | | | | | |
-| 83 | S08 | not captured | | | | | | |
-| 84 | ERR-15 | not captured | | | | | | |
-| 85 | ERR-18 | not captured | | | | | | |
-| 86 | S10 | `SYN-P03`, printout of step 12 | `CLM-346` | ADVISORY | Hold for review | Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) | `AUD-20261223-000981` | ADVISORY / ADVISORY |
-| 87 | S12 | not captured | | | | | | |
-| 88 | S25 | not captured | | | | | | |
-| 89 | S31 | not captured | | | | | | |
-| 90 | S44 | not captured | | | | | | |
-| 91 | S33 | not captured | | | | | | |
-| 92 | ERR-25 | not captured | | | | | | |
-| 93 | UNPRICED | `SYN-P01`, result panel of step 19 (no printout) | `CLM-352` | UNPRICED | Hold for review | Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) | `AUD-20261223-000982` | UNPRICED / UNPRICED |
-| 94 | S34 | `SYN-P06`, result panel of step 21 (no printout) | `CLM-353` | BLOCKED | Approve | Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) | `AUD-20261223-000983` | BLOCKED / BLOCKED |
-| 95 | S35 | not captured | | | | | | |
-| 96 | S36 | `SYN-P06`, result panel of step 24 (no printout) | `CLM-311` | ADVISORY | Approve | Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) | `AUD-20261223-000984` | ADVISORY / ADVISORY |
-| 97 | S37 | not captured | | | | | | |
-| 98 | S38 | `SYN-P06`, printout of step 27 | `CLM-356` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000985` | REFERRED / REFERRED |
-| 99 | S39 | `SYN-P06`, printout of step 28 | `CLM-357` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000986` | REFERRED / REFERRED |
-| 100 | S40 | `SYN-P06`, printout of step 30 | `CLM-358` | ADVISORY | Approve | Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) | `AUD-20261223-000987` | ADVISORY / ADVISORY |
-| 101 | S22 | not captured | | | | | | |
-| 102 | S26 | not captured | | | | | | |
-| 103 | S04 | not captured | | | | | | |
-| 104 | S05 | not captured | | | | | | |
-| 105 | S06 | not captured | | | | | | |
-| 106 | S07 | not captured | | | | | | |
-| 107 | S11 | not captured | | | | | | |
-| 108 | S09 | not captured | | | | | | |
-| 109 | S13 | not captured | | | | | | |
-| 110 | S14 | not captured | | | | | | |
-| 111 | S15 | not captured | | | | | | |
-| 112 | S16 | not captured | | | | | | |
-| 113 | S17 | not captured | | | | | | |
-| 114 | S19 | not captured | | | | | | |
-| 115 | S20 | not captured | | | | | | |
-| 116 | S21 | not captured | | | | | | |
-| 117 | S23 | not captured | | | | | | |
-| 118 | S24 | not captured | | | | | | |
-| 119 | S27 | not captured | | | | | | |
-| 120 | S28 | not captured | | | | | | |
-| 121 | S29 | not captured | | | | | | |
-| 122 | S30 | not captured | | | | | | |
-| 123 | S32 | not captured | | | | | | |
-| 124 | S42 | not captured | | | | | | |
-| 125 | S43 | not captured | | | | | | |
-| 126 | S45 | not captured | | | | | | |
-| 127 | S46 | not captured | | | | | | |
-| 128 | S47 | not captured | | | | | | |
-| 129 | S48 | not captured | | | | | | |
+| 82 | S18 | `SYN-P06`, printout of step 08 | `CLM-317` | STATUTORY_OVERRIDE | Approve | Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data) | `AUD-20261223-000981` | STATUTORY_OVERRIDE / STATUTORY_OVERRIDE |
+| 83 | S08 | `SYN-P09`, result panel of step 09 (no printout) | `CLM-343` | BLOCKED | Hold for review | Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data) | `AUD-20261223-000982` | BLOCKED / BLOCKED |
+| 84 | ERR-15 | `SYN-P04`, result panel of step 10 (no printout) | `CLM-344` | BLOCKED | Decline | Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data) | `AUD-20261223-000983` | BLOCKED / BLOCKED |
+| 85 | ERR-18 | `SYN-P01`, result panel of step 11 (no printout) | `CLM-345` | BLOCKED | Hold for review | Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data) | `AUD-20261223-000984` | BLOCKED / BLOCKED |
+| 86 | S10 | `SYN-P03`, printout of step 12 | `CLM-346` | ADVISORY | Hold for review | Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) | `AUD-20261223-000985` | ADVISORY / ADVISORY |
+| 87 | S12 | `SYN-P05`, printout of step 13 | `CLM-347` | CLEARED | visual check only | | | CLEARED |
+| 88 | S25 | `SYN-P03`, printout of step 14 | `CLM-348` | ADVISORY | Decline | Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data) | `AUD-20261223-000986` | ADVISORY / ADVISORY |
+| 89 | S31 | `SYN-P14`, printout of step 15 | `CLM-349` | ADVISORY | Approve | Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data) | `AUD-20261223-000987` | ADVISORY / ADVISORY |
+| 90 | S44 | `SYN-P01`, result panel of step 16 (no printout) | `CLM-310` | CLEARED | visual check only | | | CLEARED |
+| 91 | S33 | `SYN-P15`, printout of step 17 | `CLM-350` | CLEARED | visual check only | | | CLEARED |
+| 92 | ERR-25 | `SYN-P14`, printout of step 18 | `CLM-351` | REFERRED | Decline | Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) | `AUD-20261223-000988` | REFERRED / REFERRED |
+| 93 | UNPRICED | `SYN-P01`, result panel of step 19 (no printout) | `CLM-352` | UNPRICED | Hold for review | Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) | `AUD-20261223-000989` | UNPRICED / UNPRICED |
+| 94 | S34 | `SYN-P06`, result panel of step 21 (no printout) | `CLM-353` | BLOCKED | Approve | Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) | `AUD-20261223-000990` | BLOCKED / BLOCKED |
+| 95 | S35 | `SYN-P06`, printout of step 23 | `CLM-354` | CLEARED | visual check only | | | CLEARED |
+| 96 | S36 | `SYN-P06`, result panel of step 24 (no printout) | `CLM-311` | ADVISORY | Approve | Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) | `AUD-20261223-000991` | ADVISORY / ADVISORY |
+| 97 | S37 | `SYN-P06`, printout of step 25 | `CLM-355` | ADVISORY | Decline | Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data) | `AUD-20261223-000992` | ADVISORY / ADVISORY |
+| 98 | S38 | `SYN-P06`, printout of step 27 | `CLM-356` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000993` | REFERRED / REFERRED |
+| 99 | S39 | `SYN-P06`, printout of step 28 | `CLM-357` | REFERRED | Decline | Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) | `AUD-20261223-000994` | REFERRED / REFERRED |
+| 100 | S40 | `SYN-P06`, printout of step 30 | `CLM-358` | ADVISORY | Approve | Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) | `AUD-20261223-000995` | ADVISORY / ADVISORY |
+| 101 | S22 | `SYN-P01`, printout of step 32 | `CLM-359` | CLEARED | visual check only | | | CLEARED |
+| 102 | S26 | `SYN-P01`, printout of step 33 | `CLM-360` | CLEARED | visual check only | | | CLEARED |
+| 103 | S04 | `SYN-P01`, printout of step 41 | `CLM-318` | CLEARED | visual check only | | | CLEARED |
+| 104 | S05 | `SYN-P01`, printout of step 42 | `CLM-319` | CLEARED | visual check only | | | CLEARED |
+| 105 | S06 | `SYN-P01`, printout of step 43 | `CLM-320` | CLEARED | visual check only | | | CLEARED |
+| 106 | S07 | `SYN-P01`, printout of step 44 | `CLM-321` | ADVISORY | Approve | Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data) | `AUD-20261223-000996` | ADVISORY / ADVISORY |
+| 107 | S11 | `SYN-P03`, printout of step 45 | `CLM-322` | ADVISORY | Approve | Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data) | `AUD-20261223-000997` | ADVISORY / ADVISORY |
+| 108 | S09 | `SYN-P03`, printout of step 46 | `CLM-323` | CLEARED | visual check only | | | CLEARED |
+| 109 | S13 | `SYN-P02`, printout of step 47 | `CLM-324` | ADVISORY | Decline | Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data) | `AUD-20261223-000998` | ADVISORY / ADVISORY |
+| 110 | S14 | `SYN-P04`, printout of step 48 | `CLM-325` | CLEARED | visual check only | | | CLEARED |
+| 111 | S15 | `SYN-P04`, printout of step 49 | `CLM-326` | ADVISORY | Approve | Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data) | `AUD-20261223-000999` | ADVISORY / ADVISORY |
+| 112 | S16 | `SYN-P07`, printout of step 50 | `CLM-327` | ADVISORY | Hold for review | Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data) | `AUD-20261223-001000` | ADVISORY / ADVISORY |
+| 113 | S17 | `SYN-P08`, printout of step 51 | `CLM-328` | ADVISORY | Decline | Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data) | `AUD-20261223-001001` | ADVISORY / ADVISORY |
+| 114 | S19 | `SYN-P01`, printout of step 52 | `CLM-329` | CLEARED | visual check only | | | CLEARED |
+| 115 | S20 | `SYN-P01`, printout of step 53 | `CLM-330` | ADVISORY | Decline | Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data) | `AUD-20261223-001002` | ADVISORY / ADVISORY |
+| 116 | S21 | `SYN-P03`, printout of step 54 | `CLM-331` | ADVISORY | Approve | Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data) | `AUD-20261223-001003` | ADVISORY / ADVISORY |
+| 117 | S23 | `SYN-P12`, printout of step 55 | `CLM-332` | CLEARED | visual check only | | | CLEARED |
+| 118 | S24 | `SYN-P11`, printout of step 56 | `CLM-333` | ADVISORY | Hold for review | Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data) | `AUD-20261223-001004` | ADVISORY / ADVISORY |
+| 119 | S27 | `SYN-P07`, printout of step 57 | `CLM-334` | CLEARED | visual check only | | | CLEARED |
+| 120 | S28 | `SYN-P03`, printout of step 58 | `CLM-335` | ADVISORY | Approve | Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data) | `AUD-20261223-001005` | ADVISORY / ADVISORY |
+| 121 | S29 | `SYN-P05`, result panel of step 59 (no printout) | `CLM-312` | ADVISORY | Hold for review | Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data) | `AUD-20261223-001006` | ADVISORY / ADVISORY |
+| 122 | S30 | `SYN-P13`, printout of step 60 | `CLM-336` | ADVISORY | Approve | Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) | `AUD-20261223-001007` | ADVISORY / ADVISORY |
+| 123 | S32 | `SYN-P14`, printout of step 61 | `CLM-337` | CLEARED | visual check only | | | CLEARED |
+| 124 | S42 | `SYN-P10`, printout of step 62 | `CLM-338` | ADVISORY | Hold for review | Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data) | `AUD-20261223-001008` | ADVISORY / ADVISORY |
+| 125 | S43 | `SYN-P16`, printout of step 63 | `CLM-339` | CLEARED | visual check only | | | CLEARED |
+| 126 | S45 | `SYN-P01`, printout of step 64 | `CLM-340` | ADVISORY | Hold for review | Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) | `AUD-20261223-001009` | ADVISORY / ADVISORY |
+| 127 | S46 | `SYN-P05`, result panel of step 65 (no printout) | `CLM-313` | CLEARED | visual check only | | | CLEARED |
+| 128 | S47 | `SYN-P05`, printout of step 66 | `CLM-341` | ADVISORY | Decline | Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data) | `AUD-20261223-001010` | ADVISORY / ADVISORY |
+| 129 | S48 | `SYN-P05`, printout of step 67 | `CLM-342` | ADVISORY | Hold for review | Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data) | `AUD-20261223-001011` | ADVISORY / ADVISORY |
 <!-- END insurer-claims -->
 
 <!-- BEGIN step:claim-s01 -->
@@ -1580,7 +1580,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 06 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-315` (reference from the result panel) is row 13 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1600 and known total 1600. The panel of step 06 showed status `BLOCKED`, settlement total 1600 and Bill 1600; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000979` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:57:55.453Z: Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data) (AUD-20261223-000979)"
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000979` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:10:07.948Z: Walkthrough: the screening is under the age gate (ERR-03), declined (synthetic data) (AUD-20261223-000979)"
 - The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `none` before and `none` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1601,7 +1601,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 07 (the bill). The claim `CLM-316` (reference from the result panel) is row 12 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 4800 and known total 4800. The panel of step 07 showed status `ADVISORY`, settlement total 4800 and Bill 4800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the two corrections the system applied are accepted (synthetic data)". OmniSyn recorded it as `AUD-20261223-000980` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:01.485Z: Walkthrough: the two corrections the system applied are accepted (synthetic data) (AUD-20261223-000980)"
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the two corrections the system applied are accepted (synthetic data)". OmniSyn recorded it as `AUD-20261223-000980` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:10:14.164Z: Walkthrough: the two corrections the system applied are accepted (synthetic data) (AUD-20261223-000980)"
 - The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1617,7 +1617,14 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S18 (step 08) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 08 (the bill); the claim of S18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 08 (the bill). The claim `CLM-317` (reference from the result panel) is row 7 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `null`, source `OPENEMR`, status `STATUTORY_OVERRIDE` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3800 and known total 3800. The panel of step 08 showed status `STATUTORY_OVERRIDE`, settlement total 3800 and Bill 3800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `STATUTORY_OVERRIDE`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data)". OmniSyn recorded it as `AUD-20261223-000981` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:10:20.262Z: Walkthrough: the statutory split pays regardless of the other payers (ERR-09) (synthetic data) (AUD-20261223-000981)"
+- The decision is audit only: the stored status was `STATUTORY_OVERRIDE` before and `STATUTORY_OVERRIDE` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/82-omnisyn-claim-s18-statutory-override-input.png)
 
@@ -1631,7 +1638,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S08 (step 09) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 09 (that step has no printout, see below); the claim of S08 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P09`, read from the result panel of step 09 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-343` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P09`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 09 showed status `BLOCKED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data)". OmniSyn recorded it as `AUD-20261223-000982` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:10:26.371Z: Walkthrough: the guardian is missing (ERR-14), held until it is supplied (synthetic data) (AUD-20261223-000982)"
+- The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/83-omnisyn-claim-s08-minor-no-guardian-input.png)
 
@@ -1645,7 +1659,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-15 (step 10) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 10 (that step has no printout, see below); the claim of ERR-15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the result panel of step 10 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-344` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P04`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 10 showed status `BLOCKED`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000983` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:10:32.455Z: Walkthrough: the named doctor rule is not met (ERR-15), declined (synthetic data) (AUD-20261223-000983)"
+- The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/84-omnisyn-claim-err15-named-doctor-input.png)
 
@@ -1659,7 +1680,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-18 (step 11) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 11 (that step has no printout, see below); the claim of ERR-18 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 11 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-345` (reference from the result panel) is row 4 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 11 showed status `BLOCKED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data)". OmniSyn recorded it as `AUD-20261223-000984` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:10:38.630Z: Walkthrough: the bill is above the approved e-LOG amount, held for the payer e-LOG decision (synthetic data) (AUD-20261223-000984)"
+- The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/85-omnisyn-claim-err18-approved-log-input.png)
 
@@ -1678,7 +1706,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 12 (the bill). The claim `CLM-346` (reference from the result panel) is row 2 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 110 and known total 110. The panel of step 12 showed status `ADVISORY`, settlement total 110 and Bill 110; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data)". OmniSyn recorded it as `AUD-20261223-000981` and the claim page shows: "HELD by superuser.sg at 2026-12-23T09:58:07.570Z: Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) (AUD-20261223-000981)"
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data)". OmniSyn recorded it as `AUD-20261223-000985` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:10:44.800Z: Walkthrough: the enrolled clinic is unconfirmed (ERR-12), held to confirm (synthetic data) (AUD-20261223-000985)"
 - The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1694,7 +1722,13 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S12 (step 13). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 13 (the bill); the claim of S12 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S12 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 13 (the bill). The claim `CLM-347` (reference from the result panel) is row 1 of 5 on the page (5 claims matched).
+- The claim page shows member `SYN-P05`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 580 and known total 580. The panel of step 13 showed status `CLEARED`, settlement total 580 and Bill 580; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/87-omnisyn-claim-s12-referral-input.png)
 
@@ -1708,7 +1742,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S25 (step 14) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 14 (the bill); the claim of S25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 14 (the bill). The claim `CLM-348` (reference from the result panel) is row 1 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5200 and known total 5200. The panel of step 14 showed status `ADVISORY`, settlement total 5200 and Bill 5200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000986` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:10:55.562Z: Walkthrough: a pre-existing condition exclusion applies (ERR-08), declined (synthetic data) (AUD-20261223-000986)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/88-omnisyn-claim-s25-exclusion-input.png)
 
@@ -1722,7 +1763,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S31 (step 15) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 15 (the bill); the claim of S31 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 15 (the bill). The claim `CLM-349` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P14`, type `ONCOLOGY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3500 and known total 3500. The panel of step 15 showed status `ADVISORY`, settlement total 3500 and Bill 3500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data)". OmniSyn recorded it as `AUD-20261223-000987` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:11:01.677Z: Walkthrough: the oncology line items are priced as listed (ERR-23) (synthetic data) (AUD-20261223-000987)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/89-omnisyn-claim-s31-oncology-lines-input.png)
 
@@ -1736,7 +1784,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S44 (step 16). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 16 (that step has no printout, see below); the claim of S44 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S44 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 16 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-310` (reference from the result panel) is row 15 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1350 and known total 1350. The panel of step 16 showed status `CLEARED`, settlement total 1350 and Bill 1350; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/90-omnisyn-claim-s44-accident-reference-input.png)
 
@@ -1750,7 +1804,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S33 (step 17). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 17 (the bill); the claim of S33 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S33 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P15`, read from the printout of step 17 (the bill). The claim `CLM-350` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P15`, type `PRE_POST`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 640 and known total 640. The panel of step 17 showed status `CLEARED`, settlement total 640 and Bill 640; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/91-omnisyn-claim-s33-diagnosis-code-match-input.png)
 
@@ -1764,7 +1824,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-25 (step 18) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 18 (the bill); the claim of ERR-25 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 18 (the bill). The claim `CLM-351` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P14`, type `COB`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 18 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000988` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:11:17.608Z: Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) (AUD-20261223-000988)"
+- The decision is audit only: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/92-omnisyn-claim-err25-cob-referred-input.png)
 
@@ -1781,9 +1848,9 @@ OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insure
 Observed in the capture of 2026-12-23:
 
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 19 (that step has no printout, see below): the panel of the UNPRICED answer offers no Print button. The claim `CLM-352` (reference from the result panel) is row 3 of 15 on the page (15 claims matched).
-- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `UNPRICED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total not assessed and known total 4800. The panel of step 19 showed status `UNPRICED`, settlement total not assessed and Bill not assessed; the claim equals the panel in token, status, type, source and both totals: no (differs in knownTotal). The scenario expects `UNPRICED`.
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `UNPRICED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total not assessed and known total 4800. The panel of step 19 showed status `UNPRICED`, settlement total not assessed and Bill not assessed; (with no Bill, the known total is the sum of the known amounts of the panel's payer rows, 4800) the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `UNPRICED`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data)". OmniSyn recorded it as `AUD-20261223-000982` and the claim page shows: "HELD by superuser.sg at 2026-12-23T09:58:13.721Z: Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) (AUD-20261223-000982)"
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data)". OmniSyn recorded it as `AUD-20261223-000989` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:11:23.746Z: Walkthrough: a site-local code with no published cap (ERR-05), held until it is priced (synthetic data) (AUD-20261223-000989)"
 - The decision is audit only: the stored status was `UNPRICED` before and `UNPRICED` after; the accident status was `none` before and `none` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1804,7 +1871,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 21 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-353` (reference from the result panel) is row 6 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 21 showed status `BLOCKED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000983` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:19.833Z: Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) (AUD-20261223-000983)"
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000990` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:11:29.962Z: Walkthrough: the accident was confirmed as a work accident on Screen 6, so the held claim may be approved (synthetic data) (AUD-20261223-000990)"
 - The decision is audit only: the stored status was `BLOCKED` before and `BLOCKED` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1820,7 +1887,13 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S35 (step 23). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 23 (the bill); the claim of S35 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S35 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 23 (the bill). The claim `CLM-354` (reference from the result panel) is row 5 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 450 and known total 450. The panel of step 23 showed status `CLEARED`, settlement total 450 and Bill 450; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/95-omnisyn-claim-s35-work-injury-confirmed-input.png)
 
@@ -1839,7 +1912,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 24 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-311` (reference from the result panel) is row 8 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5000 and known total 5000. The panel of step 24 showed status `ADVISORY`, settlement total 5000 and Bill 5000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data)". OmniSyn recorded it as `AUD-20261223-000984` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:25.950Z: Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) (AUD-20261223-000984)"
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data)". OmniSyn recorded it as `AUD-20261223-000991` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:11:40.859Z: Walkthrough: the cap spill is priced with the corporate and cash parts (ERR-29) and the accident is confirmed (synthetic data) (AUD-20261223-000991)"
 - The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1855,7 +1928,14 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S37 (step 25) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 25 (the bill); the claim of S37 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 25 (the bill). The claim `CLM-355` (reference from the result panel) is row 4 of 8 on the page (8 claims matched).
+- The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3200 and known total 3200. The panel of step 25 showed status `ADVISORY`, settlement total 3200 and Bill 3200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000992` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:11:47.026Z: Walkthrough: the WICA window has expired (ERR-30), declined (synthetic data) (AUD-20261223-000992)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/97-omnisyn-claim-s37-window-expired-input.png)
 
@@ -1874,7 +1954,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 27 (the bill). The claim `CLM-356` (reference from the result panel) is row 3 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 27 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000985` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:58:32.001Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000985)"
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000993` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:11:53.209Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000993)"
 - The decision is audit only: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1895,7 +1975,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 28 (the bill). The claim `CLM-357` (reference from the result panel) is row 2 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 28 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000986` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T09:58:38.072Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000986)"
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261223-000994` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:11:59.374Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261223-000994)"
 - The decision is audit only: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1916,7 +1996,7 @@ Observed in the capture of 2026-12-23:
 - The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 30 (the bill). The claim `CLM-358` (reference from the result panel) is row 1 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 180 and known total 180. The panel of step 30 showed status `ADVISORY`, settlement total 180 and Bill 180; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000987` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T09:58:44.203Z: Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) (AUD-20261223-000987)"
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)". OmniSyn recorded it as `AUD-20261223-000995` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:12:05.631Z: Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) (AUD-20261223-000995)"
 - The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Decision requests sent by this step: 1; other writes: 0.
 
@@ -1932,7 +2012,13 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S22 (step 32). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 32 (the bill); the claim of S22 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S22 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 32 (the bill). The claim `CLM-359` (reference from the result panel) is row 2 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 32 showed status `CLEARED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/101-omnisyn-claim-s22-clean-claim-input.png)
 
@@ -1946,7 +2032,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S26 (step 33). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 33 (the bill); the claim of S26 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S26 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 33 (the bill). The claim `CLM-360` (reference from the result panel) is row 1 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 8750 and known total 8750. The panel of step 33 showed status `CLEARED`, settlement total 8750 and Bill 8750; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/102-omnisyn-claim-s26-clean-claim-input.png)
 
@@ -1960,7 +2052,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S04 (step 41). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 41 (the bill); the claim of S04 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S04 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 41 (the bill). The claim `CLM-318` (reference from the result panel) is row 11 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 41 showed status `CLEARED`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/103-omnisyn-claim-s04-band-4a-employer-pays-input.png)
 
@@ -1974,7 +2072,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S05 (step 42). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 42 (the bill); the claim of S05 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S05 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 42 (the bill). The claim `CLM-319` (reference from the result panel) is row 10 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6800 and known total 6800. The panel of step 42 showed status `CLEARED`, settlement total 6800 and Bill 6800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/104-omnisyn-claim-s05-band-3a-inpatient-clean-input.png)
 
@@ -1988,7 +2092,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S06 (step 43). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 43 (the bill); the claim of S06 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S06 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 43 (the bill). The claim `CLM-320` (reference from the result panel) is row 9 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 8900 and known total 8900. The panel of step 43 showed status `CLEARED`, settlement total 8900 and Bill 8900; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/105-omnisyn-claim-s06-panel-specialist-input.png)
 
@@ -2002,7 +2112,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S07 (step 44) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 44 (the bill); the claim of S07 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 44 (the bill). The claim `CLM-321` (reference from the result panel) is row 8 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1100 and known total 1100. The panel of step 44 showed status `ADVISORY`, settlement total 1100 and Bill 1100; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data)". OmniSyn recorded it as `AUD-20261223-000996` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:12:34.940Z: Walkthrough: the MSP ranking the system applied is accepted (ERR-05) (synthetic data) (AUD-20261223-000996)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/106-omnisyn-claim-s07-superficial-excision-msp-input.png)
 
@@ -2016,7 +2133,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S11 (step 45) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 45 (the bill); the claim of S11 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 45 (the bill). The claim `CLM-322` (reference from the result panel) is row 6 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 420 and known total 420. The panel of step 45 showed status `ADVISORY`, settlement total 420 and Bill 420; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data)". OmniSyn recorded it as `AUD-20261223-000997` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:12:41.022Z: Walkthrough: complex CDMP claim, the shortfall shown is accepted (synthetic data) (AUD-20261223-000997)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/107-omnisyn-claim-s11-cdmp-complex-lab-input.png)
 
@@ -2030,7 +2154,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S09 (step 46). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 46 (the bill); the claim of S09 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S09 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 46 (the bill). The claim `CLM-323` (reference from the result panel) is row 5 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 135 and known total 135. The panel of step 46 showed status `CLEARED`, settlement total 135 and Bill 135; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/108-omnisyn-claim-s09-cdmp-complex-chas-input.png)
 
@@ -2044,7 +2174,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S13 (step 47) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 47 (the bill); the claim of S13 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P02`, read from the printout of step 47 (the bill). The claim `CLM-324` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P02`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 85 and known total 85. The panel of step 47 showed status `ADVISORY`, settlement total 85 and Bill 85; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-000998` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:12:51.836Z: Walkthrough: a plain X-ray is excluded (ERR-06), declined (synthetic data) (AUD-20261223-000998)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/109-omnisyn-claim-s13-xray-excluded-from-scan-input.png)
 
@@ -2058,7 +2195,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S14 (step 48). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 48 (the bill); the claim of S14 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S14 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 48 (the bill). The claim `CLM-325` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P04`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 240 and known total 240. The panel of step 48 showed status `CLEARED`, settlement total 240 and Bill 240; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/110-omnisyn-claim-s14-specialist-followup-referral-input.png)
 
@@ -2072,7 +2215,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S15 (step 49) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 49 (the bill); the claim of S15 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 49 (the bill). The claim `CLM-326` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P04`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 49 showed status `ADVISORY`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data)". OmniSyn recorded it as `AUD-20261223-000999` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:13:02.643Z: Walkthrough: the named doctor is priced without the subsidy (ERR-36), accepted (synthetic data) (AUD-20261223-000999)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/111-omnisyn-claim-s15-named-doctor-voids-subsidy-input.png)
 
@@ -2086,7 +2236,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S16 (step 50) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 50 (the bill); the claim of S16 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 50 (the bill). The claim `CLM-327` (reference from the result panel) is row 2 of 2 on the page (2 claims matched).
+- The claim page shows member `SYN-P07`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 50 showed status `ADVISORY`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data)". OmniSyn recorded it as `AUD-20261223-001000` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:13:08.773Z: Walkthrough: the GP referral is not a CHAS one (ERR-36), held to verify (synthetic data) (AUD-20261223-001000)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/112-omnisyn-claim-s16-non-chas-gp-referral-input.png)
 
@@ -2100,7 +2257,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S17 (step 51) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 51 (the bill); the claim of S17 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P08`, read from the printout of step 51 (the bill). The claim `CLM-328` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P08`, type `ACUTE_GP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 65 and known total 65. The panel of step 51 showed status `ADVISORY`, settlement total 65 and Bill 65; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-001001` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:13:14.887Z: Walkthrough: an acute visit on a chronic scheme (ERR-04), declined (synthetic data) (AUD-20261223-001001)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/113-omnisyn-claim-s17-acute-visit-chronic-scheme-input.png)
 
@@ -2114,7 +2278,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S19 (step 52). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 52 (the bill); the claim of S19 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S19 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 52 (the bill). The claim `CLM-329` (reference from the result panel) is row 7 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 480 and known total 480. The panel of step 52 showed status `CLEARED`, settlement total 480 and Bill 480; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/114-omnisyn-claim-s19-accident-72h-window-input.png)
 
@@ -2128,7 +2298,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S20 (step 53) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 53 (the bill); the claim of S20 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 53 (the bill). The claim `CLM-330` (reference from the result panel) is row 6 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 350 and known total 350. The panel of step 53 showed status `ADVISORY`, settlement total 350 and Bill 350; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-001002` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:13:25.627Z: Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data) (AUD-20261223-001002)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/115-omnisyn-claim-s20-accident-window-missed-input.png)
 
@@ -2142,7 +2319,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S21 (step 54) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 54 (the bill); the claim of S21 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 54 (the bill). The claim `CLM-331` (reference from the result panel) is row 4 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6500 and known total 6500. The panel of step 54 showed status `ADVISORY`, settlement total 6500 and Bill 6500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)". OmniSyn recorded it as `AUD-20261223-001003` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:13:31.737Z: Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data) (AUD-20261223-001003)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/116-omnisyn-claim-s21-two-scopes-3b-2b-input.png)
 
@@ -2156,7 +2340,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S23 (step 55). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 55 (the bill); the claim of S23 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S23 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P12`, read from the printout of step 55 (the bill). The claim `CLM-332` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P12`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 22000 and known total 22000. The panel of step 55 showed status `CLEARED`, settlement total 22000 and Bill 22000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/117-omnisyn-claim-s23-work-injury-domestic-worker-input.png)
 
@@ -2170,7 +2360,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S24 (step 56) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 56 (the bill); the claim of S24 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P11`, read from the printout of step 56 (the bill). The claim `CLM-333` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P11`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 240 and known total 240. The panel of step 56 showed status `ADVISORY`, settlement total 240 and Bill 240; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data)". OmniSyn recorded it as `AUD-20261223-001004` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:13:42.476Z: Walkthrough: the MediSave balance is depleted, held so a social worker can cover the shortfall (synthetic data) (AUD-20261223-001004)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/118-omnisyn-claim-s24-depleted-medisave-input.png)
 
@@ -2184,7 +2381,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S27 (step 57). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 57 (the bill); the claim of S27 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S27 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 57 (the bill). The claim `CLM-334` (reference from the result panel) is row 1 of 2 on the page (2 claims matched).
+- The claim page shows member `SYN-P07`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 57 showed status `CLEARED`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/119-omnisyn-claim-s27-tenure-clears-wait-input.png)
 
@@ -2198,7 +2401,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S28 (step 58) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 58 (the bill); the claim of S28 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 58 (the bill). The claim `CLM-335` (reference from the result panel) is row 3 of 6 on the page (6 claims matched).
+- The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 4200 and known total 4200. The panel of step 58 showed status `ADVISORY`, settlement total 4200 and Bill 4200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data)". OmniSyn recorded it as `AUD-20261223-001005` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:13:53.269Z: Walkthrough: the tiered cap over two scopes is applied correctly (ERR-17) (synthetic data) (AUD-20261223-001005)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/120-omnisyn-claim-s28-dual-scope-2b-1b-input.png)
 
@@ -2212,7 +2422,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S29 (step 59) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 59 (that step has no printout, see below); the claim of S29 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 59 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-312` (reference from the result panel) is row 5 of 5 on the page (5 claims matched).
+- The claim page shows member `SYN-P05`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1600 and known total 1600. The panel of step 59 showed status `ADVISORY`, settlement total 1600 and Bill 1600; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261223-001006` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:13:59.376Z: Walkthrough: a repeat screening inside 10 years (ERR-35), held for review (synthetic data) (AUD-20261223-001006)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/121-omnisyn-claim-s29-repeat-screening-input.png)
 
@@ -2226,7 +2443,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S30 (step 60) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 60 (the bill); the claim of S30 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Approve**, given with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P13`, read from the printout of step 60 (the bill). The claim `CLM-336` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P13`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 22000 and known total 22000. The panel of step 60 showed status `ADVISORY`, settlement total 22000 and Bill 22000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Approve** (`APPROVED`) with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)". OmniSyn recorded it as `AUD-20261223-001007` and the claim page shows: "APPROVED by superuser.sg at 2026-12-23T11:14:05.619Z: Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) (AUD-20261223-001007)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/122-omnisyn-claim-s30-band-5b-day-surgery-input.png)
 
@@ -2240,7 +2464,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S32 (step 61). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 61 (the bill); the claim of S32 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S32 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 61 (the bill). The claim `CLM-337` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
+- The claim page shows member `SYN-P14`, type `COB`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5200 and known total 5200. The panel of step 61 showed status `CLEARED`, settlement total 5200 and Bill 5200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/123-omnisyn-claim-s32-cob-exactly-100-input.png)
 
@@ -2254,7 +2484,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S42 (step 62) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 62 (the bill); the claim of S42 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P10`, read from the printout of step 62 (the bill). The claim `CLM-338` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P10`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 62 showed status `ADVISORY`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261223-001008` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:14:16.387Z: Walkthrough: the tenure is inside the waiting period (ERR-07), held for review (synthetic data) (AUD-20261223-001008)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/124-omnisyn-claim-s42-tenure-inside-wait-input.png)
 
@@ -2268,7 +2505,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S43 (step 63). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 63 (the bill); the claim of S43 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S43 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P16`, read from the printout of step 63 (the bill). The claim `CLM-339` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The claim page shows member `SYN-P16`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 380 and known total 380. The panel of step 63 showed status `CLEARED`, settlement total 380 and Bill 380; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/125-omnisyn-claim-s43-work-injury-strips-chas-input.png)
 
@@ -2282,7 +2525,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S45 (step 64) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 64 (the bill); the claim of S45 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 64 (the bill). The claim `CLM-340` (reference from the result panel) is row 5 of 15 on the page (15 claims matched).
+- The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 11000 and known total 11000. The panel of step 64 showed status `ADVISORY`, settlement total 11000 and Bill 11000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261223-001009` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:14:27.152Z: Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) (AUD-20261223-001009)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/126-omnisyn-claim-s45-two-policies-exhausted-input.png)
 
@@ -2296,7 +2546,13 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S46 (step 65). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 65 (that step has no printout, see below); the claim of S46 is one of the rows, picked by its claim reference. **Output:** the page of that claim. S46 is CLEARED, so the insurer checks the claim by eye and decides nothing: no decision control of the page is touched.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 65 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-313` (reference from the result panel) is row 4 of 5 on the page (5 claims matched).
+- The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1200 and known total 1200. The panel of step 65 showed status `CLEARED`, settlement total 1200 and Bill 1200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
+- No decision was recorded on the claim before this step: yes.
+- A visual check: the claim is CLEARED, so no decision is given.
+- Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/127-omnisyn-claim-s46-physio-inside-sublimit-input.png)
 
@@ -2310,7 +2566,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S47 (step 66) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 66 (the bill); the claim of S47 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Decline**, given with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 66 (the bill). The claim `CLM-341` (reference from the result panel) is row 3 of 5 on the page (5 claims matched).
+- The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 480 and known total 480. The panel of step 66 showed status `ADVISORY`, settlement total 480 and Bill 480; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Decline** (`DECLINED`) with the reason "Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data)". OmniSyn recorded it as `AUD-20261223-001010` and the claim page shows: "DECLINED by superuser.sg at 2026-12-23T11:14:37.901Z: Walkthrough: the first-treatment window was missed (ERR-34), declined (synthetic data) (AUD-20261223-001010)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/128-omnisyn-claim-s47-window-24h-missed-input.png)
 
@@ -2324,7 +2587,14 @@ Observed: not captured yet.
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S48 (step 67) and decides on it. **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 67 (the bill); the claim of S48 is one of the rows, picked by its claim reference. **Output:** the page of the claim after the decision **Hold for review**, given with the reason "Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data)": the block "Recorded decision" shows the decision, the user, the time, the reason and the audit reference. The decision is audit only; the stored status of the claim and the accident status are the same as before.
 
-Observed: not captured yet.
+Observed in the capture of 2026-12-23:
+
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 67 (the bill). The claim `CLM-342` (reference from the result panel) is row 2 of 5 on the page (5 claims matched).
+- The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 2400 and known total 2400. The panel of step 67 showed status `ADVISORY`, settlement total 2400 and Bill 2400; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
+- No decision was recorded on the claim before this step: yes.
+- Decision **Hold for review** (`HELD`) with the reason "Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261223-001011` and the claim page shows: "HELD by superuser.sg at 2026-12-23T11:14:44.021Z: Walkthrough: the sub-limit is exceeded (ERR-37), held for review (synthetic data) (AUD-20261223-001011)"
+- The decision is audit only: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
+- Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/129-omnisyn-claim-s48-physio-above-sublimit-input.png)
 
@@ -2359,7 +2629,7 @@ OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the audit tab
 Observed in the capture of 2026-12-23:
 
 - Chain status: Chain intact.
-- Rows of the audit trail by action: `ADJUDICATION_APPROVED` 4, `ADJUDICATION_HELD` 2, `ADJUDICATION_DECLINED` 3; every row is the audit reference that a claim step recorded (0 of 0 found), written by the user that decided.
+- Rows of the audit trail by action: `ADJUDICATION_APPROVED` 12, `ADJUDICATION_HELD` 10, `ADJUDICATION_DECLINED` 11; every row is the audit reference that a claim step recorded (33 of 33 found), written by the user that decided.
 - Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): `HITL_APPROVED` 2 row(s) (2 expected; 10 in all), `HITL_DECLINED` 2 row(s) (2 expected; 6 in all).
 - Decision requests sent by this step: 0; other writes: 0.
 
@@ -2447,7 +2717,7 @@ Observed in the capture of 2026-12-23: after 420 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-ee247972...`, NETWORK_ERROR, occurred at 2026-12-23T07:12:14.215Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-187ccaad...`, NETWORK_ERROR, occurred at 2026-12-23T11:15:31.777Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
 Observed in the capture of 2026-12-23:
 
