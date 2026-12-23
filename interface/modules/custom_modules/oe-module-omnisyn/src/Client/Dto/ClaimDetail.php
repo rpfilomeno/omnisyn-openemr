@@ -25,4 +25,13 @@ final readonly class ClaimDetail
         public ?string $ipPlanName = null,
     ) {
     }
+
+    /**
+     * The bill before MAF, only when MAF applies (above 0) and the gross is present: the one rule the panel and the
+     * printout share for the Bill figure. Null otherwise.
+     */
+    public function grossWhenMafApplies(): int|float|null
+    {
+        return $this->mafAppliedSgd !== null && $this->mafAppliedSgd > 0 ? $this->grossBeforeMafSgd : null;
+    }
 }

@@ -77,9 +77,7 @@ final readonly class PanelViewModel
             'medisave' => $settlement->medisave,
             'cash' => $settlement->cash,
         ];
-        $gross = $detail !== null && $detail->mafAppliedSgd !== null && $detail->mafAppliedSgd > 0
-            ? $detail->grossBeforeMafSgd
-            : null;
+        $gross = $detail?->grossWhenMafApplies();
         $rows = [];
         $positive = [];
         $step = 0;
