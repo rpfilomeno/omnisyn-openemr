@@ -23,6 +23,7 @@ use DOMXPath;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PanelDom;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PresenterRig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ToolbarTwig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\TwigFactory;
@@ -313,17 +314,41 @@ final class FormStylingContractTest extends TestCase
      */
     private const PALETTE = ['#02254a', '#0487a0', '#dc181c', '#eaf4f7', '#f6fafb', '#d5e3e9', '#0f2238', '#4a6274', '#b26a00', '#5b5f97', '#2d5c8a', '#ffffff'];
 
+    /**
+     * Plan omnisyn-panel-design-match, section 3 item 4: the payer colours (the grey-blue of the MAF step, the subsidy
+     * green-teal, the darker teal and amber for text) are custom properties on .omnisyn-panel, defined once.
+     *
+     * @return list<string>
+     */
+    private static function panelProperties(): array
+    {
+        $rules = PanelDom::cssRules(self::css());
+        $found = [];
+        foreach ($rules as $rule) {
+            if (!in_array('.omnisyn-panel', array_map(trim(...), explode(',', $rule['selector'])), true)) {
+                continue;
+            }
+            if (preg_match_all('/--[\w-]+\s*:\s*(#[0-9a-fA-F]{3,6})\s*(?:;|$)/', $rule['body'], $m) > 0) {
+                foreach ($m[1] as $literal) {
+                    $found[] = strtolower($literal);
+                }
+            }
+        }
+        return $found;
+    }
+
     private static function isAllowedColour(string $hex): bool
     {
         $hex = strtolower($hex);
         if (strlen($hex) === 4) {
             $hex = '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3];
         }
-        if (in_array($hex, self::PALETTE, true)) {
+        if (in_array($hex, self::PALETTE, true) || in_array($hex, self::panelProperties(), true)) {
             return true;
         }
         $channels = [hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2))];
-        return max($channels) - min($channels) <= 32;
+        // Very light tints (the amber advisory chip background of the target design) are allowed too.
+        return max($channels) - min($channels) <= 32 || min($channels) >= 0xd0;
     }
 
     #[Test]

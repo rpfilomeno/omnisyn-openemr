@@ -97,6 +97,12 @@
   --omnisyn-line: #d5e3e9;
   --omnisyn-text: #0f2238;
   --omnisyn-muted: #4a6274;
+  --omnisyn-pay-maf: #5f7388;
+  --omnisyn-pay-corp: #02254a;
+  --omnisyn-pay-subsidy: #1f7a5a;
+  --omnisyn-pay-ip: #037a91;
+  --omnisyn-pay-medisave: #9a5b00;
+  --omnisyn-pay-cash: #dc181c;
   margin: 0.5rem 0;
   border: 1px solid var(--omnisyn-line);
   border-radius: 8px;
@@ -210,7 +216,8 @@
   color: #ffffff;
 }
 
-.omnisyn-si-id {
+.omnisyn-title {
+  margin: 0;
   font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
   font-size: 18px;
   font-weight: 700;
@@ -267,38 +274,126 @@
   min-width: 0;
 }
 
+.omnisyn-split-caption {
+  margin-bottom: 0.3rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--omnisyn-muted);
+}
+
 .omnisyn-split {
   display: flex;
-  height: 10px;
+  gap: 1px;
+  height: 12px;
   margin-bottom: 0.75rem;
-  border-radius: 5px;
+  border-radius: 6px;
   overflow: hidden;
-  background: var(--omnisyn-line);
+  background: #ffffff;
 }
 
 .omnisyn-split-seg {
   display: block;
   height: 100%;
+  min-width: 3px;
 }
 
-.omnisyn-seg--corp {
-  background: #02254a;
+.omnisyn-seg--maf,
+.omnisyn-step--maf {
+  background: var(--omnisyn-pay-maf);
 }
 
-.omnisyn-seg--subsidy {
-  background: #2d5c8a;
+.omnisyn-seg--corp,
+.omnisyn-step--corp {
+  background: var(--omnisyn-pay-corp);
 }
 
-.omnisyn-seg--ip {
-  background: #0487a0;
+.omnisyn-seg--subsidy,
+.omnisyn-step--subsidy {
+  background: var(--omnisyn-pay-subsidy);
 }
 
-.omnisyn-seg--medisave {
-  background: #b26a00;
+.omnisyn-seg--ip,
+.omnisyn-step--ip {
+  background: var(--omnisyn-pay-ip);
 }
 
-.omnisyn-seg--cash {
-  background: #dc181c;
+.omnisyn-seg--medisave,
+.omnisyn-step--medisave {
+  background: var(--omnisyn-pay-medisave);
+}
+
+.omnisyn-seg--cash,
+.omnisyn-step--cash {
+  background: var(--omnisyn-pay-cash);
+}
+
+.omnisyn-step {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+
+.omnisyn-amount--maf {
+  color: var(--omnisyn-pay-maf);
+}
+
+.omnisyn-amount--corp {
+  color: var(--omnisyn-pay-corp);
+}
+
+.omnisyn-amount--subsidy {
+  color: var(--omnisyn-pay-subsidy);
+}
+
+.omnisyn-amount--ip {
+  color: var(--omnisyn-pay-ip);
+}
+
+.omnisyn-amount--medisave {
+  color: var(--omnisyn-pay-medisave);
+}
+
+.omnisyn-amount--cash {
+  color: var(--omnisyn-pay-cash);
+}
+
+.omnisyn-step-cell,
+.omnisyn-step-head {
+  width: 3.5rem;
+}
+
+.omnisyn-payer-name {
+  display: block;
+  font-weight: 600;
+}
+
+.omnisyn-payer-desc {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-settlement .omnisyn-action {
+  font-size: 13px;
+}
+
+.omnisyn-claimable {
+  margin: 0.4rem 0 0;
+  font-size: 12px;
+  color: var(--omnisyn-muted);
+}
+
+.omnisyn-claimable-value {
+  font-weight: 700;
 }
 
 .omnisyn-settlement {
@@ -350,6 +445,11 @@
   margin: 0.6rem 0;
 }
 
+.omnisyn-chip-count {
+  margin-left: 0.2rem;
+  font-weight: 700;
+}
+
 .omnisyn-chips-label {
   font-size: 12px;
   color: var(--omnisyn-muted);
@@ -358,8 +458,8 @@
 .omnisyn-chip {
   padding: 0.1rem 0.6rem;
   border-radius: 999px;
-  background: #eaf4f7;
-  color: #b26a00;
+  background: #fdf1de;
+  color: #9a5b00;
   font-size: 11px;
   font-weight: 600;
 }
@@ -469,6 +569,22 @@
 }
 
 @media (max-width: 640px) {
+  .omnisyn-settlement th,
+  .omnisyn-settlement td {
+    padding: 0.35rem 0.4rem;
+  }
+
+  .omnisyn-settlement .omnisyn-action {
+    font-size: 11px;
+    color: var(--omnisyn-muted);
+    word-break: break-word;
+  }
+
+  .omnisyn-step-cell,
+  .omnisyn-step-head {
+    width: 2.2rem;
+  }
+
   .omnisyn-card,
   .omnisyn-body {
     display: block;

@@ -553,7 +553,8 @@ final class ResultPresenterErrCodesTest extends TestCase
         $labels = (string) file_get_contents(__DIR__ . '/fixtures/baseline/omnisyn/result_panel.html.twig')
             . (string) file_get_contents(__DIR__ . '/fixtures/baseline/omnisyn/blocking_dialog.html.twig');
         $xp = self::xpath($baselineHtml);
-        $currentText = self::visibleText($currentHtml);
+        // The panel groups the thousands of an amount (plan omnisyn-panel-design-match, Q7): compare the digits.
+        $currentText = (string) preg_replace('/(?<=\d),(?=\d{3}(?!\d))/', '', self::visibleText($currentHtml));
         $missing = [];
         foreach (self::find($xp, '//*[not(self::script)]') as $element) {
             if (preg_match('/(^|\s)badge(\s|$)/', $element->getAttribute('class')) === 1) {

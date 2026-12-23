@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace OpenEMR\Modules\OmniSyn\Client;
 
 use OpenEMR\Modules\OmniSyn\Client\Dto\Advisory;
+use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimDetail;
 use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
 use OpenEMR\Modules\OmniSyn\Client\Dto\ClerkItem;
 use OpenEMR\Modules\OmniSyn\Client\Dto\EventResult;
@@ -84,7 +85,37 @@ final class ResponseDecoder
             advisories: array_map($this->advisory(...), $this->optionalMaps($data, 'advisories')),
             blocking: array_map($this->clerkItem(...), $this->optionalMaps($data, 'blocking')),
             corrections: array_map($this->clerkItem(...), $this->optionalMaps($data, 'corrections')),
+            detail: $this->detail($data['detail'] ?? null),
         );
+    }
+
+    /**
+     * `detail` is a loose, optional object: a missing key or a value of the wrong type gives null, never a fault.
+     */
+    private function detail(mixed $detail): ?ClaimDetail
+    {
+        if (!is_array($detail)) {
+            return null;
+        }
+        $ceiling = $detail['ip_ceiling'] ?? null;
+        $ceiling = is_array($ceiling) ? $ceiling : [];
+        return new ClaimDetail(
+            $this->looseNumber($detail['maf_applied_sgd'] ?? null),
+            $this->looseNumber($detail['gross_before_maf'] ?? null),
+            $this->looseString($detail['employer_plan'] ?? null),
+            $this->looseString($ceiling['plan_id'] ?? null),
+            $this->looseString($ceiling['plan_name'] ?? null),
+        );
+    }
+
+    private function looseNumber(mixed $value): int|float|null
+    {
+        return is_int($value) || is_float($value) ? $value : null;
+    }
+
+    private function looseString(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /**

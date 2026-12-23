@@ -177,11 +177,12 @@ final class ResultPanelDesignTest extends TestCase
         ]))['html'];
         $text = PanelDom::text($html);
 
-        $this->assertCount(1, PanelDom::byClass($html, 'omnisyn-si-id'));
-        $this->assertSame('SI-09', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-si-id')[0]));
-        $this->assertMatchesRegularExpression('/Bill\s*S\$\s*3500(?![.\d])/', $text);
+        // Plan omnisyn-panel-design-match, criteria 1 and 4: the title is "Settlement instruction <si_template>" and the
+        // figures group the thousands (Q7).
+        $this->assertStringContainsString('Settlement instruction SI-09', $text);
+        $this->assertMatchesRegularExpression('/Bill\s*S\$\s*3,500(?![.\d])/', $text);
         $this->assertMatchesRegularExpression('/Patient pays\s*S\$\s*0(?![.\d])/', $text);
-        $this->assertStringNotContainsString('3,500', $text);
+        $this->assertStringNotContainsString('S$3500', $text);
     }
 
     #[Test]
@@ -380,22 +381,31 @@ final class ResultPanelDesignTest extends TestCase
         $html = $this->view('CLEARED', self::settlement(['corp' => 2000, 'subsidy' => null, 'ip' => 361, 'medisave' => 19, 'cash' => 0, 'total' => 2380]))['html'];
         $xp = PanelDom::xpath($html);
         $rows = PanelDom::find($xp, '//table[' . PanelDom::cls('omnisyn-settlement') . ']//tr[' . PanelDom::cls('omnisyn-payer-row') . ']');
-        $byLabel = [];
+        $names = [];
+        $amounts = [];
         foreach ($rows as $row) {
             $cells = PanelDom::find($xp, './th|./td', $row);
-            $this->assertCount(2, $cells, 'payer and amount only');
-            $byLabel[PanelDom::nodeText($cells[0])] = PanelDom::nodeText($cells[1]);
+            $this->assertCount(4, $cells, 'step, payer, what the counter does, amount');
+            $names[] = PanelDom::nodeText($cells[1]);
+            $amounts[] = PanelDom::nodeText($cells[3]);
         }
 
-        $this->assertSame(['Corporate' => '2000', 'Subsidy' => 'Not assessed', 'Insurance' => '361', 'MediSave' => '19', 'Cash' => '0'], $byLabel);
+        // No MAF row without detail; API order. The payer cell is the name followed by an optional description line.
+        $this->assertCount(5, $names);
+        foreach (['Employer plan', 'Government subsidy', 'Shield plan', 'MediSave', 'Patient cash'] as $i => $name) {
+            $this->assertStringStartsWith($name, $names[$i]);
+        }
+        $this->assertStringContainsString('Nothing left to pay', $names[4], 'cash 0 carries its description');
+        $this->assertSame(['S$2,000', 'Not assessed', 'S$361', 'S$19', 'S$0'], $amounts);
         $total = PanelDom::find($xp, '//table[' . PanelDom::cls('omnisyn-settlement') . ']//tr[' . PanelDom::cls('omnisyn-total-row') . ']');
         $this->assertCount(1, $total);
-        $this->assertSame('Total 2380', PanelDom::nodeText($total[0]));
-        $this->assertMatchesRegularExpression('/Bill\s*S\$\s*2380(?![.\d])/', PanelDom::text($html));
+        $this->assertStringContainsString('Total accounted for', PanelDom::nodeText($total[0]));
+        $this->assertStringEndsWith('S$2,380', PanelDom::nodeText($total[0]));
+        $this->assertMatchesRegularExpression('/Bill\s*S\$\s*2,380(?![.\d])/', PanelDom::text($html));
     }
 
     #[Test]
-    public function thePayerTableHasNoStepPlanOrCounterActionColumn(): void
+    public function thePayerTableHasTheFourDesignColumns(): void
     {
         $html = $this->view('CLEARED', self::settlement(self::oncologySettlement()))['html'];
         $heads = array_map(
@@ -403,7 +413,7 @@ final class ResultPanelDesignTest extends TestCase
             PanelDom::find(PanelDom::xpath($html), '//table[' . PanelDom::cls('omnisyn-settlement') . ']//th[@scope="col"]'),
         );
 
-        $this->assertSame(['payer', 'amount'], $heads);
+        $this->assertSame(['step', 'payer', 'what the counter does', 'amount'], $heads);
     }
 
     // ---- criterion 8
@@ -414,13 +424,14 @@ final class ResultPanelDesignTest extends TestCase
         $html = $this->view('CLEARED', self::settlement(['corp' => 3500, 'subsidy' => 12.5, 'ip' => null, 'medisave' => 0, 'cash' => 0.1, 'total' => 3512.6]))['html'];
         $text = PanelDom::text($html);
 
-        foreach (['3500', '12.5', '0.1', '3512.6'] as $number) {
+        // Grouping of the integer part only (plan omnisyn-panel-design-match, Q7): digits are never rounded or padded.
+        foreach (['S$3,500', 'S$12.5', 'S$0.1', 'S$3,512.6'] as $number) {
             $this->assertStringContainsString($number, $text);
         }
-        $this->assertStringNotContainsString('3,500', $text);
+        $this->assertStringNotContainsString('S$3500', $text);
         $this->assertStringNotContainsString('12.50', $text);
-        $this->assertStringNotContainsString('3512.60', $text);
-        // ip is the only null bucket: one row. Known total and leakage are 0, which is never "Not assessed".
+        $this->assertStringNotContainsString('3,512.60', $text);
+        // ip is the only null bucket: one row. Zero is never "Not assessed".
         $this->assertSame(1, substr_count($text, 'Not assessed'));
     }
 
@@ -432,7 +443,9 @@ final class ResultPanelDesignTest extends TestCase
         $total = PanelDom::find($xp, '//tr[' . PanelDom::cls('omnisyn-total-row') . ']');
 
         $this->assertCount(1, $total);
-        $this->assertSame('Total Not assessed', PanelDom::nodeText($total[0]));
+        $this->assertStringContainsString('Total accounted for', PanelDom::nodeText($total[0]));
+        $this->assertStringEndsWith('Not assessed', PanelDom::nodeText($total[0]));
+        $this->assertStringNotContainsString('S$0', PanelDom::nodeText($total[0]));
     }
 
     // ---- criterion 9
@@ -679,7 +692,7 @@ final class ResultPanelDesignTest extends TestCase
         $this->assertSame([], PanelDom::find($xp, '//script'), 'no script element was born from data');
         $this->assertStringNotContainsString('<script>x</script>', $html);
         $this->assertStringContainsString('&lt;script&gt;x&lt;/script&gt;', $html);
-        $this->assertSame(self::SCRIPT, PanelDom::byClass($html, 'omnisyn-si-id')[0]->textContent);
+        $this->assertStringContainsString('Settlement instruction ' . self::SCRIPT, PanelDom::text($html));
         $this->assertSame(self::SCRIPT, PanelDom::byClass($html, 'omnisyn-chip')[0]->textContent);
         $this->assertStringContainsString(self::SCRIPT, PanelDom::byClass($html, 'omnisyn-appbar-token')[0]->textContent);
         $this->assertStringContainsString(self::SCRIPT, PanelDom::byClass($html, 'omnisyn-appbar-claim-type')[0]->textContent);

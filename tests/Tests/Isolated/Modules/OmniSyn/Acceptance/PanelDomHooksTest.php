@@ -216,7 +216,9 @@ final class PanelDomHooksTest extends TestCase
 
             $this->assertCount(1, PanelDom::find($xp, '//table[' . PanelDom::cls('omnisyn-settlement') . ']'), $status);
             $cells = PanelDom::find($xp, '//table[' . PanelDom::cls('omnisyn-settlement') . ']//td[' . PanelDom::cls('omnisyn-amount') . ']');
-            $this->assertGreaterThanOrEqual(7, count($cells), $status . ': five buckets, total, known total, leakage');
+            // Plan omnisyn-panel-design-match, section 2.1 (D6): the footer reads "Total accounted for"; the five buckets and the
+            // footer total keep an amount cell each. (Known total and Prevented leakage rows are not part of the target design.)
+            $this->assertGreaterThanOrEqual(6, count($cells), $status . ': five buckets and the total');
             $this->assertCount(1, PanelDom::find($xp, '//table[' . PanelDom::cls('omnisyn-settlement') . ']//*[' . PanelDom::cls('omnisyn-not-assessed') . ']'), $status);
             $this->assertSame('Not assessed', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-not-assessed')[0]), $status);
         }

@@ -348,12 +348,13 @@ final class ResultPresenterTest extends TestCase
         ]]);
         $html = $view['html'];
         $this->assertSame(1, substr_count($html, 'Not assessed'), 'only medisave is null; the 0 values must not read "Not assessed"');
-        foreach (['1234.56', '17.25', '301', '1552.81'] as $number) {
+        // Thousands are grouped in the integer part (plan omnisyn-panel-design-match, Q7); the digits are exactly as returned.
+        foreach (['S$1,234.56', 'S$17.25', 'S$301', 'S$1,552.81'] as $number) {
             $this->assertStringContainsString($number, $html, 'number must be shown exactly as returned');
         }
-        $this->assertStringNotContainsString('1,234', $html, 'no thousands separator, no reformatting');
-        $this->assertStringNotContainsString('1234.6', $html, 'no rounding');
-        $this->assertStringNotContainsString('1235', $html, 'no rounding');
+        $this->assertStringNotContainsString('1234.56', $html, 'grouped, not bare digits');
+        $this->assertStringNotContainsString('1,234.6<', $html, 'no rounding');
+        $this->assertStringNotContainsString('1,235', $html, 'no rounding');
     }
 
     #[Test]
