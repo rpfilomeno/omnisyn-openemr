@@ -16,7 +16,7 @@ import { join, relative, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
     REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
-    scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, PLAN_COMMIT, pngInfo, printoutPlan,
+    scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, PLAN_COMMIT, pngInfo, printoutPlan,
 } from './lib.mjs';
 
 const DEMO_SCENARIOS = join(MODULE, 'data', 'demo_scenarios.json');
@@ -89,10 +89,6 @@ function hasAmount(t, amount) {
 
 function obsMap() {
     return new Map(observedRecords().observed.map((o) => [o.id, o]));
-}
-
-function kRows() {
-    return scenarioSteps().filter((s) => Number(s.n) > BASE_STEPS);
 }
 
 /** Role -> scenarios.json row of group K, by system, screen and slug words (plan section 2.2). */
@@ -188,15 +184,15 @@ export function k2_rows() {
     const r = res();
     const scen = scenarioSteps();
     const k = kRows();
-    if (scen.length <= BASE_STEPS) {
-        r.fails.push(`scenarios.json has ${scen.length} steps, expected ${BASE_STEPS} + N with N > 0 group K rows`);
+    if (scen.length < K_END) {
+        r.fails.push(`scenarios.json has ${scen.length} steps, expected at least ${K_END} (${BASE_STEPS} + the ${K_END - BASE_STEPS} group K rows)`);
     }
     const ids = new Map();
     scen.forEach((s) => ids.set(s.id, (ids.get(s.id) ?? 0) + 1));
     const listed = new Set(json(DEMO_SCENARIOS).scenarios.map((s) => s.id));
     for (const s of k) {
         if (s.group !== K_GROUP) {
-            r.fails.push(`step ${s.n} (${s.id}): group ${s.group}, rows after step ${BASE_STEPS} must be group ${K_GROUP}`);
+            r.fails.push(`step ${s.n} (${s.id}): group ${s.group}, rows ${BASE_STEPS + 1} to ${K_END} must be group ${K_GROUP}`);
         }
         if (ids.get(s.id) !== 1) {
             r.fails.push(`step ${s.n}: id ${s.id} is used ${ids.get(s.id)} times`);
@@ -209,6 +205,17 @@ export function k2_rows() {
         }
         if (s.kind === 'fee') {
             r.fails.push(`step ${s.n} (${s.id}): group K row has kind fee`);
+        }
+    }
+    // group K is only steps 68 to K_END: no K row elsewhere, and every row after K_END is group L (rows of L: checks-l.mjs)
+    for (const s of scen) {
+        if (s.group === K_GROUP && !(Number(s.n) > BASE_STEPS && Number(s.n) <= K_END)) {
+            r.fails.push(`step ${s.n} (${s.id}): group ${K_GROUP} outside steps ${BASE_STEPS + 1} to ${K_END}`);
+        }
+    }
+    for (const s of lRows(scen)) {
+        if (s.group !== L_GROUP) {
+            r.fails.push(`step ${s.n} (${s.id}): group ${s.group}, rows after step ${K_END} must be group ${L_GROUP}`);
         }
     }
     // rows 1 to 67 keep id, slug, group, kind, system and expected of the committed file
@@ -330,10 +337,13 @@ export function k14_existing_untouched(paths = {}) {
         }
     }
     // the file names of steps 1 to 78: exactly an input and an output per step
-    const steps78 = (paths.steps ?? scenarioSteps()).slice(0, 78);
-    if (steps78.length !== 78) {
-        r.fails.push(`scenarios.json has ${steps78.length} steps, expected 78`);
+    const stepsAll = paths.steps ?? scenarioSteps();
+    const steps78 = stepsAll.slice(0, K_END);
+    if (steps78.length !== K_END) {
+        r.fails.push(`scenarios.json has ${steps78.length} steps up to the end of group K, expected ${K_END}`);
     }
+    // the steps after K_END (group L) add an input and an output picture each; their rows and pictures are pinned in checks-l.mjs
+    const stepsL = lRows(stepsAll);
     const files = new Set(existsSync(shotsDir) ? readdirSync(shotsDir) : []);
     const plan = paths.plan ?? printoutPlan();
     const want = new Set();
@@ -344,6 +354,11 @@ export function k14_existing_untouched(paths = {}) {
     }
     for (const x of plan.need) {
         want.add(x.file);
+    }
+    for (const s of stepsL) {
+        for (const kind of ['input', 'output']) {
+            want.add(`${s.n}-${s.slug}-${kind}.png`);
+        }
     }
     for (const name of want) {
         if (!files.has(name)) {
@@ -357,7 +372,7 @@ export function k14_existing_untouched(paths = {}) {
     }
     const nPng = [...files].filter((f) => f.endsWith('.png')).length;
     if (nPng !== want.size) {
-        r.fails.push(`screenshots/ holds ${nPng} PNG files, expected ${want.size} (${steps78.length * 2} step files + ${plan.need.length} printouts)`);
+        r.fails.push(`screenshots/ holds ${nPng} PNG files, expected ${want.size} (${(steps78.length + stepsL.length) * 2} step files + ${plan.need.length} printouts)`);
     }
     // the README shows each printout image under its own step
     const readmeSrc = paths.readme !== undefined ? readFileSync(paths.readme, 'utf8') : text(README);
@@ -1837,7 +1852,7 @@ function pdfPages(path) {
 }
 
 /**
- * paths (all optional, for tests on copies): readme, pdf, makePdf, shots, dropdownShots, minPages (default 78).
+ * paths (all optional, for tests on copies): readme, pdf, makePdf, shots, dropdownShots, minPages and totalSteps (default: every scenarios.json step; 78 before group L).
  */
 export function k_pdf_regenerated(paths = {}) {
     const r = res();
@@ -1847,6 +1862,7 @@ export function k_pdf_regenerated(paths = {}) {
     const shotsDir = paths.shots ?? SHOTS;
     const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
     const src = readFileSync(readmePath, 'utf8');
+    const totalSteps = paths.totalSteps ?? scenarioSteps().length;
 
     // (a) the script
     if (!existsSync(makePdf)) {
@@ -1887,7 +1903,7 @@ export function k_pdf_regenerated(paths = {}) {
         if (!/^Title:\s+OmniSyn walkthrough\s*$/m.test(info)) {
             r.fails.push('PDF title is not "OmniSyn walkthrough"');
         }
-        const minPages = paths.minPages ?? 78;
+        const minPages = paths.minPages ?? totalSteps;
         if (pages < minPages) {
             r.fails.push(`PDF has ${pages} pages, fewer than ${minPages} (one per step at minimum)`);
         }
@@ -1902,15 +1918,16 @@ export function k_pdf_regenerated(paths = {}) {
         if (!flat.includes(alnum('CLM-310'))) {
             r.fails.push('PDF text lacks CLM-310');
         }
-        const readmeSteps = [...src.matchAll(/^### Step (\d\d): (.*)$/gm)];
-        const last = readmeSteps.find((m) => m[1] === '78');
+        const readmeSteps = [...src.matchAll(/^### Step (\d{2,3}): (.*)$/gm)];
+        const lastNo = String(totalSteps).padStart(2, '0');
+        const last = readmeSteps.find((m) => m[1] === lastNo);
         if (!last) {
-            r.fails.push('README has no step 78');
+            r.fails.push(`README has no step ${lastNo}`);
         } else if (!flat.includes(alnum(last[2]))) {
-            r.fails.push(`PDF text lacks the title of step 78: ${last[2]}`);
+            r.fails.push(`PDF text lacks the title of step ${lastNo}: ${last[2]}`);
         }
-        if (readmeSteps.length !== 78) {
-            r.fails.push(`README has ${readmeSteps.length} step headings, expected 78`);
+        if (readmeSteps.length !== totalSteps) {
+            r.fails.push(`README has ${readmeSteps.length} step headings, expected ${totalSteps} (every scenarios.json step)`);
         }
         // every README heading must appear in full ("Step NN: title", whitespace-normalised), once each, in README order (the README is grouped, so numbers are not ascending)
         const ws = (t) => t.replace(/\s+/g, ' ');
@@ -1933,9 +1950,9 @@ export function k_pdf_regenerated(paths = {}) {
         if (missing.length > 0) {
             r.fails.push(`PDF text lacks, or has out of README order, the full heading "Step NN: title" of step(s) ${missing.join(', ')}${outOfOrder ? ' (present but out of order)' : ''}`);
         }
-        const pdfHeads = [...pdfWs.matchAll(/Step (\d\d): /g)].map((m) => m[1]);
-        if (pdfHeads.length !== 78) {
-            r.fails.push(`PDF text holds ${pdfHeads.length} "Step NN:" headings, expected exactly 78`);
+        const pdfHeads = [...pdfWs.matchAll(/Step (\d{2,3}): /g)].map((m) => m[1]);
+        if (pdfHeads.length !== totalSteps) {
+            r.fails.push(`PDF text holds ${pdfHeads.length} "Step NN:" headings, expected exactly ${totalSteps}`);
         } else {
             const want = readmeSteps.map((m) => m[1]);
             if (pdfHeads.some((n, i) => n !== want[i])) {
@@ -1987,8 +2004,8 @@ export function k_pdf_regenerated(paths = {}) {
                 }
             }
         }
-        if (!/steps? (0?1|1) to 78\b/i.test(note)) {
-            r.fails.push('pdf-note does not say "steps 1 to 78"');
+        if (!new RegExp(`steps? (0?1|1) to ${totalSteps}\\b`, 'i').test(note)) {
+            r.fails.push(`pdf-note does not say "steps 1 to ${totalSteps}"`);
         }
         if (!note.includes('make-pdf.mjs')) {
             r.fails.push('pdf-note does not name make-pdf.mjs');

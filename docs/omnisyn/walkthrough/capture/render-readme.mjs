@@ -69,6 +69,7 @@ const LINE_KINDS = { CPT4: 'a TOSP procedure', HCPCS: 'an OmniSyn service line',
 const scenarios = JSON.parse(readFileSync(join(HERE, 'scenarios.json'), 'utf8'));
 const texts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).steps;
 const labels = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).labels;
+const insurerText = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).insurer;
 const coverage = JSON.parse(readFileSync(join(HERE, 'coverage.json'), 'utf8')).coverage;
 const steps = scenarios.steps;
 steps.forEach((step, index) => {
@@ -239,12 +240,23 @@ function feeObserved(step, record) {
 
 function backofficeObserved(step, record) {
     const lines = [];
-    if (step.screen === 6) {
+    if (step.screen === 6 && record.decisionsPosted !== undefined) {
+        // A record of the current capture: the tasks are the ones the Checks created, found through their claims.
+        for (const task of record.tasks ?? []) {
+            needFields(task, ['scenario', 'accidentRef', 'claimRef', 'taskRef', 'taskRefFrom', 'taskType', 'answer', 'reason', 'decision', 'accidentStatusBefore', 'accidentStatusAfter', 'claimPageTaskState', 'seededSiblingsPending', 'seededSiblingsPendingAfter'], `the task record of ${step.id}`);
+            const siblings = task.seededSiblingsPending.length === 0
+                ? 'no other task of the accident was pending'
+                : `${plural(task.seededSiblingsPending.length, 'other task', 'other tasks')} of the accident (${task.seededSiblingsPending.map((sibling) => `${tick(sibling.taskRef)} ${sibling.taskType}`).join(', ')}) ${task.seededSiblingsPending.length === 1 ? 'was' : 'were'} pending and ${task.seededSiblingsPending.length === 1 ? 'is' : 'are'} left undecided (${task.seededSiblingsPendingAfter} still pending afterwards)`;
+            lines.push(`- ${task.scenario}, accident ${tick(task.accidentRef)}: the task of the Check of ${task.scenario}, ${tick(task.taskRef)} (type ${tick(task.taskType)}), found through its claim ${tick(task.claimRef)} (${task.taskRefFrom}); answered "${task.answer}" with the reason "${task.reason}"; recorded ${tick(task.decision)}. The claim page shows the task as ${tick(task.claimPageTaskState)}; the accident was ${tick(task.accidentStatusBefore)} and is now ${tick(task.accidentStatusAfter)}${task.accidentStatusBefore === task.accidentStatusAfter ? ' (unchanged: this task never changes the accident)' : ''}; ${siblings}.`);
+        }
+        lines.push(`- Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`);
+    } else if (step.screen === 6) {
+        // A record of an earlier capture (before the task of the Check was looked up through its claim).
         for (const task of record.tasks ?? []) {
             if (task.taskRef === 'no task found') {
                 lines.push(`- Accident ${tick(task.accidentRef)}: no task found in the pending queue.`);
             } else {
-                lines.push(`- Accident ${tick(task.accidentRef)}: task ${tick(task.taskRef)}, type ${tick(task.taskType)}, answered "${task.answer}", recorded ${tick(task.decision ?? 'unknown')}.`);
+                lines.push(`- Accident ${tick(task.accidentRef)}: task ${tick(task.taskRef)}, type ${tick(task.taskType)}, answered "${task.answer}", recorded ${tick(task.decision ?? 'unknown')} (recorded by an earlier capture; recapture group G to see which task it was).`);
             }
         }
     } else if (step.screen === 2) {
@@ -303,6 +315,9 @@ function observedText(step, record) {
     if (step.group === 'K') {
         return trailObserved(step, record);
     }
+    if (step.group === 'L') {
+        return insurerObserved(step, record);
+    }
     if (step.system === 'omnisyn-backoffice') {
         return backofficeObserved(step, record);
     }
@@ -324,7 +339,7 @@ function observedText(step, record) {
 function needFields(row, keys, where) {
     const missing = keys.filter((key) => row === null || typeof row !== 'object' || row[key] === undefined);
     if (missing.length > 0) {
-        throw new MissingFieldError(`observed.json lacks ${missing.map((key) => `"${key}"`).join(', ')} in ${where}; recapture group K with the current capture.mjs`);
+        throw new MissingFieldError(`observed.json lacks ${missing.map((key) => `"${key}"`).join(', ')} in ${where}; recapture the group of that step with the current capture.mjs`);
     }
 }
 
@@ -347,6 +362,162 @@ const cell = (value) => String(value ?? 'not recorded').replace(/\|/g, '/');
 const stepNo = (id) => steps.find((s) => s.id === id)?.n ?? '??';
 const stepRecord = (id) => records.get(id) ?? null;
 const usable = (record) => record !== null && !record.failed;
+
+// ---- Group L: the insurer in OmniSyn. Every figure below is read from observed.json; a missing field stops the render. ----
+
+/** The fee row of a claimview step, and its claimview step (the other way round). */
+const feeOfView = (step) => steps.find((s) => s.kind === 'fee' && s.id === step.scenario);
+const viewOfFee = (fee) => steps.find((s) => s.kind === 'claimview' && s.scenario === fee.id);
+const DECISION_WORDS = { APPROVED: 'Approve', HELD: 'Hold for review', DECLINED: 'Decline' };
+
+/** Where the insurer's token came from: the printout (step NN) or the panel, because the step has no printout. */
+function tokenWhere(record, fee) {
+    if (!record || record.failed || record.tokenSource === undefined) {
+        return 'the printout of the fee step (or, for a scenario without a printout, the result panel)';
+    }
+    return record.tokenSource === 'printout'
+        ? `the printout of step ${fee.n} (the bill)`
+        : `the result panel of step ${fee.n} (that step has no printout, see below)`;
+}
+
+/** The G steps (Screen 6 task decisions) as "22, 29 and 31", from scenarios.json. */
+/** The same steps with the number of tasks each decides: "22 (one), 29 (two) and 31 (one)". */
+const taskStepCounts = () => joinWords(steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G').map((s) => `${s.n} (${['none', 'one', 'two', 'three', 'four'][s.tasks.length] ?? s.tasks.length})`));
+
+const taskStepNumbers = () => joinWords(steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G').map((s) => s.n));
+
+function insurerDescription(step) {
+    if (step.kind === 'claimview') {
+        const fee = feeOfView(step);
+        const decision = fee.claimDecision;
+        const text = decision === undefined ? insurerText.claimviewCleared : insurerText.claimviewDecided;
+        return text
+            .replaceAll('{scenario}', fee.id)
+            .replaceAll('{feeStep}', fee.n)
+            .replaceAll('{tokenWhere}', tokenWhere(records.get(fee.id), fee))
+            .replaceAll('{claimBy}', records.get(fee.id)?.tokenSource === 'panel' ? 'the claim reference of the result panel (that step has no printout)' : 'the estimate number printed on the bill (the claim reference of the row)')
+            .replaceAll('{button}', decision === undefined ? '' : DECISION_WORDS[decision.decision])
+            .replaceAll('{reason}', decision === undefined ? '' : decision.reason);
+    }
+    return (step.id === 'queue-after-decisions' ? insurerText.queue : insurerText.audit).replaceAll('{taskSteps}', taskStepNumbers()).replaceAll('{taskStepCounts}', taskStepCounts());
+}
+
+function insurerObserved(step, record) {
+    const head = `Observed in the capture of ${record.capturedOn}:`;
+    const line = (items) => `${head}\n\n${items.map((item) => `- ${item}`).join('\n')}`;
+    if (step.kind === 'claimview') {
+        needFields(record, ['claimRef', 'claimRefSource', 'searchedBy', 'tokenSource', 'tokenOnPrintout', 'rowPosition', 'rowsOnPage', 'narrowedByType', 'memberToken', 'source', 'claimType', 'statusStored', 'panelStatus', 'claimableTotal', 'knownTotal', 'panelTotal', 'panelBill', 'matchesPanel', 'adjudicationBefore', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+        const fee = feeOfView(step);
+        const items = [
+            `The insurer searched the claim queue (Source ${tick('OPENEMR')}) for the token ${tick(record.searchedBy)}, read from ${tokenWhere(record, fee)}${record.tokenSource === 'panel' ? `: ${records.get(fee.id)?.printoutSkipReason ?? 'no printout'}` : ''}. The claim ${tick(record.claimRef)} (reference from the ${record.claimRefSource === 'list' ? 'list: the panel showed none' : 'result panel'}) is row ${record.rowPosition} of ${record.rowsOnPage} on the page${record.listTotal === null ? '' : ` (${record.listTotal} claims matched)`}${record.narrowedByType ? `, after narrowing the list to the claim type ${tick(fee.panel.claimType)}` : ''}.`,
+            `The claim page shows member ${tick(record.memberToken)}, type ${tick(record.claimType)}, source ${tick(record.source)}, status ${tick(record.statusStored)} (the API status; the OmniSyn screen shows its own display label for a status), claimable total ${amount(record.claimableTotal)} and known total ${amount(record.knownTotal)}. The panel of step ${fee.n} showed status ${tick(record.panelStatus)}, settlement total ${amount(record.panelTotal)} and Bill ${amount(record.panelBill)};${record.panelBill === null && record.expectedKnownTotal !== undefined ? ` (with no Bill, the known total is the sum of the known amounts of the panel's payer rows, ${record.expectedKnownTotal})` : ''} the claim equals the panel in token, status, type, source and both totals: ${yes(record.matchesPanel)}${record.matchesPanel ? '' : ` (differs in ${(record.mismatches ?? []).join(', ')})`}. The scenario expects ${tick(fee.expected.status)}.`,
+            `No decision was recorded on the claim before this step: ${yes(record.adjudicationBefore === null)}.`,
+        ];
+        if (fee.claimDecision === undefined) {
+            items.push('A visual check: the claim is CLEARED, so no decision is given.');
+        } else {
+            needFields(record, ['claimDecision', 'statusBefore', 'statusAfter', 'accidentStatusBefore', 'accidentStatusAfter', 'adjudicationAfter', 'auditRef', 'recordedText'], `the decision record of ${step.id}`);
+            items.push(
+                `Decision **${record.claimDecision.button}** (${tick(record.claimDecision.decision)}) with the reason "${record.claimDecision.reason}". OmniSyn recorded it as ${tick(record.auditRef)} and the claim page shows: "${record.recordedText}"`,
+                `The decision is audit only: the stored status was ${tick(record.statusBefore)} before and ${tick(record.statusAfter)} after; the accident status was ${tick(record.accidentStatusBefore ?? 'none')} before and ${tick(record.accidentStatusAfter ?? 'none')} after.`,
+            );
+        }
+        items.push(`Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`);
+        return line(items);
+    }
+    if (step.id === 'queue-after-decisions') {
+        needFields(record, ['decidedTasks', 'decidedStillPending', 'seededSiblingsPending', 'seededSiblingsStillPending', 'pendingTasks', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+        return line([
+            `The pictures list only the ${record.pendingTasks} tasks still pending; the four decided tasks are not in them and the pictures do not show the decisions. The tasks decided in steps ${taskStepNumbers()}, not in the pictures: ${record.decidedTasks.map((task) => `${tick(task.taskRef)} (${task.scenario}, ${task.taskType}, ${task.decision})`).join(', ')}. Any of them still pending: ${record.decidedStillPending.length === 0 ? 'none' : record.decidedStillPending.map(tick).join(', ')}.`,
+            `Other tasks of the same accidents, pending when the tasks were decided and decided by no step: ${record.seededSiblingsPending.length}, of which still pending: ${record.seededSiblingsStillPending}.`,
+            `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
+        ]);
+    }
+    needFields(record, ['chain', 'counts', 'adjudications', 'hitl', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+    const counts = record.counts;
+    return line([
+        `Chain status: ${record.chain || 'not shown'}.`,
+        `Rows of the audit trail by action: \`ADJUDICATION_APPROVED\` ${counts.ADJUDICATION_APPROVED}, \`ADJUDICATION_HELD\` ${counts.ADJUDICATION_HELD}, \`ADJUDICATION_DECLINED\` ${counts.ADJUDICATION_DECLINED}; every row is the audit reference that a claim step recorded (${record.adjudications.filter((row) => row.found).length} of ${record.adjudications.length} found), written by the user that decided.`,
+        `Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): \`HITL_APPROVED\` ${counts.HITL_APPROVED} row(s) (${record.hitl.HITL_APPROVED.wanted} expected; ${record.hitl.HITL_APPROVED.totalRows} in all), \`HITL_DECLINED\` ${counts.HITL_DECLINED} row(s) (${record.hitl.HITL_DECLINED.wanted} expected; ${record.hitl.HITL_DECLINED.totalRows} in all).`,
+        `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
+    ]);
+}
+
+/** The lines after the observation of a fee step: the token on its bill and the link to its insurer view. */
+function insurerLinks(step, record) {
+    if (step.kind !== 'fee' || viewOfFee(step) === undefined) {
+        return [];
+    }
+    const view = viewOfFee(step);
+    const parts = [];
+    if (record && !record.failed && record.tokenSource === 'printout') {
+        parts.push(labels.tokenOnBill.replace('{token}', tick(record.printoutToken)).replace('{viewStep}', view.n), '');
+    } else if (record && !record.failed && record.tokenSource === 'panel') {
+        parts.push(labels.tokenFromPanel.replace('{token}', tick(record.patientToken)).replace('{viewStep}', view.n), '');
+    }
+    parts.push(labels.insurerViewLink.replace('{viewStep}', view.n), '');
+    return parts;
+}
+
+/** An example of how many claims a token narrows the list to, from the first captured claim step; empty when none is captured. */
+function rowExample() {
+    const first = steps.filter((s) => s.kind === 'claimview').map((s) => records.get(s.id)).find((r) => r && !r.failed && typeof r.rowPosition === 'number');
+    return first === undefined ? '' : `(in this capture the list for \`${first.searchedBy}\` holds ${first.rowsOnPage} claims, and the claim of step ${first.step} is row ${first.rowPosition} of them)`;
+}
+
+/** What the capture recorded about the estimate number on the printouts (the printout pictures are photographed from the real print answer). */
+function printoutSentence() {
+    const printed = [...records.values()].filter((r) => r.kind !== 'claimview' && !r.failed && typeof r.printoutShot === 'string');
+    if (printed.length === 0) {
+        return 'No printout has been captured yet.';
+    }
+    const wrong = printed.filter((r) => typeof r.printoutClaimRef !== 'string' || r.printoutClaimRef === '' || r.printoutClaimRef !== r.claimRef);
+    if (wrong.length > 0) {
+        throw new MissingFieldError(`observed.json: the printout of ${wrong.map((r) => r.id).join(', ')} does not carry an estimate number (printoutClaimRef) equal to the claim reference of the Check (claimRef); the insurer step would open another claim than the bill names`);
+    }
+    return `In this capture ${printed.length} printouts were photographed (the pictures of "Printout after Save" in the fee steps); every one carries the estimate number, and on every one it equals the claim reference of the Check of that step, which is the claim the insurer step opens.`;
+}
+
+/** The intro of group L, with the counts read from scenarios.json (never typed). */
+function insurerIntroBlock() {
+    const rows = steps.filter((s) => s.group === 'L');
+    const fees = steps.filter((s) => s.kind === 'fee');
+    const count = (name) => fees.filter((f) => f.claimDecision?.decision === name).length;
+    const decided = fees.filter((f) => f.claimDecision !== undefined).length;
+    const fill = (paragraph) => paragraph
+        .replaceAll('{range}', rows.length === 0 ? 'no step' : `steps ${rows[0].n} to ${rows.at(-1).n}`)
+        .replaceAll('{count}', String(rows.length))
+        .replaceAll('{cleared}', String(fees.length - decided))
+        .replaceAll('{decided}', String(decided))
+        .replaceAll('{approve}', String(count('APPROVED')))
+        .replaceAll('{hold}', String(count('HELD')))
+        .replaceAll('{decline}', String(count('DECLINED')))
+        .replaceAll('{printoutSentence}', printoutSentence())
+        .replaceAll('{rowExample}', rowExample())
+        .replaceAll('{taskSteps}', taskStepNumbers());
+    return insurerText.intro.map(fill).join('\n\n');
+}
+
+/** The table "Every claim as the insurer sees it": one row per claimview step, from its record. */
+function insurerClaimsBlock() {
+    const views = steps.filter((s) => s.kind === 'claimview');
+    const heading = '| Step | Scenario | Token on the bill, and where it was read | Claim | OmniSyn status | Decision | Reason | Audit reference | Status before / after |\n|---|---|---|---|---|---|---|---|---|';
+    const rows = views.map((view) => {
+        const record = records.get(view.id) ?? null;
+        if (!usable(record)) {
+            return `| ${view.n} | ${view.scenario} | not captured | | | | | | |`;
+        }
+        needFields(record, ['searchedBy', 'tokenSource', 'claimRef', 'statusStored'], `the record of ${view.id}`);
+        const fee = feeOfView(view);
+        const where = record.tokenSource === 'printout' ? `printout of step ${fee.n}` : `result panel of step ${fee.n} (no printout)`;
+        if (fee.claimDecision === undefined) {
+            return `| ${view.n} | ${view.scenario} | ${tick(record.searchedBy)}, ${where} | ${tick(record.claimRef)} | ${cell(record.statusStored)} | visual check only | | | ${cell(record.statusStored)} |`;
+        }
+        needFields(record, ['claimDecision', 'auditRef', 'statusBefore', 'statusAfter'], `the decision record of ${view.id}`);
+        return `| ${view.n} | ${view.scenario} | ${tick(record.searchedBy)}, ${where} | ${tick(record.claimRef)} | ${cell(record.statusStored)} | ${record.claimDecision.button} | ${cell(record.claimDecision.reason)} | ${tick(record.auditRef)} | ${cell(record.statusBefore)} / ${cell(record.statusAfter)} |`;
+    });
+    return `${heading}\n${rows.join('\n')}`;
+}
 
 function trailObserved(step, record) {
     const head = `Observed in the capture of ${record.capturedOn}:`;
@@ -559,6 +730,8 @@ function stepBlock(step) {
     }
     if (text.description) {
         parts.push(dated(text.description), '');
+    } else if (step.group === 'L') {
+        parts.push(dated(insurerDescription(step)), '');
     } else if (step.kind === 'fee') {
         parts.push(feeInput(step, record), '');
     }
@@ -575,6 +748,7 @@ function stepBlock(step) {
     if (record && !record.failed && Array.isArray(record.lines) && record.lines.length > 0) {
         parts.push(linesTable(record), '');
     }
+    parts.push(...insurerLinks(step, record));
     parts.push(`![input](screenshots/${imageName(step, 'input')})`, '', `![output](screenshots/${imageName(step, 'output')})`);
     parts.push(...printoutBlock(step, record));
     return parts.join('\n');
@@ -645,7 +819,7 @@ const pdfFacts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')
 
 function pdfNote() {
     const firstFee = steps.find((s) => s.kind === 'fee');
-    const lastBefore = steps.filter((s) => s.group !== 'K').at(-1);
+    const lastBefore = steps.filter((s) => s.group !== 'K' && s.group !== 'L').at(-1);
     const dates = [...records.values()].map((r) => r.capturedOn).filter(Boolean).sort();
     const early = dates.length === 0 ? '' : ` Every step from ${firstFee.n} to ${lastBefore.n} shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured ${dates[0] === dates.at(-1) ? `on ${dates[0]}` : `between ${dates[0]} and ${dates.at(-1)}`}).`;
     return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. The step screenshots are ${steps.length * 2} input and output pictures and ${pngFiles().length - steps.length * 2} printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.`;
@@ -762,7 +936,7 @@ function dropdownBlock() {
     const trailBefore = steps.find((s) => s.id === 'trail-print-before-save');
     const trailAfter = steps.find((s) => s.id === 'trail-check-print-saved');
     if (trailDrop && trailSaved && trailBefore && trailAfter) {
-        lines.push('', `The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from ${steps.find((s) => s.kind === 'fee').n} to ${steps.filter((s) => s.group !== 'K').at(-1).n} follows this rule in the current capture. Step ${trailDrop.n} shows the choice on a new sheet, step ${trailBefore.n} the print before Save (total only), step ${trailSaved.n} the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step ${trailAfter.n} the print with the items after Save.`);
+        lines.push('', `The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from ${steps.find((s) => s.kind === 'fee').n} to ${steps.filter((s) => s.group !== 'K' && s.group !== 'L').at(-1).n} follows this rule in the current capture. Step ${trailDrop.n} shows the choice on a new sheet, step ${trailBefore.n} the print before Save (total only), step ${trailSaved.n} the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step ${trailAfter.n} the print with the items after Save.`);
     }
     const style = stylingSentence();
     if (style !== '') {
@@ -903,6 +1077,12 @@ function coverageSummary(rows) {
     return `Of the ${rows.length} rows, ${counts.map(({ n, label }) => `${n} ${label}`).join(', ')}. ${dropdown}`;
 }
 
+/** The step of the insurer view of a scenario, derived from scenarios.json: appended to its coverage text. */
+function insurerCoverage(id) {
+    const view = steps.find((s) => s.kind === 'claimview' && s.scenario === id);
+    return view === undefined ? '' : `. The insurer's view of the claim: step ${view.n}`;
+}
+
 function coverageBlock() {
     const rows = parityRows();
     const count = (k) => rows.filter((r) => r.klass === k).length;
@@ -911,7 +1091,7 @@ function coverageBlock() {
         '',
         '| Id | Patient | Class | Coverage |',
         '|---|---|---|---|',
-        ...rows.map((r) => `| ${r.id} | ${r.patient} | ${r.klass} | ${coverage[r.id] ?? 'MISSING'} |`),
+        ...rows.map((r) => `| ${r.id} | ${r.patient} | ${r.klass} | ${coverage[r.id] ?? 'MISSING'}${insurerCoverage(r.id)} |`),
     ];
     return lines.join('\n');
 }
@@ -947,6 +1127,8 @@ function render() {
     text = replaceBlock(text, 'seed-counts-2', seedCounts());
     text = replaceBlock(text, 'omnisyn-records', omnisynRecordsBlock());
     text = replaceBlock(text, 'k-range', kRangeSentence());
+    text = replaceBlock(text, 'insurer-intro', insurerIntroBlock());
+    text = replaceBlock(text, 'insurer-claims', insurerClaimsBlock());
     text = replaceBlock(text, 'status', statusBlock());
     text = replaceBlock(text, 'coverage', coverageBlock());
     text = replaceBlock(text, 'divergence', divergenceBlock());
