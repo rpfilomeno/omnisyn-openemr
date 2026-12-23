@@ -392,6 +392,7 @@ function insurerDescription(step) {
             .replaceAll('{scenario}', fee.id)
             .replaceAll('{feeStep}', fee.n)
             .replaceAll('{tokenWhere}', tokenWhere(records.get(fee.id), fee))
+            .replaceAll('{claimBy}', records.get(fee.id)?.tokenSource === 'panel' ? 'the claim reference of the result panel (that step has no printout)' : 'the estimate number printed on the bill (the claim reference of the row)')
             .replaceAll('{button}', decision === undefined ? '' : DECISION_WORDS[decision.decision])
             .replaceAll('{reason}', decision === undefined ? '' : decision.reason);
     }
@@ -424,7 +425,7 @@ function insurerObserved(step, record) {
     if (step.id === 'queue-after-decisions') {
         needFields(record, ['decidedTasks', 'decidedStillPending', 'seededSiblingsPending', 'seededSiblingsStillPending', 'pendingTasks', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
         return line([
-            `The pending queue holds ${record.pendingTasks} tasks. The tasks decided in steps ${taskStepNumbers()}: ${record.decidedTasks.map((task) => `${tick(task.taskRef)} (${task.scenario}, ${task.taskType}, ${task.decision})`).join(', ')}. Any of them still pending: ${record.decidedStillPending.length === 0 ? 'none' : record.decidedStillPending.map(tick).join(', ')}.`,
+            `The pictures list only the ${record.pendingTasks} tasks still pending; the four decided tasks are not in them and the pictures do not show the decisions. The tasks decided in steps ${taskStepNumbers()}, not in the pictures: ${record.decidedTasks.map((task) => `${tick(task.taskRef)} (${task.scenario}, ${task.taskType}, ${task.decision})`).join(', ')}. Any of them still pending: ${record.decidedStillPending.length === 0 ? 'none' : record.decidedStillPending.map(tick).join(', ')}.`,
             `Other tasks of the same accidents, pending when the tasks were decided and decided by no step: ${record.seededSiblingsPending.length}, of which still pending: ${record.seededSiblingsStillPending}.`,
             `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
         ]);
@@ -455,6 +456,16 @@ function insurerLinks(step, record) {
     return parts;
 }
 
+/** What the capture recorded about the estimate number on the printouts (the printout pictures are photographed from the real print answer). */
+function printoutSentence() {
+    const printed = [...records.values()].filter((r) => r.kind !== 'claimview' && !r.failed && typeof r.printoutShot === 'string');
+    if (printed.length === 0) {
+        return 'No printout has been captured yet.';
+    }
+    const same = printed.filter((r) => r.printoutClaimRef !== undefined && r.printoutClaimRef === r.claimRef).length;
+    return `In this capture ${printed.length} printouts were photographed (the pictures of "Printout after Save" in the fee steps); every one carries the estimate number, and for ${same} of them it equals the claim reference of the Check of that step, which is the claim the insurer step opens.`;
+}
+
 /** The intro of group L, with the counts read from scenarios.json (never typed). */
 function insurerIntroBlock() {
     const rows = steps.filter((s) => s.group === 'L');
@@ -469,6 +480,7 @@ function insurerIntroBlock() {
         .replaceAll('{approve}', String(count('APPROVED')))
         .replaceAll('{hold}', String(count('HELD')))
         .replaceAll('{decline}', String(count('DECLINED')))
+        .replaceAll('{printoutSentence}', printoutSentence())
         .replaceAll('{taskSteps}', taskStepNumbers());
     return insurerText.intro.map(fill).join('\n\n');
 }
