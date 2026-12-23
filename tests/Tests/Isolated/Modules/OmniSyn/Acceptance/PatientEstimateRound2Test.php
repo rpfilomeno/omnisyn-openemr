@@ -49,7 +49,11 @@ final class PatientEstimateRound2Test extends TestCase
 
         $this->assertSame([], $print->names->reads, 'the name reader is never called');
         $this->assertGreaterThanOrEqual(1, $print->nameAccess->asked);
-        $this->assertSame('For ' . $token, PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-for')[0]));
+        $this->assertSame([], PanelDom::byClass($html, 'omnisyn-est-for'), 'no name and no claim type: no For line');
+        $tokenElements = PanelDom::byClass($html, 'omnisyn-est-token-value');
+        $this->assertCount(1, $tokenElements);
+        $this->assertSame($token, $tokenElements[0]->textContent);
+        $this->assertSame(1, substr_count($html, $token));
         $blank = PanelDom::byClass($html, 'omnisyn-est-name-blank');
         $this->assertCount(1, $blank);
         $this->assertMatchesRegularExpression('/^Patient name:\s*_{5,}$/', PanelDom::nodeText($blank[0]));
@@ -65,6 +69,9 @@ final class PatientEstimateRound2Test extends TestCase
         $this->assertSame([ControllerRig::PID], $print->names->reads);
         $this->assertSame('For Tan Siew Lan', PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-for')[0]));
         $this->assertSame([], PanelDom::byClass($html, 'omnisyn-est-name-blank'));
+        $token = $print->rig->tokens->forPid(ControllerRig::PID);
+        $this->assertSame($token, PanelDom::byClass($html, 'omnisyn-est-token-value')[0]->textContent, 'the token is printed with the name too');
+        $this->assertSame(1, substr_count($html, $token));
     }
 
     // ---- (b) panel layout and the single advisory message

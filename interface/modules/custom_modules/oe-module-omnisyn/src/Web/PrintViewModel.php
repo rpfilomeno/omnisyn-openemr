@@ -43,6 +43,7 @@ final readonly class PrintViewModel
     ];
 
     /**
+     * @param string $patientToken the pseudonym OmniSyn already knows, printed on paper exactly as given, never altered
      * @param list<array{description: string, fee: string}> $items empty unless the items are listed
      * @param list<array{label: string, subline: string, amount: int|float, amountText: string}> $payers
      * @param ?string $totalText the total bill in the one printout money format

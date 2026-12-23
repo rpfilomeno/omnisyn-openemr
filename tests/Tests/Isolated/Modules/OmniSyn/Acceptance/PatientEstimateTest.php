@@ -292,13 +292,17 @@ final class PatientEstimateTest extends TestCase
 
     #[Test]
     #[DataProvider('noNameProvider')]
-    public function noNameGivesTheTokenAndABlankNameLineAndNoOtherName(?string $name): void
+    public function noNameGivesABlankNameLineAndTheTokenInItsOwnElementAndNoOtherName(?string $name): void
     {
         $print = new PrintRig($this, name: $name);
         $html = $print->html($print->print('CLEARED', ['settlement' => self::oncology()]));
         $token = $print->rig->tokens->forPid(ControllerRig::PID);
 
-        $this->assertSame('For ' . $token, PanelDom::nodeText(PanelDom::byClass($html, 'omnisyn-est-for')[0]));
+        $this->assertSame([], PanelDom::byClass($html, 'omnisyn-est-for'), 'no name and no claim type: no For line');
+        $tokenElements = PanelDom::byClass($html, 'omnisyn-est-token-value');
+        $this->assertCount(1, $tokenElements);
+        $this->assertSame($token, $tokenElements[0]->textContent);
+        $this->assertSame(1, substr_count($html, $token));
         $blank = PanelDom::byClass($html, 'omnisyn-est-name-blank');
         $this->assertCount(1, $blank);
         $this->assertMatchesRegularExpression('/^Patient name:\s*_{5,}$/', PanelDom::nodeText($blank[0]));

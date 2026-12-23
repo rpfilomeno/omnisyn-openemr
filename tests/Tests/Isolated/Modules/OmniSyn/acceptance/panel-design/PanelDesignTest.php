@@ -624,10 +624,10 @@ final class PanelDesignTest extends TestCase
      */
     public static function printoutFileProvider(): iterable
     {
-        // Re-pinned: the covered sentence was reworded for MAF in this task (the Medication Assistance Fund is named among the payers).
-        yield 'template' => ['/templates/omnisyn/patient_estimate.html.twig', '7a4da790de795f69cd6e38841912043c770796b703d6ce432b1a8381693d7dcb'];
-        yield 'stylesheet' => ['/public/css/omnisyn-print.css', 'bd9be8b7e0831ee0558cf7a57fc756edaf7b1854fef9c0579bc529fe495b6f04'];
-        yield 'controller' => ['/src/Web/PrintController.php', '0257660fb6cc1c549c69f77dce1ff80e114f9691bb25592bfff6733aeac1f90a'];
+        // Re-pinned: the covered sentence was reworded for MAF, and the patient token now always prints (plan omnisyn-print-token: token box in the template, its styles, the no-token refusal in the controller).
+        yield 'template' => ['/templates/omnisyn/patient_estimate.html.twig', 'b0f05648534708035a78f9e15819b83f9990e6457480cbf0ab8d1eafc4aa09ad'];
+        yield 'stylesheet' => ['/public/css/omnisyn-print.css', '8a673fa2f05a0999edb04eb7bdf90c0f4a4a754c82556abc86c686d57dce6651'];
+        yield 'controller' => ['/src/Web/PrintController.php', 'c111741b48edf4fd68ac385fdadfe531b8a27c215a70d4694d2555c924fb909c'];
     }
 
     /**
