@@ -120,9 +120,14 @@ final readonly class PanelViewModel
 
         $checklist = [];
         $counts = [];
+        $codes = [];
         foreach ($result->advisories as $advisory) {
             if ($advisory->code !== '') {
-                $counts[$advisory->code] = ($counts[$advisory->code] ?? 0) + 1;
+                if (!isset($counts[$advisory->code])) {
+                    $codes[] = $advisory->code;
+                    $counts[$advisory->code] = 0;
+                }
+                $counts[$advisory->code]++;
             }
             foreach ($advisory->checklist as $entry) {
                 if ($entry !== '' && !in_array($entry, $checklist, true)) {
@@ -132,8 +137,8 @@ final readonly class PanelViewModel
         }
 
         $chips = [];
-        foreach ($counts as $code => $count) {
-            $chips[] = ['code' => (string) $code, 'count' => $count];
+        foreach ($codes as $code) {
+            $chips[] = ['code' => $code, 'count' => $counts[$code]];
         }
 
         $message = self::message($result);
@@ -149,7 +154,8 @@ final readonly class PanelViewModel
             self::statusLabel($result->status),
             $message,
             $rows,
-            self::segments($positive),
+            // No bar while the Bill is unknown: an unpriced claim has nothing to split.
+            $result->status === 'UNPRICED' || $bill === null ? [] : self::segments($positive),
             $checklist,
             $chips,
             self::clean($context->encounterDate),
@@ -231,7 +237,7 @@ final readonly class PanelViewModel
      */
     private static function money(int|float $value): string
     {
-        $text = (string) $value;
+        $text = json_encode($value, JSON_THROW_ON_ERROR);
         $sign = '';
         if (str_starts_with($text, '-')) {
             $sign = '-';

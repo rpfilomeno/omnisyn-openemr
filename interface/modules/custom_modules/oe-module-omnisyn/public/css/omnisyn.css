@@ -370,9 +370,15 @@
   width: 3.5rem;
 }
 
+.omnisyn-payer-cell {
+  font-size: 13px;
+}
+
 .omnisyn-payer-name {
   display: block;
+  font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.3;
 }
 
 .omnisyn-payer-desc {
