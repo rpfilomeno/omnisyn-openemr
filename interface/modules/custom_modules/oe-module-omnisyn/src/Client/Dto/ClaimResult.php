@@ -37,6 +37,7 @@ final readonly class ClaimResult
         public array $advisories,
         public array $blocking,
         public array $corrections,
+        public ?ClaimDetail $detail = null,
     ) {
     }
 }

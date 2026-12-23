@@ -26,7 +26,11 @@ final readonly class PrintViewModel
 {
     public const SENTENCE_NONE = 'none';
     public const SENTENCE_COVERED = 'covered';
+    public const SENTENCE_COVERED_MAF = 'covered_maf';
     public const SENTENCE_OWING = 'owing';
+
+    private const MAF_LABEL = 'Medication Assistance Fund (MAF)';
+    private const MAF_SUBLINE = 'Taken off the bill first';
 
     /**
      * Payer buckets in the order the printout lists them: settlement field => label and plain sub-line.
@@ -81,8 +85,12 @@ final readonly class PrintViewModel
         FeeTotalMatcher $matcher = new FeeTotalMatcher(),
     ): self {
         $settlement = $result->settlement;
+        $maf = $result->detail?->mafAppliedSgd;
+        $gross = $result->detail?->grossWhenMafApplies();
+        // With MAF the printout shows the bill before MAF, as the panel does; otherwise settlement.total.
+        $total = $gross !== null && $maf !== null ? $gross : $settlement->total;
         $date = self::date($encounterDate, $today);
-        $listed = $matcher->matches($billItems, $settlement->total);
+        $listed = $matcher->matches($billItems, $total);
         $items = [];
         if ($listed) {
             foreach ($billItems as $item) {
@@ -96,6 +104,9 @@ final readonly class PrintViewModel
             'medisave' => $settlement->medisave,
         ];
         $payers = [];
+        if ($gross !== null && $maf !== null) {
+            $payers[] = ['label' => self::MAF_LABEL, 'subline' => self::MAF_SUBLINE, 'amount' => $maf, 'amountText' => PrintMoney::format($maf)];
+        }
         foreach (self::PAYERS as $key => [$label, $subline]) {
             $value = $values[$key];
             if ($value !== null && $value > 0) {
@@ -113,23 +124,26 @@ final readonly class PrintViewModel
             self::clean($patientName),
             $patientToken,
             self::claimTypeLabel($claimType),
-            $settlement->total,
+            $total,
             $settlement->cash,
-            self::sentence($settlement->total, $settlement->cash),
+            self::sentence($total, $settlement->cash, $gross !== null && $maf !== null),
             $items,
             $listed,
             $payers,
-            $settlement->total === null ? null : PrintMoney::format($settlement->total),
+            $total === null ? null : PrintMoney::format($total),
             $settlement->cash === null ? null : PrintMoney::format($settlement->cash),
         );
     }
 
-    private static function sentence(int|float|null $total, int|float|null $cash): string
+    private static function sentence(int|float|null $total, int|float|null $cash, bool $mafShown): string
     {
         if ($total === null || $cash === null) {
             return self::SENTENCE_NONE;
         }
-        return $cash > 0 ? self::SENTENCE_OWING : self::SENTENCE_COVERED;
+        if ($cash > 0) {
+            return self::SENTENCE_OWING;
+        }
+        return $mafShown ? self::SENTENCE_COVERED_MAF : self::SENTENCE_COVERED;
     }
 
     /**

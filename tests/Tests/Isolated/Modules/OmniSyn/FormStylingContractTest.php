@@ -23,6 +23,7 @@ use DOMXPath;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PanelDom;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PresenterRig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ToolbarTwig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\TwigFactory;
@@ -313,17 +314,79 @@ final class FormStylingContractTest extends TestCase
      */
     private const PALETTE = ['#02254a', '#0487a0', '#dc181c', '#eaf4f7', '#f6fafb', '#d5e3e9', '#0f2238', '#4a6274', '#b26a00', '#5b5f97', '#2d5c8a', '#ffffff'];
 
+    /**
+     * Plan omnisyn-panel-design-match, section 3 item 4: the six payer colours are custom properties on .omnisyn-panel,
+     * defined once, with these exact values (grey-blue MAF, brand navy, subsidy green-teal, darker teal and amber for
+     * text-safe contrast, brand red).
+     */
+    private const PAYER_PROPERTIES = [
+        '--omnisyn-pay-maf' => '#5f7388',
+        '--omnisyn-pay-corp' => '#02254a',
+        '--omnisyn-pay-subsidy' => '#1f7a5a',
+        '--omnisyn-pay-ip' => '#037a91',
+        '--omnisyn-pay-medisave' => '#9a5b00',
+        '--omnisyn-pay-cash' => '#dc181c',
+    ];
+
+    /** The amber advisory-chip background tint of the target design: the only tint outside the palette. */
+    private const CHIP_TINT = '#fdf1de';
+
+    /**
+     * Hex custom properties declared on .omnisyn-panel, name to lower-case value.
+     *
+     * @return array<string, string>
+     */
+    private static function panelProperties(): array
+    {
+        $rules = PanelDom::cssRules(self::css());
+        $found = [];
+        foreach ($rules as $rule) {
+            if (!in_array('.omnisyn-panel', array_map(trim(...), explode(',', $rule['selector'])), true)) {
+                continue;
+            }
+            if (preg_match_all('/(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,6})\s*(?:;|$)/', $rule['body'], $m, PREG_SET_ORDER) > 0) {
+                foreach ($m as $match) {
+                    $found[$match[1]] = strtolower($match[2]);
+                }
+            }
+        }
+        return $found;
+    }
+
     private static function isAllowedColour(string $hex): bool
     {
         $hex = strtolower($hex);
         if (strlen($hex) === 4) {
             $hex = '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3];
         }
-        if (in_array($hex, self::PALETTE, true)) {
+        if (in_array($hex, self::PALETTE, true) || in_array($hex, self::PAYER_PROPERTIES, true) || $hex === self::CHIP_TINT) {
             return true;
         }
-        $channels = [hexdec(substr($hex, 1, 2)), hexdec(substr($hex, 3, 2)), hexdec(substr($hex, 5, 2))];
-        return max($channels) - min($channels) <= 32;
+        return false;
+    }
+
+    #[Test]
+    public function thePanelDeclaresExactlyTheSixPayerColourProperties(): void
+    {
+        $declared = self::panelProperties();
+
+        foreach (self::PAYER_PROPERTIES as $name => $value) {
+            $this->assertSame($value, $declared[$name] ?? null, $name);
+        }
+        $payer = array_filter($declared, static fn (string $v, string $k): bool => str_starts_with($k, '--omnisyn-pay-'), ARRAY_FILTER_USE_BOTH);
+        $this->assertSame(self::PAYER_PROPERTIES, $payer, 'no other payer property');
+    }
+
+    #[Test]
+    public function aLiteralOutsideThePaletteIsRejected(): void
+    {
+        $this->assertTrue(self::isAllowedColour('#FDF1DE'));
+        $this->assertTrue(self::isAllowedColour('#1f7a5a'));
+        $this->assertFalse(self::isAllowedColour('#fdf1df'), 'a near tint is not the chip tint');
+        $this->assertFalse(self::isAllowedColour('#ffe0e0'), 'a light pink is not allowed');
+        $this->assertFalse(self::isAllowedColour('#808080'), 'no neutral grey exemption');
+        $this->assertFalse(self::isAllowedColour('#ff00ff'));
+        $this->assertFalse(self::isAllowedColour('#1f7a5b'));
     }
 
     #[Test]

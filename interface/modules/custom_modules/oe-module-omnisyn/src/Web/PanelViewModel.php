@@ -21,22 +21,28 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
 final readonly class PanelViewModel
 {
     /**
-     * The payer buckets in the order the split bar and the table show them: key and label.
+     * Static, translatable texts by payer kind: the label, the one-line description (null: none) and what the
+     * counter does (null: a dash). The counter wording is a workflow instruction the engine does not return.
      */
-    private const BUCKETS = [
-        'corp' => 'Corporate',
-        'subsidy' => 'Subsidy',
-        'ip' => 'Insurance',
-        'medisave' => 'MediSave',
-        'cash' => 'Cash',
+    private const KINDS = [
+        'maf' => ['label' => 'MAF assistance', 'description' => 'Taken off first, so it is never paid twice', 'action' => 'Deduct before any payer'],
+        'corp' => ['label' => 'Employer plan', 'description' => null, 'action' => 'Submit with itemised bill'],
+        'subsidy' => ['label' => 'Government subsidy', 'description' => null, 'action' => null],
+        'ip' => ['label' => 'Shield plan', 'description' => null, 'action' => 'Submit balance + employer settlement letter'],
+        'medisave' => ['label' => 'MediSave', 'description' => null, 'action' => 'MediSave form (MCAF)'],
+        'cash' => ['label' => 'Patient cash', 'description' => null, 'action' => 'Collect at counter'],
     ];
 
     /**
-     * @param list<array{key: string, label: string, value: int|float|null}> $rows
+     * @param list<array{key: string, step: int, label: string, suffix: ?string, description: ?string, descriptionIsData: bool, counterAction: ?string, value: int|float|null, display: ?string}> $rows
      * @param list<array{key: string, label: string, width: string}> $segments widths in percent, two decimals, sum 100.00
      * @param list<string> $checklist de-duplicated, in API order
-     * @param list<string> $chips one advisory code per advisory, in API order
+     * @param list<array{code: string, count: int}> $chips one entry per distinct advisory code, in first-seen order
      * @param list<Advisory> $bannerAdvisories the advisories whose text is not already the card's one line
+     * @param ?string $billDisplay the Bill figure, S$ prefixed; null when the API gave none
+     * @param ?string $patientPaysDisplay
+     * @param ?string $totalDisplay the table footer figure; null when the API gave none
+     * @param ?string $claimableDisplay set only when MAF was applied: the part the payers claim (settlement.total)
      */
     public function __construct(
         public string $status,
@@ -52,34 +58,74 @@ final readonly class PanelViewModel
         public ?string $responseSeconds,
         public bool $canPrint,
         public array $bannerAdvisories = [],
+        public ?string $billDisplay = null,
+        public ?string $patientPaysDisplay = null,
+        public ?string $totalDisplay = null,
+        public ?string $claimableDisplay = null,
     ) {
     }
 
     public static function from(ClaimResult $result, PanelContext $context = new PanelContext()): self
     {
         $settlement = $result->settlement;
+        $detail = $result->detail;
         $values = [
+            'maf' => $detail?->mafAppliedSgd,
             'corp' => $settlement->corp,
             'subsidy' => $settlement->subsidy,
             'ip' => $settlement->ip,
             'medisave' => $settlement->medisave,
             'cash' => $settlement->cash,
         ];
+        $gross = $detail?->grossWhenMafApplies();
         $rows = [];
         $positive = [];
-        foreach (self::BUCKETS as $key => $label) {
-            $rows[] = ['key' => $key, 'label' => $label, 'value' => $values[$key]];
+        $step = 0;
+        foreach (self::KINDS as $key => $kind) {
             $value = $values[$key];
+            if ($key === 'maf' && !($gross !== null && $value !== null && $value > 0)) {
+                continue;
+            }
+            $step++;
+            $suffix = match ($key) {
+                'corp' => $detail?->employerPlan,
+                'ip' => $detail?->ipPlanId,
+                default => null,
+            };
+            $description = $kind['description'];
+            $isData = false;
+            if ($key === 'ip' && $detail?->ipPlanName !== null) {
+                $description = $detail->ipPlanName;
+                $isData = true;
+            } elseif ($key === 'cash' && $value !== null && $value <= 0) {
+                $description = 'Nothing left to pay';
+            }
+            $rows[] = [
+                'key' => $key,
+                'step' => $step,
+                'label' => $kind['label'],
+                'suffix' => $suffix,
+                'description' => $description,
+                'descriptionIsData' => $isData,
+                'counterAction' => $kind['action'],
+                'value' => $value,
+                'display' => $value === null ? null : self::money($value),
+            ];
             if ($value !== null && $value > 0) {
                 $positive[$key] = $value;
             }
         }
 
         $checklist = [];
-        $chips = [];
+        $counts = [];
+        $codes = [];
         foreach ($result->advisories as $advisory) {
             if ($advisory->code !== '') {
-                $chips[] = $advisory->code;
+                if (!isset($counts[$advisory->code])) {
+                    $codes[] = $advisory->code;
+                    $counts[$advisory->code] = 0;
+                }
+                $counts[$advisory->code]++;
             }
             foreach ($advisory->checklist as $entry) {
                 if ($entry !== '' && !in_array($entry, $checklist, true)) {
@@ -88,7 +134,14 @@ final readonly class PanelViewModel
             }
         }
 
+        $chips = [];
+        foreach ($codes as $code) {
+            $chips[] = ['code' => $code, 'count' => $counts[$code]];
+        }
+
         $message = self::message($result);
+        $total = $settlement->total;
+        $bill = $gross ?? $total;
         $banner = array_values(array_filter(
             $result->advisories,
             static fn (Advisory $advisory): bool => $advisory->message !== $message || $advisory->code !== '' || $advisory->recommendation !== null,
@@ -99,7 +152,8 @@ final readonly class PanelViewModel
             self::statusLabel($result->status),
             $message,
             $rows,
-            self::segments($positive),
+            // No bar while the Bill is unknown: an unpriced claim has nothing to split.
+            $result->status === 'UNPRICED' || $bill === null ? [] : self::segments($positive),
             $checklist,
             $chips,
             self::clean($context->encounterDate),
@@ -108,6 +162,10 @@ final readonly class PanelViewModel
             self::seconds($context->responseMs),
             $result->status !== 'BLOCKED' && $result->status !== 'UNPRICED',
             $banner,
+            $bill === null ? null : self::money($bill),
+            $settlement->cash === null ? null : self::money($settlement->cash),
+            $bill === null ? null : self::money($bill),
+            $gross !== null && $total !== null ? self::money($total) : null,
         );
     }
 
@@ -138,7 +196,7 @@ final readonly class PanelViewModel
      * Whole hundredths of a percent, shared by the largest remainder so the widths always add up to 100.00
      * and none is more than 0.01 away from its true share.
      *
-     * @param array<string, int|float> $positive bucket key => amount above zero, in bucket order
+     * @param array<string, int|float> $positive payer key => amount above zero, in row order
      * @return list<array{key: string, label: string, width: string}>
      */
     private static function segments(array $positive): array
@@ -165,11 +223,27 @@ final readonly class PanelViewModel
         foreach ($units as $key => $hundredths) {
             $segments[] = [
                 'key' => $key,
-                'label' => self::BUCKETS[$key] ?? $key,
+                'label' => self::KINDS[$key]['label'] ?? $key,
                 'width' => sprintf('%d.%02d', intdiv($hundredths, 100), $hundredths % 100),
             ];
         }
         return $segments;
+    }
+
+    /**
+     * "S$" and the amount exactly as returned; only the integer part gets thousands separators.
+     */
+    private static function money(int|float $value): string
+    {
+        $text = json_encode($value, JSON_THROW_ON_ERROR);
+        $sign = '';
+        if (str_starts_with($text, '-')) {
+            $sign = '-';
+            $text = substr($text, 1);
+        }
+        $parts = explode('.', $text, 2);
+        $whole = preg_replace('/\B(?=(\d{3})+$)/', ',', $parts[0]) ?? $parts[0];
+        return 'S$' . $sign . $whole . (isset($parts[1]) ? '.' . $parts[1] : '');
     }
 
     private static function seconds(?int $milliseconds): ?string

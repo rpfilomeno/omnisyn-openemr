@@ -1,6 +1,6 @@
 {#
- # OmniSyn result panel. Every value is printed exactly as returned: no rounding,
- # no arithmetic, no reformatting. A null amount is "Not assessed", never zero.
+ # OmniSyn result panel. Every amount is printed exactly as returned (S$ prefix and thousands
+ # separators only): no rounding, no arithmetic. A null amount is "Not assessed", never zero.
  #
  # @package   OpenEMR
  # @link      https://www.open-emr.org
@@ -8,13 +8,6 @@
  # @copyright Copyright (c) 2026 OmniSyn module contributors
  # @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  #}
-{% macro amount(label, value) %}
-    <tr>
-        <th scope="row">{{ label|xlt }}</th>
-        <td class="omnisyn-amount">{% if value is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ value }}{% endif %}</td>
-    </tr>
-{% endmacro %}
-{% import _self as m %}
 <div class="omnisyn-panel omnisyn-result omnisyn-status-{{ result.status|attr }}" data-omnisyn-state="checked" data-omnisyn-status="{{ result.status|attr }}">
     <div class="omnisyn-appbar">
         <span class="omnisyn-brand"><span class="omnisyn-brand-name">OMNISYN</span> <span class="omnisyn-brand-sg">SG</span></span>
@@ -30,18 +23,18 @@
         <div class="omnisyn-card-main">
             <div class="omnisyn-card-head">
                 <span class="omnisyn-pill omnisyn-pill--{{ view.status|attr }}">{{ view.statusLabel|xlt }}</span>
-                {% if result.siTemplate is not empty %}<span class="omnisyn-si-id">{{ result.siTemplate|text }}</span>{% endif %}
+                <h3 class="omnisyn-title">{{ 'Settlement instruction'|xlt }}{% if result.siTemplate is not empty %} <span class="omnisyn-si-id">{{ result.siTemplate|text }}</span>{% endif %}</h3>
             </div>
             {% if view.message is not null %}<p class="omnisyn-message">{{ view.message|text }}</p>{% endif %}
         </div>
         <div class="omnisyn-card-figures">
             <div class="omnisyn-figure">
                 <span class="omnisyn-figure-label">{{ 'Bill'|xlt }}</span>
-                <span class="omnisyn-figure-value omnisyn-bill">{% if result.settlement.total is null %}&mdash;{% else %}<span class="omnisyn-currency">S$</span>{{ result.settlement.total }}{% endif %}</span>
+                <span class="omnisyn-figure-value omnisyn-bill">{% if view.billDisplay is null %}&mdash;{% else %}{{ view.billDisplay|text }}{% endif %}</span>
             </div>
             <div class="omnisyn-figure omnisyn-figure--pays">
                 <span class="omnisyn-figure-label">{{ 'Patient pays'|xlt }}</span>
-                <span class="omnisyn-figure-value omnisyn-patient-pays">{% if result.settlement.cash is null %}&mdash;{% else %}<span class="omnisyn-currency">S$</span>{{ result.settlement.cash }}{% endif %}</span>
+                <span class="omnisyn-figure-value omnisyn-patient-pays">{% if view.patientPaysDisplay is null %}&mdash;{% else %}{{ view.patientPaysDisplay|text }}{% endif %}</span>
             </div>
         </div>
     </div>
@@ -85,6 +78,7 @@
     <div class="omnisyn-body">
         <div class="omnisyn-main">
             {% if view.segments is not empty %}
+                <div class="omnisyn-split-caption">{{ 'Payer sequence: bill in this order'|xlt }}</div>
                 <div class="omnisyn-split" role="img" aria-label="{{ 'Payer split of the bill'|xla }}: {% for segment in view.segments %}{{ segment.label|xla }} {{ segment.width|attr }}%{% if not loop.last %}, {% endif %}{% endfor %}">
                     {% for segment in view.segments %}
                         <span class="omnisyn-split-seg omnisyn-seg--{{ segment.key|attr }}" data-omnisyn-segment="{{ segment.key|attr }}" data-omnisyn-width="{{ segment.width|attr }}" style="width: {{ segment.width|attr }}%"></span>
@@ -95,30 +89,38 @@
             <table class="omnisyn-settlement">
                 <thead>
                     <tr>
+                        <th scope="col" class="omnisyn-step-head">{{ 'Step'|xlt }}</th>
                         <th scope="col">{{ 'Payer'|xlt }}</th>
+                        <th scope="col" class="omnisyn-action-head">{{ 'What the counter does'|xlt }}</th>
                         <th scope="col" class="omnisyn-amount-head">{{ 'Amount'|xlt }}</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in view.rows %}
                         <tr class="omnisyn-payer-row omnisyn-payer--{{ row.key|attr }}">
-                            <th scope="row">{{ row.label|xlt }}</th>
-                            <td class="omnisyn-amount">{% if row.value is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ row.value }}{% endif %}</td>
+                            <td class="omnisyn-step-cell"><span class="omnisyn-step omnisyn-step--{{ row.key|attr }}">{{ row.step|text }}</span></td>
+                            <th scope="row" class="omnisyn-payer-cell">
+                                <span class="omnisyn-payer-name">{{ row.label|xlt }}{% if row.suffix is not null %} &middot; {{ row.suffix|text }}{% endif %}</span>
+                                {% if row.description is not null %}<span class="omnisyn-payer-desc">{% if row.descriptionIsData %}{{ row.description|text }}{% else %}{{ row.description|xlt }}{% endif %}</span>{% endif %}
+                            </th>
+                            <td class="omnisyn-action">{% if row.counterAction is null %}&mdash;{% else %}{{ row.counterAction|xlt }}{% endif %}</td>
+                            <td class="omnisyn-amount omnisyn-amount--{{ row.key|attr }}">{% if row.display is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ row.display|text }}{% endif %}</td>
                         </tr>
                     {% endfor %}
                     <tr class="omnisyn-total-row">
-                        <th scope="row">{{ 'Total'|xlt }}</th>
-                        <td class="omnisyn-amount">{% if result.settlement.total is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ result.settlement.total }}{% endif %}</td>
+                        <th scope="row" colspan="3">{{ 'Total accounted for'|xlt }}</th>
+                        <td class="omnisyn-amount">{% if view.totalDisplay is null %}<span class="omnisyn-not-assessed text-muted font-italic">{{ 'Not assessed'|xlt }}</span>{% else %}{{ view.totalDisplay|text }}{% endif %}</td>
                     </tr>
-                    {{ m.amount('Known total', result.settlement.knownTotalSgd) }}
-                    {{ m.amount('Prevented leakage', result.settlement.preventedLeakageSgd) }}
                 </tbody>
             </table>
+            {% if view.claimableDisplay is not null %}
+                <p class="omnisyn-claimable">{{ 'Claimable total'|xlt }} <span class="omnisyn-claimable-value">{{ view.claimableDisplay|text }}</span></p>
+            {% endif %}
 
             {% if view.chips is not empty %}
                 <div class="omnisyn-chips">
                     <span class="omnisyn-chips-label">{{ 'Advisories'|xlt }}</span>
-                    {% for chip in view.chips %}<span class="omnisyn-chip">{{ chip|text }}</span>{% endfor %}
+                    {% for chip in view.chips %}<span class="omnisyn-chip">{{ chip.code|text }}{% if chip.count > 1 %} <span class="omnisyn-chip-count">x{{ chip.count|text }}</span>{% endif %}</span>{% endfor %}
                 </div>
             {% endif %}
 
