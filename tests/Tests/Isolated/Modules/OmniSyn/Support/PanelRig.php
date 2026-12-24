@@ -115,7 +115,7 @@ final readonly class PanelRig
      */
     public function check(array $fields = []): Request
     {
-        return $this->rig->post($fields + ['source' => 'saved']);
+        return $this->rig->checkPost($fields + ['source' => 'saved']);
     }
 
     public function presenter(): ResultPresenter

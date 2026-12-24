@@ -320,9 +320,9 @@ final class PatientEstimateTest extends TestCase
 
         // A check first (validate succeeds), then one that is skipped so the outbox holds a row, then the print.
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED', ['settlement' => PrintRig::settlement(1236, 0, corp: 1236)])));
-        $checkBody = ControllerRig::decode($rig->check()->handle($rig->post(['source' => 'saved', 'action' => 'check'])));
+        $checkBody = ControllerRig::decode($rig->check()->handle($rig->checkPost(['source' => 'saved', 'action' => 'check'])));
         $rig->h->http->enqueue(FakeHttpClient::json(503, ['error' => 'down']), ControllerRig::eventOk());
-        $skipBody = ControllerRig::decode($rig->check()->handle($rig->post(['source' => 'saved', 'action' => 'check'])));
+        $skipBody = ControllerRig::decode($rig->check()->handle($rig->checkPost(['source' => 'saved', 'action' => 'check'])));
         $response = $print->print('CLEARED', ['settlement' => PrintRig::settlement(1236, 0, corp: 1236)]);
 
         $this->assertSame(200, $response->getStatusCode());

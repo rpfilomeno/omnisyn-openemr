@@ -232,7 +232,7 @@ The settings page keeps its key and the salt encrypted in the database. The salt
 
 When the encounter has saved fee lines (billing rows that are active and are not diagnoses), the toolbar shows:
 
-- Gross SGD as the sum of the saved fees, locked (read only);
+- Gross SGD as the sum of the saved fees, locked (read only); if the saved fee is missing or malformed the field stays editable and blank, and the Check asks for the amount;
 - Claim type and Care setting as last stored by a Check, locked;
 - no Demo scenario dropdown.
 
@@ -246,7 +246,7 @@ Demo reset: the reset removes the `omnisyn_encounter_panel` rows of the demo pat
 
 ## Fields the clerk can type
 
-Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, the toolbar offers optional inputs. They are sent as entered after enum or range validation (a number is normalised, so 007.50 is sent as 7.5), and are never computed. `gross_sgd` is parsed as a JSON number, so a value with more than about 15 significant digits would not round-trip exactly; amounts of normal precision are unaffected. OmniSyn fixtures send `gross_sgd` in almost every scenario, so a check without it may come back `UNPRICED` or weak.
+Because OpenEMR has no source for `claim_type`, `care_setting` or `gross_sgd`, the toolbar offers inputs for them. They are sent as entered after enum or range validation (a number is normalised, so 007.50 is sent as 7.5), and are never computed. `gross_sgd` is parsed as a JSON number, so a value with more than about 15 significant digits would not round-trip exactly; amounts of normal precision are unaffected. `gross_sgd` is required for every claim type except `ONCOLOGY` and scheme `CDL`, which price from line items (a blank claim type is not exempt, and a workplace accident (except on a `WORK_INJURY` claim) or CDMP with a chronicity still needs it). When the clerk leaves it blank, the module does not call OmniSyn: the panel shows "Enter the gross amount", Save is held until an amount is entered and checked, and nothing is queued, because nothing failed. `0` is an amount and is sent. A typed value that is not a number, is negative or is above the limit is not sent, so it gets the same message plus the note that the value was not valid. If OmniSyn still answers 400 for a missing gross, the panel shows the same message and the event is not queued; any other 400 is still shown as "not checked" with a contract fault. There is no "save without checking" override.
 
 ### Optional claim facts (More OmniSyn fields)
 
