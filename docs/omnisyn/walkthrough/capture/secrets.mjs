@@ -77,6 +77,10 @@ export async function maskSecretsInPage(page, values) {
 /** Throws when a secret value is still visible on the page; the message names the step, never the value. */
 export async function assertNoSecrets(page, values, stepId) {
     for (const frame of page.frames()) {
+        if (frame.isDetached()) {
+            continue;
+        }
+        let evaluationFailed = false;
         const found = await frame.evaluate(({ list, longMin, labelTags }) => {
             const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const hits = (text, v) => (v.length >= longMin ? text.includes(v) : new RegExp(`(?<![\\w])${esc(v)}(?![\\w])`).test(text));
@@ -90,7 +94,14 @@ export async function assertNoSecrets(page, values, stepId) {
                 }
             }
             return [...document.querySelectorAll('input, textarea')].some((e) => list.some((v) => hits(e.value ?? '', v)));
-        }, { list: values, longMin: SUBSTRING_MIN_LENGTH, labelTags: LABEL_TAGS }).catch(() => false);
+        }, { list: values, longMin: SUBSTRING_MIN_LENGTH, labelTags: LABEL_TAGS }).catch(() => {
+            evaluationFailed = true;
+            return false;
+        });
+        // Fail closed: a frame that could not be read is not a clean frame (maskAndAssertNoSecrets retries, then throws).
+        if (evaluationFailed) {
+            throw new Error(`${stepId}: a frame of the page could not be checked for secret values, no screenshot taken`);
+        }
         if (found) {
             throw new Error(`${stepId}: a secret value is still visible on the page, no screenshot taken`);
         }

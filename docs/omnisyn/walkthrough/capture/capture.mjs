@@ -439,6 +439,13 @@ function validateConfig() {
     }
     problems.push(...validateTrail());
     problems.push(...validateInsurerView());
+    const provenance = config.lifecycleProvenance;
+    if (typeof provenance?.capturedOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(provenance.capturedOn) || Number.isNaN(Date.parse(provenance.capturedOn))) {
+        problems.push('scenarios.json lifecycleProvenance.capturedOn must be a date YYYY-MM-DD');
+    }
+    if (typeof provenance?.omnisynCommit !== 'string' || !/^[0-9a-f]{40}$/.test(provenance.omnisynCommit)) {
+        problems.push('scenarios.json lifecycleProvenance.omnisynCommit must be a 40-character lowercase hex commit');
+    }
     problems.push(...validateDropdownDemo());
     const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {

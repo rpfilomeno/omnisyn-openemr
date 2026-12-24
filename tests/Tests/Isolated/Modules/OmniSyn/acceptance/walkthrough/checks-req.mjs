@@ -9,11 +9,11 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CAPTURE, REPO, README, WALK, text, section, scenarioSteps } from './lib.mjs';
+import { CAPTURE, REPO, README, text, scenarioSteps } from './lib.mjs';
 
 const res = () => ({ fails: [], notes: [] });
 
@@ -66,7 +66,7 @@ export function r_b_readme_sources() {
     if (l === '') {
         r.fails.push('README has no "## L." section');
     }
-    const liveRun = /(live run|live OmniSyn run|observed on a live|came from a live|taken from a live)/i;
+    const liveRun = /taken from, or confirmed on, a live run/i;
     const repeat = /repeatab|repeat(ed|s)?\b|reproducib/i;
     const indep = /independent/i;
     const para = (re) => src.split(/\n\s*\n/).some((p) => liveRun.test(p) && re.test(p) && /group L|expectation/i.test(p));
@@ -146,69 +146,179 @@ export function r_d_check_fails_on_empty_basis() {
     return r;
 }
 
-/** Requirement E: fake page object, seam exists (page, values, stepId, attempts). */
-export async function e_secret_retry_async() {
+const CHROMIUM_FALLBACK = join(process.env.HOME ?? '', '.cache', 'ms-playwright', 'chromium-1255', 'chrome-linux64', 'chrome');
+
+/** The Chromium executable to use, or null when none is installed. */
+function chromiumPath() {
+    const candidates = [process.env.PLAYWRIGHT_CHROMIUM_PATH ?? '', CHROMIUM_FALLBACK].filter((p) => p !== '');
+    return candidates.find((p) => existsSync(p)) ?? null;
+}
+
+const SECRET = 'synthetic-secret-123';
+
+/** Requirement E: maskAndAssertNoSecrets against a real DOM (real Chromium). */
+export async function e_secret_real_dom_async() {
     const r = res();
-    const { maskAndAssertNoSecrets } = await import(pathToFileURL(join(CAPTURE, 'secrets.mjs')).href);
-    const SECRET = 'hunter2-very-secret-value';
-    const makePage = (leaks) => {
-        const calls = { evaluate: 0, waits: 0 };
-        const frame = { evaluate: async (fn, arg) => { calls.evaluate++; return arg && arg.labelTags && !arg.mask ? leaks : undefined; } };
-        return { calls, page: {
-            frames: () => [frame],
-            waitForLoadState: async () => {},
-            waitForTimeout: async () => { calls.waits++; },
-        } };
+    const exe = chromiumPath();
+    if (exe === null) {
+        r.notes.push('SKIP: no Chromium found (set PLAYWRIGHT_CHROMIUM_PATH); the real-DOM masking checks were NOT run');
+        return r;
+    }
+    const { chromium } = await import(pathToFileURL(join(CAPTURE, 'node_modules', 'playwright-core', 'index.mjs')).href);
+    const { maskAndAssertNoSecrets, MASK_TEXT } = await import(pathToFileURL(join(CAPTURE, 'secrets.mjs')).href);
+    const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
+    const attempt = async (html, stepId, attempts) => {
+        const page = await browser.newPage();
+        try {
+            await page.setContent(html);
+            let thrown = null;
+            try {
+                await maskAndAssertNoSecrets(page, [SECRET], stepId, attempts);
+            } catch (e) {
+                thrown = e;
+            }
+            const visible = await page.evaluate(() => document.body.innerText + '\n' + [...document.querySelectorAll('input, textarea')].map((e) => e.value).join('\n'));
+            return { thrown, visible };
+        } finally {
+            await page.close();
+        }
     };
-    const leaky = makePage(true);
-    let thrown = null;
     try {
-        await maskAndAssertNoSecrets(leaky.page, [SECRET], 'step-xx', 2);
-    } catch (e) {
-        thrown = e;
-    }
-    if (thrown === null) {
-        r.fails.push('a page that still shows the secret after every attempt did not make the call throw');
-    } else {
-        if (!/step-xx/.test(thrown.message)) {
-            r.fails.push(`the error does not name the step: ${thrown.message}`);
+        const cases = [
+            ['text node', `<body><p>Key: ${SECRET}</p></body>`],
+            ['input value', `<body><input id="i" value="${SECRET}"><textarea>${SECRET}</textarea></body>`],
+            ['label text', `<body><label>${SECRET}</label><h2>Heading ${SECRET}</h2><button>${SECRET}</button></body>`],
+        ];
+        for (const [name, html] of cases) {
+            const { thrown, visible } = await attempt(html, 'step-real', 2);
+            if (thrown !== null) {
+                r.fails.push(`${name}: a maskable secret made the call throw: ${thrown.message}`);
+            }
+            if (visible.includes(SECRET)) {
+                r.fails.push(`${name}: the secret is still in the page after masking`);
+            }
+            if (!visible.includes(MASK_TEXT)) {
+                r.fails.push(`${name}: the mask text is not on the page`);
+            }
         }
-        if (thrown.message.includes(SECRET)) {
-            r.fails.push('the error message contains the secret value');
+        // A secret the masker cannot get rid of: the page puts it back whenever the text is changed (late re-render).
+        const late = `<body><p id="p">x</p><script>
+            const p = document.getElementById('p');
+            const put = () => { if (!p.textContent.includes('${SECRET}')) { p.textContent = 'Key: ${SECRET}'; } };
+            new MutationObserver(put).observe(p, { childList: true, characterData: true, subtree: true });
+            put();
+        </script></body>`;
+        const res2 = await attempt(late, 'step-late', 2);
+        if (res2.thrown === null) {
+            r.fails.push('a secret that is put back after every masking pass did not make the call throw');
+        } else {
+            if (!/step-late/.test(res2.thrown.message)) {
+                r.fails.push(`the error does not name the step: ${res2.thrown.message}`);
+            }
+            if (res2.thrown.message.includes(SECRET)) {
+                r.fails.push('the error message contains the secret value');
+            }
         }
-    }
-    // 2 attempts: (mask + assert) x 2 = 4 frame evaluations.
-    if (leaky.calls.evaluate !== 4) {
-        r.fails.push(`expected 4 frame evaluations for 2 attempts on a leaking page, saw ${leaky.calls.evaluate}`);
-    }
-    const clean = makePage(false);
-    try {
-        await maskAndAssertNoSecrets(clean.page, [SECRET], 'step-yy', 2);
-    } catch (e) {
-        r.fails.push(`a clean page made the call throw: ${e.message}`);
-    }
-    if (clean.calls.evaluate !== 2) {
-        r.fails.push(`a clean page needs one mask and one assert evaluation, saw ${clean.calls.evaluate}`);
-    }
-    // A leak that disappears on the second attempt passes.
-    let n = 0;
-    const flaky = { frames: () => [{ evaluate: async (fn, arg) => (arg && arg.labelTags && !arg.mask ? ++n === 1 : undefined) }], waitForLoadState: async () => {}, waitForTimeout: async () => {} };
-    try {
-        await maskAndAssertNoSecrets(flaky, [SECRET], 'step-zz', 3);
-    } catch (e) {
-        r.fails.push(`a leak gone on the second attempt still threw: ${e.message}`);
+        // A secret rendered by a timer a moment after load is still caught by the settle time and the retries.
+        const timer = `<body><p id="p"></p><script>setTimeout(() => { document.getElementById('p').textContent = 'Key: ${SECRET}'; }, 150);</script></body>`;
+        const res3 = await attempt(timer, 'step-timer', 3);
+        if (res3.thrown !== null) {
+            r.fails.push(`a secret rendered 150 ms after load made the call throw: ${res3.thrown.message}`);
+        }
+        if (res3.visible.includes(SECRET)) {
+            r.fails.push('a secret rendered 150 ms after load is still on the page');
+        }
+    } finally {
+        await browser.close();
     }
     return r;
 }
 
-/** Sync wrapper: run the async check in a child node so run-all.mjs stays synchronous. */
-export function r_e_secret_retry() {
+/** Requirement F: a frame evaluation that errors must not pass silently (fail closed). */
+export async function f_secret_fail_closed_async() {
+    const r = res();
+    const { maskAndAssertNoSecrets } = await import(pathToFileURL(join(CAPTURE, 'secrets.mjs')).href);
+    const failing = {
+        frames: () => [{ evaluate: async () => { throw new Error('Execution context was destroyed'); } }],
+        waitForLoadState: async () => {},
+        waitForTimeout: async () => {},
+    };
+    let thrown = null;
+    try {
+        await maskAndAssertNoSecrets(failing, [SECRET], 'step-err', 2);
+    } catch (e) {
+        thrown = e;
+    }
+    if (thrown === null) {
+        r.fails.push('a page whose frame evaluation always throws made maskAndAssertNoSecrets pass (fail open)');
+    } else if (thrown.message.includes(SECRET)) {
+        r.fails.push('the error message contains the secret value');
+    }
+    const exe = chromiumPath();
+    if (exe === null) {
+        r.notes.push('SKIP: no Chromium found; the closed-page fail-closed check was NOT run');
+        return r;
+    }
+    const { chromium } = await import(pathToFileURL(join(CAPTURE, 'node_modules', 'playwright-core', 'index.mjs')).href);
+    const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
+    try {
+        const page = await browser.newPage();
+        await page.setContent(`<body>${SECRET}</body>`);
+        await page.close();
+        let closedThrown = null;
+        try {
+            await maskAndAssertNoSecrets(page, [SECRET], 'step-closed', 2);
+        } catch (e) {
+            closedThrown = e;
+        }
+        if (closedThrown === null) {
+            r.fails.push('a closed page made maskAndAssertNoSecrets pass (fail open)');
+        }
+    } finally {
+        await browser.close();
+    }
+    return r;
+}
+
+/** Sync wrapper: run an async check in a child node so run-all.mjs stays synchronous. */
+function inChild(name) {
     const self = new URL(import.meta.url).href;
-    const out = spawnSync('node', ['--input-type=module', '-e', `import { e_secret_retry_async as f } from ${JSON.stringify(self)}; const r = await f(); console.log(JSON.stringify(r));`], { encoding: 'utf8' });
+    const out = spawnSync('node', ['--input-type=module', '-e', `import { ${name} as f } from ${JSON.stringify(self)}; const r = await f(); console.log(JSON.stringify(r));`], { encoding: 'utf8' });
     if (out.status !== 0) {
         return { fails: [`child crashed: ${out.stderr.split('\n').slice(0, 2).join(' ')}`], notes: [] };
     }
     return JSON.parse(out.stdout.trim().split('\n').pop());
+}
+
+export const r_e_secret_real_dom = () => inChild('e_secret_real_dom_async');
+export const r_f_secret_fail_closed = () => inChild('f_secret_fail_closed_async');
+
+/** Requirement G: provenance of the group L expectations is recorded and the README names it. */
+export function r_g_lifecycle_provenance() {
+    const r = res();
+    const cfg = JSON.parse(readFileSync(join(CAPTURE, 'scenarios.json'), 'utf8'));
+    const p = cfg.lifecycleProvenance;
+    if (p === undefined || p === null) {
+        r.fails.push('scenarios.json has no top-level lifecycleProvenance');
+        return r;
+    }
+    const blob = JSON.stringify(p);
+    const date = blob.match(/\b\d{4}-\d{2}-\d{2}\b/);
+    const commit = blob.match(/\b[0-9a-f]{40}\b/);
+    if (!date) {
+        r.fails.push('lifecycleProvenance has no YYYY-MM-DD date');
+    }
+    if (!commit) {
+        r.fails.push('lifecycleProvenance has no 40-hex commit');
+    }
+    const l = groupL();
+    if (date && !l.includes(date[0])) {
+        r.fails.push(`README group L does not name the provenance date ${date[0]}`);
+    }
+    if (commit && !l.includes(commit[0])) {
+        r.fails.push(`README group L does not name the full 40-hex provenance commit ${commit[0].slice(0, 7)}...`);
+    }
+    return r;
 }
 
 export const REQ_CHECKS = [
@@ -216,7 +326,7 @@ export const REQ_CHECKS = [
     ['req B', 'checks-req.mjs:r_b_readme_sources', r_b_readme_sources],
     ['req C', 'checks-req.mjs:r_c_users_permissions', r_c_users_permissions],
     ['req D', 'checks-req.mjs:r_d_check_fails_on_empty_basis', r_d_check_fails_on_empty_basis],
-    ['req E', 'checks-req.mjs:r_e_secret_retry', r_e_secret_retry],
+    ['req E', 'checks-req.mjs:r_e_secret_real_dom', r_e_secret_real_dom],
+    ['req F', 'checks-req.mjs:r_f_secret_fail_closed', r_f_secret_fail_closed],
+    ['req G', 'checks-req.mjs:r_g_lifecycle_provenance', r_g_lifecycle_provenance],
 ];
-
-void WALK; void section;

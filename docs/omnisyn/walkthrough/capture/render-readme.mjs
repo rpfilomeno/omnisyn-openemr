@@ -516,6 +516,8 @@ function insurerIntroBlock() {
     const count = (test) => String(fees.filter(test).length);
     const decided = (name) => count((f) => f.claimDecision?.decision === name);
     const fill = (paragraph) => paragraph
+        .replaceAll('{provenanceDate}', scenarios.lifecycleProvenance.capturedOn)
+        .replaceAll('{provenanceCommit}', scenarios.lifecycleProvenance.omnisynCommit)
         .replaceAll('{range}', rows.length === 0 ? 'no step' : `steps ${rows[0].n} to ${rows.at(-1).n}`)
         .replaceAll('{count}', String(rows.length))
         .replaceAll('{claims}', String(fees.length))
