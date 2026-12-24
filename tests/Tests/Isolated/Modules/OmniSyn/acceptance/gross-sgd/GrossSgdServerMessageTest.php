@@ -114,9 +114,9 @@ final class GrossSgdServerMessageTest extends TestCase
         $this->assertCount(1, $rig->outboxRepo->rows, 'the skipped event is queued');
         $this->assertCount(1, $rig->outboxRepo->events());
         $paths = array_map(static fn ($r): string => $r->method . ' ' . $r->path, $rig->h->http->requests());
-        $this->assertSame(1, count(array_filter($paths, static fn (string $p): bool => str_contains($p, '/validate'))), 'validate sent once: ' . implode(', ', $paths));
-        $this->assertSame(1, count(array_filter($paths, static fn (string $p): bool => $p === 'POST /integration/v1/events')), 'the event is delivered: ' . implode(', ', $paths));
-        $this->assertSame(3, count($paths), implode(', ', $paths));
+        $this->assertCount(1, array_filter($paths, static fn (string $p): bool => str_contains($p, '/validate')), 'validate sent once: ' . implode(', ', $paths));
+        $this->assertCount(1, array_filter($paths, static fn (string $p): bool => $p === 'POST /integration/v1/events'), 'the event is delivered: ' . implode(', ', $paths));
+        $this->assertCount(3, $paths, implode(', ', $paths));
     }
 
     #[Test]
