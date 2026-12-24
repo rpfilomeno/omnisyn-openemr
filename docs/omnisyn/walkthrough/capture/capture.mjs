@@ -2644,9 +2644,56 @@ async function openTrailSheet(context, patient, step, keepLines = false) {
     const page = await context.newPage();
     await login(page, null);
     await openPatient(page, patient, null);
-    const encounterFrame = await newEncounter(page, null);
+    // A reopen (keepLines) is for a patient that has a visit today: that visit is opened from the Visit History list.
+    // The New Encounter form is never touched then, so it cannot be submitted and create a second, empty visit.
+    const encounterFrame = keepLines ? await openExistingEncounter(page) : await newEncounter(page, null);
     await openFeeSheet(page, encounterFrame, null, keepLines);
     return page;
+}
+
+/**
+ * Opens the newest visit of the open patient from Patient > Visits > Visit History, without the New Encounter form.
+ * The list is sorted by date, newest first, and a patient has one visit a day, so the first row is today's visit.
+ * It fails when the list has no visit: a reopen must never create one.
+ */
+async function openExistingEncounter(page) {
+    await dismissModals(page);
+    const section = page.locator('.menuSection', { has: page.locator('.menuLabel:text-is("Patient")') });
+    await section.locator('.menuLabel:text-is("Patient")').click();
+    await section.locator('.menuLabel:text-is("Visits")').click();
+    await section.locator('.menuLabel:text-is("Visit History")').click();
+    const list = await frameBy(page, 'encounters.php');
+    const rows = list.locator('tr.encrow');
+    try {
+        await rows.first().waitFor({ state: 'visible', timeout: 15000 });
+    } catch (error) {
+        if (error instanceof Error && /Timeout/i.test(error.message)) {
+            throw new Error('the Visit History of the patient lists no visit: a reopen needs the visit that was saved, and it must not create a new one');
+        }
+        throw error;
+    }
+    // The row is visible before its click handler is bound, so a click can do nothing: click again when no visit
+    // frame follows. The list frame is looked up again each time, in case it was replaced.
+    const attempts = 3;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+        if (attempt > 1) {
+            await page.waitForTimeout(1000);
+        }
+        const current = page.frames().find((f) => f.url().includes('encounters.php'));
+        if (current) {
+            await current.locator('tr.encrow').first().click();
+        }
+        const end = Date.now() + 6000;
+        while (Date.now() < end) {
+            const visit = page.frames().find((f) => f.url().includes('forms.php'));
+            if (visit) {
+                await visit.waitForLoadState('load').catch(() => {});
+                return visit;
+            }
+            await page.waitForTimeout(300);
+        }
+    }
+    throw new Error(`the visit row of the Visit History did not open the visit after ${attempts} clicks: a reopen must not create a new one`);
 }
 
 async function newTrailContext(browser) {
