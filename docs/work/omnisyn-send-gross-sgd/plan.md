@@ -1,3 +1,23 @@
+# SUPERSEDED (read this first)
+
+**Status: the gross design of this plan is void. Only the server-message part is still in force.**
+
+This plan's design took `gross_sgd` from the sum of the fee-sheet lines when the clerk typed nothing, and sent `0` when every price was empty. That was superseded after master merged PR #48 (`docs/work/omnisyn-require-gross/plan.md`). Master's rule now applies:
+
+- A blank Gross means the module does not call OmniSyn and asks the clerk to enter it.
+- The module never sums fee lines and never computes `gross_sgd`.
+
+What was kept from this plan: the server-message behaviour. The OmniSyn 400 message is carried on `Skipped::serverMessage`, sanitised, capped at 300 characters, rendered escaped on the badge, and never logged.
+
+Acceptance criteria below (section 3, numbered as in that section):
+
+- **Still apply:** 10, 11, 12, 13 (server message shown, escaped, capped, absent for non-400 or unusable bodies, never logged or stored). Criterion 16 (gates) still applies to the files that change. Criterion 14 applies only in the part that `BodyAllowList::assertValidate` still passes and no key outside the allow-list appears; its idempotency and 404-retry parts are untouched by this plan and stay owned by master's tests.
+- **Void:** 1, 2, 3, 4, 5, 6, 7, 8, 9 (all computed or summed gross behaviour, precedence, exemptions, cents arithmetic, empty-sheet and unreadable-price handling) and 15 (README wording about sending the line-fee sum). Where PR #48's plan has its own criteria for blank Gross, those govern.
+
+Other sections: in the sections below, everything about computing gross is void: Design rules A and B, the wire-format and `FeeSheetLine` or snapshot changes, the gross parts of D (docs), the file-ownership entries for the mapping classes (`FeeSheetMapper`, `FeeSheetPostParser`, `FeeSheetSnapshot`, `SnapshotFactory`, `FeeSheetLine`), open questions 2, 3, 4 and 6, and the live-check items on blank Gross. Design rule C, the `OmniSynClient`, `Skipped`, `ResultPresenter` and `badge.html.twig` file entries, and the live check of the real 400 wording remain. The original text is left unchanged below for history.
+
+---
+
 # Plan: always send gross_sgd, show OmniSyn's 400 (issue #46)
 
 Module dir: `interface/modules/custom_modules/oe-module-omnisyn` (call it M).

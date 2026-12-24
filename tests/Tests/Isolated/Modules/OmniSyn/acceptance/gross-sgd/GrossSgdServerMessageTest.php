@@ -79,12 +79,89 @@ final class GrossSgdServerMessageTest extends TestCase
     }
 
     #[Test]
-    public function aValidationErrorWithAMessageShowsTheCorrectionHintInsteadOfTheRecordedLaterSentence(): void
+    public function aValidationErrorWithAMessageShowsTheCorrectionHintAndThatBillingCanContinue(): void
     {
         $result = $this->post400(400, '{"error":"' . self::MESSAGE . '","code":"VALIDATION"}');
+        $html = $result['html'];
 
-        $this->assertStringContainsString('Correct the entry named above and check again', $result['html']);
-        $this->assertStringNotContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
+        $this->assertSame(1, substr_count($html, 'omnisyn-skip-note'), 'exactly one skip-note element');
+        $this->assertSame(1, preg_match('/<div class="omnisyn-skip-note small">(.*?)<\/div>/s', $html, $note));
+        $this->assertSame(
+            'Correct the entry named above and check again. Billing can continue. The check will be recorded when OmniSyn is reachable.',
+            trim($note[1]),
+        );
+        $this->assertLessThan(strpos($html, 'omnisyn-skip-note'), strpos($html, self::CLASS_NAME), 'the message comes before the note');
+    }
+
+    #[Test]
+    public function withoutAServerMessageTheBadgeShowsOnlyTheBillingCanContinueNote(): void
+    {
+        $result = $this->post400(400, '');
+        $html = $result['html'];
+
+        $this->assertSame(1, substr_count($html, 'omnisyn-skip-note'), 'exactly one skip-note element');
+        $this->assertSame(1, preg_match('/<div class="omnisyn-skip-note small">(.*?)<\/div>/s', $html, $note));
+        $this->assertSame('Billing can continue. The check will be recorded when OmniSyn is reachable.', trim($note[1]));
+        $this->assertStringNotContainsString('Correct the entry', $html);
+    }
+
+    #[Test]
+    public function anotherValidationErrorQueuesTheSkippedEventAndNeverResendsTheValidateRequest(): void
+    {
+        $result = $this->post400(400, '{"error":"' . self::MESSAGE . '","code":"VALIDATION"}');
+        $rig = $result['rig'];
+
+        $this->assertCount(1, $rig->outboxRepo->rows, 'the skipped event is queued');
+        $this->assertCount(1, $rig->outboxRepo->events());
+        $paths = array_map(static fn ($r): string => $r->method . ' ' . $r->path, $rig->h->http->requests());
+        $this->assertSame(1, count(array_filter($paths, static fn (string $p): bool => str_contains($p, '/validate'))), 'validate sent once: ' . implode(', ', $paths));
+        $this->assertSame(1, count(array_filter($paths, static fn (string $p): bool => $p === 'POST /integration/v1/events')), 'the event is delivered: ' . implode(', ', $paths));
+        $this->assertSame(3, count($paths), implode(', ', $paths));
+    }
+
+    #[Test]
+    public function theOutboxOnlyDeliversTheEventNeverTheValidateRequest(): void
+    {
+        $rig = new ControllerRig($this);
+        $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(400, '{"error":"bad","code":"VALIDATION"}'));
+        $rig->h->http->setDefault(FakeHttpClient::json(503, '{"error":"down"}'));
+        $rig->check()->handle($rig->post([
+            'source' => 'post',
+            'omnisyn_claim_type' => 'COB',
+            'omnisyn_gross_sgd' => '10.00',
+            'bill' => [['code_type' => 'CPT4', 'code' => '99213', 'price' => '10.00', 'units' => '1']],
+        ]));
+        $this->assertCount(1, $rig->outboxRepo->rows);
+        $before = count($rig->h->http->requests());
+
+        $rig->h->clock->advance(86400);
+        $rig->runner->run();
+
+        $later = array_slice($rig->h->http->requests(), $before);
+        $this->assertNotSame([], $later, 'the retry did send the event');
+        foreach ($later as $request) {
+            $this->assertSame('/integration/v1/events', $request->path);
+            $this->assertSame('CHECK_SKIPPED', $request->json()['kind'] ?? null);
+        }
+    }
+
+    #[Test]
+    public function aMissingGrossAnswerQueuesNothingAndSendsNoEvent(): void
+    {
+        $rig = new ControllerRig($this);
+        $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(400, '{"error":"gross_sgd is required","code":"VALIDATION","missing":["gross_sgd"]}'));
+        $rig->h->http->setDefault(ControllerRig::eventOk());
+        $rig->check()->handle($rig->post([
+            'source' => 'post',
+            'omnisyn_claim_type' => 'COB',
+            'omnisyn_gross_sgd' => '10.00',
+            'bill' => [['code_type' => 'CPT4', 'code' => '99213', 'price' => '10.00', 'units' => '1']],
+        ]));
+
+        $this->assertSame([], $rig->outboxRepo->rows);
+        foreach ($rig->h->http->requests() as $request) {
+            $this->assertNotSame('/integration/v1/events', $request->path);
+        }
     }
 
     #[Test]
