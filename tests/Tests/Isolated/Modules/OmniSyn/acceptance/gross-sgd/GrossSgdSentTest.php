@@ -308,6 +308,12 @@ final class GrossSgdSentTest extends TestCase
     {
         yield 'prices 0 and 0.00' => [[self::row('CPT4', '99213', '0'), self::row('CPT4', '99214', '0.00')]];
         yield 'one empty and one zero' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '0.00', '3')]];
+        yield 'one empty price only' => [[self::row('CPT4', '99213', '')]];
+        yield 'several empty prices' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', ''), self::row('HCPCS', 'G0001', '', '4')]];
+        yield 'every counted price is missing' => [[self::row('CPT4', '99213', null), self::row('CPT4', '99214', null)]];
+        yield 'empty prices next to a deleted priced row' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '9.00', '1', ['del' => '1'])]];
+        yield 'empty prices next to a priced diagnosis' => [[self::row('CPT4', '99213', ''), self::row('ICD10', 'J00', '10.00')]];
+        yield 'empty prices next to a row priced X' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', 'X')]];
     }
 
     /**
@@ -315,7 +321,7 @@ final class GrossSgdSentTest extends TestCase
      */
     #[Test]
     #[DataProvider('allZeroProvider')]
-    public function linesThatAllPriceAtZeroSendAnExplicitZero(array $bill): void
+    public function linesThatAllPriceAtZeroOrEmptySendAnExplicitZero(array $bill): void
     {
         $result = $this->check($bill, ['omnisyn_claim_type' => 'COB']);
 
@@ -335,10 +341,8 @@ final class GrossSgdSentTest extends TestCase
         yield 'only a deleted row' => [[self::row('CPT4', '99213', '10.00', '1', ['del' => '1'])]];
         yield 'only a row priced X' => [[self::row('CPT4', '99213', 'X')]];
         yield 'only rows without a code' => [[self::row('CPT4', '', '10.00')]];
-        yield 'every counted price is empty' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '')]];
-        yield 'every counted price is missing' => [[self::row('CPT4', '99213', null), self::row('CPT4', '99214', null)]];
-        yield 'one empty price only' => [[self::row('CPT4', '99213', '')]];
-        yield 'empty prices next to a deleted priced row' => [[self::row('CPT4', '99213', ''), self::row('CPT4', '99214', '9.00', '1', ['del' => '1'])]];
+        yield 'only a deleted row with an empty price' => [[self::row('CPT4', '99213', '', '1', ['del' => '1'])]];
+        yield 'only a diagnosis with an empty price' => [[self::row('ICD10', 'J00', '')]];
     }
 
     /**

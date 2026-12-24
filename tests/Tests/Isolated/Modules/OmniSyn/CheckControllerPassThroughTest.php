@@ -120,11 +120,12 @@ final class CheckControllerPassThroughTest extends TestCase
     }
 
     #[Test]
-    public function aBlankGrossSendsNothingAndSaysNothing(): void
+    public function aBlankGrossFallsBackToTheSheetWhichHereHasOnlyAnEmptyPriceSoItSendsZeroAndSaysNothing(): void
     {
         $result = $this->check(['omnisyn_gross_sgd' => '   ']);
 
-        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
+        $this->assertSame(0, $result['json']['gross_sgd'] ?? null);
+        $this->assertSame(1, preg_match('/"gross_sgd":0[,}]/', $result['body']));
         $this->assertStringNotContainsString(FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED, $result['html']);
     }
 

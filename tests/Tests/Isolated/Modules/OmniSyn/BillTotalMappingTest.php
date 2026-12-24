@@ -97,7 +97,39 @@ final class BillTotalMappingTest extends TestCase
         $this->assertFalse($this->total([])->hasLines());
         $this->assertSame(0, $this->total([self::row(''), self::row('0')])->cents);
         $this->assertSame(0, $this->total([self::row('0')])->cents);
-        $this->assertFalse($this->total([self::row(''), self::row('')])->hasLines());
+    }
+
+    #[Test]
+    public function countedRowsWithEveryPriceEmptyGiveAnExplicitZeroTotal(): void
+    {
+        foreach ([
+            [self::row('')],
+            [self::row(''), self::row('', ['code' => '99214'])],
+            [self::row(''), self::row('', ['code' => '99214']), self::row('', ['code' => 'G0001', 'units' => '4'])],
+            [self::row(''), self::row('9', ['del' => '1'])],
+            [self::row(''), self::row('7', ['code_type' => 'ICD10'])],
+            [self::row(''), self::row('X')],
+        ] as $bill) {
+            $total = $this->total($bill);
+            $this->assertTrue($total->hasLines());
+            $this->assertFalse($total->unreadable);
+            $this->assertSame(0, $total->cents);
+            $this->assertSame(0, $this->map($total)->body['gross_sgd']);
+        }
+    }
+
+    #[Test]
+    public function noCountedRowGivesNoTotalEvenWithEmptyPricesOnSkippedRows(): void
+    {
+        foreach ([
+            [],
+            [self::row('', ['del' => '1'])],
+            [self::row('', ['code_type' => 'ICD10'])],
+            [self::row('X')],
+        ] as $bill) {
+            $this->assertFalse($this->total($bill)->hasLines());
+            $this->assertArrayNotHasKey('gross_sgd', $this->map($this->total($bill))->body);
+        }
     }
 
     #[Test]

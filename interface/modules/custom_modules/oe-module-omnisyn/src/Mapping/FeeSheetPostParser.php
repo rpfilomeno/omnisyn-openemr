@@ -54,7 +54,7 @@ final class FeeSheetPostParser
     /**
      * Sum of price x units of the rows the form would save as billable fees, in whole cents. A row counts when it is
      * not flagged for deletion, has a code type and code, and is not a diagnosis (code type ICD*, or price X). Billed
-     * rows count, as they do in the saved-sheet total. An empty price is 0, as core saves it, unless every counted row is empty, which gives no total. Only the sum is
+     * rows count, as they do in the saved-sheet total. An empty price is 0, as core saves it, so counted rows that all have an empty price give a total of 0. With no counted row there is no total. Only the sum is
      * returned: no price or fee is kept per line.
      *
      * @param array<array-key, mixed> $bill the posted bill[] array
@@ -63,7 +63,6 @@ final class FeeSheetPostParser
     {
         $total = 0;
         $counted = false;
-        $priced = false;
         foreach ($bill as $row) {
             if (!is_array($row) || $this->flagged($row['del'] ?? null)) {
                 continue;
@@ -77,7 +76,6 @@ final class FeeSheetPostParser
                 continue;
             }
             $counted = true;
-            $priced = $priced || $price !== '';
             $cents = $price === '' ? 0 : FeeTotalMatcher::cents($price);
             if ($cents === null) {
                 return BillTotal::unreadable();
@@ -93,8 +91,8 @@ final class FeeSheetPostParser
                 return BillTotal::outOfRange();
             }
         }
-        // Rows that all have an empty price give no total: the sheet has no fee to send.
-        return $counted && $priced ? BillTotal::ofCents($total) : BillTotal::none();
+        // Counted rows with every price empty give an explicit 0, which OmniSyn accepts; no counted row gives no total.
+        return $counted ? BillTotal::ofCents($total) : BillTotal::none();
     }
 
     private function flagged(mixed $value): bool
