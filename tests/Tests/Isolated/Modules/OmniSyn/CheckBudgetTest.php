@@ -194,7 +194,7 @@ final class CheckBudgetTest extends TestCase
      */
     private function runCheck(ControllerRig $rig): array
     {
-        return ControllerRig::decode($rig->check()->handle($rig->post(['source' => 'post'])));
+        return ControllerRig::decode($rig->check()->handle($rig->checkPost(['source' => 'post'])));
     }
 
     private function put(ControllerRig $rig): string

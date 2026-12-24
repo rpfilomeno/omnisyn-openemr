@@ -149,7 +149,7 @@ final class PrintedTokenMatchesSentTokenTest extends TestCase
             FakeHttpClient::json(200, ['patient_token' => $tokens->forPid($pid), 'created' => true]),
             FakeHttpClient::json(200, $rig->claim('CLEARED', ['encounter_ref' => $rig->refs->forEncounter($pid, ControllerRig::ENCOUNTER)])),
         );
-        $controller->handle($rig->post(['source' => 'saved']));
+        $controller->handle($rig->checkPost(['source' => 'saved']));
 
         $requests = $rig->h->http->requests();
         self::assertSame(['PUT', 'POST'], array_map(static fn ($r): string => $r->method, array_slice($requests, 0, 2)));

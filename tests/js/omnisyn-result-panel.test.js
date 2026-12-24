@@ -36,7 +36,7 @@ const TOOLBAR_HTML = `
     <button type="button" class="btn btn-secondary omnisyn-check-button">Check with OmniSyn</button>
     <select class="omnisyn-claim-type"><option value="">Claim type</option><option value="ONCOLOGY">ONCOLOGY</option></select>
     <select class="omnisyn-care-setting"><option value="">Care setting</option></select>
-    <input type="text" class="omnisyn-gross">
+    <input type="text" class="omnisyn-gross" value="100">
 </div>
 <div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>`;
 

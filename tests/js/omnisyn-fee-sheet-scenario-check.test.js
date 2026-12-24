@@ -53,6 +53,10 @@ const SCENARIO_Y = {
     codes: [{ type: 'CPT4', code: 'Y' }]
 };
 
+// The gross the toolbar starts with: a check or Save without a gross never reaches the server (except for ONCOLOGY),
+// so the fixture starts with an amount and the one test that needs an empty field blanks it.
+let toolbarGross = '100';
+
 function toolbarHtml() {
     const fills = [SCENARIO_YZ, SCENARIO_Y].map((fill) =>
         "<option value='" + fill.id + "' data-fill='" + JSON.stringify(fill) + "'>" + fill.id + '</option>'
@@ -65,7 +69,7 @@ function toolbarHtml() {
     <button type="button" class="btn btn-secondary omnisyn-check-button">Check with OmniSyn</button>
     <select class="omnisyn-claim-type"><option value="">Claim type</option><option value="DAY_SURGERY">DAY_SURGERY</option></select>
     <select class="omnisyn-care-setting"><option value="">Care setting</option><option value="OUTPATIENT">OUTPATIENT</option></select>
-    <input type="text" class="omnisyn-gross">
+    <input type="text" class="omnisyn-gross" value="${toolbarGross}">
     <select id="omnisyn-demo-scenario" class="omnisyn-demo-scenario"
             data-msg-confirm="ADD" data-msg-confirm-fill="FILL" data-msg-confirm-nostore="NOSTORE">
         <option value="">none</option>${fills}
@@ -688,8 +692,10 @@ describe('R2b the lock has its own shorter timer', () => {
         document.body.innerHTML = FORM_HTML;
         form = document.getElementById('fee_sheet_form');
         form.addEventListener('submit', (e) => e.preventDefault());
+        toolbarGross = '';
         loadScript();
         await flushFake();
+        toolbarGross = '100';
 
         expect(document.querySelector('.omnisyn-gross').value).toBe('');
     });

@@ -54,6 +54,7 @@ final readonly class ControllerRig
     public const FACILITY = 3;
     public const CSRF = 'csrf-ok';
     public const CLAIM_REF = 'CLM-DEMO-0001';
+    public const GROSS = '100';
 
     public Harness $h;
     public FakeAccessGate $gate;
@@ -188,6 +189,17 @@ final readonly class ControllerRig
             return;
         }
         $this->gate->mayCheck = false;
+    }
+
+    /**
+     * A check request as the toolbar posts it: with a gross amount, which every claim type except ONCOLOGY and scheme CDL
+     * needs before the module calls OmniSyn. A gross in `$fields` wins.
+     *
+     * @param array<string, mixed> $fields
+     */
+    public function checkPost(array $fields = [], bool $csrf = true): Request
+    {
+        return $this->post($fields + ['omnisyn_gross_sgd' => self::GROSS], $csrf);
     }
 
     /**

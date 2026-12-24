@@ -30,8 +30,10 @@ final class CheckControllerPassThroughTest extends TestCase
 {
     /**
      * Runs one check with the given extra posted fields and returns the decoded response plus the raw validate request body.
+     * A gross amount is posted unless the fields name one, because a blank gross is held before any request (see
+     * CheckControllerNeedsGrossTest).
      *
-     * @param array<string, string> $fields
+     * @param array<string, mixed> $fields
      * @return array{state: mixed, html: string, body: string, json: array<string, mixed>}
      */
     private function check(array $fields): array
@@ -42,7 +44,7 @@ final class CheckControllerPassThroughTest extends TestCase
         $response = ControllerRig::decode($rig->check()->handle($rig->post([
             'source' => 'post',
             'bill' => [['code_type' => 'TOSP', 'code' => '1B', 'units' => '1']],
-        ] + $fields)));
+        ] + $fields + ['omnisyn_gross_sgd' => ControllerRig::GROSS])));
 
         $this->assertSame(['PUT /integration/v1/patients/' . $rig->tokens->forPid(ControllerRig::PID), 'POST /integration/v1/claims/validate'], $rig->sent(), 'a typed value never stops the check from being sent');
         $request = $rig->h->http->requests()[1];
@@ -110,7 +112,28 @@ final class CheckControllerPassThroughTest extends TestCase
     #[DataProvider('rejectedGrossProvider')]
     public function anInvalidOrOutOfRangeGrossIsDroppedWithOneNoteAndNeverSent(string $typed): void
     {
-        $result = $this->check(['omnisyn_gross_sgd' => $typed]);
+        $rig = new ControllerRig($this);
+        $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
+
+        $response = ControllerRig::decode($rig->check()->handle($rig->post([
+            'source' => 'post',
+            'bill' => [['code_type' => 'TOSP', 'code' => '1B', 'units' => '1']],
+            'omnisyn_claim_type' => 'ACUTE_GP',
+            'omnisyn_gross_sgd' => $typed,
+        ])));
+
+        $html = $response['html'] ?? null;
+        $this->assertIsString($html);
+        $this->assertSame([], $rig->sent(), 'nothing is sent, so the typed text cannot reach a body');
+        $this->assertSame(1, substr_count($html, FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED));
+        $this->assertSame('needs_gross', $response['state'] ?? null, 'the clerk is asked for a usable amount');
+    }
+
+    #[Test]
+    #[DataProvider('rejectedGrossProvider')]
+    public function anInvalidGrossOnAnExemptClaimTypeIsDroppedWithOneNoteAndTheCheckRuns(string $typed): void
+    {
+        $result = $this->check(['omnisyn_gross_sgd' => $typed, 'omnisyn_claim_type' => 'ONCOLOGY', 'omnisyn_lines' => [['type' => 'CDL_DRUG', 'amount' => '2000']]]);
 
         $this->assertArrayNotHasKey('gross_sgd', $result['json']);
         $this->assertStringNotContainsString('gross_sgd', $result['body']);
@@ -120,12 +143,11 @@ final class CheckControllerPassThroughTest extends TestCase
     }
 
     #[Test]
-    public function aBlankGrossFallsBackToTheSheetWhichHereHasOnlyAnEmptyPriceSoItSendsZeroAndSaysNothing(): void
+    public function aBlankGrossOnAnExemptClaimTypeSendsNothingAndSaysNothing(): void
     {
-        $result = $this->check(['omnisyn_gross_sgd' => '   ']);
+        $result = $this->check(['omnisyn_gross_sgd' => '   ', 'omnisyn_claim_type' => 'ONCOLOGY', 'omnisyn_lines' => [['type' => 'CDL_DRUG', 'amount' => '2000']]]);
 
-        $this->assertSame(0, $result['json']['gross_sgd'] ?? null);
-        $this->assertSame(1, preg_match('/"gross_sgd":0[,}]/', $result['body']));
+        $this->assertArrayNotHasKey('gross_sgd', $result['json']);
         $this->assertStringNotContainsString(FeeSheetMapper::NOTE_PASSTHROUGH_DROPPED, $result['html']);
     }
 

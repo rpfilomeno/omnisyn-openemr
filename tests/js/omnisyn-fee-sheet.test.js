@@ -43,7 +43,7 @@ const TOOLBAR_HTML = `
             <option value="">Care setting</option>
             <option value="OUTPATIENT">OUTPATIENT</option>
         </select>
-        <input type="text" class="omnisyn-gross" inputmode="decimal" placeholder="Gross SGD">
+        <input type="text" class="omnisyn-gross" inputmode="decimal" placeholder="Gross SGD" value="100">
     </span>
 </div>
 <div id="omnisyn-status" class="omnisyn-status" aria-live="polite"></div>`;

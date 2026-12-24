@@ -27,6 +27,7 @@ use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldParser;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterGatewayInterface;
 use OpenEMR\Modules\OmniSyn\Mapping\EncounterRefFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
+use OpenEMR\Modules\OmniSyn\Mapping\GrossRequirement;
 use OpenEMR\Modules\OmniSyn\Mapping\PatientTokenFactory;
 use OpenEMR\Modules\OmniSyn\Mapping\SnapshotFactory;
 use OpenEMR\Modules\OmniSyn\Outbox\SkippedEventOutbox;
@@ -65,6 +66,7 @@ final readonly class CheckController
         private ?EncounterPanelRepositoryInterface $panels = null,
         private ?SavedSheetPanel $savedSheet = null,
         private ?LoggerInterface $logger = null,
+        private GrossRequirement $grossRequirement = new GrossRequirement(),
     ) {
     }
 
@@ -105,11 +107,17 @@ final readonly class CheckController
         $notes = array_merge($notes, $clerk->notes);
         $bill = $request->request->all('bill');
         // Every check, Save or the toolbar button, reads the lines posted from the open form.
-        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross, $clerk->fields, trim($request->request->getString('omnisyn_gross_sgd')) !== '');
+        $snapshot = $this->snapshots->fromPost($pid, $encounter, $bill, $claimType, $careSetting, $gross, $clerk->fields);
         if ($snapshot === null) {
             return $this->json($this->presenter->local(ResultPresenter::STATE_SETUP));
         }
         $encounterRef = $this->encounterRefs->forEncounter($pid, $encounter);
+
+        // Mapping is pure. A blank gross where one is needed is the clerk's to fix: no OmniSyn call, no queued event.
+        $mapped = $this->mapper->map($snapshot);
+        if ($this->grossRequirement->isMissing($mapped->body)) {
+            return $this->json($this->presenter->local(ResultPresenter::STATE_NEEDS_GROSS, array_merge($notes, $mapped->notes)));
+        }
 
         $deadline = $this->budget->start();
         $sync = $this->patients->ensure($acting, $pid);
@@ -120,7 +128,6 @@ final readonly class CheckController
             return $this->json($this->outOfTime($acting, $encounterRef, $notes, $deadline));
         }
 
-        $mapped = $this->mapper->map($snapshot);
         $notes = array_merge($notes, $mapped->notes);
         $startedAt = $this->clock?->now();
         $outcome = $this->client->validate($acting, $mapped->body);

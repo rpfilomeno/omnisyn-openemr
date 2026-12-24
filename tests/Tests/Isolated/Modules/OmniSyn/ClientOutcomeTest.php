@@ -117,6 +117,75 @@ final class ClientOutcomeTest extends TestCase
     }
 
     #[Test]
+    public function aMissingGrossAnswerIsNeitherCheckedNorSkippedAndNamesTheField(): void
+    {
+        $h = new Harness($this);
+        $h->http->setDefault(FakeHttpClient::json(400, ['error' => 'gross_sgd is required for this claim type', 'code' => 'VALIDATION', 'missing' => ['gross_sgd']]));
+
+        $outcome = $h->validate(Fixtures::validateBody());
+
+        $this->assertNotSame('Skipped', Probe::kind($outcome));
+        $this->assertNotSame('Checked', Probe::kind($outcome));
+        $this->assertSame('gross_sgd', Probe::get($outcome, 'field'));
+        $this->assertSame(1, $h->http->count(), 'no retry');
+        $h->assertAllRequestsContractClean($this);
+    }
+
+    #[Test]
+    public function aMissingGrossAnswerDoesNotCountAgainstTheCircuitBreaker(): void
+    {
+        $h = new Harness($this);
+        $h->http->setDefault(FakeHttpClient::json(400, ['error' => 'gross_sgd is required for this claim type', 'code' => 'VALIDATION', 'missing' => ['gross_sgd']]));
+
+        for ($i = 0; $i < 10; ++$i) {
+            $h->validate(Fixtures::validateBody());
+        }
+
+        $this->assertSame(0, $h->store->get()->consecutiveFailures);
+        $this->assertSame(10, $h->http->count(), 'the breaker never opened, so every call went out');
+    }
+
+    #[Test]
+    public function aMissingGrossAnswerIsLoggedWithItsStatusAndNeverItsBody(): void
+    {
+        $h = new Harness($this);
+        $h->http->setDefault(FakeHttpClient::json(400, ['error' => 'SECRET-SERVER-TEXT', 'code' => 'VALIDATION', 'missing' => ['gross_sgd']]));
+
+        $h->validate(Fixtures::validateBody());
+
+        $log = $h->logger->dump();
+        $this->assertStringContainsString('400', $log);
+        $this->assertStringNotContainsString('SECRET-SERVER-TEXT', $log);
+    }
+
+    /**
+     * @return iterable<string, array{\Psr\Http\Message\ResponseInterface}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function otherBadRequestProvider(): iterable
+    {
+        yield 'another field' => [FakeHttpClient::json(400, ['error' => 'x', 'code' => 'VALIDATION', 'missing' => ['service_date']])];
+        yield 'the code is not VALIDATION' => [FakeHttpClient::json(400, ['error' => 'x', 'code' => 'NOT_VALIDATION', 'missing' => ['gross_sgd']])];
+        yield 'not json' => [FakeHttpClient::json(400, 'gross_sgd is required')];
+        yield 'json scalar' => [FakeHttpClient::json(400, '"gross_sgd"')];
+    }
+
+    #[Test]
+    #[DataProvider('otherBadRequestProvider')]
+    public function anyOther400IsStillASchemaMismatchSkip(\Psr\Http\Message\ResponseInterface $reply): void
+    {
+        $h = new Harness($this);
+        $h->http->setDefault($reply);
+
+        $outcome = $h->validate(Fixtures::validateBody());
+
+        $this->assertSame('Skipped', Probe::kind($outcome));
+        $this->assertSame('SCHEMA_MISMATCH', OutcomeReader::reason($outcome));
+        $this->assertSame(400, OutcomeReader::httpStatus($outcome));
+    }
+
+    #[Test]
     public function aClearedResponseKeepsSettlementValuesExactlyIncludingNullAndZero(): void
     {
         $settlement = [

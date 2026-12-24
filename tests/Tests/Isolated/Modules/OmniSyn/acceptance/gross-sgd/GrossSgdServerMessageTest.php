@@ -44,6 +44,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $response = ControllerRig::decode($rig->check()->handle($rig->post([
             'source' => 'post',
             'omnisyn_claim_type' => 'COB',
+            'omnisyn_gross_sgd' => '10.00',
             'bill' => [['code_type' => 'CPT4', 'code' => '99213', 'price' => '10.00', 'units' => '1']],
         ])));
         $html = $response['html'] ?? null;
@@ -109,13 +110,23 @@ final class GrossSgdServerMessageTest extends TestCase
     }
 
     #[Test]
-    public function theRealPullRequest40ShapeWithAMissingListShowsTheMessage(): void
+    public function aValidationErrorWithAMissingListForAnotherFieldShowsTheMessage(): void
     {
-        $message = 'gross_sgd is required for this claim type';
-        $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION","missing":["gross_sgd"]}');
+        $message = 'claim_type is required';
+        $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION","missing":["claim_type"]}');
 
         $this->assertSame('skipped', $result['state']);
         $this->assertSame($message, trim((string) self::messageElement($result['html'])));
+    }
+
+    #[Test]
+    public function aMissingGrossAnswerIsTheNeedsGrossPathAndShowsNoServerMessage(): void
+    {
+        $result = $this->post400(400, '{"error":"gross_sgd is required for this claim type","code":"VALIDATION","missing":["gross_sgd"]}');
+
+        $this->assertSame('needs_gross', $result['state']);
+        $this->assertNull(self::messageElement($result['html']));
+        $this->assertStringNotContainsString(self::CLASS_NAME, $result['html']);
     }
 
     #[Test]
@@ -177,7 +188,7 @@ final class GrossSgdServerMessageTest extends TestCase
         yield 'not json' => ['oops <html>not json</html>'];
         yield 'empty body' => [''];
         yield 'a json list' => ['["gross_sgd"]'];
-        yield 'no error key' => ['{"code":"VALIDATION","missing":["gross_sgd"]}'];
+        yield 'no error key' => ['{"code":"VALIDATION","missing":["claim_type"]}'];
         yield 'a number as error' => ['{"error":123,"code":"VALIDATION"}'];
         yield 'a list as error' => ['{"error":["gross_sgd"],"code":"VALIDATION"}'];
         yield 'an object as error' => ['{"error":{"message":"gross_sgd"},"code":"VALIDATION"}'];
@@ -222,6 +233,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $response = ControllerRig::decode($rig->check()->handle($rig->post([
             'source' => 'post',
             'omnisyn_claim_type' => 'COB',
+            'omnisyn_gross_sgd' => '10.00',
             'bill' => [['code_type' => 'CPT4', 'code' => '99213', 'price' => '10.00', 'units' => '1']],
         ])));
         $html = $response['html'] ?? null;

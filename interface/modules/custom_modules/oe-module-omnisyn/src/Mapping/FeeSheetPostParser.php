@@ -14,12 +14,10 @@ declare(strict_types=1);
 
 namespace OpenEMR\Modules\OmniSyn\Mapping;
 
-use OpenEMR\Modules\OmniSyn\Print\FeeTotalMatcher;
-
 final class FeeSheetPostParser
 {
     /**
-     * Rows flagged for deletion or already billed are skipped. Prices are not carried on the lines; see billTotal().
+     * Rows flagged for deletion or already billed are skipped. Prices are never read.
      *
      * @param array<array-key, mixed> $bill the posted bill[] array
      * @return list<FeeSheetLine>
@@ -49,50 +47,6 @@ final class FeeSheetPostParser
             );
         }
         return $lines;
-    }
-
-    /**
-     * Sum of price x units of the rows the form would save as billable fees, in whole cents. A row counts when it is
-     * not flagged for deletion, has a code type and code, and is not a diagnosis (code type ICD*, or price X). Billed
-     * rows count, as they do in the saved-sheet total. An empty price is 0, as core saves it, so counted rows that all have an empty price give a total of 0. With no counted row there is no total. Only the sum is
-     * returned: no price or fee is kept per line.
-     *
-     * @param array<array-key, mixed> $bill the posted bill[] array
-     */
-    public function billTotal(array $bill): BillTotal
-    {
-        $total = 0;
-        $counted = false;
-        foreach ($bill as $row) {
-            if (!is_array($row) || $this->flagged($row['del'] ?? null)) {
-                continue;
-            }
-            $codeType = $this->text($row['code_type'] ?? null);
-            if ($codeType === '' || $this->text($row['code'] ?? null) === '' || str_starts_with(strtoupper($codeType), 'ICD')) {
-                continue;
-            }
-            $price = $this->text($row['price'] ?? null);
-            if (strtoupper($price) === 'X') {
-                continue;
-            }
-            $counted = true;
-            $cents = $price === '' ? 0 : FeeTotalMatcher::cents($price);
-            if ($cents === null) {
-                return BillTotal::unreadable();
-            }
-            $units = filter_var($row['units'] ?? null, FILTER_VALIDATE_INT);
-            $units = is_int($units) && $units > 0 ? $units : 1;
-            // Checked before multiplying and adding, so a huge units value cannot overflow an int.
-            if ($cents > 0 && $units > intdiv(BillTotal::MAX_CENTS, $cents)) {
-                return BillTotal::outOfRange();
-            }
-            $total += $cents * $units;
-            if ($total > BillTotal::MAX_CENTS) {
-                return BillTotal::outOfRange();
-            }
-        }
-        // Counted rows with every price empty give an explicit 0, which OmniSyn accepts; no counted row gives no total.
-        return $counted ? BillTotal::ofCents($total) : BillTotal::none();
     }
 
     private function flagged(mixed $value): bool

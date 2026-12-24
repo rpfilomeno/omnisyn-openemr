@@ -21,14 +21,12 @@ final readonly class FeeSheetMapper
     public const NOTE_DATE_DROPPED = 'The service date was not valid and was not sent.';
     public const NOTE_PASSTHROUGH_DROPPED = 'A value typed in the OmniSyn panel was not valid and was not sent.';
 
-    public const NOTE_FEE_UNREADABLE = 'A fee could not be read, so the bill total was not sent.';
-
     private const MAX_TOSP = 20;
     private const CODE_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$/D';
     private const DIAGNOSIS_PATTERN = '/^[A-Z]\d{2}(\.\d{1,4})?$/D';
     private const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
     private const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
-    public const MAX_GROSS = 100000000;
+    private const MAX_GROSS = 100000000;
 
     /**
      * @param list<string> $tospCodeTypes billing code types that hold TOSP codes
@@ -91,9 +89,6 @@ final readonly class FeeSheetMapper
             } else {
                 $notes[] = self::NOTE_PASSTHROUGH_DROPPED;
             }
-        } elseif (!$snapshot->grossTyped && $snapshot->billTotal !== null && !$this->pricedFromLineItems($body, $snapshot)) {
-            // OmniSyn rejects a claim with no gross_sgd, so the posted line fees are summed. Typed values win above.
-            $this->addBillTotal($body, $snapshot->billTotal, $notes);
         }
 
         // Validated pass-through values come after the module's own keys and can never replace one.
@@ -108,37 +103,6 @@ final readonly class FeeSheetMapper
 
         $this->allowList->assertValidate($body);
         return new MappingResult($body, $notes);
-    }
-
-    /**
-     * The engine prices oncology claims and the CDL scheme from line_items, so they need no gross_sgd.
-     *
-     * @param array<string, mixed> $body
-     */
-    private function pricedFromLineItems(array $body, FeeSheetSnapshot $snapshot): bool
-    {
-        return ($body['claim_type'] ?? null) === 'ONCOLOGY' || ($snapshot->clerk->values['scheme'] ?? null) === 'CDL';
-    }
-
-    /**
-     * @param array<string, mixed> $body
-     * @param list<string> $notes
-     */
-    private function addBillTotal(array &$body, BillTotal $total, array &$notes): void
-    {
-        if ($total->unreadable) {
-            $notes[] = self::NOTE_FEE_UNREADABLE;
-            return;
-        }
-        if ($total->isTooLarge()) {
-            $notes[] = self::NOTE_PASSTHROUGH_DROPPED;
-            return;
-        }
-        if ($total->cents === null) {
-            return;
-        }
-        // Whole amounts go as integers; the rest is cents / 100, the nearest double to the exact two-decimal value.
-        $body['gross_sgd'] = $total->cents % 100 === 0 ? intdiv($total->cents, 100) : $total->cents / 100;
     }
 
     /**

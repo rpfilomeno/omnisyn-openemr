@@ -1,7 +1,7 @@
 <?php
 
 /**
- * One fee-sheet line. Prices and free text are deliberately not carried; only the bill total is computed apart from the lines.
+ * One fee-sheet line. Fees and free text are deliberately not carried.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
