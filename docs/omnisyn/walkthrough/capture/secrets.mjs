@@ -40,6 +40,9 @@ function patternFor(value) {
 /** Replaces every secret value in the text nodes and the input values of every frame of the page. */
 export async function maskSecretsInPage(page, values) {
     for (const frame of page.frames()) {
+        if (frame.isDetached()) {
+            continue;
+        }
         await frame.evaluate(({ list, mask, longMin, labelTags }) => {
             const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const patterns = list.map((v) => (v.length >= longMin ? new RegExp(esc(v), 'g') : new RegExp(`(?<![\\w])${esc(v)}(?![\\w])`, 'g')));

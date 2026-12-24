@@ -156,6 +156,10 @@ function chromiumPath() {
 
 const SECRET = 'synthetic-secret-123';
 
+/** Where secrets.mjs is loaded from: the real capture/ unless WALKTHROUGH_SECRETS_DIR points at a (mutated) copy. */
+const SECRETS_DIR = process.env.WALKTHROUGH_SECRETS_DIR ?? CAPTURE;
+const loadSecrets = () => import(pathToFileURL(join(SECRETS_DIR, 'secrets.mjs')).href);
+
 /** Requirement E: maskAndAssertNoSecrets against a real DOM (real Chromium). */
 export async function e_secret_real_dom_async() {
     const r = res();
@@ -165,7 +169,7 @@ export async function e_secret_real_dom_async() {
         return r;
     }
     const { chromium } = await import(pathToFileURL(join(CAPTURE, 'node_modules', 'playwright-core', 'index.mjs')).href);
-    const { maskAndAssertNoSecrets, MASK_TEXT } = await import(pathToFileURL(join(CAPTURE, 'secrets.mjs')).href);
+    const { maskAndAssertNoSecrets, MASK_TEXT } = await loadSecrets();
     const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
     const attempt = async (html, stepId, attempts) => {
         const page = await browser.newPage();
@@ -228,35 +232,105 @@ export async function e_secret_real_dom_async() {
         if (res3.visible.includes(SECRET)) {
             r.fails.push('a secret rendered 150 ms after load is still on the page');
         }
+        // Leaks on the first masking pass only (the page puts the value back once, right after the first mask): a later
+        // attempt must succeed and leave the page clean.
+        const once = `<body><p id="p">Key: ${SECRET}</p><script>
+            const p = document.getElementById('p');
+            let left = 1;
+            new MutationObserver(() => { if (left > 0 && !p.textContent.includes('${SECRET}')) { left--; p.textContent = 'Key: ${SECRET}'; } })
+                .observe(p, { childList: true, characterData: true, subtree: true });
+        </script></body>`;
+        const res4 = await attempt(once, 'step-once', 3);
+        if (res4.thrown !== null) {
+            r.fails.push(`a secret that leaks on the first masking pass only made the call throw (no retry): ${res4.thrown.message}`);
+        }
+        if (res4.visible.includes(SECRET)) {
+            r.fails.push('a secret that leaks on the first masking pass only is still on the page after the retries');
+        }
+        // The same leak with attempts=1 has no retry and must throw, proving the case really leaks on the first pass.
+        const res5 = await attempt(once, 'step-once1', 1);
+        if (res5.thrown === null) {
+            r.fails.push('the leak-once page did not throw with attempts=1 (the retry case does not exercise a leak)');
+        }
     } finally {
         await browser.close();
     }
     return r;
 }
 
-/** Requirement F: a frame evaluation that errors must not pass silently (fail closed). */
+/** A fake page whose single frame has the given detached state and evaluate. */
+const fakePage = (evaluate, detached = false) => ({
+    frames: () => [{ isDetached: () => detached, evaluate }],
+    waitForLoadState: async () => {},
+    waitForTimeout: async () => {},
+});
+
+/** Requirement F: a frame evaluation that errors must not pass silently (fail closed); a detached frame is skipped; one error is retried. */
 export async function f_secret_fail_closed_async() {
     const r = res();
-    const { maskAndAssertNoSecrets } = await import(pathToFileURL(join(CAPTURE, 'secrets.mjs')).href);
-    const failing = {
-        frames: () => [{ evaluate: async () => { throw new Error('Execution context was destroyed'); } }],
-        waitForLoadState: async () => {},
-        waitForTimeout: async () => {},
-    };
+    const { maskAndAssertNoSecrets } = await loadSecrets();
+    // 1. Every evaluation rejects: the call must throw the fail-closed error (not a TypeError from the fake).
     let thrown = null;
     try {
-        await maskAndAssertNoSecrets(failing, [SECRET], 'step-err', 2);
+        await maskAndAssertNoSecrets(fakePage(async () => { throw new Error('Execution context was destroyed'); }), [SECRET], 'step-err', 2);
     } catch (e) {
         thrown = e;
     }
     if (thrown === null) {
         r.fails.push('a page whose frame evaluation always throws made maskAndAssertNoSecrets pass (fail open)');
-    } else if (thrown.message.includes(SECRET)) {
-        r.fails.push('the error message contains the secret value');
+    } else {
+        if (!(thrown instanceof Error) || thrown instanceof TypeError) {
+            r.fails.push(`the fail-closed error is a ${thrown?.constructor?.name}, not a plain Error (the fake frame is incomplete?)`);
+        }
+        if (!thrown.message.includes('step-err') || !thrown.message.includes('could not be checked')) {
+            r.fails.push(`the fail-closed error does not name the step and "could not be checked": ${thrown.message}`);
+        }
+        if (thrown.message.includes(SECRET)) {
+            r.fails.push('the error message contains the secret value');
+        }
     }
+    // 2. One evaluation error (the assert pass only), then a clean frame: retried, then passes.
+    let calls = 0;
+    let assertCalls = 0;
+    const flaky = async (_fn, arg) => {
+        calls++;
+        if (arg.mask !== undefined) {
+            return undefined;
+        }
+        assertCalls++;
+        if (assertCalls === 1) {
+            throw new Error('Execution context was destroyed');
+        }
+        return false;
+    };
+    try {
+        await maskAndAssertNoSecrets(fakePage(flaky), [SECRET], 'step-flaky', 3);
+        if (assertCalls !== 2) {
+            r.fails.push(`one evaluation error was not retried exactly once (assert evaluations: ${assertCalls})`);
+        }
+    } catch (e) {
+        r.fails.push(`one evaluation error followed by a clean frame made the call throw (no retry): ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+    // 3. A detached frame is skipped without failing, even though its evaluate would reject.
+    try {
+        await maskAndAssertNoSecrets(fakePage(async () => { throw new Error('Frame was detached'); }, true), [SECRET], 'step-detached', 2);
+    } catch (e) {
+        r.fails.push(`a detached frame made the call throw: ${e instanceof Error ? e.message : 'unknown'}`);
+    }
+    // 4. A fake frame that reports the secret on every pass still throws "still visible" after the attempts.
+    let leakThrown = null;
+    try {
+        await maskAndAssertNoSecrets(fakePage(async (_fn, arg) => (arg.mask === undefined ? true : undefined)), [SECRET], 'step-leak', 2);
+    } catch (e) {
+        leakThrown = e;
+    }
+    if (leakThrown === null || !/step-leak/.test(leakThrown.message) || !/still visible/.test(leakThrown.message)) {
+        r.fails.push(`an always-leaking frame did not throw the "still visible" error naming the step: ${leakThrown?.message ?? 'no error'}`);
+    }
+    // 5. Real Chromium: a closed page fails closed; a genuinely detached frame is skipped.
     const exe = chromiumPath();
     if (exe === null) {
-        r.notes.push('SKIP: no Chromium found; the closed-page fail-closed check was NOT run');
+        r.notes.push('SKIP: no Chromium found; the closed-page and detached-frame checks were NOT run');
         return r;
     }
     const { chromium } = await import(pathToFileURL(join(CAPTURE, 'node_modules', 'playwright-core', 'index.mjs')).href);
@@ -273,6 +347,32 @@ export async function f_secret_fail_closed_async() {
         }
         if (closedThrown === null) {
             r.fails.push('a closed page made maskAndAssertNoSecrets pass (fail open)');
+        }
+        const live = await browser.newPage();
+        try {
+            await live.setContent('<body><p>clean</p><iframe id="f" srcdoc="<p>x</p>"></iframe></body>');
+            await live.waitForFunction(() => document.getElementById('f')?.contentDocument?.body !== null);
+            const child = live.frames().find((f) => f !== live.mainFrame());
+            if (child === undefined) {
+                r.fails.push('test setup: no child frame found');
+            } else {
+                await live.evaluate(() => document.getElementById('f').remove());
+                if (!child.isDetached()) {
+                    r.fails.push('test setup: the removed iframe frame is not detached');
+                }
+                const wrapper = {
+                    frames: () => [child, live.mainFrame()],
+                    waitForLoadState: (...a) => live.waitForLoadState(...a),
+                    waitForTimeout: (...a) => live.waitForTimeout(...a),
+                };
+                try {
+                    await maskAndAssertNoSecrets(wrapper, [SECRET], 'step-detached-real', 2);
+                } catch (e) {
+                    r.fails.push(`a really detached frame made the call throw: ${e instanceof Error ? e.message : 'unknown'}`);
+                }
+            }
+        } finally {
+            await live.close();
         }
     } finally {
         await browser.close();
@@ -298,25 +398,78 @@ export function r_g_lifecycle_provenance() {
     const r = res();
     const cfg = JSON.parse(readFileSync(join(CAPTURE, 'scenarios.json'), 'utf8'));
     const p = cfg.lifecycleProvenance;
-    if (p === undefined || p === null) {
-        r.fails.push('scenarios.json has no top-level lifecycleProvenance');
+    if (p === undefined || p === null || typeof p !== 'object') {
+        r.fails.push('scenarios.json has no top-level lifecycleProvenance object');
         return r;
     }
-    const blob = JSON.stringify(p);
-    const date = blob.match(/\b\d{4}-\d{2}-\d{2}\b/);
-    const commit = blob.match(/\b[0-9a-f]{40}\b/);
-    if (!date) {
-        r.fails.push('lifecycleProvenance has no YYYY-MM-DD date');
+    const date = p.capturedOn;
+    const commit = p.omnisynCommit;
+    const dateOk = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const commitOk = typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit);
+    if (!dateOk) {
+        r.fails.push('lifecycleProvenance.capturedOn is not a YYYY-MM-DD string');
     }
-    if (!commit) {
-        r.fails.push('lifecycleProvenance has no 40-hex commit');
+    if (!commitOk) {
+        r.fails.push('lifecycleProvenance.omnisynCommit is not a 40-hex string');
+    }
+    if (!dateOk || !commitOk) {
+        return r;
     }
     const l = groupL();
-    if (date && !l.includes(date[0])) {
-        r.fails.push(`README group L does not name the provenance date ${date[0]}`);
+    const m = l.match(new RegExp(`captured on ${date}[^]{0,200}?${commit}`));
+    const m2 = l.match(new RegExp(`${commit}[^]{0,200}?captured on ${date}`));
+    if (!m && !m2) {
+        r.fails.push(`README group L does not say "captured on ${date}" with the full commit ${commit} within 200 characters of it`);
     }
-    if (commit && !l.includes(commit[0])) {
-        r.fails.push(`README group L does not name the full 40-hex provenance commit ${commit[0].slice(0, 7)}...`);
+    if (!/typed in by hand|typed by hand|entered by hand/i.test(l) && !/not recorded by the (capture )?script/i.test(l)) {
+        r.fails.push('README group L does not say the commit was typed in by hand / is not recorded by the script');
+    }
+    return r;
+}
+
+/** Requirement H: the README does not claim the capturedOn run used the first-capture commit 27c1043. */
+export function r_h_no_same_commit_claim() {
+    const r = res();
+    const cfg = JSON.parse(readFileSync(join(CAPTURE, 'scenarios.json'), 'utf8'));
+    const date = cfg.lifecycleProvenance?.capturedOn;
+    const commit = cfg.lifecycleProvenance?.omnisynCommit;
+    if (typeof date !== 'string' || typeof commit !== 'string') {
+        r.fails.push('lifecycleProvenance.capturedOn / omnisynCommit missing');
+        return r;
+    }
+    const src = text(README);
+    const sentences = src.split(/(?<=[.!?])\s+|\n+/);
+    for (const s of sentences) {
+        if (!s.includes(date) && !/recapture/i.test(s) && !/\bcapture\b/i.test(s)) {
+            continue;
+        }
+        if (s.includes(date) && /same commit/i.test(s) && s.includes('27c1043')) {
+            r.fails.push(`README says the ${date} capture used the same commit as 27c1043: ${s.slice(0, 160)}`);
+        }
+        if (s.includes(date) && /(used|ran on|run on|built from|pinned)[^.]{0,80}27c1043/i.test(s)) {
+            r.fails.push(`README ties the ${date} capture to 27c1043: ${s.slice(0, 160)}`);
+        }
+        if (s.includes(date) && /capture commit|commit of the capture|read from the clone/i.test(s)) {
+            const hexes = s.replace(/descendant of\s+[0-9a-f]{7,40}/gi, '').match(/\b[0-9a-f]{7,40}\b/g) ?? [];
+            for (const h of hexes) {
+                if (!commit.startsWith(h) && /[0-9]/.test(h) && /[a-f]/.test(h)) {
+                    r.fails.push(`README names commit ${h} for the ${date} capture, not omnisynCommit ${commit.slice(0, 7)}`);
+                }
+            }
+        }
+    }
+    const docs = [['README.md', src], ['CLERK_PARITY.md', text(join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'CLERK_PARITY.md'))]];
+    for (const [name, body] of docs) {
+        for (const s of body.split(/(?<=[.!?])\s+|\n+/)) {
+            if (/27c1043/.test(s) && /this capture|the capture|recaptured|was recaptured|\bran on\b/i.test(s) && !/\b(first|earlier)\b/i.test(s)) {
+                r.fails.push(`${name} ties a capture to 27c1043 without "first" or "earlier": ${s.slice(0, 160)}`);
+            }
+        }
+    }
+    for (const [i, line] of src.split('\n').entries()) {
+        if (/recapture/i.test(line)) {
+            r.fails.push(`README line ${i + 1} contains "recapture": ${line.slice(0, 120)}`);
+        }
     }
     return r;
 }
@@ -329,4 +482,5 @@ export const REQ_CHECKS = [
     ['req E', 'checks-req.mjs:r_e_secret_real_dom', r_e_secret_real_dom],
     ['req F', 'checks-req.mjs:r_f_secret_fail_closed', r_f_secret_fail_closed],
     ['req G', 'checks-req.mjs:r_g_lifecycle_provenance', r_g_lifecycle_provenance],
+    ['req H', 'checks-req.mjs:r_h_no_same_commit_claim', r_h_no_same_commit_claim],
 ];

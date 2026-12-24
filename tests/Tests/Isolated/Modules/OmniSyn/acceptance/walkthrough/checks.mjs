@@ -1546,6 +1546,21 @@ export function c13_divergences_closed() {
     if (!/27c1043/.test(readme)) {
         r.fails.push('README does not pin the OmniSyn commit 27c1043');
     }
+    {
+        const prov = JSON.parse(readFileSync(join(CAPTURE, 'scenarios.json'), 'utf8')).lifecycleProvenance ?? {};
+        const sentences = (t) => t.split(/(?<=[.!?])\s+|\n+/);
+        const firstOk = (t) => sentences(t).some((x) => /27c1043/.test(x) && /\bfirst\b/i.test(x) && /observed|matched|matches/i.test(x));
+        if (!firstOk(readme)) {
+            r.fails.push('README does not say 27c1043 is where S33 was first observed to match');
+        }
+        if (!firstOk(parityLine('S33'))) {
+            r.fails.push('CLERK_PARITY.md S33 row does not say 27c1043 is where S33 was first observed to match');
+        }
+        const pc = typeof prov.omnisynCommit === 'string' ? prov.omnisynCommit : '';
+        if (pc === '' || !readme.includes(pc.slice(0, 7))) {
+            r.fails.push(`README does not name the ${prov.capturedOn} capture's provenance commit ${pc.slice(0, 7)}`);
+        }
+    }
     if (!/Observed here: `CLEARED`/.test(notes) || !/matches the fixture/.test(body('S33'))) {
         r.fails.push('README S33 does not say it now observes CLEARED and matches the fixture');
     }
