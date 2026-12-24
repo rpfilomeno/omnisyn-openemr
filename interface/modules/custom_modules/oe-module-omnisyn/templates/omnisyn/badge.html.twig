@@ -24,6 +24,8 @@
         <span class="badge border">{{ 'OmniSyn: patient residency not recorded'|xlt }}</span>
     {% elseif state == 'setup' %}
         <span class="badge border">{{ 'OmniSyn: setup incomplete'|xlt }}</span>
+    {% elseif state == 'needs_gross' %}
+        <span class="badge badge-warning omnisyn-needs-gross" role="alert">{{ 'Enter the gross amount'|xlt }}</span>
     {% elseif state == 'disabled' %}
         <span class="badge border">{{ 'OmniSyn: turned off'|xlt }}</span>
     {% endif %}

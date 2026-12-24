@@ -48,6 +48,7 @@
     var checkTimeoutMs = DEFAULT_CHECK_TIMEOUT_MS;
     var encounterKey = '';
     var NOT_CHECKED_TEXT = 'OmniSyn: not checked';
+    var NEED_GROSS_TEXT = 'Enter the gross amount';
     var SCENARIO_BUSY_TEXT = 'Adding scenario lines...';
     // True from a confirmed scenario change until the page is ready again (after the reload, or at once when no
     // reload is needed). Check, Save and the dropdown are locked meanwhile: an action on the old page would be
@@ -929,6 +930,54 @@
         host.replaceChildren(badge);
     }
 
+    function needGrossText() {
+        return toolbarEl && toolbarEl.getAttribute('data-msg-need-gross')
+            ? toolbarEl.getAttribute('data-msg-need-gross')
+            : NEED_GROSS_TEXT;
+    }
+
+    function grossInput() {
+        return toolbarEl ? toolbarEl.querySelector('.omnisyn-gross') : null;
+    }
+
+    // True when the clerk left the gross blank on a claim type that prices from one. Only blank counts: 0 is an
+    // amount. This is more permissive than the server (it ignores the accident flag and CDMP), which stays the authority.
+    function grossMissing() {
+        var gross = grossInput();
+        if (!toolbarEl || !gross || gross.value.trim() !== '') {
+            return false;
+        }
+        var exemptTypes = (toolbarEl.getAttribute('data-gross-exempt-claim-types') || '').split(' ').filter(Boolean);
+        var exemptScheme = toolbarEl.getAttribute('data-gross-exempt-scheme') || '';
+        var claimType = toolbarEl.querySelector('.omnisyn-claim-type').value;
+        if (claimType !== '' && exemptTypes.indexOf(claimType) !== -1) {
+            return false;
+        }
+        var scheme = toolbarEl.querySelector('[data-omnisyn-key="scheme"]');
+        return !(exemptScheme !== '' && scheme && !scheme.disabled && scheme.value === exemptScheme);
+    }
+
+    function markGrossInvalid() {
+        var gross = grossInput();
+        if (gross) {
+            gross.setAttribute('aria-invalid', 'true');
+            gross.focus();
+        }
+    }
+
+    function renderNeedsGross() {
+        var badge = document.createElement('div');
+        badge.className = 'omnisyn-panel border rounded p-2 omnisyn-badge omnisyn-state-needs_gross';
+        badge.setAttribute('data-omnisyn-state', 'needs_gross');
+        var label = document.createElement('span');
+        label.className = 'badge badge-warning omnisyn-needs-gross';
+        label.setAttribute('role', 'alert');
+        label.textContent = needGrossText();
+        badge.appendChild(label);
+        currentStatusEl().replaceChildren(badge);
+        markGrossInvalid();
+    }
+
     function failOpen() {
         // The server could not be reached: billing continues and the badge says so.
         renderNotChecked(statusEl, '');
@@ -947,6 +996,8 @@
     // A result that belongs to a scenario change or Go back made after the check started is dropped: nothing is
     // painted or stored, and `stale` tells the caller not to let a waiting Save go on.
     var STALE_RESULT = { blocks: false, needs_confirm: false, stale: true };
+    // The clerk has to enter a value first: nothing was checked, nothing failed, so no "not checked" marker either.
+    var NEEDS_INPUT_RESULT = { blocks: false, needs_confirm: false, needs_input: true };
 
     function runCheck() {
         var generation = checkGeneration;
@@ -963,6 +1014,10 @@
                 return failOpen();
             }
             statusEl.innerHTML = result.body.html;
+            if (result.body.state === 'needs_gross' || result.body.needs_input === true) {
+                markGrossInvalid();
+                return NEEDS_INPUT_RESULT;
+            }
             if (result.body.state === 'skipped') {
                 var reasonEl = statusEl.querySelector('.omnisyn-skip-reason');
                 storeMarker(reasonEl ? reasonEl.textContent.trim() : '');
@@ -1044,10 +1099,17 @@
         if (busy) {
             return;
         }
+        if (grossMissing()) {
+            // Hold the Save like a block, but inline and without a request: the clerk enters the amount and saves again.
+            pendingButton = null;
+            renderNeedsGross();
+            syncContinue();
+            return;
+        }
         busy = true;
         runCheck().then(function (result) {
             busy = false;
-            if (result.stale || result.blocks) {
+            if (result.stale || result.blocks || result.needs_input) {
                 return;
             }
             if (result.needs_confirm) {
@@ -1298,9 +1360,16 @@
                 }
                 // A check from the toolbar has no Save waiting on it.
                 pendingButton = null;
+                if (grossMissing()) {
+                    renderNeedsGross();
+                    return;
+                }
                 runCheck().then(syncContinue);
             });
             wireClerkFields();
+            toolbarEl.querySelector('.omnisyn-gross').addEventListener('input', function (event) {
+                event.target.removeAttribute('aria-invalid');
+            });
             wireDemoScenario();
             statusEl.addEventListener('click', onStatusClick);
             statusEl.addEventListener('change', onStatusChange);

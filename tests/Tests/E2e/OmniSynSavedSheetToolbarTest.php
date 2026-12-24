@@ -208,4 +208,25 @@ final class OmniSynSavedSheetToolbarTest extends TestCase
             $client->quit();
         }
     }
+
+    #[Test]
+    public function newSheetCheckWithABlankGrossAsksForTheAmountAndDoesNotReachOmniSyn(): void
+    {
+        $client = self::openFeeSheet(self::env('OMNISYN_E2E_ENCOUNTER_NEW'));
+        try {
+            $this->assertSame('', self::value($client, '.omnisyn-gross'));
+            // Index 1 is the first claim type, DAY_SURGERY; only ONCOLOGY and scheme CDL are exempt.
+            (new WebDriverSelect(self::el($client, '.omnisyn-claim-type')))->selectByIndex(1);
+            self::el($client, '.omnisyn-check-button')->click();
+            $client->wait(30)->until(static fn (): bool => str_contains(self::el($client, '#omnisyn-status')->getText(), 'Enter the gross amount'));
+
+            $this->assertSame('true', self::attr($client, '.omnisyn-gross', 'aria-invalid'));
+            $this->assertFalse(self::has($client, '.omnisyn-panel[data-omnisyn-state="checked"]'), 'no result panel');
+            $this->assertFalse(self::has($client, '.omnisyn-panel[data-omnisyn-state="skipped"]'), 'not an outage');
+            $this->assertStringNotContainsString('not checked', self::el($client, '#omnisyn-status')->getText());
+            $this->assertSame('Enter the gross amount', trim(self::el($client, '#omnisyn-status')->getText()));
+        } finally {
+            $client->quit();
+        }
+    }
 }

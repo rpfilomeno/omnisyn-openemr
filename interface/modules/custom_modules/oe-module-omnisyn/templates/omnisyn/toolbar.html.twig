@@ -10,6 +10,9 @@
  #}
 <div id="omnisyn-toolbar" class="omnisyn-toolbar"{% if saved is not null %} data-saved="1"{% endif %}
      data-msg-not-checked="{{ 'OmniSyn: not checked'|xla }}"
+     data-gross-exempt-claim-types="{{ grossExemptClaimType|attr }}"
+     data-gross-exempt-scheme="{{ grossExemptScheme|attr }}"
+     data-msg-need-gross="{{ 'Enter the gross amount'|xla }}"
      data-msg-checking="{{ 'OmniSyn: checking'|xla }}"
      data-msg-scenario-busy="{{ 'Adding scenario lines...'|xla }}">
     <button type="button" class="btn btn-primary btn-sm omnisyn-check-button">{{ 'Check with OmniSyn'|xlt }}</button>

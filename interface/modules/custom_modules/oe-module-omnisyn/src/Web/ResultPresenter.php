@@ -16,10 +16,12 @@ namespace OpenEMR\Modules\OmniSyn\Web;
 
 use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
+use OpenEMR\Modules\OmniSyn\Client\Dto\NeedsInput;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
+use OpenEMR\Modules\OmniSyn\Mapping\GrossRequirement;
 use OpenEMR\Modules\OmniSyn\Panel\SavedSheet;
 use Twig\Environment;
 
@@ -29,6 +31,7 @@ final readonly class ResultPresenter
     public const STATE_RESIDENCY = 'residency';
     public const STATE_SETUP = 'setup';
     public const STATE_DISABLED = 'disabled';
+    public const STATE_NEEDS_GROSS = 'needs_gross';
 
     public const CLAIM_TYPES = ['DAY_SURGERY', 'CDMP', 'ONCOLOGY', 'COB', 'PRE_POST', 'WORK_INJURY', 'SOC_OUTPATIENT', 'ACUTE_GP', 'PERSONAL_ACCIDENT', 'SOC'];
     public const CARE_SETTINGS = ['OUTPATIENT', 'DAY_SURGERY', 'INPATIENT'];
@@ -79,6 +82,10 @@ final readonly class ResultPresenter
                 ]),
             );
         }
+        if ($outcome instanceof NeedsInput) {
+            // Fixed localised text only: nothing the server said is echoed.
+            return $this->local(self::STATE_NEEDS_GROSS, $notes);
+        }
         return $this->local(self::STATE_SETUP, $notes);
     }
 
@@ -94,6 +101,7 @@ final readonly class ResultPresenter
             false,
             false,
             $this->twig->render('omnisyn/badge.html.twig', ['state' => $state, 'notes' => $notes]),
+            $state === self::STATE_NEEDS_GROSS,
         );
     }
 
@@ -120,6 +128,8 @@ final readonly class ResultPresenter
                 ],
                 $scenarios,
             ),
+            'grossExemptClaimType' => GrossRequirement::EXEMPT_CLAIM_TYPE,
+            'grossExemptScheme' => GrossRequirement::EXEMPT_SCHEME,
             'claimTypes' => self::CLAIM_TYPES,
             'careSettings' => self::CARE_SETTINGS,
             'groups' => ClerkFieldCatalog::groups(),

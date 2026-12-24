@@ -608,7 +608,7 @@ final class ClerkPassThroughGuardTest extends TestCase
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
 
-        $response = ControllerRig::decode($rig->check()->handle($rig->post([
+        $response = ControllerRig::decode($rig->check()->handle($rig->checkPost([
             'source' => 'post',
             'bill' => [['code_type' => 'TOSP', 'code' => '1B', 'units' => '1']],
             $field => 'not-an-array',

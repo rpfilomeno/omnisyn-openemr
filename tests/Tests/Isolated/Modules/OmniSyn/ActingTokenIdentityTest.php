@@ -71,7 +71,7 @@ final class ActingTokenIdentityTest extends TestCase
         $rig->gate->user = new SessionUser($id, $username);
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
 
-        $rig->check()->handle($rig->post(['source' => 'post']));
+        $rig->check()->handle($rig->checkPost(['source' => 'post']));
 
         $this->assertAll($rig->h->http->requests(), 2, (string) $id, $role);
     }
@@ -118,7 +118,7 @@ final class ActingTokenIdentityTest extends TestCase
             ControllerRig::eventOk(),
         );
 
-        $rig->check()->handle($rig->post(['source' => 'post']));
+        $rig->check()->handle($rig->checkPost(['source' => 'post']));
         $this->assertSame((string) $id, $rig->outboxRepo->events()[0]->actorUserId);
         $this->assertSame($role, $rig->outboxRepo->events()[0]->actorRole->value);
 
@@ -143,7 +143,7 @@ final class ActingTokenIdentityTest extends TestCase
             $rig = new ControllerRig($this);
             $rig->gate->user = new SessionUser($id, $username);
             $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
-            $rig->check()->handle($rig->post(['source' => 'post']));
+            $rig->check()->handle($rig->checkPost(['source' => 'post']));
             $bearer = $rig->h->http->requests()[1]->bearer();
             $this->assertNotNull($bearer);
             $subjects[] = ReferenceJwt::claimString($bearer, 'sub');

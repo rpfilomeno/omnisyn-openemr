@@ -43,7 +43,7 @@ final class CheckControllerTest extends TestCase
      */
     private function runCheck(ControllerRig $rig): array
     {
-        return ControllerRig::decode($rig->check()->handle($rig->post(['source' => 'saved'])));
+        return ControllerRig::decode($rig->check()->handle($rig->checkPost(['source' => 'saved'])));
     }
 
     /**
@@ -66,7 +66,7 @@ final class CheckControllerTest extends TestCase
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue($rig->putOk(), $failure, ControllerRig::eventOk());
 
-        $response = $rig->check()->handle($rig->post(['source' => 'saved']));
+        $response = $rig->check()->handle($rig->checkPost(['source' => 'saved']));
         $body = ControllerRig::decode($response);
 
         $this->assertSame(200, $response->getStatusCode());
@@ -194,7 +194,7 @@ final class CheckControllerTest extends TestCase
     {
         $rig = new ControllerRig($this, false);
 
-        $response = $rig->check()->handle($rig->post(['source' => 'saved']));
+        $response = $rig->check()->handle($rig->checkPost(['source' => 'saved']));
 
         $this->assertSame(404, $response->getStatusCode());
         $this->assertSame([], $rig->sent());
@@ -274,7 +274,7 @@ final class CheckControllerTest extends TestCase
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
 
-        $rig->check()->handle($rig->post(['source' => 'saved', 'pid' => '999', 'encounter' => '888']));
+        $rig->check()->handle($rig->checkPost(['source' => 'saved', 'pid' => '999', 'encounter' => '888']));
 
         $validate = $rig->h->http->requests()[1]->json();
         $this->assertIsArray($validate);
@@ -287,7 +287,7 @@ final class CheckControllerTest extends TestCase
     {
         $rig = new ControllerRig($this, true, false);
 
-        $body = ControllerRig::decode($rig->check()->handle($rig->post(['source' => 'saved'])));
+        $body = ControllerRig::decode($rig->check()->handle($rig->checkPost(['source' => 'saved'])));
 
         $this->assertSame('setup', $body['state']);
         $this->assertSame([], $rig->sent());
@@ -359,7 +359,7 @@ final class CheckControllerTest extends TestCase
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
 
-        $rig->check()->handle($rig->post([
+        $rig->check()->handle($rig->checkPost([
             'source' => 'post',
             'bill' => [
                 ['code_type' => 'TOSP', 'code' => '2C', 'units' => '1'],
@@ -378,7 +378,7 @@ final class CheckControllerTest extends TestCase
         $rig = new ControllerRig($this);
         $rig->h->http->enqueue($rig->putOk(), FakeHttpClient::json(200, $rig->claim('CLEARED')));
 
-        $response = $rig->check()->handle($rig->post(['source' => 'saved']));
+        $response = $rig->check()->handle($rig->checkPost(['source' => 'saved']));
 
         $content = (string) $response->getContent();
         $this->assertStringNotContainsString(Wire::FAKE_KEY, $content);

@@ -22,6 +22,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\Checked;
 use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
 use OpenEMR\Modules\OmniSyn\Client\Dto\ClaimResult;
 use OpenEMR\Modules\OmniSyn\Client\Dto\EventResult;
+use OpenEMR\Modules\OmniSyn\Client\Dto\NeedsInput;
 use OpenEMR\Modules\OmniSyn\Client\Dto\PatientPutResult;
 use OpenEMR\Modules\OmniSyn\Client\Dto\PingResult;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
@@ -38,6 +39,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
 {
     private const PREFIX = '/integration/v1/';
     private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
+    private const GROSS_FIELD = 'gross_sgd';
     private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 
     public function __construct(
@@ -74,8 +76,8 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         $this->allowList->assertValidate($body);
         $encounterRef = $body['encounter_ref'] ?? 'none';
         $key = $this->keys->forValidate(is_string($encounterRef) ? $encounterRef : 'none', $body);
-        $result = $this->execute('POST', 'claims/validate', 'claims/validate', $user, $body, $key, true, [200], $this->decoder->claim(...));
-        return $result instanceof Skipped ? $result : new Checked($result);
+        $result = $this->execute('POST', 'claims/validate', 'claims/validate', $user, $body, $key, true, [200], $this->decoder->claim(...), false, false, self::GROSS_FIELD);
+        return $result instanceof Skipped || $result instanceof NeedsInput ? $result : new Checked($result);
     }
 
     public function getClaim(ActingUser $user, string $claimRef): ClaimResult|Skipped
@@ -103,7 +105,8 @@ final readonly class OmniSynClient implements OmniSynClientInterface
      * @param callable(array<string, mixed>): T $decode
      * @param bool $isolated the call honours an open circuit and ends a half-open probe, but its
      *                       own failures never open the circuit that guards the check itself
-     * @return T|Skipped
+     * @param ?string $requiredField when set, a 400 that names this field as missing is returned as NeedsInput
+     * @return ($requiredField is null ? T|Skipped : T|Skipped|NeedsInput)
      */
     private function execute(
         string $method,
@@ -117,6 +120,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         callable $decode,
         bool $isRetry = false,
         bool $isolated = false,
+        ?string $requiredField = null,
     ): object {
         $started = $this->clock->now();
         if ($useBreaker && !$isRetry && !$this->breaker->allowRequest()) {
@@ -182,6 +186,11 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             }
             return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true));
         }
+        if ($status === 400 && $requiredField !== null && $this->isMissingField($raw, $requiredField)) {
+            // The clerk left a required value out: the server was reached and nothing failed, so nothing is queued.
+            $this->logger->log($method, $route, $status, null, $this->elapsedMs($started), null);
+            return new NeedsInput($requiredField);
+        }
         if ($status === 400 || $status === 404 || $status === 422) {
             return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404));
         }
@@ -215,6 +224,17 @@ final readonly class OmniSynClient implements OmniSynClientInterface
     {
         $delta = (float) $this->clock->now()->format('U.u') - (float) $started->format('U.u');
         return max(0, (int) round($delta * 1000));
+    }
+
+    private function isMissingField(string $raw, string $field): bool
+    {
+        try {
+            $data = $this->decoder->parseJson($raw);
+        } catch (ResponseDecodeException) {
+            return false;
+        }
+        $missing = $data['missing'] ?? null;
+        return ($data['code'] ?? null) === 'VALIDATION' && is_array($missing) && in_array($field, $missing, true);
     }
 
     private function errorCode(string $raw): ?string

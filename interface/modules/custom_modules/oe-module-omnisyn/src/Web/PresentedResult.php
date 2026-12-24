@@ -21,11 +21,12 @@ final readonly class PresentedResult
         public bool $blocks,
         public bool $needsConfirm,
         public string $html,
+        public bool $needsInput = false,
     ) {
     }
 
     /**
-     * @return array{state: string, blocks: bool, needs_confirm: bool, html: string}
+     * @return array{state: string, blocks: bool, needs_confirm: bool, needs_input: bool, html: string}
      */
     public function toArray(): array
     {
@@ -33,6 +34,7 @@ final readonly class PresentedResult
             'state' => $this->state,
             'blocks' => $this->blocks,
             'needs_confirm' => $this->needsConfirm,
+            'needs_input' => $this->needsInput,
             'html' => $this->html,
         ];
     }
