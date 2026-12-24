@@ -19,7 +19,7 @@
         {% endif %}
         {% if serverMessage is defined and serverMessage is not null %}
             <div class="omnisyn-server-message small">{{ serverMessage|text }}</div>
-            <div class="omnisyn-skip-note small">{{ 'Correct the entry and check again. Billing can continue.'|xlt }}</div>
+            <div class="omnisyn-skip-note small">{{ 'OmniSyn rejected the request. If the text above names a field you entered, correct it and check again. Billing can continue.'|xlt }}</div>
         {% else %}
             <div class="omnisyn-skip-note small">{{ 'Billing can continue. The check will be recorded when OmniSyn is reachable.'|xlt }}</div>
         {% endif %}

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * A call that produced no answer. Carries no body; only an HTTP 400 may carry OmniSyn's own sanitised error text.
+ * A call that produced no answer. Carries no body; only an HTTP 400 may carry OmniSyn's error text, cleaned by OmniSynClient::errorMessage.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org

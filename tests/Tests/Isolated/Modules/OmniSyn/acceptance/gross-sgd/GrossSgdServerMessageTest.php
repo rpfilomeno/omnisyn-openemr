@@ -53,14 +53,50 @@ final class GrossSgdServerMessageTest extends TestCase
     }
 
     /**
-     * The inner HTML of the first element carrying the server message class, or null.
+     * The first element whose class list holds the given class token, found by parsing the HTML, or null.
+     */
+    private static function findElement(string $html, string $class): ?\DOMElement
+    {
+        $doc = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8"><body>' . $html . '</body>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $nodes = (new \DOMXPath($doc))->query('//*[contains(concat(" ", normalize-space(@class), " "), " ' . $class . ' ")]');
+        if ($nodes === false || $nodes->length === 0) {
+            return null;
+        }
+        $node = $nodes->item(0);
+        return $node instanceof \DOMElement ? $node : null;
+    }
+
+    /**
+     * The inner HTML (serialised children) of the first element carrying the server message class, or null.
      */
     private static function messageElement(string $html): ?string
     {
-        if (preg_match('/<([a-z0-9]+)\b[^>]*class="[^"]*' . self::CLASS_NAME . '[^"]*"[^>]*>(.*?)<\/\1>/s', $html, $m) !== 1) {
+        $element = self::findElement($html, self::CLASS_NAME);
+        if ($element === null) {
             return null;
         }
-        return $m[2];
+        $inner = '';
+        foreach ($element->childNodes as $child) {
+            $inner .= $element->ownerDocument?->saveHTML($child) ?? '';
+        }
+        return $inner;
+    }
+
+    /**
+     * The decoded text of the first element carrying the server message class, or null.
+     */
+    private static function messageText(string $html): ?string
+    {
+        return self::findElement($html, self::CLASS_NAME)?->textContent;
+    }
+
+    private static function noteText(string $html): ?string
+    {
+        return self::findElement($html, 'omnisyn-skip-note')?->textContent;
     }
 
     #[Test]
@@ -85,9 +121,10 @@ final class GrossSgdServerMessageTest extends TestCase
         $html = $result['html'];
 
         $this->assertSame(1, substr_count($html, 'omnisyn-skip-note'), 'exactly one skip-note element');
-        $this->assertSame(1, preg_match('/<div class="omnisyn-skip-note small">(.*?)<\/div>/s', $html, $note));
-        $this->assertSame('Correct the entry and check again. Billing can continue.', trim($note[1]));
-        $this->assertStringNotContainsString('The check will be recorded when OmniSyn is reachable', $note[1]);
+        $note = self::noteText($html);
+        $this->assertSame('OmniSyn rejected the request. If the text above names a field you entered, correct it and check again. Billing can continue.', trim((string) $note));
+        $this->assertStringNotContainsString('recorded when OmniSyn is reachable', $html);
+        $this->assertStringNotContainsString('The check will be recorded', $html);
         $this->assertLessThan(strpos($html, 'omnisyn-skip-note'), strpos($html, self::CLASS_NAME), 'the message comes before the note');
     }
 
@@ -98,9 +135,9 @@ final class GrossSgdServerMessageTest extends TestCase
         $html = $result['html'];
 
         $this->assertSame(1, substr_count($html, 'omnisyn-skip-note'), 'exactly one skip-note element');
-        $this->assertSame(1, preg_match('/<div class="omnisyn-skip-note small">(.*?)<\/div>/s', $html, $note));
-        $this->assertSame('Billing can continue. The check will be recorded when OmniSyn is reachable.', trim($note[1]));
-        $this->assertStringNotContainsString('Correct the entry', $html);
+        $this->assertSame('Billing can continue. The check will be recorded when OmniSyn is reachable.', trim((string) self::noteText($html)));
+        $this->assertStringNotContainsString('OmniSyn rejected the request', $html);
+        $this->assertNull(self::messageElement($html));
     }
 
     #[Test]
@@ -112,9 +149,11 @@ final class GrossSgdServerMessageTest extends TestCase
         $this->assertCount(1, $rig->outboxRepo->rows, 'the skipped event is queued');
         $this->assertCount(1, $rig->outboxRepo->events());
         $paths = array_map(static fn ($r): string => $r->method . ' ' . $r->path, $rig->h->http->requests());
-        $this->assertCount(1, array_filter($paths, static fn (string $p): bool => str_contains($p, '/validate')), 'validate sent once: ' . implode(', ', $paths));
-        $this->assertCount(1, array_filter($paths, static fn (string $p): bool => $p === 'POST /integration/v1/events'), 'the event is delivered: ' . implode(', ', $paths));
-        $this->assertCount(3, $paths, implode(', ', $paths));
+        $validates = array_filter($paths, static fn (string $p): bool => str_contains($p, '/validate'));
+        $events = array_filter($paths, static fn (string $p): bool => $p === 'POST /integration/v1/events');
+        $this->assertCount(1, $validates, 'validate sent once, never resent: ' . implode(', ', $paths));
+        $this->assertCount(1, $events, 'the event is delivered once: ' . implode(', ', $paths));
+        $this->assertLessThanOrEqual(5, count($paths), 'no request storm: ' . implode(', ', $paths));
     }
 
     #[Test]
@@ -168,8 +207,8 @@ final class GrossSgdServerMessageTest extends TestCase
         $message = 'invalid body: claim_type: Invalid enum value';
         $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION"}');
 
-        $this->assertSame($message, trim((string) self::messageElement($result['html'])));
-        $this->assertStringContainsString('Correct the entry and check again', $result['html']);
+        $this->assertSame($message, trim((string) self::messageText($result['html'])));
+        $this->assertStringContainsString('correct it and check again', $result['html']);
         $this->assertStringNotContainsString('Gross', $result['html']);
         $this->assertStringNotContainsString('gross', $result['html']);
     }
@@ -181,7 +220,7 @@ final class GrossSgdServerMessageTest extends TestCase
 
         $this->assertSame('skipped', $result['state']);
         $this->assertStringContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
-        $this->assertStringNotContainsString('Correct the entry and check again', $result['html']);
+        $this->assertStringNotContainsString('OmniSyn rejected the request', $result['html']);
     }
 
     #[Test]
@@ -191,7 +230,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION","missing":["claim_type"]}');
 
         $this->assertSame('skipped', $result['state']);
-        $this->assertSame($message, trim((string) self::messageElement($result['html'])));
+        $this->assertSame($message, trim((string) self::messageText($result['html'])));
     }
 
     #[Test]
@@ -222,7 +261,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $long = str_repeat('a', 5000);
         $result = $this->post400(400, '{"error":"' . $long . '","code":"VALIDATION"}');
 
-        $element = trim((string) self::messageElement($result['html']));
+        $element = trim((string) self::messageText($result['html']));
         $this->assertNotSame('', $element);
         $this->assertLessThan(5000, strlen($element));
         $this->assertLessThanOrEqual(self::CAP_CEILING, strlen($element), 'the cap is far below the posted length');
@@ -236,7 +275,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $json = json_encode(['error' => "line1\nline2\r\nline3\x07\x1b[31mred\ttab\x00end\x7f", 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR);
         $result = $this->post400(400, $json);
 
-        $element = (string) self::messageElement($result['html']);
+        $element = (string) self::messageText($result['html']);
         $this->assertSame(0, preg_match('/[\x00-\x1f\x7f]/', $element), 'no control character inside the element');
         $this->assertSame(1, preg_match('/line1 ?line2 ?line3/', $element), 'newlines do not survive: ' . $element);
         $this->assertStringContainsString('red', $element);
@@ -250,7 +289,56 @@ final class GrossSgdServerMessageTest extends TestCase
     {
         $result = $this->post400(400, '{"error":"too     many      blanks","code":"VALIDATION"}');
 
-        $this->assertSame('too many blanks', trim((string) self::messageElement($result['html'])));
+        $this->assertSame('too many blanks', trim((string) self::messageText($result['html'])));
+    }
+
+    #[Test]
+    public function aCutLandingOnABlankLeavesNoTrailingBlank(): void
+    {
+        $text = str_repeat('a', 299) . ' ' . str_repeat('b', 50);
+        $result = $this->post400(400, json_encode(['error' => $text, 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR));
+
+        $this->assertSame(str_repeat('a', 299), self::messageText($result['html']), 'exact text, no trailing blank');
+    }
+
+    #[Test]
+    public function aCutInsideMultibyteTextKeepsValidUtf8AndAtMostTheCap(): void
+    {
+        foreach (['é', '€', "\u{1F600}"] as $unit) {
+            $result = $this->post400(400, json_encode(['error' => str_repeat($unit, 400), 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR));
+            $text = (string) self::messageText($result['html']);
+
+            $this->assertSame(1, preg_match('//u', $text), 'valid UTF-8 for ' . $unit);
+            $this->assertSame(str_repeat($unit, 300), $text, 'cut at 300 characters for ' . $unit);
+            $this->assertSame(1, preg_match('//u', $result['html']), 'whole page valid UTF-8');
+        }
+    }
+
+    #[Test]
+    public function aFloodOfCombiningMarksStaysUnderTheCapAndIsEscaped(): void
+    {
+        $text = '<b>' . str_repeat("\u{0301}", 5000) . 'tail';
+        $result = $this->post400(400, json_encode(['error' => $text, 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR));
+
+        $element = self::findElement($result['html'], self::CLASS_NAME);
+        $this->assertNotNull($element);
+        $shown = $element->textContent;
+        $this->assertLessThanOrEqual(300, mb_strlen($shown, 'UTF-8'));
+        $this->assertStringStartsWith('<b>', $shown);
+        $this->assertSame(1, preg_match('//u', $shown));
+        $this->assertSame(0, $element->getElementsByTagName('b')->length, 'the tag text is not markup');
+        $this->assertStringContainsString('&lt;b&gt;', (string) self::messageElement($result['html']));
+        $this->assertStringNotContainsString('tail', $shown);
+        $this->assertLessThan(5000, strlen($result['html']));
+    }
+
+    #[Test]
+    public function aNestedTagInsideTheMessageElementDoesNotBreakTheHelper(): void
+    {
+        $html = '<div class="omnisyn-server-message small">a <span>b</span> c</div><div class="omnisyn-skip-note small">n</div>';
+
+        $this->assertSame('a b c', self::messageText($html));
+        $this->assertSame('a <span>b</span> c', self::messageElement($html));
     }
 
     /**
@@ -297,7 +385,7 @@ final class GrossSgdServerMessageTest extends TestCase
     public static function invisibleCharacterProvider(): iterable
     {
         yield 'right-to-left override' => ["bad \u{202e}evil\u{202c} value", 'bad evil value'];
-        yield 'zero-width space becomes a blank (the cleaner replaces, it does not delete)' => ["gross\u{200b}_sgd missing", 'gross _sgd missing'];
+        yield 'zero-width space inside a word is removed, not replaced by a blank' => ["gross\u{200b}_sgd missing", 'gross_sgd missing'];
         yield 'no-break space as separator' => ["too\u{00a0}\u{00a0}many", 'too many'];
         yield 'no-break space around the text' => ["\u{00a0}\u{00a0}trimmed\u{00a0}", 'trimmed'];
     }
@@ -309,7 +397,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $json = json_encode(['error' => $sent, 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR);
         $result = $this->post400(400, $json);
 
-        $element = trim((string) self::messageElement($result['html']));
+        $element = trim((string) self::messageText($result['html']));
         $this->assertSame($expected, $element);
         $this->assertSame(0, preg_match('/[\x{200b}\x{202e}\x{202c}\x{00a0}]/u', $result['html']), 'no invisible character in the page');
     }

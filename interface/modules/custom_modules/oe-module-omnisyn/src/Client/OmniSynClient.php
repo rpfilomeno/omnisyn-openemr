@@ -251,8 +251,10 @@ final readonly class OmniSynClient implements OmniSynClientInterface
     }
 
     /**
-     * OmniSyn's own `error` text of a 400, for the clerk. It is taken for a 400 only. Control and format characters
-     * are removed, whitespace is collapsed and the length is capped at MAX_SERVER_MESSAGE. The caller shows it escaped
+     * OmniSyn's own `error` text of a 400, for the clerk. It is taken for a 400 only. Format characters (\p{Cf}) are
+     * removed entirely, so a zero-width space inside a word does not split it. Runs of control characters and
+     * whitespace become one blank, the text is trimmed, capped at MAX_SERVER_MESSAGE characters and trimmed again after
+     * the cut. Null when nothing is left. The caller shows it escaped
      * and it is never logged or stored. The module cannot know whether OmniSyn echoes entered values in this text, so
      * it is treated as untrusted text.
      */
@@ -267,11 +269,15 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         if (!is_string($error)) {
             return null;
         }
-        $clean = preg_replace('/[\p{Cc}\p{Cf}\s]+/u', ' ', $error);
-        if ($clean === null) {
+        $withoutFormat = preg_replace('/\p{Cf}+/u', '', $error);
+        if ($withoutFormat === null) {
             return null;
         }
-        $clean = mb_substr(trim($clean), 0, self::MAX_SERVER_MESSAGE);
+        $collapsed = preg_replace('/[\p{Cc}\s]+/u', ' ', $withoutFormat);
+        if ($collapsed === null) {
+            return null;
+        }
+        $clean = trim(mb_substr(trim($collapsed), 0, self::MAX_SERVER_MESSAGE));
         return $clean === '' ? null : $clean;
     }
 
