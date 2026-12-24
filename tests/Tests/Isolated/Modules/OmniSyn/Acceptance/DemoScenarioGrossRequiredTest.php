@@ -17,6 +17,7 @@ namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Acceptance;
 
 require_once dirname(__DIR__) . '/Support/autoload.php';
 
+use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -86,7 +87,9 @@ final class DemoScenarioGrossRequiredTest extends TestCase
         $exempt = $scenario['claimType'] === 'ONCOLOGY' || $scenario['scheme'] === 'CDL';
 
         if ($exempt) {
-            $this->assertContains($scenario['claimType'] === 'ONCOLOGY' ? $scenario['claimType'] : $scenario['scheme'], ['ONCOLOGY', 'CDL'], $id . ' is exempt only by claim type ONCOLOGY or scheme CDL');
+            $this->assertContains($scenario['claimType'], ['', ...ResultPresenter::CLAIM_TYPES], $id . ' exempt scenario has a claim type the panel offers');
+            $this->assertContains($scenario['scheme'], ['', 'CDMP', 'CDL'], $id . ' exempt scenario has a scheme the panel offers');
+            $this->assertMatchesRegularExpression('/^(\\d+(\\.\\d+)?)?$/', trim($scenario['gross']), $id . ' exempt scenario has a blank gross or one the module accepts, never an unusable one');
             return;
         }
         $this->assertNotSame('', trim($scenario['gross']), $id . ' fills a gross, because the module will not call OmniSyn without one');
