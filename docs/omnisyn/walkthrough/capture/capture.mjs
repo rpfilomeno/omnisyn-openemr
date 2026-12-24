@@ -130,7 +130,7 @@ const USAGE = [
     '  OMNISYN_WEB_URL          required for groups G, L, K and F, base URL of the OmniSyn web app',
     '  OMNISYN_WEB_USER         required for groups G, L, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
     '                           (group K reads the Claims, Work Queue, Audit and e-LOG screens, so the user needs the capabilities',
-    '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also gives the first decision of referred claims, which needs s4.adjudicate)',
+    '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also gives the first decision of referred claims, which needs s4.adjudicate; finalising uses OMNISYN_WEB_FINALISE_USER, claim.finalise, and the second approval OMNISYN_WEB_SECOND_USER, claim.decide.second)',
     '  OMNISYN_WEB_PASSWORD     needed for groups G, L, K and F only when the login page has no demo dropdown (it covers OMNISYN_WEB_USER only)',
     '  OMNISYN_WEB_FINALISE_USER  group L, the OmniSyn demo user that finalises the claims (default clerk.tan, a clinic clerk); signs in through the',
     '                           demo dropdown only, no password variable. Screen 4 has no finalise control for a claim sent by the module, so the',
@@ -335,7 +335,9 @@ function validateInsurerView() {
             found.push(`${fee.id}: lifecycle.finalise is false for a ${fee.expected?.status} claim, the basis must say why`);
         }
         if (typeof life.basis !== 'string' || life.basis.trim() === '') {
-            found.push(`${fee.id}: lifecycle.basis must name the source of the expectation (status, limit table, task)`);
+            found.push(`${fee.id}: lifecycle.basis must be a non-empty string naming the source of the expectation (status, limit table, task)`);
+        } else if (/\bCLM-\d+/.test(life.basis)) {
+            found.push(`${fee.id}: lifecycle.basis must not name a claim reference of one run (CLM-nnn)`);
         }
         if (life.finalise === false && life.route !== null) {
             found.push(`${fee.id}: lifecycle.route must be null when the claim is not finalised`);

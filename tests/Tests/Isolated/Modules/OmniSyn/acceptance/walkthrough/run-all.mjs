@@ -9,10 +9,11 @@
  */
 import { CHECKS } from './checks.mjs';
 import { L_CHECKS } from './checks-l.mjs';
+import { REQ_CHECKS } from './checks-req.mjs';
 
 let failed = 0;
 const rows = [];
-for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS]) {
+for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS, ...REQ_CHECKS]) {
     let result;
     try {
         result = fn();

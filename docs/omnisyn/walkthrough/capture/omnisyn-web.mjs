@@ -462,7 +462,7 @@ export class OmniSynWeb {
 
     // ---- Screen 4, the insurer's decision on one claim (group L only; group K never calls these) ----
 
-    /** True when the page of a claim shows the decision form, which needs the capability s4.adjudicate. */
+    /** True when the page of a claim shows the decision form, which depends on the state of the claim and on the capability of the signed-in user. */
     async hasVerdictControls() {
         return (await this.page.locator('[role=group][aria-labelledby="s4-decide-h"]').count()) > 0;
     }
@@ -481,7 +481,10 @@ export class OmniSynWeb {
     async payerVerdictOnClaim(claimRef, buttonName, reason) {
         const group = this.page.locator('[role=group][aria-labelledby="s4-decide-h"]');
         if ((await group.count()) === 0) {
-            throw new Error(`OmniSyn web: the page of ${claimRef} shows no decision form (does the signed-in role hold s4.adjudicate?)`);
+            const life = this.claimDetails.get(claimRef)?.lifecycle;
+            const decide = Array.isArray(life?.allowed_next) ? life.allowed_next.find((entry) => entry.action === 'DECIDE') : undefined;
+            const why = decide === undefined ? 'the claim carries no DECIDE entry' : decide.enabled === true ? 'DECIDE is enabled for the signed-in user, but the page shows no form' : `DECIDE is disabled (${String(decide.reason ?? 'no reason given')})`;
+            throw new Error(`OmniSyn web: the page of ${claimRef} shows no decision form: the claim is ${life?.state ?? 'of unknown lifecycle state'}, ${why}`);
         }
         const button = group.getByRole('button', { name: buttonName, exact: true });
         if ((await button.count()) !== 1) {
