@@ -39,7 +39,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
 {
     private const PREFIX = '/integration/v1/';
     private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
-    private const GROSS_FIELD = 'gross_sgd';
+    public const GROSS_FIELD = 'gross_sgd';
     private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 
     public function __construct(
@@ -76,7 +76,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         $this->allowList->assertValidate($body);
         $encounterRef = $body['encounter_ref'] ?? 'none';
         $key = $this->keys->forValidate(is_string($encounterRef) ? $encounterRef : 'none', $body);
-        $result = $this->execute('POST', 'claims/validate', 'claims/validate', $user, $body, $key, true, [200], $this->decoder->claim(...), false, false, self::GROSS_FIELD);
+        $result = $this->execute('POST', 'claims/validate', 'claims/validate', $user, $body, $key, true, [200], $this->decoder->claim(...), requiredField: self::GROSS_FIELD);
         return $result instanceof Skipped || $result instanceof NeedsInput ? $result : new Checked($result);
     }
 

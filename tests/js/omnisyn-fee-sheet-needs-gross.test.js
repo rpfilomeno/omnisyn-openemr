@@ -45,6 +45,7 @@ const TOOLBAR_HTML = `
             <option value="ACUTE_GP">ACUTE_GP</option>
             <option value="DAY_SURGERY">DAY_SURGERY</option>
             <option value="ONCOLOGY">ONCOLOGY</option>
+            <option value="WORK_INJURY">WORK_INJURY</option>
         </select>
         <select class="omnisyn-care-setting">
             <option value="">Care setting</option>
@@ -55,6 +56,12 @@ const TOOLBAR_HTML = `
             <option value="">Scheme</option>
             <option value="CDMP">CDMP</option>
             <option value="CDL">CDL</option>
+        </select>
+        <select class="omnisyn-extra" data-omnisyn-key="accident_flag">
+            <option value="">Accident flag</option>
+            <option value="NO">NO</option>
+            <option value="WORKPLACE">WORKPLACE</option>
+            <option value="NON_WORKPLACE">NON_WORKPLACE</option>
         </select>
     </span>
 </div>
@@ -143,6 +150,7 @@ const status = () => document.getElementById('omnisyn-status');
 const gross = () => document.querySelector('.omnisyn-gross');
 const claimType = () => document.querySelector('.omnisyn-claim-type');
 const scheme = () => document.querySelector('[data-omnisyn-key="scheme"]');
+const accidentFlag = () => document.querySelector('[data-omnisyn-key="accident_flag"]');
 
 function type(input, value) {
     input.value = value;
@@ -434,5 +442,176 @@ describe('the not-checked marker in sessionStorage', () => {
 
         expect(JSON.parse(window.sessionStorage.getItem(MARKER_KEY))).toEqual({ state: 'skipped', reason: 'TIMEOUT' });
         expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('a work injury claim with scheme CDL and a workplace accident', () => {
+    test('needs no gross: Save posts, proceeds and shows no message', async () => {
+        await ready();
+        pick(claimType(), 'WORK_INJURY');
+        pick(scheme(), 'CDL');
+        pick(accidentFlag(), 'WORKPLACE');
+
+        const saveButton = button('bn_save');
+        click(saveButton);
+        await flush();
+
+        expect(checkPosts()).toHaveLength(1);
+        expect(checkPosts()[0].data.omnisyn_claim_type).toBe('WORK_INJURY');
+        expect(checkPosts()[0].data.omnisyn_gross_sgd).toBe('');
+        expect(form.requestSubmit).toHaveBeenCalledWith(saveButton);
+        expect(status().textContent).not.toContain(MESSAGE);
+    });
+
+    test('the Check button posts it too', async () => {
+        await ready();
+        pick(claimType(), 'WORK_INJURY');
+        pick(scheme(), 'CDL');
+        pick(accidentFlag(), 'WORKPLACE');
+
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(checkPosts()).toHaveLength(1);
+        expect(status().textContent).not.toContain(MESSAGE);
+    });
+
+    test('a work injury with a workplace accident and no scheme still needs a gross', async () => {
+        await ready();
+        pick(claimType(), 'WORK_INJURY');
+        pick(accidentFlag(), 'WORKPLACE');
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(checkPosts()).toHaveLength(0);
+        expect(status().textContent).toContain(MESSAGE);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+    });
+
+    test('a server needs_gross for a claim type that is not WORK_INJURY (CDL, workplace accident) holds the Save', async () => {
+        await ready({ check: () => respond(needsGrossBody()) });
+        pick(claimType(), 'ACUTE_GP');
+        pick(scheme(), 'CDL');
+        pick(accidentFlag(), 'WORKPLACE');
+
+        click(button('bn_save'));
+        await flush();
+
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(status().textContent).toContain(MESSAGE);
+    });
+});
+
+function deferred() {
+    let resolve;
+    const promise = new Promise((r) => {
+        resolve = r;
+    });
+    return { promise, resolve };
+}
+
+describe('a local hold invalidates a check that is still in flight', () => {
+    test('a late answer does not overwrite the message of a later Check hold', async () => {
+        const slow = deferred();
+        await ready({ check: () => slow.promise });
+        pick(claimType(), 'ACUTE_GP');
+        type(gross(), '55');
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+        expect(checkPosts()).toHaveLength(1);
+
+        type(gross(), '');
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+        expect(status().textContent).toContain(MESSAGE);
+
+        slow.resolve({ ok: true, json: () => Promise.resolve(checked({ html: '<div class="omnisyn-panel">LATE-RESULT</div>' })) });
+        await flush();
+
+        expect(status().textContent).toContain(MESSAGE);
+        expect(status().textContent).not.toContain('LATE-RESULT');
+        expect(checkPosts()).toHaveLength(1);
+    });
+
+    test('a late answer does not overwrite the message of a later Save hold, and nothing is submitted', async () => {
+        const slow = deferred();
+        await ready({ check: () => slow.promise });
+        pick(claimType(), 'ACUTE_GP');
+        type(gross(), '55');
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        type(gross(), '');
+        click(button('bn_save'));
+        await flush();
+        expect(status().textContent).toContain(MESSAGE);
+
+        slow.resolve({ ok: true, json: () => Promise.resolve(checked({ html: '<div class="omnisyn-panel">LATE-RESULT</div>' })) });
+        await flush();
+
+        expect(status().textContent).toContain(MESSAGE);
+        expect(status().textContent).not.toContain('LATE-RESULT');
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(submitEvents).toBe(0);
+    });
+});
+
+describe('Continue after a needs_confirm result', () => {
+    const ADVISORY_HTML = '<div class="omnisyn-confirm-block">'
+        + '<label><input type="checkbox" class="omnisyn-confirm"> reviewed</label>'
+        + '<button type="button" class="omnisyn-continue" disabled>Continue</button></div>';
+
+    async function toContinue() {
+        await ready({ check: () => respond(checked({ needs_confirm: true, html: ADVISORY_HTML })) });
+        pick(claimType(), 'ACUTE_GP');
+        type(gross(), '55');
+        click(button('bn_save'));
+        await flush();
+        const confirm = status().querySelector('.omnisyn-confirm');
+        confirm.checked = true;
+        confirm.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(status().querySelector('.omnisyn-continue').disabled).toBe(false);
+    }
+
+    test('with the gross blanked, Continue shows the message and sends and submits nothing', async () => {
+        await toContinue();
+        expect(checkPosts()).toHaveLength(1);
+
+        type(gross(), '');
+        click(status().querySelector('.omnisyn-continue'));
+        await flush();
+
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(form.submit).not.toHaveBeenCalled();
+        expect(submitEvents).toBe(0);
+        expect(checkPosts()).toHaveLength(1);
+        expect(status().textContent).toContain(MESSAGE);
+        expect(gross().getAttribute('aria-invalid')).toBe('true');
+    });
+
+    test('and the pending Save is cleared: a later Check does not submit the form', async () => {
+        await toContinue();
+        type(gross(), '');
+        click(status().querySelector('.omnisyn-continue'));
+        await flush();
+
+        type(gross(), '55');
+        click(document.querySelector('.omnisyn-check-button'));
+        await flush();
+
+        expect(checkPosts()).toHaveLength(2);
+        expect(form.requestSubmit).not.toHaveBeenCalled();
+        expect(submitEvents).toBe(0);
+    });
+
+    test('control: with the gross still there, Continue submits with the original button', async () => {
+        await toContinue();
+
+        click(status().querySelector('.omnisyn-continue'));
+        await flush();
+
+        expect(form.requestSubmit).toHaveBeenCalledTimes(1);
+        expect(form.requestSubmit).toHaveBeenCalledWith(button('bn_save'));
     });
 });

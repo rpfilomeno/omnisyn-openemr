@@ -17,11 +17,13 @@ namespace OpenEMR\Tests\Isolated\Modules\OmniSyn;
 
 require_once __DIR__ . '/Support/autoload.php';
 
+use OpenEMR\Modules\OmniSyn\Client\Dto\NeedsInput;
 use OpenEMR\Modules\OmniSyn\Mapping\FeeSheetMapper;
 use OpenEMR\Modules\OmniSyn\Web\ResultPresenter;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ControllerRig;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\FakeHttpClient;
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\PanelRig;
+use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\TwigFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
@@ -512,5 +514,79 @@ final class CheckControllerNeedsGrossTest extends TestCase
         $this->assertSame('ONCOLOGY', $types[1]);
         $this->assertSame(1, preg_match('/data-gross-exempt-scheme="([^"]*)"/', $html, $scheme));
         $this->assertSame('CDL', $scheme[1]);
+    }
+
+    #[Test]
+    public function aWorkInjuryClaimWithSchemeCdlAndAWorkplaceAccidentIsSentWithoutAGross(): void
+    {
+        $rig = new PanelRig($this);
+        $rig->rig->h->http->enqueue($rig->rig->putOk(), FakeHttpClient::json(200, $rig->rig->claim('CLEARED')));
+
+        $answer = $this->posted($rig, [
+            'omnisyn_claim_type' => 'WORK_INJURY',
+            'omnisyn_gross_sgd' => '',
+            'omnisyn_extra' => ['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE'],
+            'omnisyn_lines' => self::ONCOLOGY_LINES,
+        ]);
+
+        $this->assertSame('checked', $answer['state'] ?? null);
+        $this->assertCount(2, $rig->rig->h->http->requests(), 'no hold: the patient PUT and the validate went out');
+        $body = $rig->rig->h->http->requests()[1]->json();
+        $this->assertIsArray($body);
+        $this->assertSame('WORK_INJURY', $body['claim_type'] ?? null);
+        $this->assertSame('CDL', $body['scheme'] ?? null);
+        $this->assertSame('WORKPLACE', $body['accident_flag'] ?? null);
+        $this->assertArrayNotHasKey('gross_sgd', $body);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function workplaceClaimsStillNeedingAGrossProvider(): iterable
+    {
+        yield 'work injury without CDL' => ['WORK_INJURY', ['accident_flag' => 'WORKPLACE']];
+        yield 'acute gp' => ['ACUTE_GP', ['accident_flag' => 'WORKPLACE']];
+        yield 'acute gp with CDL' => ['ACUTE_GP', ['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE']];
+        yield 'day surgery with CDL' => ['DAY_SURGERY', ['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE']];
+        yield 'oncology with CDL' => ['ONCOLOGY', ['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE']];
+        yield 'blank claim type with CDL' => ['', ['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE']];
+    }
+
+    /**
+     * @param array<string, string> $extra
+     */
+    #[Test]
+    #[DataProvider('workplaceClaimsStillNeedingAGrossProvider')]
+    public function everyOtherWorkplaceAccidentClaimIsHeldWithoutAGross(string $claimType, array $extra): void
+    {
+        $rig = new PanelRig($this);
+
+        $answer = $this->posted($rig, [
+            'omnisyn_claim_type' => $claimType,
+            'omnisyn_gross_sgd' => '',
+            'omnisyn_extra' => $extra,
+            'omnisyn_lines' => self::ONCOLOGY_LINES,
+        ]);
+
+        $this->assertNeedsGross($answer, $claimType);
+        $this->assertNothingHappened($rig, $claimType);
+    }
+
+    #[Test]
+    public function aNeedsInputForAnotherFieldIsNotShownAsTheGrossMessage(): void
+    {
+        $presenter = new \OpenEMR\Modules\OmniSyn\Web\ResultPresenter(TwigFactory::create());
+
+        $other = $presenter->present(new NeedsInput('service_date'))->toArray();
+        $gross = $presenter->present(new NeedsInput('gross_sgd'))->toArray();
+
+        $this->assertSame('needs_gross', $gross['state'], 'control: the gross field gives the gross message');
+        $this->assertStringContainsString(self::MESSAGE, (string) $gross['html']);
+        $this->assertNotSame('needs_gross', $other['state']);
+        $this->assertStringNotContainsString(self::MESSAGE, (string) $other['html']);
+        $this->assertFalse($other['blocks'], 'only BLOCKED blocks');
+        $this->assertNotSame('checked', $other['state'], 'never a priced result');
     }
 }

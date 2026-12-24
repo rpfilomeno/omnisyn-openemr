@@ -39,6 +39,13 @@ final class GrossRequirementTest extends TestCase
         yield 'CDL with chronicity of another scheme is exempt' => [['scheme' => 'CDL', 'cdmp_chronicity' => 'SINGLE'], false];
         yield 'oncology with CDMP and chronicity' => [['claim_type' => 'ONCOLOGY', 'scheme' => 'CDMP', 'cdmp_chronicity' => 'COMPLEX'], true];
         yield 'oncology with CDMP and no chronicity' => [['claim_type' => 'ONCOLOGY', 'scheme' => 'CDMP'], false];
+        yield 'work injury with CDL and a workplace accident is routed to the CDL branch' => [['claim_type' => 'WORK_INJURY', 'scheme' => 'CDL', 'accident_flag' => 'WORKPLACE'], false];
+        yield 'work injury with CDL and no accident flag' => [['claim_type' => 'WORK_INJURY', 'scheme' => 'CDL'], false];
+        yield 'work injury with a workplace accident and no scheme' => [['claim_type' => 'WORK_INJURY', 'accident_flag' => 'WORKPLACE'], true];
+        yield 'acute gp with CDL and a workplace accident is the statutory override' => [['claim_type' => 'ACUTE_GP', 'scheme' => 'CDL', 'accident_flag' => 'WORKPLACE'], true];
+        yield 'day surgery with a workplace accident' => [['claim_type' => 'DAY_SURGERY', 'accident_flag' => 'WORKPLACE'], true];
+        yield 'blank claim type with CDL and a workplace accident' => [['scheme' => 'CDL', 'accident_flag' => 'WORKPLACE'], true];
+        yield 'oncology with a workplace accident and CDL' => [['claim_type' => 'ONCOLOGY', 'scheme' => 'CDL', 'accident_flag' => 'WORKPLACE'], true];
     }
 
     /**

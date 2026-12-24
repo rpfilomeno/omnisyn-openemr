@@ -24,11 +24,13 @@ final readonly class GrossRequirement
     public const EXEMPT_SCHEME = 'CDL';
 
     private const WORKPLACE = 'WORKPLACE';
+    private const WORK_INJURY = 'WORK_INJURY';
     private const CDMP = 'CDMP';
 
     /**
-     * The statutory override (workplace accident) and CDMP with a chronicity are routed before oncology, so they
-     * still need a gross. A blank claim type is not exempt.
+     * Mirrors the engine order: the statutory override (workplace accident, unless the claim type is WORK_INJURY,
+     * which the WICA workflow handles) and CDMP with a chronicity are routed before oncology, so they still need a
+     * gross. Everything else with ONCOLOGY or scheme CDL prices from line items. A blank claim type is not exempt.
      *
      * @param array<string, mixed> $body the mapped validate body
      */
@@ -40,7 +42,7 @@ final readonly class GrossRequirement
         if (!$exempt) {
             return true;
         }
-        if (($body['accident_flag'] ?? null) === self::WORKPLACE) {
+        if (($body['accident_flag'] ?? null) === self::WORKPLACE && $claimType !== self::WORK_INJURY) {
             return true;
         }
         $chronicity = $body['cdmp_chronicity'] ?? null;

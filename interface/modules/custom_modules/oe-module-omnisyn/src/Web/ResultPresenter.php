@@ -19,6 +19,7 @@ use OpenEMR\Modules\OmniSyn\Client\Dto\CheckOutcome;
 use OpenEMR\Modules\OmniSyn\Client\Dto\NeedsInput;
 use OpenEMR\Modules\OmniSyn\Client\Dto\Skipped;
 use OpenEMR\Modules\OmniSyn\Client\Dto\TasksResult;
+use OpenEMR\Modules\OmniSyn\Client\OmniSynClient;
 use OpenEMR\Modules\OmniSyn\Demo\DemoScenario;
 use OpenEMR\Modules\OmniSyn\Mapping\ClerkFieldCatalog;
 use OpenEMR\Modules\OmniSyn\Mapping\GrossRequirement;
@@ -82,7 +83,7 @@ final readonly class ResultPresenter
                 ]),
             );
         }
-        if ($outcome instanceof NeedsInput) {
+        if ($outcome instanceof NeedsInput && $outcome->field === OmniSynClient::GROSS_FIELD) {
             // Fixed localised text only: nothing the server said is echoed.
             return $this->local(self::STATE_NEEDS_GROSS, $notes);
         }

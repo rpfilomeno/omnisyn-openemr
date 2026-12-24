@@ -940,8 +940,15 @@
         return toolbarEl ? toolbarEl.querySelector('.omnisyn-gross') : null;
     }
 
-    // True when the clerk left the gross blank on a claim type that prices from one. Only blank counts: 0 is an
-    // amount. This is more permissive than the server (it ignores the accident flag and CDMP), which stays the authority.
+    // The value the next check would post for a pass-through key: a disabled (hidden) field is not posted.
+    function postedExtra(key) {
+        var el = toolbarEl.querySelector('[data-omnisyn-key="' + key + '"]');
+        return el && !el.disabled ? el.value : '';
+    }
+
+    // True when the clerk left the gross blank where the engine prices from one. Only blank counts: 0 is an amount.
+    // Same order as the server rule (GrossRequirement), which stays the authority: a workplace accident (unless the
+    // claim type is WORK_INJURY) and CDMP with a chronicity are routed before oncology and the CDL scheme.
     function grossMissing() {
         var gross = grossInput();
         if (!toolbarEl || !gross || gross.value.trim() !== '') {
@@ -950,11 +957,24 @@
         var exemptTypes = (toolbarEl.getAttribute('data-gross-exempt-claim-types') || '').split(' ').filter(Boolean);
         var exemptScheme = toolbarEl.getAttribute('data-gross-exempt-scheme') || '';
         var claimType = toolbarEl.querySelector('.omnisyn-claim-type').value;
-        if (claimType !== '' && exemptTypes.indexOf(claimType) !== -1) {
-            return false;
+        var scheme = postedExtra('scheme');
+        var exempt = (claimType !== '' && exemptTypes.indexOf(claimType) !== -1) || (exemptScheme !== '' && scheme === exemptScheme);
+        if (!exempt) {
+            return true;
         }
-        var scheme = toolbarEl.querySelector('[data-omnisyn-key="scheme"]');
-        return !(exemptScheme !== '' && scheme && !scheme.disabled && scheme.value === exemptScheme);
+        if (postedExtra('accident_flag') === 'WORKPLACE' && claimType !== 'WORK_INJURY') {
+            return true;
+        }
+        return scheme === 'CDMP' && postedExtra('cdmp_chronicity') !== '';
+    }
+
+    // A local hold ends any check still in flight, like Go back: its late answer must not replace the message.
+    function invalidateCheck() {
+        checkGeneration++;
+        if (checkController) {
+            checkController.abort();
+            checkController = null;
+        }
     }
 
     function markGrossInvalid() {
@@ -1102,6 +1122,7 @@
         if (grossMissing()) {
             // Hold the Save like a block, but inline and without a request: the clerk enters the amount and saves again.
             pendingButton = null;
+            invalidateCheck();
             renderNeedsGross();
             syncContinue();
             return;
@@ -1126,14 +1147,17 @@
     function onStatusClick(event) {
         var target = event.target;
         if (target.classList.contains('omnisyn-go-back')) {
-            checkGeneration++;
-            if (checkController) {
-                checkController.abort();
-                checkController = null;
-            }
+            invalidateCheck();
             statusEl.replaceChildren();
             pendingButton = null;
         } else if (target.classList.contains('omnisyn-continue') && pendingButton) {
+            if (grossMissing()) {
+                // The gross was blanked after the check: it no longer covers what would be saved.
+                pendingButton = null;
+                invalidateCheck();
+                renderNeedsGross();
+                return;
+            }
             proceed(pendingButton);
         } else if (target.classList.contains('omnisyn-refresh-claim')) {
             refresh('claim', target.getAttribute('data-claim-ref'), null);
@@ -1361,6 +1385,7 @@
                 // A check from the toolbar has no Save waiting on it.
                 pendingButton = null;
                 if (grossMissing()) {
+                    invalidateCheck();
                     renderNeedsGross();
                     return;
                 }
