@@ -101,3 +101,27 @@ export async function assertNoSecrets(page, values, stepId) {
 export function scrub(message, values = secretValues()) {
     return values.reduce((out, value) => out.replace(patternFor(value), MASK_TEXT), String(message)).split('\n')[0];
 }
+
+/**
+ * Masks the secret values of a page and asserts that none is left, robust against content that renders after the first
+ * paint (lazy data): the page is first given time to settle (network idle, then a short quiet period), then the mask and the
+ * assert run up to `attempts` times, the page being left a moment between attempts. When the last attempt still finds a
+ * value the failure of assertNoSecrets stands (the step stops and no screenshot is taken). Nothing is weakened: the same
+ * values are masked and the same assert decides.
+ */
+export async function maskAndAssertNoSecrets(page, values, stepId, attempts = 3) {
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    for (let attempt = 1; ; attempt += 1) {
+        await maskSecretsInPage(page, values);
+        try {
+            await assertNoSecrets(page, values, stepId);
+            return;
+        } catch (error) {
+            if (attempt >= attempts) {
+                throw error;
+            }
+            await page.waitForTimeout(500);
+        }
+    }
+}

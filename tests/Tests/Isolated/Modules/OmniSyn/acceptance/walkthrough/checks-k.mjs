@@ -1442,6 +1442,44 @@ export function k13_new_png_secrets() {
 }
 
 // ---------------------------------------------------------------- static checks of the capture code
+/**
+ * Checks the page request logger of omnisyn-web.mjs (comments already stripped). Every non-GET/HEAD/OPTIONS request goes to
+ * this.writes, except POST .../auth/login (counted in authRequests) and POST .../auth/logout (counted in signOutLog): the web app signs
+ * a demo user out itself after the idle time of the role, so those two are not writes to a claim. Nothing else may be skipped.
+ * Returns the list of problems (empty when the logger matches).
+ */
+export function requestLoggerProblems(webCode) {
+    const problems = [];
+    const start = webCode.indexOf("this.page.on('request'");
+    if (start < 0) {
+        return ["no page.on('request') listener"];
+    }
+    const end = webCode.indexOf('await this.login()', start);
+    const body = webCode.slice(start, end < 0 ? start + 1500 : end);
+    const gate = /if \(request\.method\(\) !== 'GET' && request\.method\(\) !== 'HEAD' && request\.method\(\) !== 'OPTIONS'\) \{/;
+    if (!gate.test(body)) {
+        problems.push('the listener does not act on every method other than GET, HEAD and OPTIONS');
+    }
+    const login = /if \(request\.method\(\) === 'POST' && \/\^\(\\\/api\)\?\\\/auth\\\/login\$\/\.test\(path\)\) \{\s*this\.authRequests \+= 1;\s*return;\s*\}/;
+    const logout = /if \(request\.method\(\) === 'POST' && \/\^\(\\\/api\)\?\\\/auth\\\/logout\$\/\.test\(path\)\) \{\s*this\.signOutLog\.push\(this\.user\);\s*return;\s*\}/;
+    if (!login.test(body)) {
+        problems.push('the sign-in request (anchored POST /auth/login) is not excluded and counted in authRequests');
+    }
+    if (!logout.test(body)) {
+        problems.push('the sign-out request (anchored POST /auth/logout) is not excluded and counted in signOutLog');
+    }
+    if ((body.match(/\breturn\b/g) ?? []).length !== 2) {
+        problems.push('the listener returns in other places than the two auth exclusions (a general skip)');
+    }
+    if (!/this\.writes\.push\(\{ method: request\.method\(\), path \}\);/.test(body)) {
+        problems.push('the listener does not push method and path of the other requests to this.writes');
+    }
+    if (!/signOutLog\.push[\s\S]*writes\.push/.test(body)) {
+        problems.push('writes.push does not come after the two exclusions');
+    }
+    return problems;
+}
+
 export function k_static_capture() {
     const r = res();
     const cap = text(join(CAPTURE, 'capture.mjs'));
@@ -1483,8 +1521,8 @@ export function k_static_capture() {
     // counts the decision requests, (3) a start mark before the four OmniSyn steps and (4) a recorded and asserted count of 0.
     const webSrc = text(join(CAPTURE, 'omnisyn-web.mjs'));
     const webCode = webSrc.replace(/^\s*(\*|\/\/|\/\*).*$/gm, '');
-    if (!/page\.on\('request'[\s\S]{0,300}method\(\)\s*!==\s*'GET'[\s\S]{0,200}writes\.push\(/.test(webCode)) {
-        r.fails.push("omnisyn-web.mjs does not record every non-GET request of the page in this.writes (page.on('request'))");
+    for (const problem of requestLoggerProblems(webCode)) {
+        r.fails.push(`omnisyn-web.mjs page.on('request'): ${problem}`);
     }
     const filt = /decisionsSince\(\)\s*\{[\s\S]*?\.filter\(\(w\) => (\/[^/]+\/[a-z]*)\.test\(w\.path\)\)/.exec(webCode)?.[1];
     if (!filt) {

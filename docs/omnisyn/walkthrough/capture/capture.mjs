@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
 import { mergeRecords, OBSERVED_FILE, readObserved } from './observed.mjs';
 import { OmniSynWeb } from './omnisyn-web.mjs';
-import { assertNoSecrets, maskSecretsInPage, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
+import { assertNoSecrets, maskAndAssertNoSecrets, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(HERE, '..', 'screenshots');
@@ -62,6 +62,14 @@ const UNRESOLVED_ACCIDENT_STATUSES = ['UNCONFIRMED', 'DISPUTED'];
 const SYNTHETIC_TAIL = '(synthetic data)';
 const TOKEN_LABEL = 'Patient token';
 const DECISION_PATH = /decision|decide|adjudicat/i;
+// OmniSyn claim lifecycle (docs/work/omnisyn-walkthrough-claim-lifecycle/plan.md): who finalises, who decides, who approves a second time.
+const ROUTES = ['STRAIGHT_THROUGH', 'REFERRED'];
+const LIFECYCLE_END_STATES = ['CHECKED', 'SETTLEMENT_INSTRUCTED', 'AWAITING_ASSESSOR', 'REJECTED'];
+const SECOND_DECISION = 'CONFIRMED';
+const FINALISER_DEFAULT = 'clerk.tan';
+const SECOND_APPROVER_DEFAULT = 'senior.lee';
+const finaliserUser = (process.env.OMNISYN_WEB_FINALISE_USER ?? '') === '' ? FINALISER_DEFAULT : process.env.OMNISYN_WEB_FINALISE_USER;
+const secondUser = (process.env.OMNISYN_WEB_SECOND_USER ?? '') === '' ? SECOND_APPROVER_DEFAULT : process.env.OMNISYN_WEB_SECOND_USER;
 // K is not in the default run: it checks S34 on patients that group G also uses and needs its own fresh stacks.
 const DEFAULT_GROUPS = GROUP_ORDER.filter((g) => g !== 'K');
 const SYSTEMS = ['openemr-clerk', 'openemr-admin', 'omnisyn-backoffice'];
@@ -93,9 +101,11 @@ const USAGE = [
     '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
     '  C clerk fields, D edge statuses, E gap by design,',
     '  G class P extras (module steps and OmniSyn back-office steps: the four Screen 6 task decisions), L the insurer in OmniSyn',
-    '  (steps 79 and later: for every fee scenario the claim found on Screen 4 by the patient token read from its printout, the',
-    '  insurer\'s claim decision for every claim that is not CLEARED, the queue and the audit trail afterwards; after G, needs the',
-    '  records of the groups before it and a fresh pair), K the trail from the dropdown to the OmniSyn records',
+    '  (steps 79 and later: for every fee scenario the claim found on Screen 4 by the patient token read from its printout, then',
+    '  OmniSyn\'s claim lifecycle: the clinic finalises the claim (Screen 4 has no finalise control, so the capture sends the request that',
+    '  the product sends after an in-page check: POST /api/claims/<ref>/finalise as the finaliser user), OmniSyn proposes and routes it, only a referred claim gets',
+    '  a first decision in the web app (OMNISYN_WEB_USER) and, for a decline or a large approval, a second approval by another user;',
+    '  the queue and the audit trail afterwards; after G, needs the records of the groups before it and a fresh pair), K the trail from the dropdown to the OmniSyn records',
     '  (steps 68 and later: the saved-sheet toolbar, the printed estimate, the OpenEMR audit row of the print, and the OmniSyn',
     '  Claims, Work Queue and Audit screens, read only), F admin (last, destructive).',
     '  Re-runnable on the same stack state: A, B, D, E. Needs a fresh state first: H, J, I, C, G, L, K, F (L and G post decisions that cannot be repeated; I and J draw CDMP balances,',
@@ -120,8 +130,15 @@ const USAGE = [
     '  OMNISYN_WEB_URL          required for groups G, L, K and F, base URL of the OmniSyn web app',
     '  OMNISYN_WEB_USER         required for groups G, L, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
     '                           (group K reads the Claims, Work Queue, Audit and e-LOG screens, so the user needs the capabilities',
-    '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also decides claims, which needs s4.adjudicate)',
-    '  OMNISYN_WEB_PASSWORD     needed for groups G, L, K and F only when the login page has no demo dropdown',
+    '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also gives the first decision of referred claims, which needs s4.adjudicate)',
+    '  OMNISYN_WEB_PASSWORD     needed for groups G, L, K and F only when the login page has no demo dropdown (it covers OMNISYN_WEB_USER only)',
+    '  OMNISYN_WEB_FINALISE_USER  group L, the OmniSyn demo user that finalises the claims (default clerk.tan, a clinic clerk); signs in through the',
+    '                           demo dropdown only, no password variable. Screen 4 has no finalise control for a claim sent by the module, so the',
+    '                           capture sends POST /api/claims/<ref>/finalise (body {}, the CSRF header, this user\'s session) as the product does after an in-page check',
+    '  OMNISYN_WEB_SECOND_USER  group L, the OmniSyn demo user that gives the second approval in the web app (default senior.lee, a senior',
+    '                           assessor); dropdown only. OmniSyn signs a demo user out after the idle time of the role, so the capture signs the user in',
+    '                           again when a session is refused (HTTP 401 or the login page) and records it per step; sign-ins are not counted as writes.',
+    '                           The three users (finalise, OMNISYN_WEB_USER, second) must differ',
     '  OMNISYN_BASE_URL, OMNISYN_INTEGRATION_ID, OMNISYN_INTEGRATION_KEY  optional here; if set, the script refuses to',
     '                           screenshot a page that still shows one of them',
     '  CAPTURE_GROUPS           comma list of groups, same as --group',
@@ -253,8 +270,9 @@ function validateTrail() {
  * Offline checks of the task decisions (group G, Screen 6) and of group L (the insurer in OmniSyn). Every task entry of a
  * Screen 6 answer names its scenario (a fee step with the same accident reference), the task type it expects, the
  * answer, a reason and what it expects afterwards (task state and accident status, with the source of that rule). Group L
- * has one claimview row per fee row, in fee-row order, then the queue and the audit rows; a fee row has a claimDecision
- * exactly when its expected status is not CLEARED.
+ * has one claimview row per fee row, in fee-row order, then the queue and the audit rows; every fee row carries the
+ * lifecycle OmniSyn is expected to give its claim (finalise, route, end state, basis); a fee row has a claimDecision exactly
+ * when its route is REFERRED, and a secondApproval exactly when the first decision needs one.
  */
 function validateInsurerView() {
     const found = [];
@@ -302,15 +320,49 @@ function validateInsurerView() {
         found.push('group L ends with queue-after-decisions and audit-after-decisions, after the claimview rows');
     }
     for (const fee of feeRows) {
-        const cleared = fee.expected?.status === 'CLEARED';
+        const life = fee.lifecycle;
         const decision = fee.claimDecision;
-        if (cleared && decision !== undefined) {
-            found.push(`${fee.id}: a CLEARED claim is a visual check only and has no claimDecision`);
+        const refusedStatus = fee.expected?.status === 'BLOCKED' || fee.expected?.status === 'UNPRICED';
+        if (life === undefined || typeof life !== 'object' || life === null) {
+            found.push(`${fee.id}: a fee row needs a lifecycle object (finalise, route, endState, basis)`);
+            continue;
         }
-        if (!cleared && decision === undefined) {
-            found.push(`${fee.id}: a claim that is not CLEARED needs a claimDecision`);
+        if (typeof life.finalise !== 'boolean') {
+            found.push(`${fee.id}: lifecycle.finalise must be true or false`);
+        } else if (refusedStatus && life.finalise) {
+            found.push(`${fee.id}: a ${fee.expected.status} claim cannot be finalised, lifecycle.finalise must be false`);
+        } else if (!refusedStatus && !life.finalise && !/\S/.test(life.basis ?? '')) {
+            found.push(`${fee.id}: lifecycle.finalise is false for a ${fee.expected?.status} claim, the basis must say why`);
         }
+        if (typeof life.basis !== 'string' || life.basis.trim() === '') {
+            found.push(`${fee.id}: lifecycle.basis must name the source of the expectation (status, limit table, task)`);
+        }
+        if (life.finalise === false && life.route !== null) {
+            found.push(`${fee.id}: lifecycle.route must be null when the claim is not finalised`);
+        }
+        if (life.finalise === true && !ROUTES.includes(life.route)) {
+            found.push(`${fee.id}: lifecycle.route must be ${ROUTES.join(' or ')} when the claim is finalised`);
+        }
+        if (!LIFECYCLE_END_STATES.includes(life.endState)) {
+            found.push(`${fee.id}: lifecycle.endState ${life.endState} is not ${LIFECYCLE_END_STATES.join(', ')}`);
+        }
+        if (life.route === null && life.endState !== 'CHECKED') {
+            found.push(`${fee.id}: a claim that is not finalised ends in CHECKED`);
+        }
+        if (life.route === 'STRAIGHT_THROUGH' && life.endState !== 'SETTLEMENT_INSTRUCTED') {
+            found.push(`${fee.id}: a straight-through claim ends in SETTLEMENT_INSTRUCTED`);
+        }
+        if (life.route === 'REFERRED' && decision === undefined) {
+            found.push(`${fee.id}: a referred claim needs a claimDecision`);
+        }
+        if (life.route !== 'REFERRED' && decision !== undefined) {
+            found.push(`${fee.id}: only a referred claim has a claimDecision (the route is ${life.route})`);
+        }
+        const second = fee.secondApproval;
         if (decision === undefined) {
+            if (second !== undefined) {
+                found.push(`${fee.id}: secondApproval needs a claimDecision`);
+            }
             continue;
         }
         if (!Object.keys(CLAIM_DECISIONS).includes(decision.decision)) {
@@ -318,6 +370,30 @@ function validateInsurerView() {
         }
         if (typeof decision.reason !== 'string' || decision.reason === '' || decision.reason.length > 500 || !decision.reason.endsWith(SYNTHETIC_TAIL)) {
             found.push(`${fee.id}: claimDecision.reason must be 1 to 500 characters and end with ${SYNTHETIC_TAIL}`);
+        }
+        if (typeof life.secondApprovalExpected !== 'boolean') {
+            found.push(`${fee.id}: lifecycle.secondApprovalExpected must be true or false on a decided claim (the live run asserts it against OmniSyn's second_approval_needed)`);
+        }
+        if ((second !== undefined) !== (life.secondApprovalExpected === true)) {
+            found.push(`${fee.id}: secondApproval must exist exactly when lifecycle.secondApprovalExpected is true`);
+        }
+        if (decision.decision === 'HELD' && second !== undefined) {
+            found.push(`${fee.id}: a held claim gets no second approval`);
+        }
+        if (decision.decision === 'DECLINED' && second === undefined) {
+            found.push(`${fee.id}: a decline always needs a second approval`);
+        }
+        if (second !== undefined) {
+            if (second.decision !== SECOND_DECISION) {
+                found.push(`${fee.id}: secondApproval.decision must be ${SECOND_DECISION}`);
+            }
+            if (typeof second.reason !== 'string' || second.reason === '' || second.reason.length > 500 || !second.reason.endsWith(SYNTHETIC_TAIL)) {
+                found.push(`${fee.id}: secondApproval.reason must be 1 to 500 characters and end with ${SYNTHETIC_TAIL}`);
+            }
+        }
+        const wantEnd = decision.decision === 'HELD' ? 'AWAITING_ASSESSOR' : decision.decision === 'DECLINED' ? 'REJECTED' : 'SETTLEMENT_INSTRUCTED';
+        if (life.endState !== wantEnd) {
+            found.push(`${fee.id}: after ${decision.decision} the claim ends in ${wantEnd}, not ${life.endState}`);
         }
     }
     return found;
@@ -426,6 +502,9 @@ if (needsBackoffice && webUrl === '') {
 if (needsBackoffice && (process.env.OMNISYN_WEB_USER ?? '') === '') {
     fail2('OMNISYN_WEB_USER is not set, and group G, L, K or F was requested.');
 }
+if (groups.has('L') && new Set([finaliserUser, process.env.OMNISYN_WEB_USER ?? '', secondUser]).size !== 3) {
+    fail2('Group L needs three different OmniSyn users: OMNISYN_WEB_FINALISE_USER, OMNISYN_WEB_USER and OMNISYN_WEB_SECOND_USER must differ (the second approval must come from a different person than the first decision).');
+}
 if (ADMIN_GROUPS.some((g) => groups.has(g)) && (adminUser === '' || adminPassword === '')) {
     fail2('OPENEMR_ADMIN_USER and OPENEMR_ADMIN_PASSWORD are not both set, and group D, K or F was requested (D creates the site-local code of step 19 as admin, K reads the audit log of the printouts).');
 }
@@ -441,6 +520,8 @@ mkdirSync(SHOTS_DROPDOWN, { recursive: true });
 
 const problems = [];
 let web = null;
+// The extra OmniSyn sessions of group L (the finaliser and the second approver), closed with the first one.
+const extraWebs = [];
 
 function log(message) {
     process.stdout.write(message + '\n');
@@ -2153,7 +2234,7 @@ async function runQueueStep(site, step) {
     const decisionsPosted = site.decisionsSince();
     const otherWrites = site.writesSince().filter((write) => !DECISION_PATH.test(write)).length;
     if (decisionsPosted !== step.tasks.length || otherWrites !== 0) {
-        problems.push(`${step.id}: ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) were sent, expected ${step.tasks.length} and 0`);
+        problems.push(`${step.id}: ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) were sent, expected ${step.tasks.length} and 0${otherWrites === 0 ? '' : ` (${site.writesSince().filter((write) => !DECISION_PATH.test(write)).join(', ')})`}`);
     }
     return { tasks: results, decisionsPosted, otherWrites, pendingTasksAfter: pendingRefs.length };
 }
@@ -2625,8 +2706,7 @@ async function photographPrintout(context, html, step, file) {
             };
         });
         const values = secrets();
-        await maskSecretsInPage(printPage, values);
-        await assertNoSecrets(printPage, values, step.id);
+        await maskAndAssertNoSecrets(printPage, values, step.id);
         await printPage.screenshot({ path: file, fullPage: true });
         const { forLine, ...rest } = facts;
         // The patient name is synthetic; only whether the printout carries a name is recorded, never the name itself.
@@ -3580,6 +3660,9 @@ async function runAuditValidationsStep(site, step) {
     if (decisionsPosted !== 0) {
         problems.push(`${step.id}: ${decisionsPosted} decision request(s) were sent by group K, which must be read only`);
     }
+    if (site.writesSince().length !== 0) {
+        problems.push(`${step.id}: group K must be read only but the page sent ${site.writesSince().join(', ')}`);
+    }
     if (elogBefore.pendingRequests !== elogAfter.pendingRequests || elogBefore.episodeRows !== elogAfter.episodeRows) {
         problems.push(`${step.id}: the e-LOG desk changed during group K`);
     }
@@ -3621,9 +3704,49 @@ async function runTrailRecordStep(site, step) {
 const figure = (value) => (value === null || value === undefined ? null : Number(value));
 
 /**
+ * What the claim JSON says about the lifecycle: the state, what the signed-in user may do next (by action) and the recorded
+ * events. Throws when the answer carries no lifecycle block (an OmniSyn without the claim lifecycle).
+ */
+function lifecycleOf(detail, claimRef) {
+    const life = detail?.lifecycle;
+    if (life === undefined || life === null || typeof life.state !== 'string' || !Array.isArray(life.events) || !Array.isArray(life.allowed_next)) {
+        throw new Error(`the claim ${claimRef} carries no lifecycle block: this OmniSyn has no claim lifecycle (nothing was posted)`);
+    }
+    return {
+        state: life.state,
+        allowed: Object.fromEntries(life.allowed_next.map((entry) => [entry.action, { enabled: entry.enabled === true, reason: typeof entry.reason === 'string' ? scrub(entry.reason) : null }])),
+        events: life.events.map((event) => ({ type: event.event_type, actor: scrub(String(event.actor_user)), role: event.actor_role, stateAfter: event.state_after, auditRef: event.audit_ref })),
+        firstDecision: life.first_decision ?? null,
+        instruction: life.instruction ?? null,
+    };
+}
+
+/** The event types a claim must carry at the end of its step, from the row's expectation and whether a second approval was given. */
+function expectedEventTypes(life, hasDecision, secondDone) {
+    if (life.finalise !== true) {
+        return [];
+    }
+    const types = ['FINALISED', 'PROPOSED'];
+    if (life.route === 'STRAIGHT_THROUGH') {
+        return [...types, 'SETTLEMENT_INSTRUCTED'];
+    }
+    if (!hasDecision) {
+        return types;
+    }
+    types.push('FIRST_DECISION');
+    if (secondDone) {
+        types.push('SECOND_APPROVAL');
+    }
+    if (life.endState === 'SETTLEMENT_INSTRUCTED') {
+        types.push('SETTLEMENT_INSTRUCTED');
+    }
+    return types;
+}
+
+/**
  * Before anything is posted: every claimview row has a usable record of its fee step (written by the groups before L on
  * this pair), with the token the insurer reads (from the printout where the step has one, else from the panel), and no two
- * decision rows resolve to the same claim, because the claim takes one decision.
+ * rows that post something resolve to the same claim, because a claim is finalised once and takes one first decision.
  */
 function planInsurerView(views) {
     const recorded = new Map(readObserved(VERSION).map((record) => [record.id, record]));
@@ -3652,17 +3775,52 @@ function planInsurerView(views) {
         if (token !== rec.patientToken) {
             throw new Error(`${view.id}: the token read from the bill of ${fee.id} differs from the patient token of its panel`);
         }
-        plan.push({ view, fee, rec, token, tokenSource: printed ? 'printout' : 'panel', decision: fee.claimDecision ?? null });
+        plan.push({ view, fee, rec, token, tokenSource: printed ? 'printout' : 'panel', life: fee.lifecycle, decision: fee.claimDecision ?? null, second: fee.secondApproval ?? null });
     }
     const byClaim = new Map();
-    for (const item of plan.filter((entry) => entry.decision !== null && typeof entry.rec.claimRef === 'string')) {
+    for (const item of plan.filter((entry) => entry.life.finalise === true && typeof entry.rec.claimRef === 'string')) {
         const prior = byClaim.get(item.rec.claimRef);
         if (prior !== undefined) {
-            throw new Error(`${item.view.id}: the decisions of ${prior} and ${item.fee.id} resolve to the same claim ${item.rec.claimRef}; a claim takes one decision, so the plan is wrong (nothing was posted)`);
+            throw new Error(`${item.view.id}: the rows of ${prior} and ${item.fee.id} resolve to the same claim ${item.rec.claimRef}; a claim is finalised and decided once, so the plan is wrong (nothing was posted)`);
         }
         byClaim.set(item.rec.claimRef, item.fee.id);
     }
     return plan;
+}
+
+/**
+ * Before the first write (GET only): every claim of the plan is still CHECKED, carries no decision, and the finaliser may
+ * finalise it exactly when its row says so. A mismatch stops the run and posts nothing. A row whose panel showed no claim
+ * reference is checked in its own step, before its own first write (the reference is found in the list there).
+ */
+async function preflightLifecycle(sites, plan) {
+    const wrong = [];
+    let checked = 0;
+    for (const item of plan) {
+        const claimRef = item.rec.claimRef;
+        if (typeof claimRef !== 'string') {
+            continue;
+        }
+        const detail = await sites.clerk.readClaimRecord(claimRef);
+        const life = lifecycleOf(detail, claimRef);
+        checked += 1;
+        if (life.state !== 'CHECKED') {
+            wrong.push(`${item.fee.id} (${claimRef}) is ${life.state}, not CHECKED (a second run of group L needs a fresh pair)`);
+        }
+        if (detail.adjudication !== null && detail.adjudication !== undefined) {
+            wrong.push(`${item.fee.id} (${claimRef}) already carries a decision (${detail.adjudication.decision})`);
+        }
+        const finalise = life.allowed.FINALISE;
+        if (finalise === undefined) {
+            wrong.push(`${item.fee.id} (${claimRef}): the claim lists no FINALISE action`);
+        } else if (finalise.enabled !== item.life.finalise) {
+            wrong.push(`${item.fee.id} (${claimRef}): finalise is ${finalise.enabled ? 'allowed' : `refused (${finalise.reason})`}, scenarios.json expects ${item.life.finalise ? 'allowed' : 'refused'}`);
+        }
+    }
+    if (wrong.length > 0) {
+        throw new Error(`the lifecycle of the claims differs from scenarios.json, nothing was posted: ${wrong.join('; ')}`);
+    }
+    log(`pre-flight: ${checked} claim(s) are CHECKED with no decision and the finalise rule of scenarios.json holds for each (nothing posted)`);
 }
 
 /**
@@ -3704,15 +3862,23 @@ async function shotClaimRow(site, claimRef, file, stepId) {
 }
 
 /**
- * One claimview step. Input picture: the Claims list (Screen 4) with the Source filter OPENEMR and the search box holding the
- * token read from the bill. Output picture: the page of the claim; for a claim that is not CLEARED, after the insurer's
- * decision (the "Recorded decision" block). The claim is picked among the rows by its claim reference.
+ * One claimview step, following OmniSyn's claim lifecycle. Input picture: the Claims list (Screen 4) with the Source filter
+ * OPENEMR and the search box holding the token read from the bill, the row of the claim outlined. Then, as the product works:
+ * the clinic finalises the claim (the finaliser's session, by the request the product sends after an in-page check: the claim page has no finalise control),
+ * OmniSyn proposes and routes it, only a REFERRED claim gets a first decision in the web app (the first decider's session)
+ * and a second approval by another user where OmniSyn asks for one. A claim that cannot be finalised (BLOCKED, UNPRICED) gets
+ * nothing. Output picture: the claim page in its final state, framed on the "Lifecycle" card. The route and every state are
+ * asserted against scenarios.json; a mismatch is a PROBLEM and posts no later action on that claim. The claim is picked among
+ * the rows by its claim reference.
  */
-async function runClaimViewStep(site, item, decidedClaims) {
-    const { view, fee, rec, token, tokenSource, decision } = item;
+async function runClaimViewStep(sites, item, decidedClaims) {
+    const { view, fee, rec, token, tokenSource, life, decision, second } = item;
+    const site = sites.first;
     const started = Date.now();
     const bad = (text) => problems.push(`${view.id}: ${text}`);
-    site.beginReadOnly();
+    for (const each of [sites.first, sites.clerk, sites.second]) {
+        each.beginReadOnly();
+    }
     // The screen shows 10 rows a page by default; the largest page (100 rows) keeps a patient's claims on one page.
     await site.openClaims(100);
     await site.filterClaims('Source', 'OPENEMR');
@@ -3747,10 +3913,19 @@ async function runClaimViewStep(site, item, decidedClaims) {
     const rowPosition = listed.indexOf(hit) + 1;
     const framing = await shotClaimRow(site, claimRef, stepFile(view, 'input'), view.id);
 
-    // The page of the claim, before any decision.
+    // The page of the claim, before anything is posted: it must still be CHECKED, and the finaliser's rule must be the row's.
     const before = await site.openClaim(claimRef);
     if (before.adjudication !== null && before.adjudication !== undefined) {
         throw new Error(`${view.id}: the claim ${claimRef} already carries a decision (${before.adjudication.decision}); the walkthrough gives one decision per claim and posted nothing (a second run of group L needs a fresh pair)`);
+    }
+    const lifeBefore = lifecycleOf(before, claimRef);
+    if (lifeBefore.state !== 'CHECKED') {
+        throw new Error(`${view.id}: the claim ${claimRef} is ${lifeBefore.state}, not CHECKED: a second run of group L needs a fresh pair (nothing was posted)`);
+    }
+    const clerkView = lifecycleOf(await sites.clerk.readClaimRecord(claimRef), claimRef);
+    const finaliseOffer = clerkView.allowed.FINALISE ?? { enabled: false, reason: null };
+    if (finaliseOffer.enabled !== life.finalise) {
+        throw new Error(`${view.id}: finalise of ${claimRef} is ${finaliseOffer.enabled ? 'allowed' : `refused (${finaliseOffer.reason})`} for ${finaliserUser}, scenarios.json expects ${life.finalise ? 'allowed' : 'refused'} (nothing was posted)`);
     }
     const settlement = hit.settlement ?? {};
     const pageSettlement = before.response?.settlement ?? {};
@@ -3775,8 +3950,8 @@ async function runClaimViewStep(site, item, decidedClaims) {
     for (const key of mismatches) {
         bad(`the claim ${claimRef} on Screen 4 differs from the panel of ${fee.id} in ${key} (Known total expected ${wantKnown}, the panel Bill is ${rec.panelBill ?? 'not assessed'})`);
     }
-    if (mismatches.length > 0 && decision !== null) {
-        throw new Error(`${view.id}: the claim ${claimRef} differs from the panel of ${fee.id} in ${mismatches.join(', ')}, so no decision was posted`);
+    if (mismatches.length > 0 && life.finalise) {
+        throw new Error(`${view.id}: the claim ${claimRef} differs from the panel of ${fee.id} in ${mismatches.join(', ')}, so nothing was finalised or decided`);
     }
     const accidentBefore = before.accident?.status ?? null;
     const fields = {
@@ -3806,63 +3981,193 @@ async function runClaimViewStep(site, item, decidedClaims) {
         mismatches,
         adjudicationBefore: null,
         accidentStatusBefore: accidentBefore,
+        statusBefore,
+        lifecycleBefore: { state: lifeBefore.state, finaliseAllowed: finaliseOffer.enabled, finaliseReason: finaliseOffer.reason },
+        expectedLifecycle: { finalise: life.finalise, route: life.route, endState: life.endState, secondApprovalExpected: life.secondApprovalExpected ?? null },
     };
+
+    // 1. Finalise: the clinic's step. Not offered for a BLOCKED or UNPRICED check, so nothing is posted for those.
+    let finalisesPosted = 0;
+    let routeOk = true;
+    let finalise = null;
+    if (life.finalise) {
+        finalisesPosted = 1;
+        const answer = await sites.clerk.finaliseClaimByApi(claimRef);
+        if (answer.status !== 200 || answer.body === null || typeof answer.body.audit_ref !== 'string' || answer.body.audit_ref === '') {
+            throw new Error(`${view.id}: OmniSyn refused or did not answer the finalise of ${claimRef} for ${finaliserUser} (HTTP ${answer.status}${typeof answer.body?.code === 'string' ? `, ${answer.body.code}` : ''})`);
+        }
+        const body = answer.body;
+        finalise = {
+            user: finaliserUser,
+            role: null,
+            state: body.state,
+            route: body.route,
+            routeReason: typeof body.route_reason === 'string' ? scrub(body.route_reason) : null,
+            proposedOutcome: body.proposed_outcome ?? null,
+            stampAuditRef: body.audit_ref,
+            patientShareSgd: body.patient_share_sgd ?? null,
+            instructed: body.instruction === null || body.instruction === undefined ? null : { siTemplate: body.instruction.si_template ?? null, instructedAmountSgd: body.instruction.instructed_amount_sgd ?? null },
+        };
+        if (body.route !== life.route) {
+            routeOk = false;
+            bad(`OmniSyn routed ${claimRef} ${body.route}, scenarios.json expects ${life.route} (${finalise.routeReason}); no decision is posted on it`);
+        }
+        const wantState = life.route === 'STRAIGHT_THROUGH' ? 'SETTLEMENT_INSTRUCTED' : 'AWAITING_ASSESSOR';
+        if (body.state !== wantState) {
+            routeOk = false;
+            bad(`the finalise of ${claimRef} answered the state ${body.state}, expected ${wantState}`);
+        }
+        if (life.route === 'STRAIGHT_THROUGH' && (finalise.instructed === null || typeof finalise.instructed.instructedAmountSgd !== 'number')) {
+            bad(`the straight-through claim ${claimRef} carries no settlement instruction with an amount in the finalise answer`);
+        }
+    }
+
+    // 2. First decision in the web app, only on a claim that OmniSyn referred to an assessor.
+    let current = await site.openClaim(claimRef);
+    let lifeNow = lifecycleOf(current, claimRef);
     let decisionsExpected = 0;
-    if (decision === null) {
-        // CLEARED: a visual check, the page as it opens. No decision control is touched.
-        await site.page.evaluate(() => window.scrollTo(0, 0));
-        await site.shot(stepFile(view, 'output'), view.id);
-    } else {
+    let secondPosted = 0;
+    let stateAfterFirst = null;
+    let secondApprovalNeeded = null;
+    let secondRecord = null;
+    let lastSite = site;
+    let decisionOk = false;
+    if (decision !== null && routeOk) {
         decisionsExpected = 1;
         const liveAccident = accidentBefore ?? before.response?.detail?.accident_status ?? null;
         if (decision.decision === 'APPROVED' && UNRESOLVED_ACCIDENT_STATUSES.includes(liveAccident)) {
-            throw new Error(`${view.id}: Approve is not available on ${claimRef}: its accident is ${liveAccident}; the planned decision cannot be given (nothing was posted)`);
+            throw new Error(`${view.id}: Approve is not available on ${claimRef}: its accident is ${liveAccident}; the planned decision cannot be given`);
         }
         if (decidedClaims.has(claimRef)) {
-            throw new Error(`${view.id}: the claim ${claimRef} was already decided by an earlier row of this run (nothing was posted)`);
+            throw new Error(`${view.id}: the claim ${claimRef} was already decided by an earlier row of this run`);
         }
-        if (!(await site.hasVerdictControls())) {
-            throw new Error(`${view.id}: the page of ${claimRef} shows no decision form: the signed-in OmniSyn role does not hold s4.adjudicate (nothing was posted)`);
+        if (lifeNow.state !== 'AWAITING_ASSESSOR' || !(await site.hasVerdictControls())) {
+            const decide = lifeNow.allowed.DECIDE;
+            throw new Error(`${view.id}: the page of ${claimRef} offers no decision form: the claim is ${lifeNow.state}${decide === undefined ? '' : `, DECIDE is ${decide.enabled ? 'enabled' : `disabled (${decide.reason})`} for ${site.user}`}`);
         }
         const verdict = await site.payerVerdictOnClaim(claimRef, CLAIM_DECISIONS[decision.decision], decision.reason);
         decidedClaims.add(claimRef);
         // Reload the page data: the recorded decision, the stored claim and the accident as OmniSyn holds them now.
-        const after = await site.openClaim(claimRef);
-        const adjudication = after.adjudication ?? null;
+        current = await site.openClaim(claimRef);
+        lifeNow = lifecycleOf(current, claimRef);
+        const adjudication = current.adjudication ?? null;
         if (adjudication === null || adjudication.decision !== decision.decision || adjudication.reason !== decision.reason || adjudication.audit_ref !== verdict.auditRef) {
             bad(`the claim page shows ${adjudication === null ? 'no decision' : `${adjudication.decision} (${adjudication.audit_ref})`} after the decision ${decision.decision} (${verdict.auditRef})`);
-        }
-        const statusAfter = after.response?.status ?? null;
-        const accidentAfter = after.accident?.status ?? null;
-        if (statusAfter !== statusBefore) {
-            bad(`the stored status of ${claimRef} changed from ${statusBefore} to ${statusAfter}; a claim decision is audit only`);
-        }
-        if (accidentAfter !== accidentBefore) {
-            bad(`the accident of ${claimRef} changed from ${accidentBefore} to ${accidentAfter}; a claim decision is audit only`);
         }
         const recorded = scrub(await site.text('[data-testid=s4-recorded]'));
         if (!recorded.includes(verdict.auditRef)) {
             bad(`the recorded decision on the page does not show the audit reference ${verdict.auditRef}`);
         }
-        await site.scrollTo('#s4-prev-h');
-        await site.shot(stepFile(view, 'output'), view.id);
+        secondApprovalNeeded = lifeNow.firstDecision?.second_approval_needed === true;
+        if (secondApprovalNeeded !== life.secondApprovalExpected) {
+            bad(`OmniSyn says second_approval_needed ${secondApprovalNeeded} for ${claimRef}, scenarios.json expects ${life.secondApprovalExpected}`);
+        }
+        stateAfterFirst = lifeNow.state;
+        const wantAfterFirst = decision.decision === 'HELD' ? 'AWAITING_ASSESSOR' : secondApprovalNeeded ? 'AWAITING_SECOND_APPROVAL' : 'SETTLEMENT_INSTRUCTED';
+        if (stateAfterFirst !== wantAfterFirst) {
+            bad(`after ${decision.decision} the claim ${claimRef} is ${stateAfterFirst}, expected ${wantAfterFirst}`);
+        }
+        decisionOk = true;
         Object.assign(fields, {
             claimDecision: { decision: decision.decision, button: CLAIM_DECISIONS[decision.decision], reason: decision.reason },
-            statusBefore,
-            statusAfter,
-            accidentStatusAfter: accidentAfter,
             adjudicationAfter: { decision: adjudication?.decision ?? null, reason: adjudication?.reason ?? null, decidedBy: typeof adjudication?.decided_by === 'string' ? scrub(adjudication.decided_by) : null, decidedAt: adjudication?.decided_at ?? null },
             auditRef: adjudication?.audit_ref ?? null,
             recordedText: recorded,
         });
     }
-    const decisionsPosted = site.decisionsSince();
-    const otherWrites = site.writesSince().filter((write) => !DECISION_PATH.test(write)).length;
-    if (decisionsPosted !== decisionsExpected || otherWrites !== 0) {
-        bad(`${decisionsPosted} decision request(s) and ${otherWrites} other write(s) were sent, expected ${decisionsExpected} and 0`);
+
+    // 3. Second approval by another user in the web app, where OmniSyn asks for one.
+    if (decisionOk && second !== null && secondApprovalNeeded === true && lifeNow.state === 'AWAITING_SECOND_APPROVAL') {
+        const approver = sites.second;
+        const secondView = await approver.openClaim(claimRef);
+        const secondLife = lifecycleOf(secondView, claimRef);
+        const firstDecider = scrub(String(secondLife.firstDecision?.decided_by ?? ''));
+        if (!(await approver.hasSecondApprovalCard()) || secondLife.state !== 'AWAITING_SECOND_APPROVAL') {
+            throw new Error(`${view.id}: the page of ${claimRef} shows no Second approval card to ${approver.user}: the claim is ${secondLife.state}`);
+        }
+        if ((await approver.firstDeciderShown()) !== firstDecider || firstDecider === '' || firstDecider === approver.user) {
+            throw new Error(`${view.id}: the Second approval card names "${await approver.firstDeciderShown()}" as first decider, the claim says "${firstDecider}", and the approver is ${approver.user}; a different person is needed`);
+        }
+        const answered = await approver.secondApprovalOnClaim(claimRef, second.reason);
+        secondPosted = 1;
+        current = await approver.openClaim(claimRef);
+        lifeNow = lifecycleOf(current, claimRef);
+        lastSite = approver;
+        const wantAfterSecond = decision.decision === 'DECLINED' ? 'REJECTED' : 'SETTLEMENT_INSTRUCTED';
+        if (answered.decision !== second.decision || answered.decidedBy !== secondUser || lifeNow.state !== wantAfterSecond) {
+            bad(`the second approval of ${claimRef} by ${answered.decidedBy} answered ${answered.decision} and left the claim ${lifeNow.state}, expected ${second.decision} by ${secondUser} and ${wantAfterSecond}`);
+        }
+        secondRecord = { user: scrub(String(answered.decidedBy)), decision: answered.decision, reason: second.reason, stateAfter: lifeNow.state, auditRef: answered.auditRef, firstDecider };
     }
-    log(`${view.id}: claim ${claimRef} found by ${tokenSource} token (row ${rowPosition} of ${listed.length}), status ${statusBefore}, equals the panel: ${mismatches.length === 0}, ${decision === null ? 'visual check only' : `decision ${decision.decision} recorded as ${fields.auditRef}`}`);
-    return { ...fields, decisionsPosted, otherWrites, seconds: Math.round((Date.now() - started) / 1000) };
+
+    // The page in its final state: statuses unchanged, the lifecycle as the row says, the Lifecycle card in the picture.
+    const statusAfter = current.response?.status ?? null;
+    const accidentAfter = current.accident?.status ?? null;
+    if (statusAfter !== statusBefore) {
+        bad(`the stored status of ${claimRef} changed from ${statusBefore} to ${statusAfter}; no lifecycle action changes the check`);
+    }
+    if (accidentAfter !== accidentBefore) {
+        bad(`the accident of ${claimRef} changed from ${accidentBefore} to ${accidentAfter}; no lifecycle action changes the accident`);
+    }
+    if (routeOk && lifeNow.state !== life.endState) {
+        bad(`the claim ${claimRef} ends ${lifeNow.state}, scenarios.json expects ${life.endState}`);
+    }
+    const eventTypes = lifeNow.events.map((event) => event.type);
+    const wantEvents = expectedEventTypes(life, decision !== null, secondRecord !== null);
+    if (routeOk && eventTypes.join() !== wantEvents.join()) {
+        bad(`the events of ${claimRef} are ${eventTypes.join(', ') || 'none'}, expected ${wantEvents.join(', ') || 'none'}`);
+    }
+    if (finalise !== null) {
+        finalise.role = lifeNow.events[0]?.role ?? null;
+        if (lifeNow.events[0]?.actor !== finaliserUser) {
+            bad(`the first event of ${claimRef} names ${lifeNow.events[0]?.actor ?? 'nobody'}, not the finaliser ${finaliserUser}`);
+        }
+        if (life.route === 'STRAIGHT_THROUGH' && lifeNow.events.at(-1)?.role !== 'SYSTEM') {
+            bad(`the settlement of the straight-through claim ${claimRef} was not instructed by SYSTEM (role ${lifeNow.events.at(-1)?.role ?? 'none'})`);
+        }
+    }
+    const decideUnavailable = life.finalise ? null : scrub(await lastSite.text('[data-testid=s4-decide-unavailable]'));
+    if (decision !== null && decisionOk && (await lastSite.page.locator('[data-testid=s4-recorded]').count()) === 0) {
+        bad(`the page of ${claimRef} shows no "Recorded decision" block after the decision`);
+    }
+    await lastSite.scrollTo('#s4-timeline-h');
+    await lastSite.shot(stepFile(view, 'output'), view.id);
+
+    const decisionsPosted = sites.first.decisionsSince();
+    const reLogins = [sites.first, sites.clerk, sites.second].flatMap((each) => Array.from({ length: each.reLoginsSince() }, () => each.user));
+    const secondApprovalsPosted = sites.second.secondApprovalsSince();
+    const otherWriteList = [
+        ...sites.first.writesSince().filter((write) => !DECISION_PATH.test(write)).map((write) => `${sites.first.user}: ${write}`),
+        ...sites.clerk.writesSince().map((write) => `${sites.clerk.user}: ${write}`),
+        ...sites.second.writesSince().filter((write) => !/\/second-approval$/.test(write)).map((write) => `${sites.second.user}: ${write}`),
+    ];
+    const otherWrites = otherWriteList.length;
+    const signOuts = [sites.first, sites.clerk, sites.second].flatMap((each) => each.signOutsSince());
+    if (decisionsPosted !== decisionsExpected || secondApprovalsPosted !== secondPosted || otherWrites !== 0) {
+        bad(`${decisionsPosted} decision request(s), ${secondApprovalsPosted} second approval(s) and ${otherWrites} other write(s) were sent, expected ${decisionsExpected}, ${secondPosted} and 0${otherWrites === 0 ? '' : ` (${otherWriteList.join(', ')})`}`);
+    }
+    Object.assign(fields, {
+        statusAfter,
+        accidentStatusAfter: accidentAfter,
+        finalise,
+        stateAfterFirst,
+        secondApprovalNeeded,
+        secondApproval: secondRecord,
+        lifecycleAfter: { state: lifeNow.state, events: lifeNow.events.map(({ type, actor, role, auditRef }) => ({ type, actor, role, auditRef })) },
+        decideUnavailableText: decideUnavailable,
+        outputFraming: 'the Lifecycle card (state chip and recorded events)',
+        outputSession: secondRecord !== null ? 'second approver' : 'first decider',
+        finalisesPosted,
+        decisionsPosted,
+        secondApprovalsPosted,
+        otherWrites,
+        // Sessions OmniSyn ended after idle time and the capture re-established (the sign-in request is not counted as a write).
+        reLogins,
+        // Sign-outs that the idle guard of the page sent (not writes to a claim).
+        signOuts,
+    });
+    log(`${view.id}: claim ${claimRef} found by ${tokenSource} token (row ${rowPosition} of ${listed.length}), status ${statusBefore}, equals the panel: ${mismatches.length === 0}, ${life.finalise ? `finalised, route ${finalise.route}` : 'not finalisable'}${decisionOk ? `, ${decision.decision} recorded as ${fields.auditRef}` : ''}${secondRecord === null ? '' : `, second approval ${secondRecord.auditRef}`}, now ${lifeNow.state}`);
+    return { ...fields, seconds: Math.round((Date.now() - started) / 1000) };
 }
 
 /** The record of a step of this run that group L reads; a missing or failed record stops the step. */
@@ -3911,7 +4216,7 @@ async function runQueueAfterStep(site, step) {
     const decisionsPosted = site.decisionsSince();
     const otherWrites = site.writesSince().length;
     if (decisionsPosted !== 0 || otherWrites !== 0) {
-        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s)`);
+        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) (${site.writesSince().join(', ')})`);
     }
     log(`${step.id}: ${decided.length} decided tasks, none pending: ${decidedStillPending.length === 0}; ${siblings.length - siblingsGone.length} of ${siblings.length} other tasks of their accidents still pending`);
     return {
@@ -3925,12 +4230,19 @@ async function runQueueAfterStep(site, step) {
     };
 }
 
-/** Step audit-after-decisions: the audit trail rows of the claim decisions and of the task decisions (read only). */
+/**
+ * Step audit-after-decisions: the audit trail rows of the claim lifecycle (finalise, first decision, second approval) and of
+ * the task decisions (read only). The rows of the lifecycle actions are the ones written by the user of the run (the demo
+ * seed of OmniSyn may hold rows of its own), and each must be the audit reference that a claim step recorded.
+ */
 async function runAuditAfterStep(site, step, claimSteps) {
-    const claims = claimSteps.map((claimStep) => ({ step: claimStep, record: needRecord(step.id, claimStep.id) })).filter(({ record }) => record.claimDecision !== undefined);
+    const claims = claimSteps.map((claimStep) => ({ step: claimStep, record: needRecord(step.id, claimStep.id) }));
+    const decidedClaims = claims.filter(({ record }) => record.claimDecision !== undefined);
+    const finalised = claims.filter(({ record }) => record.finalise !== null && record.finalise !== undefined);
+    const secondApproved = claims.filter(({ record }) => record.secondApproval !== null && record.secondApproval !== undefined);
     const tasks = decidedTasks(step.id);
     site.beginReadOnly();
-    // 100 rows a page: the screen shows 10 by default and 12 claims are approved.
+    // 100 rows a page: the screen shows 10 by default and a dozen claims are approved.
     await site.openAudit(100);
     const chain = await site.maskedText('#s3-chain-h', 120);
     // The audit table has a region only while it has rows; without rows the filter bar is shown instead.
@@ -3940,7 +4252,7 @@ async function runAuditAfterStep(site, step, claimSteps) {
         return site.latestAuditRows().filter((row) => row.action === action);
     };
     const found = {};
-    for (const action of ['ADJUDICATION_HELD', 'HITL_APPROVED', 'HITL_DECLINED']) {
+    for (const action of ['CLAIM_FINALISED', 'SECOND_APPROVAL_CONFIRMED', 'ADJUDICATION_HELD', 'HITL_APPROVED', 'HITL_DECLINED']) {
         found[action] = await rowsOf(action);
     }
     found.ADJUDICATION_DECLINED = await rowsOf('ADJUDICATION_DECLINED');
@@ -3951,24 +4263,46 @@ async function runAuditAfterStep(site, step, claimSteps) {
     await site.shot(stepFile(step, 'output'), step.id);
     const counts = {};
     const adjudications = [];
+    // The rows of the run are told from the rows of the OmniSyn demo seed by the audit references that the claim steps recorded,
+    // never by type or user alone: the seed already wrote rows of the same types. Every recorded reference must be in the trail
+    // with the right type, actor and member; the rows of that type that carry a recorded reference number exactly the recorded
+    // actions; the other rows are the seed's (or other users') and are only counted, not compared with anything.
+    const page = 100;
+    const runRows = (action, wanted, refOf, userOf) => {
+        const all = found[action];
+        const refs = wanted.map(({ record }) => refOf(record));
+        const mine = all.filter((row) => refs.includes(row.audit_ref));
+        const detail = wanted.map(({ step: claimStep, record }) => {
+            const ref = refOf(record);
+            const row = all.find((candidate) => candidate.audit_ref === ref);
+            const user = userOf(record);
+            const actorOk = row !== undefined && (user === null || row.actor_user === user);
+            const memberOk = row === undefined || row.patient_token === undefined || row.patient_token === record.memberToken;
+            if (row === undefined) {
+                problems.push(`${step.id}: the ${action} row ${ref} of ${claimStep.id} is not in the audit trail${all.length >= page ? ` (the page shows ${page} rows, the most it holds, so the row may lie beyond it)` : ''}`);
+            } else if (!actorOk) {
+                problems.push(`${step.id}: the ${action} row ${ref} names ${row.actor_user} as actor, the claim step ${claimStep.id} recorded ${user}`);
+            } else if (!memberOk) {
+                problems.push(`${step.id}: the ${action} row ${ref} names the member ${row.patient_token}, the claim ${record.claimRef} of ${claimStep.id} belongs to ${record.memberToken}`);
+            }
+            return { stepId: claimStep.id, scenario: claimStep.scenario, claimRef: record.claimRef, decision: action, auditRef: ref, found: row !== undefined, actorUser: row === undefined || typeof row.actor_user !== 'string' ? null : scrub(row.actor_user), actorRole: row === undefined || typeof row.actor_role !== 'string' ? null : scrub(row.actor_role) };
+        });
+        if (new Set(mine.map((row) => row.audit_ref)).size !== wanted.length || mine.length !== wanted.length) {
+            problems.push(`${step.id}: ${mine.length} ${action} row(s) of this run (by the recorded audit references) in the trail, ${wanted.length} claim step action(s) recorded`);
+        }
+        counts[action] = mine.length;
+        return { wanted: wanted.length, runRows: mine.length, seedRowsBefore: all.length - mine.length, totalRows: all.length, auditRefs: refs.sort(), found: detail };
+    };
+    const lifecycle = {
+        CLAIM_FINALISED: runRows('CLAIM_FINALISED', finalised, (record) => record.finalise.stampAuditRef, (record) => record.finalise.user),
+        SECOND_APPROVAL_CONFIRMED: runRows('SECOND_APPROVAL_CONFIRMED', secondApproved, (record) => record.secondApproval.auditRef, (record) => record.secondApproval.user),
+    };
     for (const decisionName of Object.keys(CLAIM_DECISIONS)) {
         const action = `ADJUDICATION_${decisionName}`;
-        const wanted = claims.filter(({ record }) => record.claimDecision.decision === decisionName);
-        const wantedRefs = wanted.map(({ record }) => record.auditRef).sort();
-        const rows = found[action];
-        const rowRefs = rows.map((row) => row.audit_ref).sort();
-        counts[action] = rows.length;
-        if (wantedRefs.join() !== rowRefs.join()) {
-            problems.push(`${step.id}: the ${action} rows of the audit trail (${rows.length}) are not the ${wanted.length} decisions of the claim steps (audit references differ)`);
-        }
-        for (const { step: claimStep, record } of wanted) {
-            const row = rows.find((candidate) => candidate.audit_ref === record.auditRef);
-            const actorOk = row !== undefined && (record.adjudicationAfter.decidedBy === null || row.actor_user === record.adjudicationAfter.decidedBy);
-            if (row !== undefined && !actorOk) {
-                problems.push(`${step.id}: the ${action} row ${record.auditRef} names another actor than the decision of ${claimStep.id}`);
-            }
-            adjudications.push({ stepId: claimStep.id, scenario: claimStep.scenario, claimRef: record.claimRef, decision: decisionName, auditRef: record.auditRef, found: row !== undefined, actorUser: row === undefined || typeof row.actor_user !== 'string' ? null : scrub(row.actor_user), actorRole: row === undefined || typeof row.actor_role !== 'string' ? null : scrub(row.actor_role) });
-        }
+        const wanted = decidedClaims.filter(({ record }) => record.claimDecision.decision === decisionName);
+        const result = runRows(action, wanted, (record) => record.auditRef, (record) => record.adjudicationAfter.decidedBy);
+        lifecycle[action] = result;
+        adjudications.push(...result.found.map((entry) => ({ ...entry, decision: decisionName })));
     }
     const hitl = {};
     for (const [action, state] of [['HITL_APPROVED', 'APPROVED'], ['HITL_DECLINED', 'DECLINED']]) {
@@ -3989,21 +4323,38 @@ async function runAuditAfterStep(site, step, claimSteps) {
     const decisionsPosted = site.decisionsSince();
     const otherWrites = site.writesSince().length;
     if (decisionsPosted !== 0 || otherWrites !== 0) {
-        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s)`);
+        problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) (${site.writesSince().join(', ')})`);
     }
-    log(`${step.id}: ADJUDICATION rows approved ${counts.ADJUDICATION_APPROVED}, held ${counts.ADJUDICATION_HELD}, declined ${counts.ADJUDICATION_DECLINED}; HITL rows approved ${counts.HITL_APPROVED}, declined ${counts.HITL_DECLINED}; chain "${chain}"`);
+    log(`${step.id}: CLAIM_FINALISED rows ${counts.CLAIM_FINALISED}, ADJUDICATION rows approved ${counts.ADJUDICATION_APPROVED}, held ${counts.ADJUDICATION_HELD}, declined ${counts.ADJUDICATION_DECLINED}; SECOND_APPROVAL_CONFIRMED rows ${counts.SECOND_APPROVAL_CONFIRMED}; HITL rows approved ${counts.HITL_APPROVED}, declined ${counts.HITL_DECLINED}; chain "${chain}"`);
     return {
         chain,
         counts,
-        adjudicationRows: claims.length,
+        adjudicationRows: decidedClaims.length,
         adjudications,
+        lifecycle,
         hitl,
         decisionsPosted,
         otherWrites,
     };
 }
 
-/** Group L, after G: for every fee scenario the claim found by the token of its bill, the insurer's decisions, then the queue and the audit trail. */
+/**
+ * The three signed-in users of group L, each in its own browser context: the first decider (OMNISYN_WEB_USER, the web app
+ * session of the other groups), the finaliser and the second approver (both through the demo dropdown only). All three sign in
+ * here, before any write, so a missing demo user stops the run with its name.
+ */
+async function getLifecycleSites(browser) {
+    const first = await getWeb(browser);
+    const open = async (user) => {
+        const extra = new OmniSynWeb(browser, { baseUrl: webUrl, user, password: '', viewport: VIEWPORT, dropdownOnly: true });
+        extraWebs.push(extra);
+        await extra.start();
+        return extra;
+    };
+    return { first, clerk: await open(finaliserUser), second: await open(secondUser) };
+}
+
+/** Group L, after G: for every fee scenario the claim found by the token of its bill and taken through OmniSyn's claim lifecycle, then the queue and the audit trail. */
 async function runGroupL(browser, lSteps) {
     const views = lSteps.filter((s) => s.kind === 'claimview');
     const byId = Object.fromEntries(lSteps.map((s) => [s.id, s]));
@@ -4016,16 +4367,17 @@ async function runGroupL(browser, lSteps) {
         }
         const picked = smoke ? views.filter((view) => onlyScenarios.has(view.scenario)) : views;
         const plan = planInsurerView(picked);
-        const site = await getWeb(browser);
+        const sites = await getLifecycleSites(browser);
+        await preflightLifecycle(sites, plan);
         const decidedClaims = new Set();
         for (const item of plan) {
             current = item.view;
-            record(current, await runClaimViewStep(site, item, decidedClaims));
+            record(current, await runClaimViewStep(sites, item, decidedClaims));
         }
         current = byId['queue-after-decisions'];
-        record(current, await runQueueAfterStep(site, current));
+        record(current, await runQueueAfterStep(sites.first, current));
         current = byId['audit-after-decisions'];
-        record(current, await runAuditAfterStep(site, current, picked));
+        record(current, await runAuditAfterStep(sites.first, current, picked));
     } catch (error) {
         error.stepId = current.id;
         throw error;
@@ -4075,6 +4427,9 @@ async function main() {
             await runGroup(browser, letter);
         }
     } finally {
+        for (const extra of extraWebs) {
+            await extra.close();
+        }
         if (web !== null) {
             await web.close();
         }
