@@ -86,10 +86,8 @@ final class GrossSgdServerMessageTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'omnisyn-skip-note'), 'exactly one skip-note element');
         $this->assertSame(1, preg_match('/<div class="omnisyn-skip-note small">(.*?)<\/div>/s', $html, $note));
-        $this->assertSame(
-            'Correct the entry named above and check again. Billing can continue. The check will be recorded when OmniSyn is reachable.',
-            trim($note[1]),
-        );
+        $this->assertSame('Correct the entry and check again. Billing can continue.', trim($note[1]));
+        $this->assertStringNotContainsString('The check will be recorded when OmniSyn is reachable', $note[1]);
         $this->assertLessThan(strpos($html, 'omnisyn-skip-note'), strpos($html, self::CLASS_NAME), 'the message comes before the note');
     }
 
@@ -171,7 +169,7 @@ final class GrossSgdServerMessageTest extends TestCase
         $result = $this->post400(400, '{"error":"' . $message . '","code":"VALIDATION"}');
 
         $this->assertSame($message, trim((string) self::messageElement($result['html'])));
-        $this->assertStringContainsString('Correct the entry named above and check again', $result['html']);
+        $this->assertStringContainsString('Correct the entry and check again', $result['html']);
         $this->assertStringNotContainsString('Gross', $result['html']);
         $this->assertStringNotContainsString('gross', $result['html']);
     }
@@ -183,7 +181,7 @@ final class GrossSgdServerMessageTest extends TestCase
 
         $this->assertSame('skipped', $result['state']);
         $this->assertStringContainsString('The check will be recorded when OmniSyn is reachable', $result['html']);
-        $this->assertStringNotContainsString('Correct the entry named above and check again', $result['html']);
+        $this->assertStringNotContainsString('Correct the entry and check again', $result['html']);
     }
 
     #[Test]
@@ -271,6 +269,9 @@ final class GrossSgdServerMessageTest extends TestCase
         yield 'an object as error' => ['{"error":{"message":"gross_sgd"},"code":"VALIDATION"}'];
         yield 'an empty error' => ['{"error":"","code":"VALIDATION"}'];
         yield 'a blank error' => ['{"error":"  \n\t ","code":"VALIDATION"}'];
+        yield 'only no-break spaces' => ['{"error":"\u00a0\u00a0\u00a0","code":"VALIDATION"}'];
+        yield 'only zero-width spaces' => ['{"error":"\u200b\u200b","code":"VALIDATION"}'];
+        yield 'only right-to-left overrides' => ['{"error":"\u202e\u202e","code":"VALIDATION"}'];
         yield 'null error' => ['{"error":null,"code":"VALIDATION"}'];
     }
 
@@ -286,6 +287,31 @@ final class GrossSgdServerMessageTest extends TestCase
         $this->assertStringNotContainsString(self::CLASS_NAME, $result['html']);
         $this->assertStringContainsString('omnisyn-contract-fault', $result['html']);
         $this->assertSame($reference['html'], $result['html']);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function invisibleCharacterProvider(): iterable
+    {
+        yield 'right-to-left override' => ["bad \u{202e}evil\u{202c} value", 'bad evil value'];
+        yield 'zero-width space becomes a blank (the cleaner replaces, it does not delete)' => ["gross\u{200b}_sgd missing", 'gross _sgd missing'];
+        yield 'no-break space as separator' => ["too\u{00a0}\u{00a0}many", 'too many'];
+        yield 'no-break space around the text' => ["\u{00a0}\u{00a0}trimmed\u{00a0}", 'trimmed'];
+    }
+
+    #[Test]
+    #[DataProvider('invisibleCharacterProvider')]
+    public function invisibleAndDirectionalCharactersAreRemovedFromTheMessage(string $sent, string $expected): void
+    {
+        $json = json_encode(['error' => $sent, 'code' => 'VALIDATION'], JSON_THROW_ON_ERROR);
+        $result = $this->post400(400, $json);
+
+        $element = trim((string) self::messageElement($result['html']));
+        $this->assertSame($expected, $element);
+        $this->assertSame(0, preg_match('/[\x{200b}\x{202e}\x{202c}\x{00a0}]/u', $result['html']), 'no invisible character in the page');
     }
 
     /**

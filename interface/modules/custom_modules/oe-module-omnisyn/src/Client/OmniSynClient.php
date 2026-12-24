@@ -251,8 +251,10 @@ final readonly class OmniSynClient implements OmniSynClientInterface
     }
 
     /**
-     * OmniSyn's own `error` text of a 400, for the clerk. It carries field paths, never values. Control characters
-     * are removed, whitespace is collapsed and the length is capped. It is never logged or stored.
+     * OmniSyn's own `error` text of a 400, for the clerk. It is taken for a 400 only. Control and format characters
+     * are removed, whitespace is collapsed and the length is capped at MAX_SERVER_MESSAGE. The caller shows it escaped
+     * and it is never logged or stored. The module cannot know whether OmniSyn echoes entered values in this text, so
+     * it is treated as untrusted text.
      */
     private function errorMessage(string $raw): ?string
     {
