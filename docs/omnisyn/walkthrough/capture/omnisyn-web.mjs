@@ -3,7 +3,9 @@
  * Screen 4 (claims), Screen 6 (human work queue) and Screen 7 (e-LOG desk). The module has no call for
  * most of these answers, so a person gives them in the OmniSyn web app. Screen 4 is read to show where a check of the
  * module is recorded (group K never uses its decision form); only the insurer steps of group L give a claim decision
- * there (payerVerdictOnClaim), and only the steps of group G decide tasks on Screen 6. Only these web paths may be opened; any other path makes the helper throw
+ * there (payerVerdictOnClaim), and only the steps of group G decide tasks on Screen 6. Group L also finalises claims (Screen 4 has no
+ * finalise control for a claim sent by the module, so finaliseClaimByApi sends the request that Screen 1 sends) and gives the second approval
+ * (secondApprovalOnClaim); group K never calls these. Only these web paths may be opened; any other path makes the helper throw
  * before it navigates, and no screenshot is taken while another screen is showing. The web address, the user
  * and the password come from the process environment and are never printed or stored.
  *
@@ -13,7 +15,7 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-import { assertNoSecrets, maskSecretsInPage, secretValues } from './secrets.mjs';
+import { maskAndAssertNoSecrets, maskSecretsInPage, secretValues } from './secrets.mjs';
 
 /** The only OmniSyn web paths the walkthrough opens. */
 export const ALLOWED_PATHS = ['/login', '/registries', '/audit', '/queue', '/elog', '/claims'];
@@ -40,6 +42,8 @@ export class OmniSynWeb {
         this.baseUrl = config.baseUrl.replace(/\/+$/, '');
         this.user = config.user;
         this.password = config.password;
+        // A user that may sign in through the demo dropdown only (the extra users of group L have no password variable).
+        this.dropdownOnly = config.dropdownOnly === true;
         this.viewport = config.viewport;
         this.queueSnapshots = [];
         // Structured answers of the read-only screens 3 and 4, kept as the screens themselves loaded them.
@@ -49,6 +53,12 @@ export class OmniSynWeb {
         this.accessLogSnapshots = [];
         // Requests the page sent that change something on the OmniSyn side; a decision is one of them.
         this.writes = [];
+        // Sign-ins after the first one (the session of the role ran out), and the sign-in requests themselves: an authentication
+        // request is not a write to a claim, so it is kept out of `writes`.
+        this.reLoginLog = [];
+        // Sign-outs the page itself sent (the idle guard of the web app posts /auth/logout after the idle time of the role).
+        this.signOutLog = [];
+        this.authRequests = 0;
         this.context = null;
         this.page = null;
     }
@@ -104,7 +114,16 @@ export class OmniSynWeb {
         });
         this.page.on('request', (request) => {
             if (request.method() !== 'GET' && request.method() !== 'HEAD' && request.method() !== 'OPTIONS') {
-                this.writes.push({ method: request.method(), path: new URL(request.url()).pathname });
+                const path = new URL(request.url()).pathname;
+                if (request.method() === 'POST' && /^(\/api)?\/auth\/login$/.test(path)) {
+                    this.authRequests += 1;
+                    return;
+                }
+                if (request.method() === 'POST' && /^(\/api)?\/auth\/logout$/.test(path)) {
+                    this.signOutLog.push(this.user);
+                    return;
+                }
+                this.writes.push({ method: request.method(), path });
             }
         });
         await this.login();
@@ -120,6 +139,54 @@ export class OmniSynWeb {
         const url = assertAllowedUrl(path, this.baseUrl);
         await this.page.goto(url.href);
         await this.page.waitForLoadState('load');
+        // OmniSyn signs a user out after the idle time of the role (UI inactivity; API calls do not count). A page that lands
+        // on the login screen gets one new sign-in of the same user and is opened again.
+        if (url.pathname !== '/login' && this.onLoginPage()) {
+            await this.reLogin();
+            await this.page.goto(url.href);
+            await this.page.waitForLoadState('load');
+            if (this.onLoginPage()) {
+                throw new Error(`OmniSyn web: ${this.user} is signed out again right after a new sign-in (opening ${url.pathname})`);
+            }
+        }
+    }
+
+    /** Signs the same user in again after OmniSyn ended the session (idle sign-out) and records it. */
+    async reLogin() {
+        this.reLoginLog.push(this.user);
+        await this.login();
+    }
+
+    /** The number of sign-ins after the first one since `beginReadOnly` (the idle sign-out of the role ended the session). */
+    reLoginsSince() {
+        return this.reLoginLog.length - (this.reLoginsFrom ?? 0);
+    }
+
+    /** The users whose page sent a sign-out request (idle guard) since `beginReadOnly`; not a write to a claim, so not in `writes`. */
+    signOutsSince() {
+        return this.signOutLog.slice(this.signOutsFrom ?? 0);
+    }
+
+    /** True when the page shows the login screen. */
+    onLoginPage() {
+        return new URL(this.page.url()).pathname.startsWith('/login');
+    }
+
+    /**
+     * One API request through the browser context (sent with the session cookie, not counted as page activity). On HTTP 401
+     * the session has run out (idle sign-out of the role): the same user signs in again and the request is sent once more;
+     * a second 401 stops with a message naming the user. `send` is called with the request API of the context.
+     */
+    async apiRequest(send) {
+        let response = await send(this.context.request);
+        if (response.status() === 401) {
+            await this.reLogin();
+            response = await send(this.context.request);
+            if (response.status() === 401) {
+                throw new Error(`OmniSyn web: the session of ${this.user} was refused (HTTP 401) again right after a new sign-in`);
+            }
+        }
+        return response;
     }
 
     /** Signs in with the demo-user dropdown if the stack shows it, else with the user and password from the environment. */
@@ -127,11 +194,15 @@ export class OmniSynWeb {
         await this.goto('/login');
         const dropdown = this.page.locator('main select');
         await this.page.waitForSelector('main input', { timeout: 30000 });
+        // The demo users are loaded after the page renders: wait until the dropdown holds more than its empty placeholder.
+        await this.page.waitForFunction(() => (document.querySelector('main select')?.options.length ?? 0) > 1, null, { timeout: 15000 }).catch(() => {});
         if (this.user === '') {
             throw new Error('OmniSyn web: OMNISYN_WEB_USER is not set');
         }
         if ((await dropdown.count()) > 0 && (await dropdown.locator(`option[value="${this.user}"]`).count()) > 0) {
             await dropdown.selectOption(this.user);
+        } else if (this.dropdownOnly) {
+            throw new Error(`OmniSyn web: the demo user ${this.user} is not offered in the demo dropdown of the login page (it signs in through the dropdown only, there is no password variable for it)`);
         } else {
             if (this.password === '') {
                 throw new Error('OmniSyn web: no demo dropdown on the login page and OMNISYN_WEB_PASSWORD is not set');
@@ -153,8 +224,7 @@ export class OmniSynWeb {
     async shot(file, stepId) {
         this.assertAllowedView();
         const values = secretValues();
-        await maskSecretsInPage(this.page, values);
-        await assertNoSecrets(this.page, values, stepId);
+        await maskAndAssertNoSecrets(this.page, values, stepId);
         await this.page.screenshot({ path: file });
     }
 
@@ -306,6 +376,8 @@ export class OmniSynWeb {
     /** Starts counting the requests that change something; the count of decisions since then is `decisionsSince`. */
     beginReadOnly() {
         this.readOnlyFrom = this.writes.length;
+        this.reLoginsFrom = this.reLoginLog.length;
+        this.signOutsFrom = this.signOutLog.length;
     }
 
     /** Requests that decide or adjudicate (the claim decision and the Screen 6 decision) since `beginReadOnly`. */
@@ -368,7 +440,17 @@ export class OmniSynWeb {
     async openClaim(claimRef) {
         this.claimDetails.delete(claimRef);
         await this.goto(`/claims/${encodeURIComponent(claimRef)}`);
-        await this.page.waitForSelector('#s4-claim-h', { timeout: 30000 });
+        try {
+            await this.page.waitForSelector('#s4-claim-h', { timeout: 30000 });
+        } catch (error) {
+            // The sign-out of an idle session can come after the load (the page asks the API, gets 401 and shows the login).
+            if (!this.onLoginPage()) {
+                throw error;
+            }
+            await this.reLogin();
+            await this.goto(`/claims/${encodeURIComponent(claimRef)}`);
+            await this.page.waitForSelector('#s4-claim-h', { timeout: 30000 });
+        }
         await this.page.waitForFunction((ref) => (document.body.innerText ?? '').includes(ref), claimRef, { timeout: 30000 });
         await this.page.waitForTimeout(800);
         const detail = this.claimDetails.get(claimRef);
@@ -380,7 +462,7 @@ export class OmniSynWeb {
 
     // ---- Screen 4, the insurer's decision on one claim (group L only; group K never calls these) ----
 
-    /** True when the page of a claim shows the decision form, which needs the capability s4.adjudicate. */
+    /** True when the page of a claim shows the decision form, which depends on the state of the claim and on the capability of the signed-in user. */
     async hasVerdictControls() {
         return (await this.page.locator('[role=group][aria-labelledby="s4-decide-h"]').count()) > 0;
     }
@@ -399,7 +481,10 @@ export class OmniSynWeb {
     async payerVerdictOnClaim(claimRef, buttonName, reason) {
         const group = this.page.locator('[role=group][aria-labelledby="s4-decide-h"]');
         if ((await group.count()) === 0) {
-            throw new Error(`OmniSyn web: the page of ${claimRef} shows no decision form (does the signed-in role hold s4.adjudicate?)`);
+            const life = this.claimDetails.get(claimRef)?.lifecycle;
+            const decide = Array.isArray(life?.allowed_next) ? life.allowed_next.find((entry) => entry.action === 'DECIDE') : undefined;
+            const why = decide === undefined ? 'the claim carries no DECIDE entry' : decide.enabled === true ? 'DECIDE is enabled for the signed-in user, but the page shows no form' : `DECIDE is disabled (${String(decide.reason ?? 'no reason given')})`;
+            throw new Error(`OmniSyn web: the page of ${claimRef} shows no decision form: the claim is ${life?.state ?? 'of unknown lifecycle state'}, ${why}`);
         }
         const button = group.getByRole('button', { name: buttonName, exact: true });
         if ((await button.count()) !== 1) {
@@ -435,6 +520,96 @@ export class OmniSynWeb {
         }
         const recordedText = (await this.page.locator('[data-testid=s4-recorded]').first().innerText()).replace(/\s+/g, ' ').trim();
         return { decision: body.decision, reason: body.reason, decidedBy: body.decided_by, decidedAt: body.decided_at, auditRef: body.audit_ref, recordedText };
+    }
+
+    // ---- OmniSyn claim lifecycle (group L only; group K never calls these) ----
+
+    /**
+     * Reads one claim as the API answers it for the signed-in session (a GET, no page, no picture). Used before any write to
+     * check the lifecycle state and what the session may do next. Returns the claim body.
+     */
+    async readClaimRecord(claimRef) {
+        const target = this.apiUrl(`/api/claims/${encodeURIComponent(claimRef)}`);
+        const response = await this.apiRequest((request) => request.get(target));
+        if (!response.ok()) {
+            throw new Error(`OmniSyn web: the claim ${claimRef} could not be read (HTTP ${response.status()})`);
+        }
+        return response.json();
+    }
+
+    /** The absolute URL of an API path on the OmniSyn web origin (the web app proxies /api); anything else is refused. */
+    apiUrl(path) {
+        const url = new URL(path, this.baseUrl);
+        if (url.origin !== new URL(this.baseUrl).origin || !/^\/api\/claims\/[^/]+(\/finalise)?$/.test(url.pathname)) {
+            throw new Error(`OmniSyn web: the API path ${url.pathname} is not one the walkthrough calls`);
+        }
+        return url.href;
+    }
+
+    /**
+     * Finalises a claim as the signed-in user: the request the Finalise button of Screen 1 sends, because the page of a claim
+     * on Screen 4 has no such control. POST /api/claims/<ref>/finalise, body {}, the CSRF header and the session cookie.
+     * Returns { status, body }; the caller checks the answer. Counted by the caller, not by the page request log.
+     */
+    async finaliseClaimByApi(claimRef) {
+        const target = this.apiUrl(`/api/claims/${encodeURIComponent(claimRef)}/finalise`);
+        const response = await this.apiRequest((request) => request.post(target, {
+            data: {},
+            headers: { 'x-omnisyn-csrf': '1', 'content-type': 'application/json' },
+        }));
+        const body = await response.json().catch(() => null);
+        return { status: response.status(), body };
+    }
+
+    /** True when the page of the open claim shows the Second approval card. */
+    async hasSecondApprovalCard() {
+        return (await this.page.locator('[data-testid=s4-second-approval]').count()) > 0;
+    }
+
+    /** The first decider's name as the Second approval card shows it ('' when the card is not there). */
+    async firstDeciderShown() {
+        return this.text('[data-testid=s4-first-decider]');
+    }
+
+    /** Requests that gave a second approval since `beginReadOnly`. */
+    secondApprovalsSince() {
+        return this.writes.slice(this.readOnlyFrom ?? 0).filter((w) => /\/second-approval$/.test(w.path)).length;
+    }
+
+    /**
+     * On the open claim page, types the reason in the Second approval card, presses "Confirm" and waits for the answer of
+     * POST /api/claims/<ref>/second-approval. Returns what OmniSyn answered. Throws when the form is missing, OmniSyn
+     * refuses, or the answer carries no audit reference.
+     */
+    async secondApprovalOnClaim(claimRef, reason) {
+        const group = this.page.locator('[role=group][aria-labelledby="s4-second-h"]');
+        if ((await group.count()) === 0) {
+            throw new Error(`OmniSyn web: the Second approval card of ${claimRef} offers no form to ${this.user} (nothing was posted)`);
+        }
+        const button = group.getByRole('button', { name: 'Confirm', exact: true });
+        if ((await button.count()) !== 1) {
+            throw new Error(`OmniSyn web: the Second approval card of ${claimRef} has no single Confirm button`);
+        }
+        await group.locator('textarea').fill(reason);
+        const posted = this.page.waitForResponse(
+            (response) => response.request().method() === 'POST' && decodeURIComponent(new URL(response.url()).pathname) === `/api/claims/${claimRef}/second-approval`,
+            { timeout: 20000 },
+        );
+        await button.click();
+        let response;
+        try {
+            response = await posted;
+        } catch {
+            throw new Error(`OmniSyn web: no answer to the second approval on ${claimRef} within 20 s`);
+        }
+        if (!response.ok()) {
+            throw new Error(`OmniSyn web: OmniSyn refused the second approval on ${claimRef} (HTTP ${response.status()})`);
+        }
+        const body = await response.json();
+        if (typeof body.audit_ref !== 'string' || body.audit_ref === '') {
+            throw new Error(`OmniSyn web: the answer to the second approval on ${claimRef} carries no audit reference`);
+        }
+        return { decision: body.decision, reason: body.reason, decidedBy: body.decided_by, decidedAt: body.decided_at, auditRef: body.audit_ref, state: body.state };
     }
 
     // ---- Screen 7, read only figures without a picture ----

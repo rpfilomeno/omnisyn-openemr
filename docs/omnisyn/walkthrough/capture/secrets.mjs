@@ -40,6 +40,9 @@ function patternFor(value) {
 /** Replaces every secret value in the text nodes and the input values of every frame of the page. */
 export async function maskSecretsInPage(page, values) {
     for (const frame of page.frames()) {
+        if (frame.isDetached()) {
+            continue;
+        }
         await frame.evaluate(({ list, mask, longMin, labelTags }) => {
             const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const patterns = list.map((v) => (v.length >= longMin ? new RegExp(esc(v), 'g') : new RegExp(`(?<![\\w])${esc(v)}(?![\\w])`, 'g')));
@@ -77,6 +80,10 @@ export async function maskSecretsInPage(page, values) {
 /** Throws when a secret value is still visible on the page; the message names the step, never the value. */
 export async function assertNoSecrets(page, values, stepId) {
     for (const frame of page.frames()) {
+        if (frame.isDetached()) {
+            continue;
+        }
+        let evaluationFailed = false;
         const found = await frame.evaluate(({ list, longMin, labelTags }) => {
             const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const hits = (text, v) => (v.length >= longMin ? text.includes(v) : new RegExp(`(?<![\\w])${esc(v)}(?![\\w])`).test(text));
@@ -90,7 +97,14 @@ export async function assertNoSecrets(page, values, stepId) {
                 }
             }
             return [...document.querySelectorAll('input, textarea')].some((e) => list.some((v) => hits(e.value ?? '', v)));
-        }, { list: values, longMin: SUBSTRING_MIN_LENGTH, labelTags: LABEL_TAGS }).catch(() => false);
+        }, { list: values, longMin: SUBSTRING_MIN_LENGTH, labelTags: LABEL_TAGS }).catch(() => {
+            evaluationFailed = true;
+            return false;
+        });
+        // Fail closed: a frame that could not be read is not a clean frame (maskAndAssertNoSecrets retries, then throws).
+        if (evaluationFailed) {
+            throw new Error(`${stepId}: a frame of the page could not be checked for secret values, no screenshot taken`);
+        }
         if (found) {
             throw new Error(`${stepId}: a secret value is still visible on the page, no screenshot taken`);
         }
@@ -100,4 +114,28 @@ export async function assertNoSecrets(page, values, stepId) {
 /** Removes secret values from a message before it is printed or written (same rule: short values as whole words). */
 export function scrub(message, values = secretValues()) {
     return values.reduce((out, value) => out.replace(patternFor(value), MASK_TEXT), String(message)).split('\n')[0];
+}
+
+/**
+ * Masks the secret values of a page and asserts that none is left, robust against content that renders after the first
+ * paint (lazy data): the page is first given time to settle (network idle, then a short quiet period), then the mask and the
+ * assert run up to `attempts` times, the page being left a moment between attempts. When the last attempt still finds a
+ * value the failure of assertNoSecrets stands (the step stops and no screenshot is taken). Nothing is weakened: the same
+ * values are masked and the same assert decides.
+ */
+export async function maskAndAssertNoSecrets(page, values, stepId, attempts = 3) {
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    for (let attempt = 1; ; attempt += 1) {
+        await maskSecretsInPage(page, values);
+        try {
+            await assertNoSecrets(page, values, stepId);
+            return;
+        } catch (error) {
+            if (attempt >= attempts) {
+                throw error;
+            }
+            await page.waitForTimeout(500);
+        }
+    }
 }

@@ -386,18 +386,35 @@ const taskStepCounts = () => joinWords(steps.filter((s) => s.kind === 'backoffic
 
 const taskStepNumbers = () => joinWords(steps.filter((s) => s.kind === 'backoffice' && s.screen === 6 && s.group === 'G').map((s) => s.n));
 
+/** Which text a claim step uses, from the lifecycle that scenarios.json expects for its fee row. */
+function claimVariant(fee) {
+    const life = fee.lifecycle;
+    if (!life.finalise) {
+        return 'claimviewNotFinalised';
+    }
+    if (life.route === 'STRAIGHT_THROUGH') {
+        return 'claimviewStraight';
+    }
+    if (fee.claimDecision.decision === 'HELD') {
+        return 'claimviewHeld';
+    }
+    return fee.secondApproval === undefined ? 'claimviewDecided' : 'claimviewSecond';
+}
+
 function insurerDescription(step) {
     if (step.kind === 'claimview') {
         const fee = feeOfView(step);
         const decision = fee.claimDecision;
-        const text = decision === undefined ? insurerText.claimviewCleared : insurerText.claimviewDecided;
-        return text
+        return insurerText[claimVariant(fee)]
             .replaceAll('{scenario}', fee.id)
             .replaceAll('{feeStep}', fee.n)
+            .replaceAll('{status}', fee.expected.status)
             .replaceAll('{tokenWhere}', tokenWhere(records.get(fee.id), fee))
             .replaceAll('{claimBy}', records.get(fee.id)?.tokenSource === 'panel' ? 'the claim reference of the result panel (that step has no printout)' : 'the estimate number printed on the bill (the claim reference of the row)')
             .replaceAll('{button}', decision === undefined ? '' : DECISION_WORDS[decision.decision])
-            .replaceAll('{reason}', decision === undefined ? '' : decision.reason);
+            .replaceAll('{reason}', decision === undefined ? '' : decision.reason)
+            .replaceAll('{secondReason}', fee.secondApproval === undefined ? '' : fee.secondApproval.reason)
+            .replaceAll('{endState}', fee.lifecycle.endState);
     }
     return (step.id === 'queue-after-decisions' ? insurerText.queue : insurerText.audit).replaceAll('{taskSteps}', taskStepNumbers()).replaceAll('{taskStepCounts}', taskStepCounts());
 }
@@ -413,16 +430,30 @@ function insurerObserved(step, record) {
             `The claim page shows member ${tick(record.memberToken)}, type ${tick(record.claimType)}, source ${tick(record.source)}, status ${tick(record.statusStored)} (the API status; the OmniSyn screen shows its own display label for a status), claimable total ${amount(record.claimableTotal)} and known total ${amount(record.knownTotal)}. The panel of step ${fee.n} showed status ${tick(record.panelStatus)}, settlement total ${amount(record.panelTotal)} and Bill ${amount(record.panelBill)};${record.panelBill === null && record.expectedKnownTotal !== undefined ? ` (with no Bill, the known total is the sum of the known amounts of the panel's payer rows, ${record.expectedKnownTotal})` : ''} the claim equals the panel in token, status, type, source and both totals: ${yes(record.matchesPanel)}${record.matchesPanel ? '' : ` (differs in ${(record.mismatches ?? []).join(', ')})`}. The scenario expects ${tick(fee.expected.status)}.`,
             `No decision was recorded on the claim before this step: ${yes(record.adjudicationBefore === null)}.`,
         ];
-        if (fee.claimDecision === undefined) {
-            items.push('A visual check: the claim is CLEARED, so no decision is given.');
+        needFields(record, ['statusBefore', 'statusAfter', 'accidentStatusBefore', 'accidentStatusAfter', 'lifecycleBefore', 'lifecycleAfter', 'finalise', 'secondApproval', 'finalisesPosted', 'secondApprovalsPosted', 'outputFraming'], `the lifecycle record of ${step.id}`);
+        const before = record.lifecycleBefore;
+        const after = record.lifecycleAfter;
+        if (record.finalise === null) {
+            items.push(`Finalise: not offered. Before this step the claim was ${tick(before.state)} and OmniSyn disabled FINALISE with the reason "${before.finaliseReason}". Nothing was finalised or decided; the claim page shows the state ${tick(after.state)}${record.decideUnavailableText ? ` and the note "${record.decideUnavailableText}"` : ''}.`);
         } else {
-            needFields(record, ['claimDecision', 'statusBefore', 'statusAfter', 'accidentStatusBefore', 'accidentStatusAfter', 'adjudicationAfter', 'auditRef', 'recordedText'], `the decision record of ${step.id}`);
+            const fin = record.finalise;
             items.push(
-                `Decision **${record.claimDecision.button}** (${tick(record.claimDecision.decision)}) with the reason "${record.claimDecision.reason}". OmniSyn recorded it as ${tick(record.auditRef)} and the claim page shows: "${record.recordedText}"`,
-                `The decision is audit only: the stored status was ${tick(record.statusBefore)} before and ${tick(record.statusAfter)} after; the accident status was ${tick(record.accidentStatusBefore ?? 'none')} before and ${tick(record.accidentStatusAfter ?? 'none')} after.`,
+                `Finalise: ${tick(fin.user)} (${fin.role ?? 'role not recorded'}) finalised the claim; OmniSyn proposed ${tick(fin.proposedOutcome)} and routed it ${tick(fin.route)}: "${fin.routeReason}". The stamp is ${tick(fin.stampAuditRef)}.${fin.instructed === null ? '' : ` OmniSyn instructed settlement itself: template ${tick(fin.instructed.siTemplate ?? 'none')}, instructed amount ${amount(fin.instructed.instructedAmountSgd)}.`}`,
             );
         }
-        items.push(`Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`);
+        if (record.claimDecision !== undefined) {
+            needFields(record, ['adjudicationAfter', 'auditRef', 'recordedText', 'stateAfterFirst', 'secondApprovalNeeded'], `the decision record of ${step.id}`);
+            items.push(`First decision by ${tick(record.adjudicationAfter.decidedBy ?? 'the signed-in user')}: **${record.claimDecision.button}** (${tick(record.claimDecision.decision)}) with the reason "${record.claimDecision.reason}". OmniSyn recorded it as ${tick(record.auditRef)} and the claim page shows: "${record.recordedText}" The claim was then ${tick(record.stateAfterFirst)}; OmniSyn says a second approval is needed: ${yes(record.secondApprovalNeeded)}.`);
+        }
+        if (record.secondApproval !== null) {
+            const sec = record.secondApproval;
+            items.push(`Second approval by ${tick(sec.user)} (the first decider was ${tick(sec.firstDecider)}): ${tick(sec.decision)} with the reason "${sec.reason}", recorded as ${tick(sec.auditRef)}; the claim is then ${tick(sec.stateAfter)}.`);
+        }
+        items.push(
+            `The claim page ends in the state ${tick(after.state)}; recorded events: ${after.events.length === 0 ? 'none' : after.events.map((event) => `${event.type} (${event.actor}, ${event.role})`).join(', ')}. The output picture is framed on the Lifecycle card.`,
+            `No lifecycle action changes the check: the stored status was ${tick(record.statusBefore)} before and ${tick(record.statusAfter)} after; the accident status was ${tick(record.accidentStatusBefore ?? 'none')} before and ${tick(record.accidentStatusAfter ?? 'none')} after.`,
+            `Requests sent by this step: finalise ${record.finalisesPosted}, first decision ${record.decisionsPosted}, second approval ${record.secondApprovalsPosted}; other writes: ${record.otherWrites}. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): ${(record.reLogins ?? []).length === 0 ? 'none' : (record.reLogins ?? []).map(tick).join(', ')}.`,
+        );
         return line(items);
     }
     if (step.id === 'queue-after-decisions') {
@@ -433,11 +464,11 @@ function insurerObserved(step, record) {
             `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
         ]);
     }
-    needFields(record, ['chain', 'counts', 'adjudications', 'hitl', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+    needFields(record, ['chain', 'counts', 'adjudications', 'lifecycle', 'hitl', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
     const counts = record.counts;
     return line([
         `Chain status: ${record.chain || 'not shown'}.`,
-        `Rows of the audit trail by action: \`ADJUDICATION_APPROVED\` ${counts.ADJUDICATION_APPROVED}, \`ADJUDICATION_HELD\` ${counts.ADJUDICATION_HELD}, \`ADJUDICATION_DECLINED\` ${counts.ADJUDICATION_DECLINED}; every row is the audit reference that a claim step recorded (${record.adjudications.filter((row) => row.found).length} of ${record.adjudications.length} found), written by the user that decided.`,
+        `Claim lifecycle, rows of the audit trail by action. The trail also holds rows that the OmniSyn demo seed wrote before the run, so the rows of the run are told by the audit references the claim steps recorded (each one found with the right type and actor, ${record.adjudications.filter((row) => row.found).length} of ${record.adjudications.length} first decisions): ${['CLAIM_FINALISED', 'ADJUDICATION_APPROVED', 'ADJUDICATION_HELD', 'ADJUDICATION_DECLINED', 'SECOND_APPROVAL_CONFIRMED'].map((action) => `\`${action}\` ${record.lifecycle[action].runRows} row(s) of this run (${record.lifecycle[action].wanted} recorded by the claim steps), ${record.lifecycle[action].seedRowsBefore} other row(s) already in the trail`).join('; ')}.`,
         `Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): \`HITL_APPROVED\` ${counts.HITL_APPROVED} row(s) (${record.hitl.HITL_APPROVED.wanted} expected; ${record.hitl.HITL_APPROVED.totalRows} in all), \`HITL_DECLINED\` ${counts.HITL_DECLINED} row(s) (${record.hitl.HITL_DECLINED.wanted} expected; ${record.hitl.HITL_DECLINED.totalRows} in all).`,
         `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
     ]);
@@ -482,16 +513,26 @@ function printoutSentence() {
 function insurerIntroBlock() {
     const rows = steps.filter((s) => s.group === 'L');
     const fees = steps.filter((s) => s.kind === 'fee');
-    const count = (name) => fees.filter((f) => f.claimDecision?.decision === name).length;
-    const decided = fees.filter((f) => f.claimDecision !== undefined).length;
+    const count = (test) => String(fees.filter(test).length);
+    const decided = (name) => count((f) => f.claimDecision?.decision === name);
     const fill = (paragraph) => paragraph
+        .replaceAll('{provenanceDate}', scenarios.lifecycleProvenance.capturedOn)
+        .replaceAll('{provenanceCommit}', scenarios.lifecycleProvenance.omnisynCommit)
         .replaceAll('{range}', rows.length === 0 ? 'no step' : `steps ${rows[0].n} to ${rows.at(-1).n}`)
         .replaceAll('{count}', String(rows.length))
-        .replaceAll('{cleared}', String(fees.length - decided))
-        .replaceAll('{decided}', String(decided))
-        .replaceAll('{approve}', String(count('APPROVED')))
-        .replaceAll('{hold}', String(count('HELD')))
-        .replaceAll('{decline}', String(count('DECLINED')))
+        .replaceAll('{claims}', String(fees.length))
+        .replaceAll('{notFinalisable}', count((f) => !f.lifecycle.finalise))
+        .replaceAll('{finalisable}', count((f) => f.lifecycle.finalise))
+        .replaceAll('{straight}', count((f) => f.lifecycle.route === 'STRAIGHT_THROUGH'))
+        .replaceAll('{referred}', count((f) => f.lifecycle.route === 'REFERRED'))
+        .replaceAll('{approve}', decided('APPROVED'))
+        .replaceAll('{hold}', decided('HELD'))
+        .replaceAll('{decline}', decided('DECLINED'))
+        .replaceAll('{second}', count((f) => f.secondApproval !== undefined))
+        .replaceAll('{settled}', count((f) => f.lifecycle.endState === 'SETTLEMENT_INSTRUCTED'))
+        .replaceAll('{rejected}', count((f) => f.lifecycle.endState === 'REJECTED'))
+        .replaceAll('{awaiting}', count((f) => f.lifecycle.endState === 'AWAITING_ASSESSOR'))
+        .replaceAll('{checkedOnly}', count((f) => f.lifecycle.endState === 'CHECKED'))
         .replaceAll('{printoutSentence}', printoutSentence())
         .replaceAll('{rowExample}', rowExample())
         .replaceAll('{taskSteps}', taskStepNumbers());
@@ -501,20 +542,26 @@ function insurerIntroBlock() {
 /** The table "Every claim as the insurer sees it": one row per claimview step, from its record. */
 function insurerClaimsBlock() {
     const views = steps.filter((s) => s.kind === 'claimview');
-    const heading = '| Step | Scenario | Token on the bill, and where it was read | Claim | OmniSyn status | Decision | Reason | Audit reference | Status before / after |\n|---|---|---|---|---|---|---|---|---|';
+    const heading = '| Step | Scenario | Token on the bill, and where it was read | Claim | OmniSyn status | Finalised by | Route | Decision | Second approval | End state |\n|---|---|---|---|---|---|---|---|---|---|';
     const rows = views.map((view) => {
         const record = records.get(view.id) ?? null;
         if (!usable(record)) {
-            return `| ${view.n} | ${view.scenario} | not captured | | | | | | |`;
+            return `| ${view.n} | ${view.scenario} | not captured | | | | | | | |`;
         }
-        needFields(record, ['searchedBy', 'tokenSource', 'claimRef', 'statusStored'], `the record of ${view.id}`);
+        needFields(record, ['searchedBy', 'tokenSource', 'claimRef', 'statusStored', 'finalise', 'secondApproval', 'lifecycleAfter'], `the record of ${view.id}`);
         const fee = feeOfView(view);
         const where = record.tokenSource === 'printout' ? `printout of step ${fee.n}` : `result panel of step ${fee.n} (no printout)`;
-        if (fee.claimDecision === undefined) {
-            return `| ${view.n} | ${view.scenario} | ${tick(record.searchedBy)}, ${where} | ${tick(record.claimRef)} | ${cell(record.statusStored)} | visual check only | | | ${cell(record.statusStored)} |`;
+        const finalised = record.finalise === null ? 'not finalisable' : tick(record.finalise.user);
+        const route = record.finalise === null ? 'none' : tick(record.finalise.route);
+        let decision = 'none (paid by OmniSyn)';
+        if (record.finalise === null) {
+            decision = 'none';
+        } else if (record.claimDecision !== undefined) {
+            needFields(record, ['auditRef'], `the decision record of ${view.id}`);
+            decision = `${record.claimDecision.button}: ${cell(record.claimDecision.reason)} (${tick(record.auditRef)})`;
         }
-        needFields(record, ['claimDecision', 'auditRef', 'statusBefore', 'statusAfter'], `the decision record of ${view.id}`);
-        return `| ${view.n} | ${view.scenario} | ${tick(record.searchedBy)}, ${where} | ${tick(record.claimRef)} | ${cell(record.statusStored)} | ${record.claimDecision.button} | ${cell(record.claimDecision.reason)} | ${tick(record.auditRef)} | ${cell(record.statusBefore)} / ${cell(record.statusAfter)} |`;
+        const second = record.secondApproval === null ? 'none' : `${tick(record.secondApproval.user)}: ${tick(record.secondApproval.decision)} (${tick(record.secondApproval.auditRef)})`;
+        return `| ${view.n} | ${view.scenario} | ${tick(record.searchedBy)}, ${where} | ${tick(record.claimRef)} | ${cell(record.statusStored)} | ${finalised} | ${route} | ${decision} | ${second} | ${tick(record.lifecycleAfter.state)} |`;
     });
     return `${heading}\n${rows.join('\n')}`;
 }

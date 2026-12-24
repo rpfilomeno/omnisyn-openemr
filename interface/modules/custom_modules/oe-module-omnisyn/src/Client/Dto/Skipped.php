@@ -1,7 +1,7 @@
 <?php
 
 /**
- * A call that produced no answer. Never carries a body or a message.
+ * A call that produced no answer. Carries no body; only an HTTP 400 may carry OmniSyn's error text, cleaned by OmniSynClient::errorMessage.
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -23,6 +23,7 @@ final readonly class Skipped implements CheckOutcome
         public ?int $httpStatus = null,
         public bool $contractFault = false,
         public bool $unknownPatient = false,
+        public ?string $serverMessage = null,
     ) {
     }
 

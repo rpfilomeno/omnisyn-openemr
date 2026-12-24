@@ -39,6 +39,7 @@ final readonly class OmniSynClient implements OmniSynClientInterface
 {
     private const PREFIX = '/integration/v1/';
     private const TOKEN_PATTERN = '/^(SYN|OEMR)-[A-Za-z0-9-]{2,40}$/D';
+    public const MAX_SERVER_MESSAGE = 300;
     public const GROSS_FIELD = 'gross_sgd';
     private const REF_PATTERN = '/^[A-Za-z0-9_-]{1,64}$/D';
 
@@ -192,7 +193,8 @@ final readonly class OmniSynClient implements OmniSynClientInterface
             return new NeedsInput($requiredField);
         }
         if ($status === 400 || $status === 404 || $status === 422) {
-            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404));
+            $message = $status === 400 ? $this->errorMessage($raw) : null;
+            return $this->skip(SkipReason::SchemaMismatch, $method, $route, $status, $started, false, new Skipped(SkipReason::SchemaMismatch, $status, true, $status === 404, $message));
         }
         // 429, other 4xx and unexpected statuses have no enum value of their own.
         return $this->skip(SkipReason::NetworkError, $method, $route, $status, $started, $useBreaker, null, $isolated);
@@ -246,6 +248,37 @@ final readonly class OmniSynClient implements OmniSynClientInterface
         }
         $code = $data['code'] ?? null;
         return is_string($code) ? $code : null;
+    }
+
+    /**
+     * OmniSyn's own `error` text of a 400, for the clerk. It is taken for a 400 only. Format characters (\p{Cf}) are
+     * removed entirely, so a zero-width space inside a word does not split it. Runs of control characters and
+     * whitespace become one blank, the text is trimmed, capped at MAX_SERVER_MESSAGE characters and trimmed again after
+     * the cut. Null when nothing is left. The caller shows it escaped
+     * and it is never logged or stored. The module cannot know whether OmniSyn echoes entered values in this text, so
+     * it is treated as untrusted text.
+     */
+    private function errorMessage(string $raw): ?string
+    {
+        try {
+            $data = $this->decoder->parseJson($raw);
+        } catch (ResponseDecodeException) {
+            return null;
+        }
+        $error = $data['error'] ?? null;
+        if (!is_string($error)) {
+            return null;
+        }
+        $withoutFormat = preg_replace('/\p{Cf}+/u', '', $error);
+        if ($withoutFormat === null) {
+            return null;
+        }
+        $collapsed = preg_replace('/[\p{Cc}\s]+/u', ' ', $withoutFormat);
+        if ($collapsed === null) {
+            return null;
+        }
+        $clean = trim(mb_substr(trim($collapsed), 0, self::MAX_SERVER_MESSAGE));
+        return $clean === '' ? null : $clean;
     }
 
     /**
