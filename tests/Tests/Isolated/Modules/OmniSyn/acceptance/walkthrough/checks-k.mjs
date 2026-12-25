@@ -1427,7 +1427,7 @@ export function k12_readme_text() {
         r.fails.push('K section does not say that re-checking the same fee sheet content returns the same claim (one claim and one audit row from the three checks)');
     }
     // the introduction explains why a printout before Save is the total-only case
-    const intro = kText.split(/\n\s*\n/).find((para) => /before/i.test(para) && /sav/i.test(para) && /total/i.test(para) && /(until|before) (the clerk presses |you press )?\*{0,2}Save|not (yet )?(stored|saved)|until Save/i.test(para) && /only/i.test(para));
+    const intro = kText.split(/\n\s*\n/).find((para) => /before/i.test(para) && /save|saving|saved/i.test(para) && /total/i.test(para) && /(until|before) (the clerk presses |you press )?\*{0,2}Save|not (yet )?(stored|saved)|until Save/i.test(para) && /only/i.test(para));
     if (!intro) {
         r.fails.push('K section does not say that a printout before saving is the total-only case, because the dropdown lines are not stored until Save');
     }

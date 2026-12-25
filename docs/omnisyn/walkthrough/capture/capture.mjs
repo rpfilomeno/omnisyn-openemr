@@ -1898,7 +1898,7 @@ async function ensureSiteLocalCode(browser, step) {
             throw new Error(`the Codes form has no standard price level input; its price levels are ${levels.join(', ')}`);
         }
         await page.fill(`input[name="${levelName}"]`, String(wanted.fee));
-        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.evaluate(() => submitAdd())]);
+        await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), page.evaluate(() => window.submitAdd())]);
         await page.waitForTimeout(1000);
         // The verdict is whether the code is listed; an alert (often with an empty message) does not fail the step.
         if (!(await listed())) {
