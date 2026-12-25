@@ -513,10 +513,23 @@ export function l5_task_records() {
         } else if (feeRec?.claimRef !== tk.claimRef) {
             r.fails.push(`${where}: task claimRef ${tk.claimRef} is not the claim of the ${t.scenario} fee step (${JSON.stringify(feeRec?.claimRef)})`);
         }
-        if (!Array.isArray(tk.seededSiblingsPending)) {
-            r.fails.push(`${where}: seededSiblingsPending is not recorded as an array (an empty array is allowed)`);
-        } else if (tk.seededSiblingsPending.some((x) => (typeof x === 'string' ? x : x?.taskRef) === tk.taskRef)) {
-            r.fails.push(`${where}: the decided task ${tk.taskRef} is listed among the seeded siblings, the walkthrough decided a seeded task`);
+        // Clean-database plan 2.2 row 6: no task is pending on the accident besides the one the Check created, so the
+        // record carries the list of the other pending tasks of the accident (replaces seededSiblingsPending) and their number after the decision.
+        const others = tk.otherPendingTasksOfAccident;
+        if (!Array.isArray(others)) {
+            r.fails.push(`${where}: otherPendingTasksOfAccident is not recorded as an array (an empty array is allowed)`);
+        } else if (others.some((x) => (typeof x === 'string' ? x : x?.taskRef) === tk.taskRef)) {
+            r.fails.push(`${where}: the decided task ${tk.taskRef} is listed among the other pending tasks of its accident`);
+        }
+        if (typeof tk.otherPendingTasksOfAccidentAfter !== 'number') {
+            r.fails.push(`${where}: otherPendingTasksOfAccidentAfter is ${JSON.stringify(tk.otherPendingTasksOfAccidentAfter)}, expected a number`);
+        } else if (Array.isArray(others) && tk.otherPendingTasksOfAccidentAfter !== others.length) {
+            r.fails.push(`${where}: otherPendingTasksOfAccidentAfter is ${tk.otherPendingTasksOfAccidentAfter}, the decision removed no other task, expected ${others.length}`);
+        }
+        for (const old of ['seededSiblingsPending', 'seededSiblingsPendingAfter']) {
+            if (old in tk) {
+                r.fails.push(`${where}: the record still carries the old field ${old} (renamed, plan section 4)`);
+            }
         }
         if (seen.has(tk.taskRef)) {
             r.fails.push(`${where}: task ${tk.taskRef} is decided twice`);
@@ -1068,17 +1081,34 @@ export function l11_queue_after_decisions() {
     if (decidedRecorded.length !== TASKS.length) {
         r.fails.push(`${id}: decidedTasks has ${decidedRecorded.length} entries, expected ${TASKS.length}`);
     }
-    const sibRecorded = Array.isArray(rec.seededSiblingsPending) ? rec.seededSiblingsPending : [];
-    const sibRefs = sibRecorded.map((x) => x?.taskRef);
-    if (sibRecorded.length !== 4 || rec.seededSiblingsStillPending !== 4) {
-        r.fails.push(`${id}: ${sibRecorded.length} seeded siblings listed, seededSiblingsStillPending ${JSON.stringify(rec.seededSiblingsStillPending)}, expected 4 and 4`);
+    // Clean-database plan 2.2 row 8: the four tasks of the run are decided and nothing else was ever pending, so the queue is empty.
+    for (const old of ['seededSiblingsPending', 'seededSiblingsStillPending', 'accidentOfTask']) {
+        if (old in rec) {
+            r.fails.push(`${id}: the record still carries the old field ${old} (dropped, plan section 4)`);
+        }
     }
-    const pendingList = Array.isArray(rec.pendingTasks) ? rec.pendingTasks.map((x) => (typeof x === 'string' ? x : x?.taskRef)) : null;
-    if (pendingList === null && typeof rec.pendingTasks !== 'number') {
-        r.fails.push(`${id}: pendingTasks is ${JSON.stringify(rec.pendingTasks)}, expected a count or a list`);
+    if (rec.pendingTasks !== 0) {
+        r.fails.push(`${id}: pendingTasks is ${JSON.stringify(rec.pendingTasks)}, expected the number 0 (every task of the run is decided, no seeded task exists)`);
     }
-    if (typeof rec.pendingTasks === 'number' && rec.pendingTasks < 4) {
-        r.fails.push(`${id}: pendingTasks is ${rec.pendingTasks}, the four seeded siblings alone are 4`);
+    if (!Array.isArray(rec.pendingTaskRefs) || rec.pendingTaskRefs.length !== 0) {
+        r.fails.push(`${id}: pendingTaskRefs is ${JSON.stringify(rec.pendingTaskRefs)}, expected an empty array`);
+    }
+    const pendingList = Array.isArray(rec.pendingTaskRefs) ? rec.pendingTaskRefs.map((x) => (typeof x === 'string' ? x : x?.taskRef)) : [];
+    const kp = rec.kpis ?? {};
+    if (String(kp.pendingDecisions) !== '0') {
+        r.fails.push(`${id}: kpis.pendingDecisions is ${JSON.stringify(kp.pendingDecisions)}, expected 0`);
+    }
+    if (typeof kp.decidedInWindow !== 'number' || kp.decidedInWindow !== decidedRecorded.length) {
+        r.fails.push(`${id}: kpis.decidedInWindow is ${JSON.stringify(kp.decidedInWindow)}, expected the number ${decidedRecorded.length} (the tasks decided in steps 22, 29, 31)`);
+    }
+    if (!Number.isInteger(kp.windowDays) || kp.windowDays <= 0) {
+        r.fails.push(`${id}: kpis.windowDays is ${JSON.stringify(kp.windowDays)}, expected a positive integer number of days`);
+    }
+    if (!/Nothing is held\./.test(String(kp.heldBreakdown))) {
+        r.fails.push(`${id}: kpis.heldBreakdown is ${JSON.stringify(kp.heldBreakdown)}, expected the sub text "Nothing is held."`);
+    }
+    if (!/Nothing is waiting on a person\./.test(String(rec.emptyMessage))) {
+        r.fails.push(`${id}: emptyMessage is ${JSON.stringify(rec.emptyMessage)}, expected "Nothing is waiting on a person."`);
     }
     const decidedRefs = [];
     for (const t of TASKS) {
@@ -1106,27 +1136,16 @@ export function l11_queue_after_decisions() {
         if (!nonEmpty(here.decidedBy)) {
             r.fails.push(`${id}: decidedTasks ${t.scenario} records no decidedBy`);
         }
-        if (sibRefs.includes(tk.taskRef) || (pendingList && pendingList.includes(tk.taskRef))) {
-            r.fails.push(`${id}: the decided task ${tk.taskRef} (${t.scenario}) is listed as pending or as a seeded sibling`);
+        if (pendingList.includes(tk.taskRef)) {
+            r.fails.push(`${id}: the decided task ${tk.taskRef} (${t.scenario}) is listed as pending`);
         }
-        // the seeded sibling of this type recorded at the decision step is pending now
-        for (const sib of tk.seededSiblingsPending ?? []) {
-            const ref = typeof sib === 'string' ? sib : sib?.taskRef;
-            if (!sibRefs.includes(ref)) {
-                r.fails.push(`${id}: the seeded sibling ${ref} of ${t.scenario} (step ${t.step}) is not in seededSiblingsPending`);
-            }
-            if (pendingList && !pendingList.includes(ref)) {
-                r.fails.push(`${id}: the seeded sibling ${ref} of ${t.scenario} is not in pendingTasks`);
-            }
+        // the decision step recorded no other pending task of the accident, so none can be pending now
+        if (!Array.isArray(tk.otherPendingTasksOfAccident) || tk.otherPendingTasksOfAccident.length !== 0) {
+            r.fails.push(`${id}: step ${t.step} recorded ${JSON.stringify(tk.otherPendingTasksOfAccident)} as other pending tasks of ${t.accidentRef}, expected an empty array on a database with no demo history`);
         }
     }
     if (new Set(decidedRefs).size !== decidedRefs.length) {
         r.fails.push(`${id}: the four decided task refs are not distinct: ${decidedRefs}`);
-    }
-    for (const ref of sibRefs) {
-        if (!TASK_REF.test(ref ?? '')) {
-            r.fails.push(`${id}: seeded sibling ref ${JSON.stringify(ref)}`);
-        }
     }
     return r;
 }

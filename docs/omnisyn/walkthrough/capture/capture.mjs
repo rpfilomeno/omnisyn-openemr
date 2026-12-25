@@ -21,12 +21,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
 import { mergeRecords, OBSERVED_FILE, readObserved } from './observed.mjs';
-import { OmniSynWeb } from './omnisyn-web.mjs';
+import { MAX_PNG_BYTES, OmniSynWeb, shrinkPngIfLarge } from './omnisyn-web.mjs';
 import { assertNoSecrets, maskAndAssertNoSecrets, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(HERE, '..', 'screenshots');
 const SHOTS_DROPDOWN = join(HERE, '..', 'screenshots-dropdown');
+const SHOTS_START = join(HERE, '..', 'screenshots-start');
 const DEMO_DATA = join(HERE, '..', '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
 const MODULE_PATH = '/interface/modules/custom_modules/oe-module-omnisyn/public/';
 const FEE_SHEET_OFFSET_PX = 250;
@@ -37,7 +38,8 @@ const CLOSED_PORT_URL = 'http://localhost:1';
 const RESET_PHRASE = 'RESET DEMO';
 // The retry service runs every 5 minutes (execute_interval 300 s), so the default wait must outlast one interval.
 const DEFAULT_OUTBOX_WAIT_S = 420;
-// The order the groups run in. H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
+// The order the groups run in. S is the start state of the OmniSyn database (read only, no steps of its own: it proves that Screens 4, 6 and 7
+// are empty before anything else runs, so it comes first). H is the two dated steps (S36, S44): they must run first on a fresh stack, before any
 // step has created today's visit for their patients. Their rows stay at their place in scenarios.json (the step
 // numbers and screenshot names do not change). J is the two later-added dated steps (S29, S46): they run right after
 // H, for the same reason. I is the other later-added dropdown scenarios (steps 41 and later): they run after B and
@@ -48,10 +50,10 @@ const DEFAULT_OUTBOX_WAIT_S = 420;
 // so the file order check below skips them. L is the insurer's view (steps 79 and later): it runs after G (it needs the
 // claims, the printouts and the task decisions of the groups before it) and before K and F, and it gives the claim
 // decisions of the insurer, so it needs a fresh pair like G.
-const GROUP_ORDER = ['H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'L', 'K', 'F'];
-const OUT_OF_FILE_ORDER = ['H', 'I', 'J', 'K', 'L'];
+const GROUP_ORDER = ['S', 'H', 'J', 'A', 'B', 'I', 'C', 'D', 'E', 'G', 'L', 'K', 'F'];
+const OUT_OF_FILE_ORDER = ['S', 'H', 'I', 'J', 'K', 'L'];
 const FILE_ORDER = GROUP_ORDER.filter((g) => !OUT_OF_FILE_ORDER.includes(g));
-const BACKOFFICE_GROUPS = ['G', 'L', 'K', 'F'];
+const BACKOFFICE_GROUPS = ['S', 'G', 'L', 'K', 'F'];
 const ADMIN_GROUPS = ['D', 'K', 'F'];
 const APPENDED_GROUPS = ['I', 'J', 'K', 'L'];
 // The claim decisions of Screen 4 (API value and the name of the button), the task states and accident statuses of Screen 6.
@@ -95,7 +97,9 @@ const DROPDOWN_ACTIONS = ['placeholder', 'open-list', 'choose', 'busy'];
 const USAGE = [
     'Usage: OPENEMR_BASE_URL=http://localhost:PORT node capture.mjs [--group A,B,...]',
     '',
-    'Groups (run in this order, each on its own): H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
+    'Groups (run in this order, each on its own): S the start state of the OmniSyn database (read only, no OpenEMR visit: Screens 4, 6 and 7 must be empty,',
+    '  as they are on a stack started with SEED_DEMO_HISTORY=off; it stops the run with a PROBLEM line when they are not; pictures go to screenshots-start/;',
+    '  it has no numbered step and runs first, also before K: node capture.mjs --group S,K), H dated visits (S44, S36; FIRST, on a fresh stack, before any other group),',
     '  J dated visits of the later-added scenarios (S29, S46; right after H, same reason),',
     '  A setup (also photographs the Demo scenario dropdown into screenshots-dropdown/), B core,',
     '  I the other later-added dropdown scenarios (steps 41 and later; after B and before C: S11 and S09 before S10 and S25),',
@@ -114,7 +118,7 @@ const USAGE = [
     '  admin login and the OmniSyn web variables like D and G.',
     '',
     'Options:',
-    '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: all groups except K, which runs on its own',
+    '  --group <letters>        comma list of groups, same as CAPTURE_GROUPS (default: S and all other groups except K, which runs on its own',
     '                           fresh stacks: node capture.mjs --group K)',
     '  --only <ids>             SMOKE MODE of group L (also CAPTURE_L_ONLY): only the claim steps of these fee scenarios (comma list,',
     '                           e.g. S01,S34); every real action and per-row assertion still runs, the queue and audit steps check',
@@ -127,8 +131,8 @@ const USAGE = [
     '  OPENEMR_ADMIN_USER       required for groups D, K and F, admin login (D creates the site-local code of step 19, K reads the',
     '                           audit log of the printouts, F is the admin group)',
     '  OPENEMR_ADMIN_PASSWORD   required for groups D, K and F, admin password',
-    '  OMNISYN_WEB_URL          required for groups G, L, K and F, base URL of the OmniSyn web app',
-    '  OMNISYN_WEB_USER         required for groups G, L, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
+    '  OMNISYN_WEB_URL          required for groups S, G, L, K and F, base URL of the OmniSyn web app',
+    '  OMNISYN_WEB_USER         required for groups S, G, L, K and F, OmniSyn web demo user (chosen in the demo dropdown if shown)',
     '                           (group K reads the Claims, Work Queue, Audit and e-LOG screens, so the user needs the capabilities',
     '                           of all of them, as the OmniSyn demo user superuser.sg has; group L also gives the first decision of referred claims, which needs s4.adjudicate; finalising uses OMNISYN_WEB_FINALISE_USER, claim.finalise, and the second approval OMNISYN_WEB_SECOND_USER, claim.decide.second)',
     '  OMNISYN_WEB_PASSWORD     needed for groups G, L, K and F only when the login page has no demo dropdown (it covers OMNISYN_WEB_USER only)',
@@ -228,6 +232,38 @@ function validateDropdownDemo() {
         }
         if (shotSpec.action === 'busy' && shotSpec.optional !== true) {
             found.push(`${label}: a busy shot must be optional (it may not be capturable)`);
+        }
+    }
+    return found;
+}
+
+const START_SCREENS = [4, 6, 7];
+
+/** Offline checks of the start state (group S): exactly one picture per Screen 4, 6 and 7, each with a plain unique .png name and a caption. */
+function validateStartState() {
+    const found = [];
+    const start = config.startState;
+    if (!start || typeof start !== 'object' || !Array.isArray(start.shots)) {
+        return ['startState is missing in scenarios.json (a list of shots)'];
+    }
+    const screens = start.shots.map((shotSpec) => shotSpec.screen);
+    if (screens.length !== START_SCREENS.length || START_SCREENS.some((screen) => screens.filter((value) => value === screen).length !== 1)) {
+        found.push(`startState needs exactly one shot for each of the screens ${START_SCREENS.join(', ')}`);
+    }
+    const ids = new Set();
+    const files = new Set();
+    for (const shotSpec of start.shots) {
+        const label = `startState ${shotSpec.id}`;
+        if (typeof shotSpec.id !== 'string' || shotSpec.id === '' || ids.has(shotSpec.id)) {
+            found.push(`${label}: the id is missing or duplicate`);
+        }
+        ids.add(shotSpec.id);
+        if (typeof shotSpec.file !== 'string' || !/^[\w-]+\.png$/.test(shotSpec.file) || files.has(shotSpec.file)) {
+            found.push(`${label}: the file is missing, not a plain .png name or duplicate`);
+        }
+        files.add(shotSpec.file);
+        if (typeof shotSpec.caption !== 'string' || shotSpec.caption === '') {
+            found.push(`${label}: no caption`);
         }
     }
     return found;
@@ -447,6 +483,7 @@ function validateConfig() {
         problems.push('scenarios.json lifecycleProvenance.omnisynCommit must be a 40-character lowercase hex commit');
     }
     problems.push(...validateDropdownDemo());
+    problems.push(...validateStartState());
     const order = steps.filter((s) => !OUT_OF_FILE_ORDER.includes(s.group)).map((s) => FILE_ORDER.indexOf(s.group));
     if (order.some((value, index) => index > 0 && value < order[index - 1])) {
         problems.push(`the steps (leaving out groups ${OUT_OF_FILE_ORDER.join(', ')}) are not in group order ${FILE_ORDER.join(', ')}`);
@@ -506,10 +543,10 @@ const adminPassword = process.env.OPENEMR_ADMIN_PASSWORD ?? '';
 const webUrl = process.env.OMNISYN_WEB_URL ?? '';
 const needsBackoffice = BACKOFFICE_GROUPS.some((g) => groups.has(g));
 if (needsBackoffice && webUrl === '') {
-    fail2('OMNISYN_WEB_URL is not set, and group G, L, K or F was requested (they use the OmniSyn back-office screens).');
+    fail2('OMNISYN_WEB_URL is not set, and group S, G, L, K or F was requested (they use the OmniSyn back-office screens).');
 }
 if (needsBackoffice && (process.env.OMNISYN_WEB_USER ?? '') === '') {
-    fail2('OMNISYN_WEB_USER is not set, and group G, L, K or F was requested.');
+    fail2('OMNISYN_WEB_USER is not set, and group S, G, L, K or F was requested.');
 }
 if (groups.has('L') && new Set([finaliserUser, process.env.OMNISYN_WEB_USER ?? '', secondUser]).size !== 3) {
     fail2('Group L needs three different OmniSyn users: OMNISYN_WEB_FINALISE_USER, OMNISYN_WEB_USER and OMNISYN_WEB_SECOND_USER must differ (the second approval must come from a different person than the first decision).');
@@ -526,6 +563,7 @@ const { chromium } = await import('playwright-core');
 const catalogue = loadCatalogue(config.siteLocalCode ?? null);
 mkdirSync(SHOTS, { recursive: true });
 mkdirSync(SHOTS_DROPDOWN, { recursive: true });
+mkdirSync(SHOTS_START, { recursive: true });
 
 const problems = [];
 let web = null;
@@ -620,9 +658,18 @@ async function takeShot(page, file, fit, beforeShot = null) {
         await beforeShot();
     }
     await page.screenshot({ path: file });
+    checkPictureSize(file);
     if (fit) {
         await page.setViewportSize(VIEWPORT);
         await page.waitForTimeout(300);
+    }
+}
+
+/** A picture over the size limit is recompressed losslessly (pixels unchanged); a PROBLEM is recorded when it is still over. */
+function checkPictureSize(file) {
+    const shrunk = shrinkPngIfLarge(file);
+    if (shrunk !== null && shrunk.over) {
+        problems.push(`${file.split('/').at(-1)} is ${shrunk.after} bytes after lossless recompression, over the ${MAX_PNG_BYTES} byte limit`);
     }
 }
 
@@ -2172,7 +2219,12 @@ async function runQueueStep(site, step) {
         if (found === null) {
             throw new Error(`${label}: the task ${own.taskRef} of the claim ${claimRef} is not in the pending queue for ${wanted.accidentRef} (nothing was decided)`);
         }
+        // The database has no demo history, so the only pending task of the accident is the one the Check created (OmniSyn lifecycle.ts:241-251 reads
+        // any pending task of the accident; nothing else writes tasks). Anything else listed here is a problem, and is recorded.
         const siblings = (site.queueSnapshots.at(-1) ?? []).filter((task) => task.accident_ref === wanted.accidentRef && task.task_ref !== own.taskRef).map((task) => ({ taskRef: task.task_ref, taskType: task.task_type }));
+        for (const other of siblings) {
+            problems.push(`${label}: the queue holds the task ${other.taskRef} (${other.taskType}) of ${wanted.accidentRef} besides the task of the Check; the database is not a no-history one (with no demo history only the task of the Check is pending on the accident)`);
+        }
         await site.selectTask(found.taskRef);
         if (!(await site.canDecide(found.taskRef))) {
             throw new Error(`the OmniSyn web role may not decide the ${found.taskType} task of ${wanted.accidentRef}`);
@@ -2219,7 +2271,7 @@ async function runQueueStep(site, step) {
             decidedBy: afterRow === undefined || typeof afterRow.decided_by !== 'string' ? null : scrub(afterRow.decided_by),
             accidentStatusAfter: accidentAfter,
             expectAfter: want,
-            seededSiblingsPending: siblings,
+            otherPendingTasksOfAccident: siblings,
         });
         log(`${step.id}: ${found.taskType} task ${found.taskRef} of the Check of ${wanted.scenario} (${own.from}) recorded as ${state[1]}, accident ${accidentAfter}`);
     }
@@ -2231,11 +2283,11 @@ async function runQueueStep(site, step) {
         if (pendingRefs.includes(result.taskRef)) {
             problems.push(`${step.id}: the decided task ${result.taskRef} is still in the pending queue`);
         }
-        const gone = result.seededSiblingsPending.filter((sibling) => !pendingRefs.includes(sibling.taskRef));
+        const gone = result.otherPendingTasksOfAccident.filter((sibling) => !pendingRefs.includes(sibling.taskRef));
         if (gone.length > 0) {
             problems.push(`${step.id}: a task that this step did not decide left the pending queue: ${gone.map((sibling) => sibling.taskRef).join(', ')}`);
         }
-        result.seededSiblingsPendingAfter = result.seededSiblingsPending.filter((sibling) => pendingRefs.includes(sibling.taskRef)).length;
+        result.otherPendingTasksOfAccidentAfter = result.otherPendingTasksOfAccident.filter((sibling) => pendingRefs.includes(sibling.taskRef)).length;
     }
     await site.page.evaluate(() => window.scrollTo(0, 0));
     await site.page.waitForTimeout(800);
@@ -2717,6 +2769,7 @@ async function photographPrintout(context, html, step, file) {
         const values = secrets();
         await maskAndAssertNoSecrets(printPage, values, step.id);
         await printPage.screenshot({ path: file, fullPage: true });
+        checkPictureSize(file);
         const { forLine, ...rest } = facts;
         // The patient name is synthetic; only whether the printout carries a name is recorded, never the name itself.
         // The token is a pseudonym that OmniSyn already knows, and is recorded.
@@ -3526,6 +3579,10 @@ async function runClaimsListStep(site, step) {
             matchesPanel: Object.values(checkedAgainst).every(Boolean),
         });
     }
+    // The OmniSyn database has no history: the list filtered by Source OPENEMR holds the claims of this trail and no other row.
+    if (listed.length !== claims.length) {
+        problems.push(`${step.id}: the claim queue filtered by Source OPENEMR shows ${listed.length} row(s), the trail has ${claims.length} distinct claim(s); on a database with no demo history no other claim is listed`);
+    }
     await site.scrollTo('.dt');
     await site.shot(stepFile(step, 'output'), step.id);
     log(`${step.id}: ${claims.length} trail claims found on Screen 4, all matching the panel: ${claims.every((claim) => claim.matchesPanel)}`);
@@ -3549,8 +3606,11 @@ async function runClaimDetailStep(site, step) {
     if (confirm.length === 0) {
         problems.push(`${step.id}: the claim ${held.claimRef} has no pending CONFIRM_ACCIDENT task`);
     }
-    // The page can also list older pending tasks for the same accident (seeded demo tasks). The task that the Check of
-    // step 74 created is the newest one: task references are HITL-<date>-<sequence>, fixed width, so they sort in creation order.
+    // On a database with no demo history the Check of step 74 created the only pending CONFIRM_ACCIDENT task of the claim (no other
+    // source writes tasks). It is still picked as the newest by reference (HITL-<date>-<sequence>, fixed width, creation order).
+    if (confirm.length > 1) {
+        problems.push(`${step.id}: the claim ${held.claimRef} has ${confirm.length} pending CONFIRM_ACCIDENT tasks, expected exactly one (the one the Check of step 74 created)`);
+    }
     const created = [...confirm].sort((a, b) => (a.taskRef < b.taskRef ? 1 : a.taskRef > b.taskRef ? -1 : 0))[0] ?? null;
     if (created === null) {
         throw new Error(`${step.id}: no task created by the check of step 74 can be selected`);
@@ -3600,6 +3660,14 @@ async function runQueueHeldStep(site, step) {
     }
     const pending = site.queueSnapshots.at(-1) ?? [];
     const patients = [...new Set(trailChecks(step.id).map(({ facts }) => facts.patientToken).filter((token) => token !== null))];
+    // Only the held claim's patient has a pending task from group K's pair: the Check of step 74. The other trail patients have none.
+    for (const token of patients) {
+        const wanted = token === found.patient ? 1 : 0;
+        const have = pending.filter((task) => task.patient_token === token).length;
+        if (have !== wanted) {
+            problems.push(`${step.id}: ${have} pending task(s) for ${token} in the queue, expected ${wanted} (no demo history: only the task of the held claim is pending)`);
+        }
+    }
     log(`${step.id}: task ${found.taskType} of the held claim found, decisions sent so far ${site.decisionsSince()}`);
     return {
         accidentRef: held.accidentRef,
@@ -4188,15 +4256,22 @@ function needRecord(stepId, id) {
     return record;
 }
 
-/** The four decided tasks of steps 22, 29 and 31, from their records: [{ stepId, scenario, taskRef, taskType, decision, decidedBy, seededSiblingsPending }]. */
+/** The four decided tasks of steps 22, 29 and 31, from their records: [{ stepId, scenario, taskRef, taskType, decision, decidedBy, otherPendingTasksOfAccident }]. */
 function decidedTasks(stepId) {
     return steps.filter((candidate) => candidate.kind === 'backoffice' && candidate.screen === 6 && candidate.group === 'G').flatMap((candidate) => {
         const record = needRecord(stepId, candidate.id);
-        return (record.tasks ?? []).map((task) => ({ stepId: candidate.id, scenario: task.scenario, taskRef: task.taskRef, taskType: task.taskType, decision: task.decision, decidedBy: task.decidedBy ?? null, seededSiblingsPending: task.seededSiblingsPending ?? [] }));
+        return (record.tasks ?? []).map((task) => ({ stepId: candidate.id, scenario: task.scenario, taskRef: task.taskRef, taskType: task.taskType, decision: task.decision, decidedBy: task.decidedBy ?? null, otherPendingTasksOfAccident: task.otherPendingTasksOfAccident ?? [] }));
     });
 }
 
-/** Step queue-after-decisions: the work queue after the four task decisions (read only). */
+const QUEUE_EMPTY_MESSAGE = 'Nothing is waiting on a person.';
+
+/**
+ * Step queue-after-decisions: the work queue after the four task decisions (read only). OmniSyn lists only pending tasks and the
+ * database holds no task but the ones this run created (no demo history), all of which steps 22, 29 and 31 decided, so the queue is
+ * empty: no pending task, the pending tile 0, the held value breakdown empty and the "Decided, last N days" tile equal to the number
+ * of tasks decided (OmniSyn packages/db/sql/migrations/022_s56_read_models.sql:164-183, apps/web/src/screens/s6/HitlKpis.tsx:36-44, 74-83).
+ */
 async function runQueueAfterStep(site, step) {
     const decided = decidedTasks(step.id);
     if (decided.length === 0 || decided.some((task) => typeof task.taskRef !== 'string')) {
@@ -4209,31 +4284,45 @@ async function runQueueAfterStep(site, step) {
         throw new Error(`${step.id}: the work queue was not loaded`);
     }
     const pendingRefs = pending.map((task) => task.task_ref);
+    const kpis = await site.queueKpis();
+    const emptyMessage = await site.emptyNote(QUEUE_EMPTY_MESSAGE);
     await site.page.evaluate(() => window.scrollTo(0, 0));
     await site.shot(stepFile(step, 'input'), step.id);
-    await site.scrollTo('.dt');
+    // The Pending queue card exists whenever the queue loaded (OmniSyn QueueScreen.tsx:495-497); here it holds the empty message.
+    await site.scrollTo('#s6-list-h');
     await site.shot(stepFile(step, 'output'), step.id);
     const decidedStillPending = decided.filter((task) => pendingRefs.includes(task.taskRef)).map((task) => task.taskRef);
     for (const ref of decidedStillPending) {
         problems.push(`${step.id}: the decided task ${ref} is still pending`);
     }
-    const siblings = decided.flatMap((task) => task.seededSiblingsPending.map((sibling) => ({ ...sibling, accidentOfTask: task.taskRef })));
-    const siblingsGone = siblings.filter((sibling) => !pendingRefs.includes(sibling.taskRef));
-    for (const sibling of siblingsGone) {
-        problems.push(`${step.id}: the task ${sibling.taskRef}, which no step decided, is not pending any more`);
+    if (pending.length !== 0) {
+        problems.push(`${step.id}: ${pending.length} task(s) are pending (${pendingRefs.join(', ')}); on a database with no demo history every task of this run is decided, so the queue is empty`);
+    }
+    if (kpis.pendingDecisions !== '0') {
+        problems.push(`${step.id}: the "Pending decisions" tile reads "${kpis.pendingDecisions}", expected "0"`);
+    }
+    if (kpis.decidedInWindow !== decided.length) {
+        problems.push(`${step.id}: the "${kpis.decidedLabel}" tile reads "${kpis.decidedInWindow}", expected "${decided.length}" (the tasks decided in steps 22, 29 and 31)`);
+    }
+    if (kpis.heldBreakdown !== 'Nothing is held.') {
+        problems.push(`${step.id}: the "Held claim value" tile says "${kpis.heldBreakdown}", expected "Nothing is held."`);
+    }
+    if (emptyMessage === '') {
+        problems.push(`${step.id}: the page does not show "${QUEUE_EMPTY_MESSAGE}"`);
     }
     const decisionsPosted = site.decisionsSince();
     const otherWrites = site.writesSince().length;
     if (decisionsPosted !== 0 || otherWrites !== 0) {
         problems.push(`${step.id}: this read only step sent ${decisionsPosted} decision request(s) and ${otherWrites} other write(s) (${site.writesSince().join(', ')})`);
     }
-    log(`${step.id}: ${decided.length} decided tasks, none pending: ${decidedStillPending.length === 0}; ${siblings.length - siblingsGone.length} of ${siblings.length} other tasks of their accidents still pending`);
+    log(`${step.id}: ${decided.length} decided tasks, none pending: ${decidedStillPending.length === 0}; ${pending.length} pending, tiles pending ${kpis.pendingDecisions}, decided ${kpis.decidedInWindow}`);
     return {
         decidedTasks: decided.map((task) => ({ stepId: task.stepId, scenario: task.scenario, taskRef: task.taskRef, taskType: task.taskType, decision: task.decision, decidedBy: task.decidedBy })),
         decidedStillPending,
-        seededSiblingsPending: siblings,
-        seededSiblingsStillPending: siblings.length - siblingsGone.length,
         pendingTasks: pending.length,
+        pendingTaskRefs: pendingRefs,
+        kpis: { pendingDecisions: kpis.pendingDecisions, decidedInWindow: kpis.decidedInWindow, windowDays: kpis.windowDays, decidedLabel: kpis.decidedLabel, heldBreakdown: kpis.heldBreakdown },
+        emptyMessage,
         decisionsPosted,
         otherWrites,
     };
@@ -4241,8 +4330,8 @@ async function runQueueAfterStep(site, step) {
 
 /**
  * Step audit-after-decisions: the audit trail rows of the claim lifecycle (finalise, first decision, second approval) and of
- * the task decisions (read only). The rows of the lifecycle actions are the ones written by the user of the run (the demo
- * seed of OmniSyn may hold rows of its own), and each must be the audit reference that a claim step recorded.
+ * the task decisions (read only). The rows of the lifecycle actions are the ones written by the user of the run (rows the
+ * run did not write are counted, not compared), and each must be the audit reference that a claim step recorded.
  */
 async function runAuditAfterStep(site, step, claimSteps) {
     const claims = claimSteps.map((claimStep) => ({ step: claimStep, record: needRecord(step.id, claimStep.id) }));
@@ -4272,10 +4361,9 @@ async function runAuditAfterStep(site, step, claimSteps) {
     await site.shot(stepFile(step, 'output'), step.id);
     const counts = {};
     const adjudications = [];
-    // The rows of the run are told from the rows of the OmniSyn demo seed by the audit references that the claim steps recorded,
-    // never by type or user alone: the seed already wrote rows of the same types. Every recorded reference must be in the trail
-    // with the right type, actor and member; the rows of that type that carry a recorded reference number exactly the recorded
-    // actions; the other rows are the seed's (or other users') and are only counted, not compared with anything.
+    // The rows of the run are told from other rows by the audit references that the claim steps recorded, never by type or user
+    // alone. Every recorded reference must be in the trail with the right type, actor and member; the rows of that type that carry
+    // a recorded reference number exactly the recorded actions; any other row is not from this run and is only counted (rowsNotFromThisRun).
     const page = 100;
     const runRows = (action, wanted, refOf, userOf) => {
         const all = found[action];
@@ -4300,7 +4388,7 @@ async function runAuditAfterStep(site, step, claimSteps) {
             problems.push(`${step.id}: ${mine.length} ${action} row(s) of this run (by the recorded audit references) in the trail, ${wanted.length} claim step action(s) recorded`);
         }
         counts[action] = mine.length;
-        return { wanted: wanted.length, runRows: mine.length, seedRowsBefore: all.length - mine.length, totalRows: all.length, auditRefs: refs.sort(), found: detail };
+        return { wanted: wanted.length, runRows: mine.length, rowsNotFromThisRun: all.length - mine.length, totalRows: all.length, auditRefs: refs.sort(), found: detail };
     };
     const lifecycle = {
         CLAIM_FINALISED: runRows('CLAIM_FINALISED', finalised, (record) => record.finalise.stampAuditRef, (record) => record.finalise.user),
@@ -4316,14 +4404,14 @@ async function runAuditAfterStep(site, step, claimSteps) {
     const hitl = {};
     for (const [action, state] of [['HITL_APPROVED', 'APPROVED'], ['HITL_DECLINED', 'DECLINED']]) {
         const wanted = tasks.filter((task) => task.decision === state);
-        // The OmniSyn demo seed holds HITL rows of its own (other users), so only the rows of the user that decided count.
+        // Only the rows of the user that decided count; any other HITL row is not from this run.
         const deciders = [...new Set(tasks.map((task) => task.decidedBy).filter((user) => user !== null))];
         const all = found[action];
         const rows = deciders.length === 0 ? all : all.filter((row) => deciders.includes(row.actor_user));
         counts[action] = rows.length;
-        hitl[action] = { wanted: wanted.length, rows: rows.length, totalRows: all.length, taskRefs: wanted.map((task) => task.taskRef) };
+        hitl[action] = { wanted: wanted.length, rows: rows.length, rowsNotFromThisRun: all.length - rows.length, totalRows: all.length, taskRefs: wanted.map((task) => task.taskRef) };
         if (deciders.length === 0) {
-            problems.push(`${step.id}: the task records name no deciding user, so the ${action} rows of that user cannot be told from the seeded ones`);
+            problems.push(`${step.id}: the task records name no deciding user, so the ${action} rows of that user cannot be told from other rows`);
         }
         if (rows.length !== wanted.length) {
             problems.push(`${step.id}: ${rows.length} ${action} row(s) written by ${deciders.join(', ') || 'the deciding user'} in the audit trail, ${wanted.length} expected (the tasks decided in steps 22, 29 and 31)`);
@@ -4393,9 +4481,106 @@ async function runGroupL(browser, lSteps) {
     }
 }
 
+const START_MESSAGES = {
+    claims: 'No claims have been checked yet.',
+    queue: 'Nothing is waiting on a person.',
+    elogRequests: 'No request is waiting for the payer.',
+    elogEpisodes: 'No episode has an e-LOG yet.',
+};
+
+/**
+ * Group S, the start state of the OmniSyn database (read only, no OpenEMR visit, no numbered step). The stack is started with
+ * SEED_DEMO_HISTORY=off (OmniSyn apps/api/src/cli.ts:21-24), so before the first check of the walkthrough Screen 4 lists no claim
+ * (apps/web/src/screens/s4/ClaimsList.tsx:172, 187), Screen 6 has no pending or decided task (QueueScreen.tsx:187, HitlKpis.tsx) and
+ * Screen 7 has no request and no episode (ElogScreen.tsx:242, 330, the pending tile). Any difference is a PROBLEM: the database is not
+ * a fresh pair with no history, and every later expectation of the walkthrough would be wrong. Screen 3 is only recorded (no assertion).
+ */
+async function runStartState(browser) {
+    const site = await getWeb(browser);
+    const specs = Object.fromEntries(config.startState.shots.map((shotSpec) => [shotSpec.screen, shotSpec]));
+    const wrong = [];
+    const expectEq = (what, got, want) => {
+        if (got !== want) {
+            wrong.push(`${what} is ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+        }
+    };
+    site.beginReadOnly();
+    const fileOf = (screen) => join(SHOTS_START, specs[screen].file);
+
+    await site.openClaims();
+    const claimsRows = site.latestClaims().length;
+    const claimsTotal = site.claimsSnapshots.at(-1)?.total ?? null;
+    const claimsMessage = await site.emptyNote(START_MESSAGES.claims);
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(fileOf(4), 'start-state');
+    expectEq('Screen 4 claim rows', claimsRows, 0);
+    if (claimsTotal !== null) {
+        expectEq('Screen 4 claim total', claimsTotal, 0);
+    }
+    expectEq('Screen 4 empty message', claimsMessage, START_MESSAGES.claims);
+
+    await site.openQueue();
+    const pending = await site.pendingTasks();
+    if (pending === null) {
+        throw new Error('start-state: the work queue was not loaded');
+    }
+    const kpis = await site.queueKpis();
+    const queueMessage = await site.emptyNote(START_MESSAGES.queue);
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(fileOf(6), 'start-state');
+    expectEq('Screen 6 pending tasks', pending.length, 0);
+    expectEq('Screen 6 "Pending decisions" tile', kpis.pendingDecisions, '0');
+    expectEq('Screen 6 "Decided" tile', kpis.decidedInWindow, 0);
+    expectEq('Screen 6 empty message', queueMessage, START_MESSAGES.queue);
+
+    await site.openElog();
+    const elogPending = await site.text('[data-testid=s7-pending]');
+    const elogEpisodes = await site.page.locator('#s7-episodes-h').locator('xpath=ancestor::section[1]').locator('tbody tr').count();
+    const elogMessages = [await site.emptyNote(START_MESSAGES.elogRequests), await site.emptyNote(START_MESSAGES.elogEpisodes)];
+    await site.page.evaluate(() => window.scrollTo(0, 0));
+    await site.shot(fileOf(7), 'start-state');
+    expectEq('Screen 7 pending requests', elogPending, '0');
+    expectEq('Screen 7 episode rows', elogEpisodes, 0);
+    expectEq('Screen 7 requests empty message', elogMessages[0], START_MESSAGES.elogRequests);
+    expectEq('Screen 7 episodes empty message', elogMessages[1], START_MESSAGES.elogEpisodes);
+
+    // Evidence only: the audit trail (not asserted: its rows are not a transaction history of the screens above).
+    await site.openAudit(100);
+    const auditRows = site.latestAuditRows().length;
+    const auditActions = [...new Set(site.latestAuditRows().map((row) => row.action).filter((action) => typeof action === 'string'))].sort();
+    const auditChain = await site.maskedText('#s3-chain-h', 120);
+
+    const writes = site.writesSince();
+    if (writes.length !== 0) {
+        wrong.push(`this read only group sent ${writes.join(', ')}`);
+    }
+    for (const what of wrong) {
+        problems.push(`start-state: ${what}; the database is not empty: it is not a fresh no-history pair`);
+    }
+    writeExtras({
+        startState: {
+            claims: { rows: claimsRows, emptyMessage: claimsMessage },
+            queue: { pendingTasks: pending.length, pendingDecisionsTile: kpis.pendingDecisions, decidedTile: String(kpis.decidedInWindow), emptyMessage: queueMessage },
+            elog: { pendingRequests: elogPending, episodeRows: elogEpisodes, emptyMessages: elogMessages },
+            audit: { rows: auditRows, actions: auditActions, chain: auditChain },
+            shots: config.startState.shots.map(({ id, screen, file }) => ({ id, screen, file })),
+        },
+    });
+    log(`start state: claims ${claimsRows}, pending tasks ${pending.length}, tiles ${kpis.pendingDecisions}/${kpis.decidedInWindow}, e-LOG pending "${elogPending}" and ${elogEpisodes} episode row(s); audit ${auditRows} row(s), chain "${auditChain}"${wrong.length === 0 ? '' : ' (NOT EMPTY)'}`);
+}
+
 // ---- Main ----
 
 async function runGroup(browser, letter) {
+    if (letter === 'S') {
+        try {
+            await runStartState(browser);
+        } catch (error) {
+            error.stepId = 'start-state';
+            throw error;
+        }
+        return;
+    }
     const groupSteps = steps.filter((s) => s.group === letter);
     if (letter === 'A') {
         await runSetupGroup(browser, groupSteps);

@@ -15,7 +15,83 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { constants as zlibConstants, deflateSync, inflateSync } from 'node:zlib';
 import { maskAndAssertNoSecrets, maskSecretsInPage, secretValues } from './secrets.mjs';
+
+/** The size limit of a picture of the walkthrough (the same 400 KiB that render-readme.mjs enforces; it is never raised). */
+export const MAX_PNG_BYTES = 400 * 1024;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    }
+    return c >>> 0;
+});
+
+function crc32(buffer) {
+    let c = 0xffffffff;
+    for (const byte of buffer) {
+        c = CRC_TABLE[(c ^ byte) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+}
+
+function pngChunk(type, data) {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, 'latin1');
+    const tail = Buffer.alloc(4);
+    tail.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+    return Buffer.concat([head, data, tail]);
+}
+
+/**
+ * Lossless recompression of a PNG that is larger than the limit: the IDAT chunks are joined, inflated and deflated again at level 9
+ * (memLevel 9, the default and the filtered strategy, the smallest result wins), and written as one IDAT; every other chunk is kept.
+ * The inflated scanline data before and after must be byte-identical, so the pixels cannot change (it throws otherwise and writes
+ * nothing). A file at or under the limit is never touched. Returns null when untouched, else { before, after, over } (bytes; over is
+ * true when the file is still larger than the limit). Uses node's zlib only.
+ */
+export function shrinkPngIfLarge(file, limit = MAX_PNG_BYTES) {
+    const bytes = readFileSync(file);
+    if (bytes.length <= limit) {
+        return null;
+    }
+    if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE)) {
+        throw new Error(`${file} is not a PNG file`);
+    }
+    const chunks = [];
+    for (let offset = 8; offset < bytes.length;) {
+        const length = bytes.readUInt32BE(offset);
+        chunks.push({ type: bytes.toString('latin1', offset + 4, offset + 8), data: bytes.subarray(offset + 8, offset + 8 + length) });
+        offset += 12 + length;
+    }
+    const raw = inflateSync(Buffer.concat(chunks.filter((c) => c.type === 'IDAT').map((c) => c.data)));
+    const candidates = [zlibConstants.Z_DEFAULT_STRATEGY, zlibConstants.Z_FILTERED].map((strategy) => deflateSync(raw, { level: 9, memLevel: 9, strategy }));
+    const best = candidates.reduce((a, b) => (b.length < a.length ? b : a));
+    if (!inflateSync(best).equals(raw)) {
+        throw new Error(`recompressing ${file} did not give the same scanline data`);
+    }
+    let placed = false;
+    const out = [PNG_SIGNATURE];
+    for (const chunk of chunks) {
+        if (chunk.type !== 'IDAT') {
+            out.push(pngChunk(chunk.type, chunk.data));
+        } else if (!placed) {
+            out.push(pngChunk('IDAT', best));
+            placed = true;
+        }
+    }
+    const result = Buffer.concat(out);
+    if (result.length >= bytes.length) {
+        return { before: bytes.length, after: bytes.length, over: bytes.length > limit };
+    }
+    writeFileSync(file, result);
+    process.stdout.write(`recompressed ${file.split('/').at(-1)}: ${bytes.length} -> ${result.length} bytes\n`);
+    return { before: bytes.length, after: result.length, over: result.length > limit };
+}
 
 /** The only OmniSyn web paths the walkthrough opens. */
 export const ALLOWED_PATHS = ['/login', '/registries', '/audit', '/queue', '/elog', '/claims'];
@@ -226,6 +302,10 @@ export class OmniSynWeb {
         const values = secretValues();
         await maskAndAssertNoSecrets(this.page, values, stepId);
         await this.page.screenshot({ path: file });
+        const shrunk = shrinkPngIfLarge(file);
+        if (shrunk !== null && shrunk.over) {
+            throw new Error(`OmniSyn web: the picture ${file.split('/').at(-1)} is ${shrunk.after} bytes after lossless recompression, over the ${MAX_PNG_BYTES} byte limit`);
+        }
     }
 
     async text(selector) {
@@ -345,6 +425,44 @@ export class OmniSynWeb {
                 daysElapsed: read('Days elapsed'),
             };
         }));
+    }
+
+    /** The textContent of the first match, whitespace collapsed (not innerText: it follows CSS text-transform, so the case would depend on the style). */
+    async rawText(selector) {
+        const raw = await this.page.locator(selector).first().textContent().catch(() => null);
+        return (raw ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    /**
+     * The figures of the Screen 6 tile row as the page shows them: the pending tile (text), the "Decided, last N days" tile as a number
+     * with its window N as a number (both parsed from digits; a text that is not digits throws, so the step reports a PROBLEM and never
+     * records null), and the held value breakdown (text). Waits for the tile row (it loads its own answer after the queue).
+     */
+    async queueKpis() {
+        await this.page.waitForSelector('[data-testid=s6-kpis]', { timeout: 30000 });
+        const decidedTile = '[role=group][aria-label="Decided in the window"]';
+        const label = await this.rawText(`${decidedTile} .b-kpi-label`);
+        const window = /last\s+(\d+)\s+days/i.exec(label);
+        const decidedText = await this.rawText(`${decidedTile} .b-kpi-value`);
+        if (window === null) {
+            throw new Error(`OmniSyn web: the "Decided" tile label "${label}" does not name the window in days ("last N days"), so the window cannot be read`);
+        }
+        if (!/^\d+$/.test(decidedText)) {
+            throw new Error(`OmniSyn web: the "Decided" tile reads "${decidedText}", which is not a count of digits`);
+        }
+        return {
+            pendingDecisions: await this.rawText('[data-testid=s6-pending]'),
+            decidedInWindow: Number(decidedText),
+            decidedLabel: label,
+            windowDays: Number(window[1]),
+            heldBreakdown: await this.rawText('[data-testid=s6-held-breakdown]'),
+        };
+    }
+
+    /** The text of the first paragraph of the page that equals `message` once whitespace is collapsed ('' when there is none): an empty-state note. */
+    async emptyNote(message) {
+        const found = await this.page.$$eval('p', (nodes, wanted) => nodes.map((n) => (n.textContent ?? '').replace(/\s+/g, ' ').trim()).find((t) => t === wanted) ?? '', message);
+        return found;
     }
 
     async scrollTo(selector) {

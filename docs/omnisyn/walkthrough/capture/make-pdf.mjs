@@ -196,10 +196,10 @@ async function print(markdown, executablePath) {
     }
 }
 
-/** The numbers of PNG files on disk that the note quotes: step screenshots and dropdown screenshots. */
+/** The numbers of PNG files on disk that the note quotes: step screenshots, dropdown screenshots and the start state screenshots. */
 function pngCounts() {
-    const count = (folder) => readdirSync(join(WALKTHROUGH, folder)).filter((f) => f.endsWith('.png')).length;
-    return { stepScreenshots: count('screenshots'), dropdownScreenshots: count('screenshots-dropdown') };
+    const count = (folder) => (existsSync(join(WALKTHROUGH, folder)) ? readdirSync(join(WALKTHROUGH, folder)).filter((f) => f.endsWith('.png')).length : 0);
+    return { stepScreenshots: count('screenshots'), dropdownScreenshots: count('screenshots-dropdown'), startScreenshots: count('screenshots-start') };
 }
 
 async function main() {
@@ -222,8 +222,8 @@ async function main() {
             process.exit(1);
         }
         const disk = pngCounts();
-        if (disk.stepScreenshots !== noted.stepScreenshots || disk.dropdownScreenshots !== noted.dropdownScreenshots) {
-            console.error(`make-pdf --verify: the folders hold ${disk.stepScreenshots} step and ${disk.dropdownScreenshots} dropdown screenshots, the recorded counts are ${noted.stepScreenshots} and ${noted.dropdownScreenshots}`);
+        if (disk.stepScreenshots !== noted.stepScreenshots || disk.dropdownScreenshots !== noted.dropdownScreenshots || disk.startScreenshots !== noted.startScreenshots) {
+            console.error(`make-pdf --verify: the folders hold ${disk.stepScreenshots} step, ${disk.dropdownScreenshots} dropdown and ${disk.startScreenshots} start state screenshots, the recorded counts are ${noted.stepScreenshots}, ${noted.dropdownScreenshots} and ${noted.startScreenshots}`);
             process.exit(1);
         }
         console.log(`make-pdf --verify: ${actual} pages, matches the README note`);
@@ -244,16 +244,17 @@ async function main() {
         const text = readNoteText();
         const disk = pngCounts();
         const today = new Date().toISOString().slice(0, 10);
-        if (text.pdf.printedOn === today && actual === text.pdf.pages && disk.stepScreenshots === text.pdf.stepScreenshots && disk.dropdownScreenshots === text.pdf.dropdownScreenshots) {
+        if (text.pdf.printedOn === today && actual === text.pdf.pages && disk.stepScreenshots === text.pdf.stepScreenshots && disk.dropdownScreenshots === text.pdf.dropdownScreenshots && disk.startScreenshots === text.pdf.startScreenshots) {
             console.log(`make-pdf: wrote ${PDF_FILE} (${count} images embedded, ${actual} pages, stable after ${attempt} print(s))`);
             return;
         }
-        console.log(`make-pdf: print ${attempt} has ${actual} pages, the README note says ${text.pdf.pages} (counts on disk: ${disk.stepScreenshots} step, ${disk.dropdownScreenshots} dropdown); updating the note`);
+        console.log(`make-pdf: print ${attempt} has ${actual} pages, the README note says ${text.pdf.pages} (counts on disk: ${disk.stepScreenshots} step, ${disk.dropdownScreenshots} dropdown, ${disk.startScreenshots} start state); updating the note`);
         text.pdf.pages = actual;
         text.pdf.printedOn = today;
         // The counts are read from the folders on every print, never typed by hand.
         text.pdf.stepScreenshots = disk.stepScreenshots;
         text.pdf.dropdownScreenshots = disk.dropdownScreenshots;
+        text.pdf.startScreenshots = disk.startScreenshots;
         writeFileSync(README_TEXT, `${JSON.stringify(text, null, 2)}\n`);
         await execFileAsync(process.execPath, [join(HERE, 'render-readme.mjs')], { cwd: HERE });
     }

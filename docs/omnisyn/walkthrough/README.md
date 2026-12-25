@@ -5,11 +5,11 @@ This walkthrough lets you reproduce, from the OpenEMR fee sheet, the clerk scena
 Everything here is synthetic: the patients are `SYN-P01` to `SYN-P16` and the logins are demo accounts. **The scenarios write rows**: each patient gets one visit (encounter) for the day, and a code added on the fee sheet is stored as a billing line when the sheet is saved. Use only a throwaway stack, never one that holds real data (see "Cleanup").
 
 <!-- BEGIN shots-summary -->
-Screenshots were captured between 2026-12-23 and 2026-12-24 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 303 PNG files (131 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 395 KiB and together they are 49935 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above.
+Screenshots were captured on 2026-12-25 with the script in [`capture/`](capture/) (see "Regenerate the screenshots"). There are 303 PNG files (131 steps, an input and an output each, and 41 printout pictures taken after a Save); the largest is 402 KiB and together they are 49253 KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are 5 more PNG files in [`screenshots-dropdown/`](screenshots-dropdown/), not counted above. The 3 start state pictures of "Start state of the OmniSyn database" are in [`screenshots-start/`](screenshots-start/), not counted above either.
 <!-- END shots-summary -->
 
 <!-- BEGIN pdf-note -->
-Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 303 step screenshots and the 5 dropdown screenshots embedded; 291 pages), printed on 2026-12-24 from the README of that day. The step screenshots are 262 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured between 2026-12-23 and 2026-12-24). The links in the PDF are not clickable between files.
+Note: omnisyn-walkthrough.pdf is this README printed to PDF by [`capture/make-pdf.mjs`](capture/make-pdf.mjs) with headless Chromium (A4; steps 01 to 131; all 303 step screenshots, the 5 dropdown screenshots and the 3 start state screenshots embedded; 292 pages), printed on 2026-12-25 from the README of that day. The step screenshots are 262 input and output pictures and 41 printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change. Every step from 05 to 67 shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured on 2026-12-25). The links in the PDF are not clickable between files.
 
 Note: the fee column in the screenshots and `observed.json` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.
 <!-- END pdf-note -->
@@ -54,23 +54,23 @@ Every action a clerk or a plugin takes is done in OpenEMR through the module (th
 
 | OmniSyn screen | Used in | For |
 |---|---|---|
-| Screen 6, Human-in-the-Loop Work Queue | steps 22, 29, 31 (answers), 77 and 130 (read only) | the answers a person gives to held claims (confirm accident, MOM ruling, medical officer, adjuster review), each on the task that the Check of its scenario created; step 77 only shows the pending task of a held claim and step 130 the queue after the four decisions |
+| Screen 6, Human-in-the-Loop Work Queue | steps 22, 29, 31 (answers), 77 and 130 (read only), and the start state | the answers a person gives to held claims (confirm accident, MOM ruling, medical officer, adjuster review), each on the task that the Check of its scenario created; step 77 only shows the pending task of a held claim and step 130 the queue after the four decisions, which is empty because all four tasks are decided |
 | Screen 2, External Registries | step 26 | read only: the accident records of `SYN-P06` |
-| Screen 7, e-LOG Payer Desk | step 34 | read only: the e-LOG history |
+| Screen 7, e-LOG Payer Desk | step 34 and the start state | read only: the e-LOG desk, which is empty because the module sends no e-LOG request |
 | Screen 3, Governance and Audit Trail | steps 39, 78, 131 | read only: the audit trail; step 39 shows only the skipped check, not the delivery, step 78 the validation rows of the checks of group K, step 131 the rows of the claim decisions and of the task decisions |
 | Screen 4, Claims Decision Engine | steps 75, 76 (read only), 79 to 129 (group L) | steps 75 and 76 only read the claim queue and the page of one claim, to show where a check of the module is recorded, and never use the decision form of that page; the group L steps find every claim by the patient token of its bill and, for the claims that are not CLEARED, give the insurer's decision (Approve, Hold for review or Decline, with a reason) on the page of the claim |
 
 The OmniSyn clerk screen (Screen 1) and the plugin simulator (Screen 8) are debug tools and are never used here; the OmniSyn integrations pages are never opened or captured. The capture script keeps an allow-list of OmniSyn web paths (`/login`, `/registries`, `/audit`, `/queue`, `/elog`, `/claims`); any other path makes it stop before it navigates. Steps 75 to 78 post no decision and submit no OmniSyn form; the capture counts the requests it sends and records that no decision was among them. Decisions are posted only in steps 22, 29 and 31 (Screen 6 tasks) and in the group L claim steps that carry a decision (Screen 4); all other steps send no decision. A claim decision is audit only: OmniSyn writes one audit row and changes nothing else.
 
-There is no OmniSyn screen called "Settlement Desk". The settlement (the split of the bill between corporate, subsidy, insurance, MediSave and cash) is shown on the OpenEMR result panel and on the printed estimate, on the Claims screen ("Claimable total" and "Known total" and the stored response) and in the "Split" column of the audit trail. The Provider Assurance screen has a settlement waterfall, which this walkthrough never uses. The e-LOG Payer Desk is shown by step 34 only: the module sends no e-LOG request, so no check of this walkthrough creates an e-LOG record.
+There is no OmniSyn screen called "Settlement Desk". The settlement (the split of the bill between corporate, subsidy, insurance, MediSave and cash) is shown on the OpenEMR result panel and on the printed estimate, on the Claims screen ("Claimable total" and "Known total" and the stored response) and in the "Split" column of the audit trail. The Provider Assurance screen has a settlement waterfall, which this walkthrough never uses. Besides the start state (see "Start state of the OmniSyn database"), the e-LOG Payer Desk is shown by step 34 only: the module sends no e-LOG request, so no check of this walkthrough creates an e-LOG record.
 
 ## Which OmniSyn API to point at
 
 The module needs an OmniSyn API that knows its integration id. Two options:
 
 1. **The shared demo API.** Its integration must be registered first. If the module answers `HTTP_401` (Test connection says "check the integration id and key"), the integration id is unknown or the key is wrong; someone with OmniSyn super-user access must register the integration. Scenarios also draw on shared usage rows there (S36, S44, S29 and S46 are captured on a visit dated 2026-11-27 because of them; see their step texts).
-2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The OmniSyn commit is not recorded by the capture script, and `observed.json` has no commit field; the commit is typed in by hand by the person running the capture. The first captures pinned OmnisynSG/omnisyn-poc main at 27c1043a20 (this is the commit the S33 notes below refer to). The capture of <!-- BEGIN capture-date-2 -->2026-12-24<!-- END capture-date-2 --> (group L with the claim lifecycle, after OmniSyn PR #40) was started on the latest main, whose HEAD the person running it read from the clone as e078e7f63bdb23b589c176e2ffd7ad87f6b16bd5 (a descendant of 27c1043a20, the earlier commit). The throwaway stack was deleted after the run, so this commit cannot be re-checked against the running build; the lifecycle events stamped 24 Dec 2026 in the group L pictures are the only trace of the run itself. Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
-   - Clone it and start it: `sudo -n docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`).
+2. **A local OmniSyn stack** from <https://github.com/OmnisynSG/omnisyn-poc>. This is what the capture used, and the back-office steps need it (you need the web app of the same stack). The OmniSyn commit is not recorded by the capture script, and `observed.json` has no commit field; the commit is typed in by hand by the person running the capture. The first captures pinned OmnisynSG/omnisyn-poc main at 27c1043a20 (this is the commit the S33 notes below refer to). The capture of <!-- BEGIN capture-date-2 -->2026-12-25<!-- END capture-date-2 --> (group L with the claim lifecycle) was run on an OmniSyn stack started with `SEED_DEMO_HISTORY=off` (see "Start state of the OmniSyn database") from the main commit 7f5de8eb71f3f8770f66480a77d165c64b015fc0 (the same commit as `lifecycleProvenance` in `capture/scenarios.json`), which the person running the capture read from the clone's HEAD. The throwaway stack was deleted after the run, so this commit cannot be re-checked against the running build. Use that commit or later; older builds (before PR #27) answer S33 with `ADVISORY` ERR-21.
+   - Clone it and start it with the history seed off: `SEED_DEMO_HISTORY=off sudo -n -E docker compose -p <name> up --build --detach` (ports through `API_PORT` and `WEB_PORT`; unset any `OMNISYN_INTEGRATION_*` variable first). OmniSyn's migrate step runs on every `up` and seeds demo transactions unless the variable says `off`, so give it on every `up` of the project.
    - Create the integration with the repository's CLI: `integration:create <id> "SYN-<name>"`. The name must start with `SYN-`. The key is printed once; keep it in your shell or an env file outside the repository, never in this folder.
    - The module accepts plain http only for `localhost` (otherwise https). When OpenEMR runs in Docker, `localhost` is the OpenEMR container itself, so the API must appear there. Use a bridge on the port `BRIDGE_PORT` (`BRIDGE_PORT=8090`, the port the OmniSyn API listens on inside the compose network; set it in your shell first): join the OmniSyn network with `sudo -n docker network connect <omnisyn network> <openemr container>`, then run `sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT`, and set the module's base URL to `http://localhost:$BRIDGE_PORT`.
    - Provision the OpenEMR stack with that base URL, the integration id and the key (`OMNISYN_BASE_URL`, `OMNISYN_INTEGRATION_ID`, `OMNISYN_INTEGRATION_KEY`), or enter them on the settings page.
@@ -83,7 +83,7 @@ A fresh OmniSyn database drops the integration, so a full fresh start of both st
 # 1. OmniSyn: fresh database, rebuilt
 cd <omnisyn-poc clone>
 sudo -n docker compose -p <name> down --volumes
-sudo -n docker compose -p <name> up --build --detach
+SEED_DEMO_HISTORY=off sudo -n -E docker compose -p <name> up --build --detach   # no demo history: Screens 4, 6 and 7 start empty
 # 2. create the integration again (the key is printed once; export it, do not write it into the repository)
 #    run the repository's CLI: integration:create <id> "SYN-<name>"
 # 3. OpenEMR: fresh volumes with the NEW key (provisioning never overwrites an already stored key,
@@ -95,7 +95,9 @@ sudo -n docker rm -f <old socat sidecar>
 sudo -n docker run -d --network container:<openemr container> alpine/socat TCP-LISTEN:$BRIDGE_PORT,bind=127.0.0.1,fork TCP:<omnisyn api container>:$BRIDGE_PORT
 ```
 
-The old socat sidecar belongs to the removed container's network namespace, so it is removed before the new one starts. A local stack starts with a fresh database seeded with synthetic history, so some statuses can differ from the 2026-12-14 shared-demo evidence; this README records what was observed.
+The old socat sidecar belongs to the removed container's network namespace, so it is removed before the new one starts. A local stack started with `SEED_DEMO_HISTORY=off` has a database with no demo transaction history: its Claims (Screen 4), Work Queue (Screen 6) and e-LOG Payer Desk (Screen 7) are empty until the walkthrough writes rows (group S proves it). Its reference data (patients, accident records and their usage, demo users) is still there. Some statuses can differ from the 2026-12-14 shared-demo evidence, which came from another database; this README records what was observed.
+
+Two different seeds exist and must not be mixed up. `OMNISYN_SEED_DEMO=1` belongs to OpenEMR (the module's provisioning service seeds the demo patients, users and code lists there) and stays on, while `SEED_DEMO_HISTORY` belongs to the OmniSyn side (its migrate step seeds demo claims, tasks and audit rows into the OmniSyn database) and is `off` for this walkthrough. Two warnings: a `docker compose up` of the OmniSyn project without `SEED_DEMO_HISTORY=off` seeds the history into the database you already use (discard a pair that was started without it), and never press the "Demo reset" of the OmniSyn web app on these stacks (without the history it has no baseline to reset to and answers an error). The OpenEMR image of the walkthrough stack is the one named by `x-openemr-image` in the module's `docker/docker-compose.yml`; the version is read from the running container, not copied here.
 
 ## Prerequisites and stack bring-up
 
@@ -103,12 +105,13 @@ Run the docker commands from the module's `docker/` directory (`interface/module
 
 ### Why a fresh volume for every full run
 
-Start every full run, and every capture of groups H, J, I, C, G, L, K and F, on fresh volumes:
+Start every full run, and every capture of groups S, H, J, I, C, G, L, K and F, on fresh volumes, with the OmniSyn database started as `SEED_DEMO_HISTORY=off sudo -n -E docker compose -p <name> up --build --detach` (no demo history, so the claims, queue and e-LOG screens are empty at the start and every row in them was written by the walkthrough; group S fails when they are not, see "Start state of the OmniSyn database"). A pair that holds anything from an earlier run, or was started without `SEED_DEMO_HISTORY=off`, is discarded, not reused:
 
 - Each scenario writes rows. A patient gets one visit per day, and a code added on the fee sheet is stored as a billing line when the sheet is saved, so running the steps again on the same stack duplicates the lines and can change the status.
 - Group H (S44, S36), group C and group G draw usage of accident references on the OmniSyn side and decide Screen 6 tasks (a decided task is gone), so repeat them only on a fresh stack. S36 and S44 use a New Encounter dated 2026-11-27 and form group H, which must be captured first, on a fresh stack, before group A: OpenEMR opens the existing visit instead of the form when the patient already has a visit today, and a visit dated 2026-11-27 is not today's, so the form still opens for the other groups afterwards. A second run adds a second draw on the same key. Groups J (S29 and S46, dated the same way, captured right after H) and I (the other scenarios of steps 41 and later) draw CDMP balances and the shared accident policy, so they need a fresh stack too.
 - Group K checks `SYN-P01` three times (the Check, the check before Save and the Check on the saved sheet; one claim, because OmniSyn returns the same claim for the same content) and `SYN-P06` once, so it needs those patients without a visit today and an OmniSyn database in which S34 has not been checked in the same run as group G. It adds two claims and one OmniSyn task and never decides it; run it on its own fresh pair of stacks.
-- Group L gives the insurer's decisions on the claims of the groups before it (one decision per claim, 33 of them) and reads the tokens, claims and figures those groups recorded, so it runs on the pair of stacks of the full run, after G; a second run of group L on the same pair stops at the first decision row because the claim already carries its decision. Group G decides four Screen 6 tasks (the task each Check created; the seeded tasks of the same accidents stay pending), which a second run cannot decide again.
+- Group S reads Screens 4, 6 and 7 before anything else and needs an OmniSyn database that no other run has written to.
+- Group L gives the insurer's decisions on the claims of the groups before it (one decision per referred claim) and reads the tokens, claims and figures those groups recorded, so it runs on the pair of stacks of the full run, after G; a second run of group L on the same pair stops at the first decision row because the claim already carries its decision. Group G decides four Screen 6 tasks (the task each Check created; no other task of those accidents is pending, so the queue is empty afterwards), which a second run cannot decide again.
 - Group F changes the stored base URL and ends with "Reset demo", which deletes the demo patients.
 - Step 03 assumes the patient has no visit yet (otherwise OpenEMR opens the existing visit and shows no New Encounter form); the capture stops there when the form does not open.
 - The seed sets ages, birth dates and so the birthday popup relative to the day it ran.
@@ -159,6 +162,33 @@ The checks were answered by a local OmniSyn stack (see "Which OmniSyn API to poi
 
 Note on expected error codes: after the 2026-12-19 run, the expected error codes of S03 (order only), S31, S36, S37 and S40 in `capture/scenarios.json` were revised to the codes the panel printed, because the panel now prints the engine's codes and the capture now reads them from the full panel text. The engine fixture has no error-code list for these steps. The steps 41 and later (the scenarios added after the first 40) take their expected status and error codes from the engine fixture (`expect.s` and `expect.err`, no codes where it lists none); the table "What was and was not checked" compares them with the codes printed on the panel. For S31 the earlier notes list ERR-23 and ERR-22 from the engine; the panel printed ERR-23 only, so ERR-22 is not confirmed by this capture. The per-record `expected` blocks in `capture/observed.json` show the values the run started with.
 
+## Start state of the OmniSyn database
+
+Group S of the capture proves that the OmniSyn database is a fresh pair with no demo history before anything is written: Screens 4, 6 and 7 are empty, so every claim, task and e-LOG row shown later was written by the walkthrough.
+
+<!-- BEGIN start-state -->
+These pictures and figures come from group S of the capture. It runs first, opens no OpenEMR visit and only reads: before the first check of the walkthrough the OmniSyn web app must show Screens 4, 6 and 7 empty. The capture stops with a PROBLEM line when they are not, because then the database is not a fresh pair started with `SEED_DEMO_HISTORY=off`. They are not among the numbered steps; the files are in [`screenshots-start/`](screenshots-start/). The reference data of OmniSyn (patients, accident records and their usage, demo users) is not empty and the walkthrough relies on it.
+
+**Screen 4.** Screen 4, the claim queue, before the first check of the walkthrough: no claim has been checked yet.
+
+![start-screen-4: Screen 4](screenshots-start/start-screen-4-claims-empty.png)
+
+**Screen 6.** Screen 6, the work queue, before the first check of the walkthrough: nothing is waiting on a person, and the tiles for pending and decided tasks read 0.
+
+![start-screen-6: Screen 6](screenshots-start/start-screen-6-queue-empty.png)
+
+**Screen 7.** Screen 7, the e-LOG payer desk, before the first check of the walkthrough: no request is waiting for the payer and no episode has an e-LOG.
+
+![start-screen-7: Screen 7](screenshots-start/start-screen-7-elog-empty.png)
+
+Read by the capture (`startState` in `capture/observed.json`):
+
+- Screen 4, Claims: 0 claim row(s); the page says "No claims have been checked yet."
+- Screen 6, Work Queue: 0 pending task(s); the tile "Pending decisions" reads `0` and the tile "Decided" reads `0`; the page says "Nothing is waiting on a person."
+- Screen 7, e-LOG Payer Desk: pending requests `0`, 0 episode row(s); the page says "No request is waiting for the payer." and "No episode has an e-LOG yet."
+- Screen 3, Audit (recorded, not asserted): 1 row(s) on the first page of 100, of the action(s) `INTEGRATION_CREATED`; chain status "Chain intact". The row count and the actions were observed. The audit trail of a database with no demo history is not necessarily empty: OmniSyn's `integration:create` command appends an `INTEGRATION_CREATED` row to it in the same transaction as the integration (OmniSyn `packages/db/sql/migrations/028_integration_admin.sql`, lines 150-151), and the walkthrough creates an integration before group S runs. Whether the recorded row is that one is read from the recorded action(s) above; where they are not listed, the origin of the rows was not investigated beyond that source.
+<!-- END start-state -->
+
 ## A. Setup
 
 Log in as the clerk, find a demo patient, open the visit and open the Fee Sheet. These four steps are shown once, with `SYN-P01`; every later step starts the same way with its own patient.
@@ -170,7 +200,7 @@ Log in as the clerk, find a demo patient, open the visit and open the Fee Sheet.
 
 Open the login page. Choose `demo_clerk` in the "Demo accounts" dropdown (it fills the user name), type the demo password and press Login. The OpenEMR main screen opens.
 
-Observed in the capture of 2026-12-24: the step completed.
+Observed in the capture of 2026-12-25: the step completed.
 
 ![input](screenshots/01-login-picker-input.png)
 
@@ -184,7 +214,7 @@ Observed in the capture of 2026-12-24: the step completed.
 
 Type the patient token (`SYN-P01`) in the search box at the top and press Enter. The patient finder lists the patient `Synthetic P01`; click it to open the dashboard. (Patient ids equal the `Pxx` number on a fresh seed, but they change after "Reset demo"; always search by the `SYN-Pxx` token.)
 
-Observed in the capture of 2026-12-24: the step completed.
+Observed in the capture of 2026-12-25: the step completed.
 
 ![input](screenshots/02-patient-search-input.png)
 
@@ -198,7 +228,7 @@ Observed in the capture of 2026-12-24: the step completed.
 
 Press the `+` (New Encounter) button next to "Select Encounter". Choose the visit category "Office Visit", type a reason and press Save. A patient has one visit per day: if one already exists, OpenEMR opens it instead of showing the form. The capture stops here when the form does not open, because it then runs on a stack that is not fresh.
 
-Observed in the capture of 2026-12-24: the step completed.
+Observed in the capture of 2026-12-25: the step completed.
 
 ![input](screenshots/03-new-encounter-input.png)
 
@@ -214,7 +244,7 @@ In the visit, open the "Administrative" menu and choose "Fee Sheet". Below the c
 
 Every scenario below needs a rendering provider before a code search or a Save: pick one under "Select Providers" (the capture uses "Doctor, Demo"). On a demo stack the toolbar also carries the **Demo scenario** dropdown, which adds the lines of a scenario and fills the toolbar for you (see "Fill a scenario from the fee sheet" in group B; the capture uses it for every step it lists). The way underneath is the code search, which is also the way for a step the dropdown does not list: add a code line by choosing the code type (`CPT4` for a TOSP procedure, `HCPCS` for an `OS-` service line, `ICD10` for a diagnosis), typing the code in "Search for Additional Codes", pressing Search and choosing the code in the result list. The fee sheet then shows the code with its description and fee from the seeded code lists.
 
-Observed in the capture of 2026-12-24: the step completed.
+Observed in the capture of 2026-12-25: the step completed.
 
 ![input](screenshots/04-fee-sheet-toolbar-input.png)
 
@@ -242,7 +272,7 @@ On a stack started with `OMNISYN_SEED_DEMO=1`, the fee sheet of a synthetic pati
 - **The page is locked while it reloads.** Right after you confirm, the Check button, the Save buttons and the dropdown are disabled and the status area reads "Adding scenario lines...". After the reload the status area is empty and the toolbar is filled: press Check then. A check that was still running when you chose a scenario is dropped, so an old answer never shows over the new scenario. If the reload has not arrived after about 30 seconds (a failed or very slow submit), the toolbar is enabled again so it never stays stuck; a reload that finishes later still fills the scenario. Whenever an attempt ends without a reload (the lock timer, the cleanup timer, a page restored from the browser's back-forward cache, a failed submit), the dropdown goes back to the placeholder, so the same scenario can be chosen again.
 - S18 leaves the claim type empty because setting it changes the answer (ADVISORY instead of STATUTORY_OVERRIDE); every other scenario fills all three. S05 (band 3A, inpatient) fills the claim type `DAY_SURGERY` with the care setting `INPATIENT` as a stand-in: the engine fixture has no claim type for it, and the recorded live run of 2026-12-14 answered CLEARED with this value (step 42 shows what the capture of this walkthrough observed).
 - Gross is the fixture's gross, not the sum of the code lines (for example S45: 11000 against one 9000 line), because the expected answer depends on it. S11 is the exception: 135 + 285 = 420.
-- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-24<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (the line tables of the steps that add these codes show them). The fee is not sent to OmniSyn, so no status depends on it.
+- **Fees of nine codes (demo list prices).** Since the fee overlay (`data/catalogue/fee_overlay.json`), the nine TOSP codes that scenarios add and that the dump left without a fee carry a fee: SA710B=2200.00, SA702B=1600.00, SA706B=1200.00, SA701B=3600.00, SA704B=210.00, SA705B=5500.00, SA711B=4000.00, SA702R=3800.00, SA804B=22000.00 (demo list prices, applied on every provisioning where the code has no fee and no standard price; a fee set by an admin is kept). The capture of <!-- BEGIN capture-date -->2026-12-25<!-- END capture-date --> ran on a stack provisioned with the overlay, so its "Fee shown" columns show these fees (the line tables of the steps that add these codes show them). The fee is not sent to OmniSyn, so no status depends on it.
 - A code line that is already on the fee sheet is not added twice. When every code is already there the page does not reload: the Delete boxes and the toolbar are updated in place.
 - Choosing the empty entry clears the toolbar inputs only.
 - It does not set the visit date. S36, S44, S29 and S46 carry the date the visit must have (2026-11-27, the as-of date of the seeded usage): the capture sets it on the New Encounter form (S44 and S36 in group H, S29 and S46 in group J). The module's scenario data says that S46 answers ADVISORY when it is undated and is meant for the dated visit after S29; the capture runs it only dated. S45 and S48 are run on an undated visit (the engine fixture status is the expectation), and S35 follows the back-office answer of its predecessor step (step 22).
@@ -291,7 +321,7 @@ The list has 14 scenarios (the options of the module's `data/demo_scenarios.json
 
 The dropdown is offered on a new fee sheet only. Choosing a scenario adds its lines to the page, but they are not stored until Save, so the sheet is still new after the choice; every step from 05 to 67 follows this rule in the current capture. Step 68 shows the choice on a new sheet, step 70 the print before Save (total only), step 71 the sheet after Save (claim type and care setting from the last Check, locked, Gross read only, no dropdown) and step 72 the print with the items after Save.
 
-Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of S34 `omnisyn-pill omnisyn-pill--BLOCKED` (BLOCKED). These are the Bootstrap classes of the OpenEMR theme.
+Styling, read from the page by the capture (`styling` in `capture/observed.json`): the Check button has the classes `btn btn-primary btn-sm omnisyn-check-button`; the dropdown `form-control form-control-sm omnisyn-demo-scenario`; the status badge of replay-late-1 `badge badge-warning` (OmniSyn: not checked). These are the Bootstrap classes of the OpenEMR theme.
 <!-- END dropdown-demo -->
 
 ### Workbook v12 versus the engine fixture
@@ -317,7 +347,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "S01: cleared with no c
 
 Expected (class R): `CLEARED`.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -349,7 +379,7 @@ Expected (class R): `BLOCKED`, error codes ERR-03. Save is blocked and the page 
 
 Save is blocked and the page stays: the dialog appears; "Go back" closes the dialog.
 
-Observed in the capture of 2026-12-24: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
+Observed in the capture of 2026-12-25: `BLOCKED`, error codes ERR-03; Save was blocked (not submitted).
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -379,7 +409,7 @@ Expected (class R): `ADVISORY`, error codes ERR-17, ERR-01.
 
 The two CPT4 lines are different TOSP codes of the bands `2C` and `3A`, so the module sends two bands.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-17, ERR-01.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-17, ERR-01.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -412,7 +442,7 @@ Expected (class R): `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 The claim type is left empty on purpose: OmniSyn derives STATUTORY_OVERRIDE only when no claim type is sent (with `DAY_SURGERY` the answer is ADVISORY).
 
-Observed in the capture of 2026-12-24: `STATUTORY_OVERRIDE`, error codes ERR-09.
+Observed in the capture of 2026-12-25: `STATUTORY_OVERRIDE`, error codes ERR-09.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -446,7 +476,7 @@ Patient `SYN-P09`. Chosen in the Demo scenario dropdown: "S08 and ERR-14: minor 
 
 Expected (class R): `BLOCKED`, error codes ERR-14.
 
-Observed in the capture of 2026-12-24: `BLOCKED`, error codes ERR-14.
+Observed in the capture of 2026-12-25: `BLOCKED`, error codes ERR-14.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -474,7 +504,7 @@ Patient `SYN-P04`. Chosen in the Demo scenario dropdown: "ERR-15: named doctor".
 
 Expected (class R): `BLOCKED`, error codes ERR-15.
 
-Observed in the capture of 2026-12-24: `BLOCKED`, error codes ERR-15.
+Observed in the capture of 2026-12-25: `BLOCKED`, error codes ERR-15.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -502,7 +532,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "ERR-18: approved e-LOG
 
 Expected (class R): `BLOCKED`, error codes ERR-18.
 
-Observed in the capture of 2026-12-24: `BLOCKED`, error codes ERR-18.
+Observed in the capture of 2026-12-25: `BLOCKED`, error codes ERR-18.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -530,7 +560,7 @@ Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S10: CDMP scheme, sing
 
 Expected (class R): `ADVISORY`, error codes ERR-12.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-12.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-12.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -562,7 +592,7 @@ Expected (class R): `CLEARED`.
 
 The `OS-SCAN-MRI` line only shows the service on the fee sheet; the module sends no `tosp_codes` for an `OS-` line, and the gross comes from the panel.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -592,7 +622,7 @@ Patient `SYN-P03`. Chosen in the Demo scenario dropdown: "S25: pre-existing excl
 
 Expected (class R): `ADVISORY`, error codes ERR-08.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-08.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-08.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -626,7 +656,7 @@ The three fee-sheet lines show the oncology services; the amounts the module sen
 
 The advisory text of this step is incomplete on purpose of the module: the drug name and cancer type are never sent (see the R-row limits in `CLERK_PARITY.md`), so OmniSyn cannot name the drug.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-23.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-23.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -662,7 +692,7 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-24: `CLEARED`; visit dated 2026-11-27.
+Observed in the capture of 2026-12-25: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -696,11 +726,11 @@ Expected (class P): `CLEARED`.
 
 The fixture payload says `K80.2 gallstones`; the seeded ICD10 list has only `K80.20`, so the fee sheet uses `K80.20` and the module sends the bare code. The payload differs from the fixture by design, and the check now answers as the fixture expects: `CLEARED`.
 
-History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: S33 was first observed CLEARED on OmniSyn main at 27c1043a20 (the commit that carried PR #27) and was observed again on the 2026-12-24 capture, whose commit is the one named in the group L provenance line (e078e7f, a descendant of 27c1043a20; typed in by hand, not recorded by the script). It matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).
+History, see "Divergence notes": before OmniSyn PR #27 (2026-12-15) the engine compared the diagnosis by exact string and answered `ADVISORY` with ERR-21 for a bare code. That answer is history: S33 was first observed CLEARED on OmniSyn main at 27c1043a20 (the commit that carried PR #27) and was observed again on the capture whose commit is named in the group L provenance line (a descendant of 27c1043a20; typed in by hand, not recorded by the script). It matches the fixture. The module (code-only diagnosis) was not changed. Upstream issue: OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26), fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27).
 
 The panel prints the message, not an error code; here it shows no advisory, so the status word `CLEARED` is the evidence.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -731,7 +761,7 @@ Patient `SYN-P14`. Chosen in the Demo scenario dropdown: "ERR-25: other payer pa
 
 Expected (class P): `REFERRED`, error codes ERR-25. Save is not blocked.
 
-In the capture of 2026-12-24 the panel printed the code ("OmniSyn codes: ERR-25") together with the message, so the status word, the code and the message text are all observed.
+In the capture of 2026-12-25 the panel printed the code ("OmniSyn codes: ERR-25") together with the message, so the status word, the code and the message text are all observed.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
@@ -741,7 +771,7 @@ The engine returns ERR-25; the panel prints the code (OmniSyn codes: ERR-25) and
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date). The module sends only the encounter date as `service_date` (`docs/MAPPING.md`); the panel's claim date followed OmniSyn's as-of date in every observed record, so for undated steps the two dates differ and do not signal a fault.
 
-Observed in the capture of 2026-12-24: `REFERRED`, error codes ERR-25; the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-25: `REFERRED`, error codes ERR-25; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -773,7 +803,7 @@ Patient `SYN-P01`. Chosen in the Demo scenario dropdown: "UNPRICED: a site-local
 
 Expected (class P): `UNPRICED`, error codes ERR-05.
 
-In the capture of 2026-12-24 the panel printed the code ("OmniSyn codes: ERR-05") together with the message, so the status word, the code and the message text are all observed.
+In the capture of 2026-12-25 the panel printed the code ("OmniSyn codes: ERR-05") together with the message, so the status word, the code and the message text are all observed.
 
 The `SITE-LOCAL-1` line shows the description and fee that the admin typed, not a catalogue entry. Save is not blocked for UNPRICED (the module README: only `BLOCKED` blocks); this step presses Check only.
 
@@ -781,7 +811,7 @@ The panel banner reads "NOT PRICED" and its message "no published TOSP cap for S
 
 Dates: the "Open Encounter" date in the screenshots is the visit date (today, the day of the capture). The claim date on the panel, 2026-11-27, is not the visit date: the observed panel text shows `RULE_AS_OF=2026-11-27` and claim date 2026-11-27, which is OmniSyn's rule as-of date (a fixed demo date), not the visit date. The two dates differ for every undated step.
 
-Observed in the capture of 2026-12-24: `UNPRICED`, error codes ERR-05.
+Observed in the capture of 2026-12-25: `UNPRICED`, error codes ERR-05.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -811,7 +841,7 @@ A scenario the fee sheet cannot reproduce by design.
 
 Gap by design. S41 and ERR-28 send a patient name and an NRIC to OmniSyn and expect the engine to refuse them. The module cannot send them: `BodyAllowList` and the PHI guard make identity in a payload impossible from OpenEMR, and no panel input exists for them. The input screenshot shows the fee sheet of `SYN-P06` with the toolbar; the output screenshot shows the panel with the claim type `SOC_OUTPATIENT`, which opens the most groups (general, specialist outpatient, accident): there is no name or NRIC field. Nothing is sent, so no status exists. The recorded result of the raw payload, outside the module, is HTTP 422 with ERR-28 and PHI_REFUSED (see `CLERK_PARITY.md`, "Live evidence"). Not run from the fee sheet.
 
-Observed in the capture of 2026-12-24: identity inputs found in the panel: 0 (of 25 panel inputs).
+Observed in the capture of 2026-12-25: identity inputs found in the panel: 0 (of 25 panel inputs).
 
 ![input](screenshots/20-s41-no-identity-fields-input.png)
 
@@ -833,7 +863,7 @@ Expected (class P): `BLOCKED`, error codes ERR-27.
 
 The BLOCKED answer holds the claim and should create a pending task in OmniSyn (step 22 answers it).
 
-Observed in the capture of 2026-12-24: `BLOCKED`, error codes ERR-27.
+Observed in the capture of 2026-12-25: `BLOCKED`, error codes ERR-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -857,11 +887,11 @@ This step has no printout, so the insurer view (step 94) uses the patient token 
 
 **System:** OmniSyn back-office, Screen 6 (Human-in-the-Loop Work Queue).
 
-In the OmniSyn web app (back-office), open Screen 6, the human work queue. The task to answer is the one that the Check of S34 (step 21) created: the capture opens the page of that claim on Screen 4, reads the task reference from it, selects that task in the queue (the demo seed also holds an older pending task for the same accident, which this step leaves pending), writes a reason and presses "Yes - work accident". The module has no call for this answer; a person gives it in OmniSyn. Why this answer: step 23 (S35) is a confirmed work injury and resends the accident as CONFIRMED, so S34's accident is a work accident. The accident becomes CONFIRMED (the capture reads it back from the claim page). The input screenshot shows the task with the reason typed; the output screenshot shows the queue afterwards.
+In the OmniSyn web app (back-office), open Screen 6, the human work queue. The task to answer is the one that the Check of S34 (step 21) created: the capture opens the page of that claim on Screen 4, reads the task reference from it, selects that task in the queue (the capture asserts that it is the only pending task of that accident: no other task of the accident is pending), writes a reason and presses "Yes - work accident". The module has no call for this answer; a person gives it in OmniSyn. Why this answer: step 23 (S35) is a confirmed work injury and resends the accident as CONFIRMED, so S34's accident is a work accident. The accident becomes CONFIRMED (the capture reads it back from the claim page). The input screenshot shows the task with the reason typed; the output screenshot shows the queue afterwards.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- S34, accident `WICA-P06-WRIST`: the task of the Check of S34, `HITL-20261224-0017` (type `CONFIRM_ACCIDENT`), found through its claim `CLM-353` (detail.hitl_task_ref of the claim); answered "Yes - work accident" with the reason "Walkthrough: the accident is a work accident (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `UNCONFIRMED` and is now `CONFIRMED`; 1 other task of the accident (`HITL-20261224-0001` CONFIRM_ACCIDENT) was pending and is left undecided (1 still pending afterwards).
+- S34, accident `WICA-P06-WRIST`: the task of the Check of S34, `HITL-20261225-0001` (type `CONFIRM_ACCIDENT`), found through its claim `CLM-44` (detail.hitl_task_ref of the claim); answered "Yes - work accident" with the reason "Walkthrough: the accident is a work accident (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `UNCONFIRMED` and is now `CONFIRMED`; no other task of the accident was pending.
 - Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/22-s34-confirm-accident-answer-input.png)
@@ -882,7 +912,7 @@ No ICD10 line: the fixture's diagnosis `S52.5` has no match in the seeded ICD10 
 
 The confirm-accident answer of step 22 turned this accident into CONFIRMED.
 
-Observed in the capture of 2026-12-24: `CLEARED`; corporate 450, cash 0.
+Observed in the capture of 2026-12-25: `CLEARED`; corporate 450, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -918,7 +948,7 @@ The visit is dated 2026-11-27: set the Date of Service field on the New Encounte
 
 Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S36 shows no difference (an inference consistent with the probe values, not shown by this capture).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-29; corporate 3500, cash 1500; visit dated 2026-11-27.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-29; corporate 3500, cash 1500; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -946,7 +976,7 @@ Patient `SYN-P06`. Chosen in the Demo scenario dropdown: "S37: work injury after
 
 Expected (class P): `ADVISORY`, error codes ERR-30 (corporate 0).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-30; corporate 0, cash 1670.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-30; corporate 0, cash 1670.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -974,24 +1004,12 @@ The bill (the printout) shows the patient token `SYN-P06` in the box "Patient to
 
 In the OmniSyn web app (back-office), open Screen 2, External Registries, and choose `SYN-P06`. The card "Accident records" lists the accidents of the patient with status, cap, amount drawn and days elapsed. The output screenshot is scrolled to that card, but its crop does not show the records `WICA-P06-CAP` and `WICA-P06-WINDOW` (the accidents of steps 24 and 25); the records the page lists, with their counts, are in the text transcription below, which was read from the page, not in the picture. Read only: nothing is changed.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- Accident `WICA-P06-WRIST`: status CONFIRMED, cap S$53,000.00, drawn S$900.00, days 0 of 365.
+- Accident `WICA-P06-WRIST`: status CONFIRMED, cap S$53,000.00, drawn S$450.00, days 0 of 365.
 - Accident `WICA-P06-DISPUTED`: status DISPUTED, cap S$53,000.00, drawn S$0.00, days 9 of 365.
-- Accident `WICA-SYN-P06-20261117`: status CONFIRMED, cap S$53,000.00, drawn S$200.00, days 10 of 365.
 - Accident `WICA-P06-CHRONIC`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 17 of 365.
-- Accident `WICA-SYN-P06-20261110`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 17 of 365.
-- Accident `WICA-SYN-P06-20261103`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 24 of 365.
-- Accident `WICA-P06-LATE`: status CONFIRMED, cap S$53,000.00, drawn S$180.00, days 25 of 365.
-- Accident `WICA-SYN-P06-20261027`: status DISMISSED, cap S$53,000.00, drawn S$0.00, days 31 of 365.
-- Accident `WICA-SYN-P06-20261020`: status CONFIRMED, cap S$53,000.00, drawn S$250.00, days 38 of 365.
-- Accident `WICA-SYN-P06-20261013`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 45 of 365.
-- Accident `WICA-SYN-P06-20261006`: status DISMISSED, cap S$53,000.00, drawn S$0.00, days 52 of 365.
-- Accident `WICA-SYN-P06-20260929`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 59 of 365.
-- Accident `WICA-SYN-P06-20260922`: status CONFIRMED, cap S$53,000.00, drawn S$300.00, days 66 of 365.
-- Accident `WICA-SYN-P06-20260915`: status DISMISSED, cap S$53,000.00, drawn S$0.00, days 73 of 365.
-- Accident `WICA-SYN-P06-20260908`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 80 of 365.
-- Accident `WICA-SYN-P06-20260901`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 87 of 365.
+- Accident `WICA-P06-LATE`: status CONFIRMED, cap S$53,000.00, drawn S$0.00, days 25 of 365.
 - Accident `WICA-P06-CAP`: status CONFIRMED, cap S$53,000.00, drawn S$53,000.00, days 191 of 365.
 - Accident `WICA-P06-WINDOW`: status CONFIRMED, cap S$53,000.00, drawn S$20,000.00, days 370 of 365.
 
@@ -1011,7 +1029,7 @@ Expected (class P): `REFERRED`, error codes ERR-31. Save is not blocked.
 
 Press **Save**: the check runs first. The REFERRED badge appears and Save is not blocked: the page goes on to save and leaves for the encounter Summary within a moment. The output screenshot shows the badge after pressing Save, because the capture script holds the page in place (it cancels the form submit and records that the Save was submitted).
 
-Observed in the capture of 2026-12-24: `REFERRED`, error codes ERR-31; the Save button was pressed and the submit was not blocked.
+Observed in the capture of 2026-12-25: `REFERRED`, error codes ERR-31; the Save button was pressed and the submit was not blocked.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1043,7 +1061,7 @@ Expected (class P): `REFERRED`, error codes ERR-32.
 
 The module sends the REFERRED claim; the medical officer review is a task in OmniSyn (step 29).
 
-Observed in the capture of 2026-12-24: `REFERRED`, error codes ERR-32.
+Observed in the capture of 2026-12-25: `REFERRED`, error codes ERR-32.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1069,12 +1087,12 @@ The bill (the printout) shows the patient token `SYN-P06` in the box "Patient to
 
 **System:** OmniSyn back-office, Screen 6 (Human-in-the-Loop Work Queue).
 
-In the OmniSyn web app (back-office), open Screen 6. The tasks to answer are the ones that the Checks of S38 (step 27, held for a MOM ruling, accident `WICA-P06-DISPUTED`) and S39 (step 28, causation to be established by a medical officer, accident `WICA-P06-CHRONIC`) created; the capture finds each through the page of its claim on Screen 4 and leaves the older seeded task of the same accident pending. For each task it writes a reason and presses "Decline": the employer's dispute is upheld (the MOM ruling finds the injury not work-related) and the medical officer does not establish work causation (chronic wear and tear), so both accidents become DISMISSED, which the capture reads back from the claim page. No later step uses these two accidents. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions.
+In the OmniSyn web app (back-office), open Screen 6. The tasks to answer are the ones that the Checks of S38 (step 27, held for a MOM ruling, accident `WICA-P06-DISPUTED`) and S39 (step 28, causation to be established by a medical officer, accident `WICA-P06-CHRONIC`) created; the capture finds each through the page of its claim on Screen 4 and asserts that no other task of the same accident is pending. For each task it writes a reason and presses "Decline": the employer's dispute is upheld (the MOM ruling finds the injury not work-related) and the medical officer does not establish work causation (chronic wear and tear), so both accidents become DISMISSED, which the capture reads back from the claim page. No later step uses these two accidents. The module has no call for these rulings. The input screenshot shows the first task with its reason typed; the output screenshot shows the queue after both decisions.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- S38, accident `WICA-P06-DISPUTED`: the task of the Check of S38, `HITL-20261224-0018` (type `MOM_RULING`), found through its claim `CLM-356` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: MOM ruled the injury not work-related (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `DISPUTED` and is now `DISMISSED`; 1 other task of the accident (`HITL-20261224-0002` MOM_RULING) was pending and is left undecided (1 still pending afterwards).
-- S39, accident `WICA-P06-CHRONIC`: the task of the Check of S39, `HITL-20261224-0019` (type `MEDICAL_OFFICER`), found through its claim `CLM-357` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: work causation not established, degenerative condition (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `CONFIRMED` and is now `DISMISSED`; 1 other task of the accident (`HITL-20261224-0003` MEDICAL_OFFICER) was pending and is left undecided (1 still pending afterwards).
+- S38, accident `WICA-P06-DISPUTED`: the task of the Check of S38, `HITL-20261225-0002` (type `MOM_RULING`), found through its claim `CLM-47` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: MOM ruled the injury not work-related (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `DISPUTED` and is now `DISMISSED`; no other task of the accident was pending.
+- S39, accident `WICA-P06-CHRONIC`: the task of the Check of S39, `HITL-20261225-0003` (type `MEDICAL_OFFICER`), found through its claim `CLM-48` (detail.hitl_task_ref of the claim); answered "Decline" with the reason "Walkthrough: work causation not established, degenerative condition (synthetic data)"; recorded `DECLINED`. The claim page shows the task as `DECLINED`; the accident was `CONFIRMED` and is now `DISMISSED`; no other task of the accident was pending.
 - Decision requests sent by this step: 2; other writes: 0.
 
 ![input](screenshots/29-mom-and-medical-rulings-input.png)
@@ -1093,7 +1111,7 @@ Expected (class P): `ADVISORY`, error codes ERR-33 (corporate 180).
 
 A late presentation does not block the claim: it is priced and an adjuster check runs alongside (step 31).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-33; corporate 180, cash 0.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-33; corporate 180, cash 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1119,11 +1137,11 @@ The bill (the printout) shows the patient token `SYN-P06` in the box "Patient to
 
 **System:** OmniSyn back-office, Screen 6 (Human-in-the-Loop Work Queue).
 
-In the OmniSyn web app (back-office), open Screen 6. The task to answer is the adjuster review task that the Check of S40 (step 30, accident `WICA-P06-LATE`) created, found through the page of its claim on Screen 4 (the older seeded task of the accident stays pending). The capture opens it, writes a reason and presses "Approve" (incident report verified): a late presentation is paid in parallel, and verified is the normal result. The adjuster review never changes the accident, so it stays CONFIRMED, and the claim stays as it was priced. The module has no call for this review.
+In the OmniSyn web app (back-office), open Screen 6. The task to answer is the adjuster review task that the Check of S40 (step 30, accident `WICA-P06-LATE`) created, found through the page of its claim on Screen 4 (no other task of the accident is pending). The capture opens it, writes a reason and presses "Approve" (incident report verified): a late presentation is paid in parallel, and verified is the normal result. The adjuster review never changes the accident, so it stays CONFIRMED, and the claim stays as it was priced. The module has no call for this review.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- S40, accident `WICA-P06-LATE`: the task of the Check of S40, `HITL-20261224-0020` (type `ADJUSTER_REVIEW`), found through its claim `CLM-358` (detail.hitl_task_ref of the claim); answered "Approve" with the reason "Walkthrough: incident report verified (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `CONFIRMED` and is now `CONFIRMED` (unchanged: this task never changes the accident); 1 other task of the accident (`HITL-20261224-0004` ADJUSTER_REVIEW) was pending and is left undecided (1 still pending afterwards).
+- S40, accident `WICA-P06-LATE`: the task of the Check of S40, `HITL-20261225-0004` (type `ADJUSTER_REVIEW`), found through its claim `CLM-49` (detail.hitl_task_ref of the claim); answered "Approve" with the reason "Walkthrough: incident report verified (synthetic data)"; recorded `APPROVED`. The claim page shows the task as `APPROVED`; the accident was `CONFIRMED` and is now `CONFIRMED` (unchanged: this task never changes the accident); no other task of the accident was pending.
 - Decision requests sent by this step: 1; other writes: 0.
 
 ![input](screenshots/31-adjuster-review-late-input.png)
@@ -1144,7 +1162,7 @@ The e-LOG request, its approval and the final bill that come before this check a
 
 `OSD-2B-POLYP` is a seeded demo code of the band `2B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1178,7 +1196,7 @@ The e-LOG request (approved 8500), its approval and the final bill are Not perfo
 
 `OSD-3B-KNEESCOPE` is a seeded demo code of the band `3B`; its fee equals the gross.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -1204,11 +1222,11 @@ The bill (the printout) shows the patient token `SYN-P01` in the box "Patient to
 
 **System:** OmniSyn back-office, Screen 7 (e-LOG Payer Desk).
 
-In the OmniSyn web app (back-office), open Screen 7, the e-LOG payer desk. The pending requests and the list "Episodes with an e-LOG" are shown, read only, with no decision. They are evidence of the e-LOG history seeded on the OmniSyn side for S22 and S26. The e-LOG request, approval and final bill of S22 and S26 are Not performed (module has no such call).
+In the OmniSyn web app (back-office), open Screen 7, the e-LOG payer desk. The pending requests and the list "Episodes with an e-LOG" are shown, read only, with no decision. The desk is empty: no e-LOG request was ever made on this OmniSyn stack, because the module sends none (the capture asserts that the pending requests read 0 and that the list of episodes has no row). The e-LOG request, approval and final bill of S22 and S26 are Not performed (module has no such call).
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- Pending requests: 1; rows in "Episodes with an e-LOG": 4.
+- Pending requests: 0; rows in "Episodes with an e-LOG": 0.
 
 ![input](screenshots/34-elog-desk-evidence-input.png)
 
@@ -1233,10 +1251,10 @@ Where a check shows up in OmniSyn (generated from `capture/observed.json`):
 <!-- BEGIN omnisyn-records -->
 | Step | Check | Claim reference | Status | Settlement total / Bill | Claims (Screen 4) | Audit (Screen 3) | Work Queue (Screen 6) | e-LOG (Screen 7) |
 |---|---|---|---|---|---|---|---|---|
-| 69 | Check on the new sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 71 | Check before Save | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 72 | Check on the saved sheet | `CLM-310` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261223-000909` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
-| 74 | Held claim (S34) | `CLM-311` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261223-000911` | task `HITL-20261223-0017` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "1" before and "1" after, episode rows 4 and 4 |
+| 69 | Check on the new sheet | `CLM-1` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261225-000003` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "0" before and "0" after, episode rows 0 and 0 |
+| 71 | Check before Save | `CLM-1` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261225-000003` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "0" before and "0" after, episode rows 0 and 0 |
+| 72 | Check on the saved sheet | `CLM-1` | `CLEARED` | 2200 / 2200 | listed, source OPENEMR, status CLEARED | VALIDATED row `AUD-20261225-000003` | 0 pending tasks for the patient | not applicable: the module sends no e-LOG request; pending requests "0" before and "0" after, episode rows 0 and 0 |
+| 74 | Held claim (S34) | `CLM-2` | `BLOCKED` | 0 / 0 | listed, source OPENEMR, status BLOCKED | VALIDATED row `AUD-20261225-000005` | task `HITL-20261225-0001` (CONFIRM_ACCIDENT) pending | not applicable: the module sends no e-LOG request; pending requests "0" before and "0" after, episode rows 0 and 0 |
 
 OmniSyn answers the same fee-sheet content with the same claim: re-checking it returns the same claim reference, so the Check, the check before Save and the Check on the saved sheet are one claim, listed once on Screen 4 and answered by one audit row, and the printouts of the trail carry that one reference.
 <!-- END omnisyn-records -->
@@ -1248,7 +1266,7 @@ OmniSyn answers the same fee-sheet content with the same claim: re-checking it r
 
 Patient `SYN-P01`, a new visit, the Fee Sheet with no code line yet. **Input:** the "Demo scenario" list in the OmniSyn toolbar, expanded in place (a headless browser cannot photograph the native pop-up; the page and the entries are the real ones). Choose the scenario S01 and accept the browser's confirmation. **Output:** the fee sheet after the choice: the scenario's code line is on the sheet (not stored yet) and the toolbar is filled. This is the step that shows what the dropdown does on a sheet that is still new; it is offered on a new sheet only (see "Fill a scenario from the fee sheet").
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - The "Demo scenario" dropdown is offered on the new sheet: yes; it lists 14 scenarios, S01 among them: yes. The entries are: "S01: cleared with no corrections", "S02: screening colonoscopy under the age gate (ERR-03)", "S03: unbundling pair, two corrections", "ERR-18: approved e-LOG amount", "S44: personal accident with an accident reference (visit must be dated 2026-11-27)", "S22: clean claim after an e-LOG variance", "S26: clean claim, final bill above the e-LOG approval", "S04: surgical band 4A, employer pays first", "S05: band 3A inpatient stay is clean (claim type DAY_SURGERY as a stand-in)", "S06: panel specialist, employer pays first", "S07: superficial excision ranks MSP (ERR-05)", "S19: personal accident inside the 72 hour window", "S20: personal accident after the first-treatment window (ERR-34)", "S45: personal accident, two policies, sub-limit exhausted (ERR-37)".
 - Chosen: "S01: cleared with no corrections". Confirm text: "Add the code lines of this scenario to the fee sheet and fill the OmniSyn fields? Saved lines that are not part of this scenario are marked for deletion and are removed when you press Save. Nothing is deleted before that."
@@ -1273,10 +1291,10 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Same page, same visit as step 68. Press **Check with OmniSyn**. **Input:** the sheet as the dropdown left it. **Output:** the answer panel with the status, the claim reference ("Claim CLM-nnn", the reference that OmniSyn shows for this check), the Bill (the gross when MAF applies) and the settlement total, and the **Print patient cost estimate** button. The scenario and its expected status are those of the S01 step (step 05).
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - Status `CLEARED`; the scenario's expected status is `CLEARED`, matched: yes.
-- The panel shows the claim reference `CLM-310`, Bill 2200, the settlement total 2200 (the same number as the Bill, or the Claimable total when MAF made the Bill the gross), and the patient token `SYN-P01`.
+- The panel shows the claim reference `CLM-1`, Bill 2200, the settlement total 2200 (the same number as the Bill, or the Claimable total when MAF made the Bill the gross), and the patient token `SYN-P01`.
 - The Check sent claim type `DAY_SURGERY` and care setting `DAY_SURGERY` (the values the toolbar held when the button was pressed).
 - The panel offers "Print patient cost estimate": yes.
 
@@ -1298,7 +1316,7 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 Same page, same visit as step 69; nothing has been saved yet. Press **Print patient cost estimate**. The module asks OmniSyn again for the stored claim (nothing is written to OmniSyn) and reads the saved fee-sheet lines and the patient's name from OpenEMR. The code lines that the dropdown added are on the page but are not stored until Save, so the saved lines do not add up to the OmniSyn Total, and the browser asks first ("Print anyway?"). The capture accepts. **Input:** the answer panel with the button. **Output:** the printout, which shows the total and no item lines; the confirmation text is the button's own `data-omnisyn-print-confirm` text. A native confirmation box cannot be photographed, so its text is quoted below. In OpenEMR the printout is loaded into a hidden frame and printed with the browser's print dialog, which a screenshot cannot show; the picture here is the same document (the `html` of the module's answer), opened in a page of the same browser with the stack's own stylesheet. The name on it is the synthetic patient's.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - The sheet counts as saved before Print: no; code lines on the page: 1; saved billing lines: 0.
 - Confirm box shown: yes (confirm). Its text equals the `data-omnisyn-print-confirm` text of the button: yes. Text: "The fee sheet is not saved, or its total differs from the OmniSyn bill, so the printout will show the total only and not the fee sheet items. Print anyway?"
@@ -1317,9 +1335,9 @@ Observed in the capture of 2026-12-23:
 
 Choose the rendering provider and press **Save**. The module checks before it saves, which is one more check of the same fee-sheet content. OmniSyn answers the same content with the same claim, so this check returns the claim reference of the Check of step 69 and adds no claim and no audit row (listed below and on the OmniSyn screens); if the panel asks for a confirmation the capture ticks it and presses Continue. The lines become billing lines. Then open the visit again and **Administrative > Fee Sheet**. **Input:** the sheet just before Save. **Output:** the reloaded fee sheet of the saved visit. On a saved sheet the module refills the claim type and care setting from the last check and locks them, shows Gross read only at the sum of the saved fees, and offers no "Demo scenario" dropdown. The values that the Check of step 69 used and the sum of the saved fees are listed below.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
-- Save pressed: yes. The check before Save returned claim `CLM-310`, the same claim as step 69: yes, status `CLEARED`, Bill 2200, settlement total 2200; check requests seen 1; Continue pressed: no.
+- Save pressed: yes. The check before Save returned claim `CLM-1`, the same claim as step 69: yes, status `CLEARED`, Bill 2200, settlement total 2200; check requests seen 1; Continue pressed: no.
 - After reopening the visit the sheet counts as saved: yes.
 - Claim type `DAY_SURGERY`: disabled yes, equal to the one the Check used (`DAY_SURGERY`).
 - Care setting `DAY_SURGERY`: disabled yes, equal to the one the Check used (`DAY_SURGERY`).
@@ -1344,9 +1362,9 @@ Code lines as the fee sheet showed them (description and fee come from the seede
 
 On the reopened, saved sheet press **Check with OmniSyn** again (the locked values are posted), then **Print patient cost estimate**. The saved lines now add up to the Total, so **no confirmation box appears** and the printout lists the fee-sheet items. **Input:** the answer panel of the check on the saved sheet, with the button. **Output:** the printout, made as described at step 70. The claim reference is the same as that of step 69 and of the Save: re-checking the same content returns the same claim, so the three checks are one claim.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
-- Status `CLEARED`, claim reference `CLM-310` (the same as that of step 69: yes; the same as that of the Save: yes; re-checking the same content returns the same claim), Bill 2200, settlement total 2200. The locked values posted were claim type `DAY_SURGERY` and care setting `DAY_SURGERY`.
+- Status `CLEARED`, claim reference `CLM-1` (the same as that of step 69: yes; the same as that of the Save: yes; re-checking the same content returns the same claim), Bill 2200, settlement total 2200. The locked values posted were claim type `DAY_SURGERY` and care setting `DAY_SURGERY`.
 - Confirm box shown: no. Items listed in the printout: yes; note under the button: none.
 - Printout total `S$2200` equals the panel Bill: yes, item rows 1, the item amounts add up to the printout total: yes; you pay today `S$0`; the printout carries the patient name: yes (the synthetic name, not recorded here).
 - Item: [1B] BREAST, VARIOUS LESIONS, TRUCUT BIOPSY, ULTRASOUND GUIDED OR STEREOTACTIC (SINGLE), `S$2200`.
@@ -1363,12 +1381,12 @@ Observed in the capture of 2026-12-23:
 
 Log in as `admin` and open **Administration > Logs** (the Logs viewer). **Input:** the filter "Name of Events" set to the print event (the viewer lists an event without its last part and matches events that start with it). Press Submit. **Output:** the rows of the event `omnisyn-estimate-print`: one row for each printout that was produced (steps 70 and 72), with the comment `claim_ref=<claim reference>`. Both printouts carry the same claim reference, because the checks they stand on are one claim, so that reference has two rows. The first, withheld request of step 70 wrote no row, and no row of the refused event exists.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - Logs filter "Name of Events": `omnisyn-estimate`. Printouts produced by this capture: 2.
 - Rows of the event `omnisyn-estimate-print`: 2; rows of the refused event: 0; rows of other events with that prefix: 0. One row per printout produced, and no row of the refused event: yes.
-- Row: user `demo_clerk`, success `1`, comment `claim_ref=CLM-310`.
-- Row: user `demo_clerk`, success `1`, comment `claim_ref=CLM-310`.
+- Row: user `demo_clerk`, success `1`, comment `claim_ref=CLM-1`.
+- Row: user `demo_clerk`, success `1`, comment `claim_ref=CLM-1`.
 
 ![input](screenshots/73-trail-print-audit-log-input.png)
 
@@ -1382,10 +1400,10 @@ Observed in the capture of 2026-12-23:
 
 Patient `SYN-P06`, a new visit: choose the scenario S34 in the dropdown and press **Check with OmniSyn**. The answer is the held claim of S34 (work injury, accident not confirmed). **Input:** the sheet as the dropdown left it. **Output:** the answer panel. A BLOCKED claim is not printable, so no printout is made in this step. The scenario and its expected status are those of the S34 step (step 21).
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - Status `BLOCKED`; the scenario's expected status is `BLOCKED`, matched: yes.
-- Claim reference `CLM-311`, Bill 0, settlement total 0, accident reference `WICA-P06-WRIST`. The Check sent claim type `WORK_INJURY` and care setting `OUTPATIENT`.
+- Claim reference `CLM-2`, Bill 0, settlement total 0, accident reference `WICA-P06-WRIST`. The Check sent claim type `WORK_INJURY` and care setting `OUTPATIENT`.
 - A "Print patient cost estimate" button on the panel: no. The module refuses to print a BLOCKED or UNPRICED claim, so nothing is printed in this step.
 
 ![input](screenshots/74-trail-held-s34-input.png)
@@ -1400,14 +1418,16 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 4, the claim queue (read only: nothing is decided, no form is submitted). **Input:** the queue as it opens. **Output:** the queue filtered by Source `OPENEMR`: every distinct claim that the module sent appears here once, with the claim reference that the OpenEMR panel printed, the member token (the patient token), the status, the "Claimable total" (the panel's settlement total) and the "Known total". The three checks of the same sheet (steps 69, 71 and 72) are one claim and one row, because OmniSyn answers the same content with the same claim; the held claim of step 74 is another row. Each is compared with its panel below: the status, the claimable total (with the panel total), the member, the source, and the Known total with the Bill of the panel.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 | From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |
 |---|---|---|---|---|---|---|---|---|
-| 69, 71, 72 | `CLM-310` | SYN-P01 | DAY_SURGERY | CLEARED | 2200 | 2200 | OPENEMR | yes |
-| 74 | `CLM-311` | SYN-P06 | WORK_INJURY | BLOCKED | 0 | 0 | OPENEMR | yes |
+| 69, 71, 72 | `CLM-1` | SYN-P01 | DAY_SURGERY | CLEARED | 2200 | 2200 | OPENEMR | yes |
+| 74 | `CLM-2` | SYN-P06 | WORK_INJURY | BLOCKED | 0 | 0 | OPENEMR | yes |
 
 The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.
+
+Rows on the page filtered by Source `OPENEMR`: 2 (observed); distinct claims of the trail: 2.
 
 ![input](screenshots/75-omnisyn-claims-list-input.png)
 
@@ -1421,12 +1441,11 @@ The Status column of this table gives the status the OmniSyn API answers; the Om
 
 OmniSyn web app, Screen 4, the page of one claim (read only: the decision form of this page is never used). **Input:** the top of the page of the held claim of step 74. **Output:** the part of the page that lists the decisions still owed: a task to confirm the accident, pending, for the accident reference of the scenario.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
-- Claim `CLM-311`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
-- Task `HITL-20261223-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
-- Task `HITL-20261223-0017`, type `CONFIRM_ACCIDENT`, state `PENDING`.
-- The task created by the check of step 74 is the newest pending `CONFIRM_ACCIDENT` task: `HITL-20261223-0017`; older pending tasks for the same accident (seeded demo data, not created by this check): `HITL-20261223-0001`.
+- Claim `CLM-2`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident `WICA-P06-WRIST`, status now `UNCONFIRMED`; a decision recorded on the claim: no.
+- Task `HITL-20261225-0001`, type `CONFIRM_ACCIDENT`, state `PENDING`.
+- The task created by the check of step 74 is the only pending `CONFIRM_ACCIDENT` task on the claim: `HITL-20261225-0001` (no other pending task of that type is on the claim page, observed).
 - The task is listed under "What a human still owns" on the page: yes.
 
 ![input](screenshots/76-omnisyn-claim-detail-held-input.png)
@@ -1441,10 +1460,10 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 6, the work queue (read only: no decision is given here; the decisions of this walkthrough are those of group G). **Input:** the pending queue. **Output:** the task of the held claim of step 74, selected to show its evidence. Its task reference is the one the claim page shows.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
-- Accident `WICA-P06-WRIST`: task `HITL-20261223-0017` (the task created by the check of step 74), type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
-- Pending tasks per patient of the trail: SYN-P01 0, SYN-P06 5.
+- Accident `WICA-P06-WRIST`: task `HITL-20261225-0001` (the task created by the check of step 74), type `CONFIRM_ACCIDENT`, patient `SYN-P06`, accident status `UNCONFIRMED`. It is the task of the held claim on Screen 4: yes.
+- Pending tasks per patient of the trail: SYN-P01 0, SYN-P06 1.
 - Decisions sent by the capture so far: 0. The task was selected to show its evidence; the decision form was not used.
 
 ![input](screenshots/77-omnisyn-queue-held-input.png)
@@ -1459,17 +1478,17 @@ Observed in the capture of 2026-12-23:
 
 OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the top of the page, with the chain status. **Output:** the audit table filtered by the action `VALIDATED`: one row for each distinct claim of the trail (three checks of the same content are one audit row, not three), with the patient token, the validation result, the actor (a check that came through an integration shows the clinic user and role; the integration id is hidden) and the "Split" column, which holds the settlement total. The same rows give the status and total that the panels showed.
 
-Observed in the capture of 2026-12-23:
+Observed in the capture of 2026-12-25:
 
 - Chain status: Chain intact.
-- Rows of the Access log read: 13, of which 0 name a claim of the trail (reported, not asserted).
-- e-LOG desk before the first and after the last check of the trail: pending requests "1" and "1", episode rows 4 and 4; unchanged: yes.
+- Rows of the Access log read: 25, of which 0 name a claim of the trail (reported, not asserted).
+- e-LOG desk before the first and after the last check of the trail: pending requests "0" and "0", episode rows 0 and 0; unchanged: yes.
 - Decisions or other writes sent to OmniSyn by group K: decisions 0, other writes 0.
 
 | From steps | Claim | Patient | Action | Validation result | Split (total) | Came through an integration | Actor | Row found |
 |---|---|---|---|---|---|---|---|---|
-| 69, 71, 72 | `CLM-310` | SYN-P01 | VALIDATED | CLEARED | 2200 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
-| 74 | `CLM-311` | SYN-P06 | VALIDATED | BLOCKED | 0 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
+| 69, 71, 72 | `CLM-1` | SYN-P01 | VALIDATED | CLEARED | 2200 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
+| 74 | `CLM-2` | SYN-P06 | VALIDATED | BLOCKED | 0 | yes | clinic user 5, acting through the OpenEMR integration (the integration id is hidden) | yes |
 
 ![input](screenshots/78-omnisyn-audit-validations-input.png)
 
@@ -1483,11 +1502,11 @@ This section follows the bill to the insurer: for every fee scenario it shows th
 <!-- BEGIN insurer-intro -->
 This section is group L of the capture, steps 79 to 131 (53 steps). It shows what the insurer sees. The patient takes the printed bill and an ID to the insurer. The bill shows the patient token (the box "Patient token" of the cost estimate, a pseudonym that OmniSyn already knows; the name, if shown, stays on the bill and never goes to OmniSyn) and, at the top right, the estimate number ("Estimate no."), which is the claim reference of the check. The insurer types the token in the search box of OmniSyn Claims (Screen 4), with the Source filter `OPENEMR`. **The token narrows the list to the claims of that patient; it does not by itself identify one claim** (in this capture the list for `SYN-P01` holds 15 claims, and the claim of step 79 is row 14 of them), so the insurer picks the claim by the estimate number printed on the bill, which is the claim reference of the row. In this capture 41 printouts were photographed (the pictures of "Printout after Save" in the fee steps); every one carries the estimate number, and on every one it equals the claim reference of the Check of that step, which is the claim the insurer step opens. For a scenario without a printout (a BLOCKED or UNPRICED answer has no Print button, and the dated visits cannot be saved a second time) the token and the claim reference of its result panel are used instead, and the step says so and gives the reason.
 
-**What the insurer does is OmniSyn's claim lifecycle, and the capture follows it.** A claim that the module sends is only CHECKED: nothing has happened to it since the check. The clinic finalises it (the capability `claim.finalise`): OmniSyn then stamps it, proposes an outcome (pay, adjust or reject) and routes it. **A claim that cannot be finalised stays CHECKED** (6 claims: BLOCKED and UNPRICED checks, which the server refuses to finalise until the input is fixed and checked again). Of the 45 claims that can be finalised, **37 go straight through**: OmniSyn instructs settlement itself, no assessor sees them, and the proposed outcome (PAY or ADJUST, with the corrections) is in the recorded events. **8 are referred to an assessor**, because the check status is REFERRED, the total is above the straight-through limit of the claim type, no limit is defined for the claim type, a human task is still open on the accident, or the proposed outcome is REJECT. Only these get a first decision in the web app: Approve (4 claims), Hold for review (1) and Decline (3), each with a reason (a reason is required). A decline, and an approval above the second-approval limit of the claim type, need **a second approval by a different person**: 5 claims get one (Confirm). Where the claims end: 41 in SETTLEMENT_INSTRUCTED, 3 REJECTED (a confirmed decline), 1 left AWAITING_ASSESSOR (the held claim) and 6 CHECKED. The capture stops there: it does not confirm any payment (that is the finance desk, outside this walkthrough). The expectation of each claim, with its basis, is in `capture/scenarios.json` (`lifecycle`, `claimDecision`, `secondApproval`). **Those expectations were taken from, or confirmed on, a live run (of OmniSyn, captured on 2026-12-24; the OmniSyn main commit `e078e7f63bdb23b589c176e2ffd7ad87f6b16bd5` was typed in by hand from the clone's HEAD by the person running the capture, neither the capture script nor `observed.json` records it, and the stack was deleted, so it cannot be re-checked), not derived independently of the product:** most rows were taken from the run, and the rows whose basis says "rule-based expectation, confirmed on a live OmniSyn run" were worked out from the rules first and then confirmed by it; the capture's comparison therefore shows that the run is repeatable and that OmniSyn did what the table says, not that the table was worked out from OmniSyn's rules beforehand. **The claim references of the group K records come from a different stack than those of the other groups** (group K was captured on its own pair of stacks), so the same claim reference in group K and in group L need not be the same claim. The route is only known to OmniSyn after the finalise, so the capture asserts it against the answer and reports a PROBLEM when it differs.
+**What the insurer does is OmniSyn's claim lifecycle, and the capture follows it.** A claim that the module sends is only CHECKED: nothing has happened to it since the check. The clinic finalises it (the capability `claim.finalise`): OmniSyn then stamps it, proposes an outcome (pay, adjust or reject) and routes it. **A claim that cannot be finalised stays CHECKED** (6 claims: BLOCKED and UNPRICED checks, which the server refuses to finalise until the input is fixed and checked again). Of the 45 claims that can be finalised, **39 go straight through**: OmniSyn instructs settlement itself, no assessor sees them, and the proposed outcome (PAY or ADJUST, with the corrections) is in the recorded events. **6 are referred to an assessor**, because the check status is REFERRED, the total is above the straight-through limit of the claim type, no limit is defined for the claim type, a human task is still open on the accident, or the proposed outcome is REJECT. Only these get a first decision in the web app: Approve (2 claims), Hold for review (1) and Decline (3), each with a reason (a reason is required). A decline, and an approval above the second-approval limit of the claim type, need **a second approval by a different person**: 5 claims get one (Confirm). Where the claims end: 41 in SETTLEMENT_INSTRUCTED, 3 REJECTED (a confirmed decline), 1 left AWAITING_ASSESSOR (the held claim) and 6 CHECKED. The capture stops there: it does not confirm any payment (that is the finance desk, outside this walkthrough). The expectation of each claim, with its basis, is in `capture/scenarios.json` (`lifecycle`, `claimDecision`, `secondApproval`). **Those expectations were taken from, or confirmed on, a live run (of OmniSyn, captured on 2026-12-25; the OmniSyn main commit `7f5de8eb71f3f8770f66480a77d165c64b015fc0` was typed in by hand from the clone's HEAD by the person running the capture, neither the capture script nor `observed.json` records it, and the stack was deleted, so it cannot be re-checked), not derived independently of the product:** most rows were taken from the run, and the rows whose basis says "rule-based expectation, confirmed on a live OmniSyn run" were worked out from the rules first and then confirmed by it; the capture's comparison therefore shows that the run is repeatable and that OmniSyn did what the table says, not that the table was worked out from OmniSyn's rules beforehand. **The claim references of the group K records come from a different stack than those of the other groups** (group K was captured on its own pair of stacks), so the same claim reference in group K and in group L need not be the same claim. The route is only known to OmniSyn after the finalise, so the capture asserts it against the answer and reports a PROBLEM when it differs.
 
 **Three signed-in users, and why the finalise is not clicked.** The finaliser is the demo clerk (`OMNISYN_WEB_FINALISE_USER`, default `clerk.tan`), finalising needs the capability `claim.finalise` (held by `clerk.tan`), the first decision is given by `OMNISYN_WEB_USER` (a super-user in the demo, `superuser.sg`, who holds `s4.adjudicate`) and the second approval by a senior assessor (`OMNISYN_WEB_SECOND_USER`, default `senior.lee`, who holds `claim.decide.second`); the three must differ, because OmniSyn refuses a second approval from the person who made the first decision. **Screen 4 (the claim page) has no finalise control.** The only Finalise button of the OmniSyn web app is on its check page (Screen 1), which this walkthrough never used: it shows a check made on that page, and a claim sent by the OpenEMR module cannot be finalised there. The capture therefore sends the same finalise request that button sends (`POST /api/claims/<claim>/finalise`, an empty body, the finaliser's session), says so, and takes no picture of a finalise control. When the page of a claim shows no decision form, it is because of the state of the claim (for a CHECKED claim OmniSyn writes the reason, for example that it is CHECKED, not AWAITING_ASSESSOR), not because of the role. **Sessions are re-established.** OmniSyn signs a demo user out after the idle time of the role (the clinic clerk after five minutes without use of the web pages; calls the capture sends to the API do not count as use), so the capture signs the same user in again when it meets a signed-out session and records it per step (`reLogins`); a sign-in is not a write to a claim and is not counted as one.
 
-**A lifecycle action is not a change of the check.** OmniSyn records sealed audit rows (`CLAIM_FINALISED`, `ADJUDICATION_<decision>`, `SECOND_APPROVAL_CONFIRMED`) and lifecycle events; the stored claim and its status, the accident, the tasks, the usage and the later checks do not change. The capture asserts that the stored status and the accident status are the same before and after each step, that the claim page shows the events and the state in its "Lifecycle" card, and counts the requests it sends: one finalise per finalised claim, one first decision per referred claim, one second approval where asked, no other write. Approve is not offered while the accident of the claim is UNCONFIRMED or DISPUTED, so the claim decisions come after the task decisions of steps 22, 29 and 31, which confirm or dismiss those accidents; the seeded tasks of those accidents stay pending, so a claim on one of them is referred.
+**A lifecycle action is not a change of the check.** OmniSyn records sealed audit rows (`CLAIM_FINALISED`, `ADJUDICATION_<decision>`, `SECOND_APPROVAL_CONFIRMED`) and lifecycle events; the stored claim and its status, the accident, the tasks, the usage and the later checks do not change. The capture asserts that the stored status and the accident status are the same before and after each step, that the claim page shows the events and the state in its "Lifecycle" card, and counts the requests it sends: one finalise per finalised claim, one first decision per referred claim, one second approval where asked, no other write. Approve is not offered while the accident of the claim is UNCONFIRMED or DISPUTED, so the claim decisions come after the task decisions of steps 22, 29 and 31, which confirm or dismiss those accidents; the tasks decided in those steps leave no task pending on those accidents, so a claim on one of them is referred only for the other reasons (the check status, the limit of the claim type, or a proposed rejection).
 
 **Where decisions are posted.** Decisions are posted only in steps 22, 29 and 31 (Screen 6 tasks) and in the group L claim steps that carry a decision (Screen 4); all other steps send no decision. A claim takes one first decision here, and OmniSyn would accept a second one on a held claim, so the capture refuses to give it. Neither the task decisions, nor the finalise, nor the claim decisions can be repeated on the same OmniSyn stack (a claim is finalised once), so each full run needs a fresh pair of stacks; a second run of group L stops before it posts anything, because the claims are no longer CHECKED.
 <!-- END insurer-intro -->
@@ -1497,57 +1516,57 @@ Every claim as the insurer sees it (generated from `capture/observed.json`; the 
 <!-- BEGIN insurer-claims -->
 | Step | Scenario | Token on the bill, and where it was read | Claim | OmniSyn status | Finalised by | Route | Decision | Second approval | End state |
 |---|---|---|---|---|---|---|---|---|---|
-| 79 | S01 | `SYN-P01`, printout of step 05 | `CLM-314` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 80 | S02 | `SYN-P01`, result panel of step 06 (no printout) | `CLM-315` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
-| 81 | S03 | `SYN-P01`, printout of step 07 | `CLM-316` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 82 | S18 | `SYN-P06`, printout of step 08 | `CLM-317` | STATUTORY_OVERRIDE | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 83 | S08 | `SYN-P09`, result panel of step 09 (no printout) | `CLM-343` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
-| 84 | ERR-15 | `SYN-P04`, result panel of step 10 (no printout) | `CLM-344` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
-| 85 | ERR-18 | `SYN-P01`, result panel of step 11 (no printout) | `CLM-345` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
-| 86 | S10 | `SYN-P03`, printout of step 12 | `CLM-346` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 87 | S12 | `SYN-P05`, printout of step 13 | `CLM-347` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 88 | S25 | `SYN-P03`, printout of step 14 | `CLM-348` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 89 | S31 | `SYN-P14`, printout of step 15 | `CLM-349` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 90 | S44 | `SYN-P01`, result panel of step 16 (no printout) | `CLM-310` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 91 | S33 | `SYN-P15`, printout of step 17 | `CLM-350` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 92 | ERR-25 | `SYN-P14`, printout of step 18 | `CLM-351` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) (`AUD-20261224-002029`) | `senior.lee`: `CONFIRMED` (`AUD-20261224-002030`) | `REJECTED` |
-| 93 | UNPRICED | `SYN-P01`, result panel of step 19 (no printout) | `CLM-352` | UNPRICED | not finalisable | none | none | none | `CHECKED` |
-| 94 | S34 | `SYN-P06`, result panel of step 21 (no printout) | `CLM-353` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
-| 95 | S35 | `SYN-P06`, printout of step 23 | `CLM-354` | CLEARED | `clerk.tan` | `REFERRED` | Approve: Walkthrough: the confirmed work injury claim is approved, the accident is confirmed (synthetic data) (`AUD-20261224-002033`) | none | `SETTLEMENT_INSTRUCTED` |
-| 96 | S36 | `SYN-P06`, result panel of step 24 (no printout) | `CLM-311` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 97 | S37 | `SYN-P06`, printout of step 25 | `CLM-355` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 98 | S38 | `SYN-P06`, printout of step 27 | `CLM-356` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (`AUD-20261224-002043`) | `senior.lee`: `CONFIRMED` (`AUD-20261224-002044`) | `REJECTED` |
-| 99 | S39 | `SYN-P06`, printout of step 28 | `CLM-357` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (`AUD-20261224-002047`) | `senior.lee`: `CONFIRMED` (`AUD-20261224-002048`) | `REJECTED` |
-| 100 | S40 | `SYN-P06`, printout of step 30 | `CLM-358` | ADVISORY | `clerk.tan` | `REFERRED` | Approve: Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) (`AUD-20261224-002051`) | none | `SETTLEMENT_INSTRUCTED` |
-| 101 | S22 | `SYN-P01`, printout of step 32 | `CLM-359` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 102 | S26 | `SYN-P01`, printout of step 33 | `CLM-360` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 103 | S04 | `SYN-P01`, printout of step 41 | `CLM-318` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 104 | S05 | `SYN-P01`, printout of step 42 | `CLM-319` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 105 | S06 | `SYN-P01`, printout of step 43 | `CLM-320` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 106 | S07 | `SYN-P01`, printout of step 44 | `CLM-321` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 107 | S11 | `SYN-P03`, printout of step 45 | `CLM-322` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 108 | S09 | `SYN-P03`, printout of step 46 | `CLM-323` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 109 | S13 | `SYN-P02`, printout of step 47 | `CLM-324` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 110 | S14 | `SYN-P04`, printout of step 48 | `CLM-325` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 111 | S15 | `SYN-P04`, printout of step 49 | `CLM-326` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 112 | S16 | `SYN-P07`, printout of step 50 | `CLM-327` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 113 | S17 | `SYN-P08`, printout of step 51 | `CLM-328` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 114 | S19 | `SYN-P01`, printout of step 52 | `CLM-329` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 115 | S20 | `SYN-P01`, printout of step 53 | `CLM-330` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 116 | S21 | `SYN-P03`, printout of step 54 | `CLM-331` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 117 | S23 | `SYN-P12`, printout of step 55 | `CLM-332` | CLEARED | `clerk.tan` | `REFERRED` | Approve: Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data) (`AUD-20261224-002103`) | `senior.lee`: `CONFIRMED` (`AUD-20261224-002104`) | `SETTLEMENT_INSTRUCTED` |
-| 118 | S24 | `SYN-P11`, printout of step 56 | `CLM-333` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 119 | S27 | `SYN-P07`, printout of step 57 | `CLM-334` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 120 | S28 | `SYN-P03`, printout of step 58 | `CLM-335` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 121 | S29 | `SYN-P05`, result panel of step 59 (no printout) | `CLM-312` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 122 | S30 | `SYN-P13`, printout of step 60 | `CLM-336` | ADVISORY | `clerk.tan` | `REFERRED` | Approve: Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) (`AUD-20261224-002120`) | `senior.lee`: `CONFIRMED` (`AUD-20261224-002121`) | `SETTLEMENT_INSTRUCTED` |
-| 123 | S32 | `SYN-P14`, printout of step 61 | `CLM-337` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 124 | S42 | `SYN-P10`, printout of step 62 | `CLM-338` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 125 | S43 | `SYN-P16`, printout of step 63 | `CLM-339` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 126 | S45 | `SYN-P01`, printout of step 64 | `CLM-340` | ADVISORY | `clerk.tan` | `REFERRED` | Hold for review: Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) (`AUD-20261224-002134`) | none | `AWAITING_ASSESSOR` |
-| 127 | S46 | `SYN-P05`, result panel of step 65 (no printout) | `CLM-313` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 128 | S47 | `SYN-P05`, printout of step 66 | `CLM-341` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
-| 129 | S48 | `SYN-P05`, printout of step 67 | `CLM-342` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 79 | S01 | `SYN-P01`, printout of step 05 | `CLM-5` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 80 | S02 | `SYN-P01`, result panel of step 06 (no printout) | `CLM-6` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
+| 81 | S03 | `SYN-P01`, printout of step 07 | `CLM-7` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 82 | S18 | `SYN-P06`, printout of step 08 | `CLM-8` | STATUTORY_OVERRIDE | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 83 | S08 | `SYN-P09`, result panel of step 09 (no printout) | `CLM-34` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
+| 84 | ERR-15 | `SYN-P04`, result panel of step 10 (no printout) | `CLM-35` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
+| 85 | ERR-18 | `SYN-P01`, result panel of step 11 (no printout) | `CLM-36` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
+| 86 | S10 | `SYN-P03`, printout of step 12 | `CLM-37` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 87 | S12 | `SYN-P05`, printout of step 13 | `CLM-38` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 88 | S25 | `SYN-P03`, printout of step 14 | `CLM-39` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 89 | S31 | `SYN-P14`, printout of step 15 | `CLM-40` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 90 | S44 | `SYN-P01`, result panel of step 16 (no printout) | `CLM-1` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 91 | S33 | `SYN-P15`, printout of step 17 | `CLM-41` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 92 | ERR-25 | `SYN-P14`, printout of step 18 | `CLM-42` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) (`AUD-20261225-000102`) | `senior.lee`: `CONFIRMED` (`AUD-20261225-000103`) | `REJECTED` |
+| 93 | UNPRICED | `SYN-P01`, result panel of step 19 (no printout) | `CLM-43` | UNPRICED | not finalisable | none | none | none | `CHECKED` |
+| 94 | S34 | `SYN-P06`, result panel of step 21 (no printout) | `CLM-44` | BLOCKED | not finalisable | none | none | none | `CHECKED` |
+| 95 | S35 | `SYN-P06`, printout of step 23 | `CLM-45` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 96 | S36 | `SYN-P06`, result panel of step 24 (no printout) | `CLM-2` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 97 | S37 | `SYN-P06`, printout of step 25 | `CLM-46` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 98 | S38 | `SYN-P06`, printout of step 27 | `CLM-47` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (`AUD-20261225-000115`) | `senior.lee`: `CONFIRMED` (`AUD-20261225-000116`) | `REJECTED` |
+| 99 | S39 | `SYN-P06`, printout of step 28 | `CLM-48` | REFERRED | `clerk.tan` | `REFERRED` | Decline: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (`AUD-20261225-000119`) | `senior.lee`: `CONFIRMED` (`AUD-20261225-000120`) | `REJECTED` |
+| 100 | S40 | `SYN-P06`, printout of step 30 | `CLM-49` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 101 | S22 | `SYN-P01`, printout of step 32 | `CLM-50` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 102 | S26 | `SYN-P01`, printout of step 33 | `CLM-51` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 103 | S04 | `SYN-P01`, printout of step 41 | `CLM-9` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 104 | S05 | `SYN-P01`, printout of step 42 | `CLM-10` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 105 | S06 | `SYN-P01`, printout of step 43 | `CLM-11` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 106 | S07 | `SYN-P01`, printout of step 44 | `CLM-12` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 107 | S11 | `SYN-P03`, printout of step 45 | `CLM-13` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 108 | S09 | `SYN-P03`, printout of step 46 | `CLM-14` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 109 | S13 | `SYN-P02`, printout of step 47 | `CLM-15` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 110 | S14 | `SYN-P04`, printout of step 48 | `CLM-16` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 111 | S15 | `SYN-P04`, printout of step 49 | `CLM-17` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 112 | S16 | `SYN-P07`, printout of step 50 | `CLM-18` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 113 | S17 | `SYN-P08`, printout of step 51 | `CLM-19` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 114 | S19 | `SYN-P01`, printout of step 52 | `CLM-20` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 115 | S20 | `SYN-P01`, printout of step 53 | `CLM-21` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 116 | S21 | `SYN-P03`, printout of step 54 | `CLM-22` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 117 | S23 | `SYN-P12`, printout of step 55 | `CLM-23` | CLEARED | `clerk.tan` | `REFERRED` | Approve: Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data) (`AUD-20261225-000174`) | `senior.lee`: `CONFIRMED` (`AUD-20261225-000175`) | `SETTLEMENT_INSTRUCTED` |
+| 118 | S24 | `SYN-P11`, printout of step 56 | `CLM-24` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 119 | S27 | `SYN-P07`, printout of step 57 | `CLM-25` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 120 | S28 | `SYN-P03`, printout of step 58 | `CLM-26` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 121 | S29 | `SYN-P05`, result panel of step 59 (no printout) | `CLM-3` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 122 | S30 | `SYN-P13`, printout of step 60 | `CLM-27` | ADVISORY | `clerk.tan` | `REFERRED` | Approve: Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) (`AUD-20261225-000191`) | `senior.lee`: `CONFIRMED` (`AUD-20261225-000192`) | `SETTLEMENT_INSTRUCTED` |
+| 123 | S32 | `SYN-P14`, printout of step 61 | `CLM-28` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 124 | S42 | `SYN-P10`, printout of step 62 | `CLM-29` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 125 | S43 | `SYN-P16`, printout of step 63 | `CLM-30` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 126 | S45 | `SYN-P01`, printout of step 64 | `CLM-31` | ADVISORY | `clerk.tan` | `REFERRED` | Hold for review: Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) (`AUD-20261225-000205`) | none | `AWAITING_ASSESSOR` |
+| 127 | S46 | `SYN-P05`, result panel of step 65 (no printout) | `CLM-4` | CLEARED | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 128 | S47 | `SYN-P05`, printout of step 66 | `CLM-32` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
+| 129 | S48 | `SYN-P05`, printout of step 67 | `CLM-33` | ADVISORY | `clerk.tan` | `STRAIGHT_THROUGH` | none (paid by OmniSyn) | none | `SETTLEMENT_INSTRUCTED` |
 <!-- END insurer-claims -->
 
 <!-- BEGIN step:claim-s01 -->
@@ -1557,12 +1576,12 @@ Every claim as the insurer sees it (generated from `capture/observed.json`; the 
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S01 (step 05). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 05 (the bill); the token narrows the list to the claims of the patient, and the claim of S01 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 05 (the bill). The claim `CLM-314` (reference from the result panel) is row 14 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 05 (the bill). The claim `CLM-5` (reference from the result panel) is row 14 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 2200 and known total 2200. The panel of step 05 showed status `CLEARED`, settlement total 2200 and Bill 2200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002000`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 2200.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000073`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 2200.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1579,9 +1598,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S02 (step 06). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 06 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S02 is picked among them by the claim reference of the result panel (that step has no printout). S02 is BLOCKED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 06 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-315` (reference from the result panel) is row 13 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 06 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-6` (reference from the result panel) is row 13 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1600 and known total 1600. The panel of step 06 showed status `BLOCKED`, settlement total 1600 and Bill 1600; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a BLOCKED check cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1601,12 +1620,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S03 (step 07). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 07 (the bill); the token narrows the list to the claims of the patient, and the claim of S03 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 07 (the bill). The claim `CLM-316` (reference from the result panel) is row 12 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 07 (the bill). The claim `CLM-7` (reference from the result panel) is row 12 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 4800 and known total 4800. The panel of step 07 showed status `ADVISORY`, settlement total 4800 and Bill 4800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002003`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 4800.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000076`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 4800.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1623,12 +1642,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S18 (step 08). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 08 (the bill); the token narrows the list to the claims of the patient, and the claim of S18 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is STATUTORY_OVERRIDE and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 08 (the bill). The claim `CLM-317` (reference from the result panel) is row 7 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 08 (the bill). The claim `CLM-8` (reference from the result panel) is row 7 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `null`, source `OPENEMR`, status `STATUTORY_OVERRIDE` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3800 and known total 3800. The panel of step 08 showed status `STATUTORY_OVERRIDE`, settlement total 3800 and Bill 3800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `STATUTORY_OVERRIDE`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002006`. OmniSyn instructed settlement itself: template `SI-05`, instructed amount 3800.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000079`. OmniSyn instructed settlement itself: template `SI-05`, instructed amount 3800.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `STATUTORY_OVERRIDE` before and `STATUTORY_OVERRIDE` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1645,9 +1664,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S08 (step 09). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 09 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S08 is picked among them by the claim reference of the result panel (that step has no printout). S08 is BLOCKED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P09`, read from the result panel of step 09 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-343` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P09`, read from the result panel of step 09 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-34` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P09`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 09 showed status `BLOCKED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a BLOCKED check cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1667,9 +1686,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-15 (step 10). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 10 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of ERR-15 is picked among them by the claim reference of the result panel (that step has no printout). ERR-15 is BLOCKED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the result panel of step 10 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-344` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the result panel of step 10 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-35` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P04`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 10 showed status `BLOCKED`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a BLOCKED check cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1689,9 +1708,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-18 (step 11). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 11 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of ERR-18 is picked among them by the claim reference of the result panel (that step has no printout). ERR-18 is BLOCKED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 11 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-345` (reference from the result panel) is row 4 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 11 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-36` (reference from the result panel) is row 4 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 11 showed status `BLOCKED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a BLOCKED check cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1711,12 +1730,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S10 (step 12). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 12 (the bill); the token narrows the list to the claims of the patient, and the claim of S10 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 12 (the bill). The claim `CLM-346` (reference from the result panel) is row 2 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 12 (the bill). The claim `CLM-37` (reference from the result panel) is row 2 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 110 and known total 110. The panel of step 12 showed status `ADVISORY`, settlement total 110 and Bill 110; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002009`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000082`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1733,12 +1752,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S12 (step 13). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 13 (the bill); the token narrows the list to the claims of the patient, and the claim of S12 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 13 (the bill). The claim `CLM-347` (reference from the result panel) is row 1 of 5 on the page (5 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 13 (the bill). The claim `CLM-38` (reference from the result panel) is row 1 of 5 on the page (5 claims matched).
 - The claim page shows member `SYN-P05`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 580 and known total 580. The panel of step 13 showed status `CLEARED`, settlement total 580 and Bill 580; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002012`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000085`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1755,12 +1774,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S25 (step 14). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 14 (the bill); the token narrows the list to the claims of the patient, and the claim of S25 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 14 (the bill). The claim `CLM-348` (reference from the result panel) is row 1 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 14 (the bill). The claim `CLM-39` (reference from the result panel) is row 1 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5200 and known total 5200. The panel of step 14 showed status `ADVISORY`, settlement total 5200 and Bill 5200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002015`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000088`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1777,12 +1796,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S31 (step 15). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 15 (the bill); the token narrows the list to the claims of the patient, and the claim of S31 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 15 (the bill). The claim `CLM-349` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 15 (the bill). The claim `CLM-40` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P14`, type `ONCOLOGY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3500 and known total 3500. The panel of step 15 showed status `ADVISORY`, settlement total 3500 and Bill 3500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002018`. OmniSyn instructed settlement itself: template `SI-09`, instructed amount 3425.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000091`. OmniSyn instructed settlement itself: template `SI-09`, instructed amount 3425.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1799,12 +1818,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S44 (step 16). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 16 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S44 is picked among them by the claim reference of the result panel (that step has no printout). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 16 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-310` (reference from the result panel) is row 15 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 16 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-1` (reference from the result panel) is row 15 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1350 and known total 1350. The panel of step 16 showed status `CLEARED`, settlement total 1350 and Bill 1350; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002021`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 1350.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000094`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 1350.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1821,12 +1840,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S33 (step 17). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 17 (the bill); the token narrows the list to the claims of the patient, and the claim of S33 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P15`, read from the printout of step 17 (the bill). The claim `CLM-350` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P15`, read from the printout of step 17 (the bill). The claim `CLM-41` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P15`, type `PRE_POST`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 640 and known total 640. The panel of step 17 showed status `CLEARED`, settlement total 640 and Bill 640; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002024`. OmniSyn instructed settlement itself: template `SI-11`, instructed amount 608.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000097`. OmniSyn instructed settlement itself: template `SI-11`, instructed amount 608.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1843,14 +1862,14 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of ERR-25 (step 18). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 18 (the bill); the token narrows the list to the claims of the patient, and the claim of ERR-25 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is REFERRED: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Decline**, with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)". A decision of this kind needs a second approval by a different person, so the claim waits in AWAITING_SECOND_APPROVAL until a senior assessor opens the Second approval card (it names the first decider) and presses Confirm, with the reason "Walkthrough: the senior assessor confirms the decline of ERR-25, the reason given by the first assessor stands (synthetic data)". **Output:** the page of the claim, in the session of the second approver, in the state REJECTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 18 (the bill). The claim `CLM-351` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 18 (the bill). The claim `CLM-42` (reference from the result panel) is row 1 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P14`, type `COB`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 18 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; OmniSyn proposes to reject the claim". The stamp is `AUD-20261224-002027`.
-- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)". OmniSyn recorded it as `AUD-20261224-002029` and the claim page shows: "DECLINED by superuser.sg at 2026-12-24T12:14:05.038Z: Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) (AUD-20261224-002029)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
-- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of ERR-25, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261224-002030`; the claim is then `REJECTED`.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; OmniSyn proposes to reject the claim". The stamp is `AUD-20261225-000100`.
+- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data)". OmniSyn recorded it as `AUD-20261225-000102` and the claim page shows: "DECLINED by superuser.sg at 2026-12-25T14:38:04.325Z: Walkthrough: another payer has paid in full (ERR-25), declined (synthetic data) (AUD-20261225-000102)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
+- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of ERR-25, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261225-000103`; the claim is then `REJECTED`.
 - The claim page ends in the state `REJECTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SECOND_APPROVAL (senior.lee, SENIOR_ASSESSOR). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 1; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1867,9 +1886,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of UNPRICED (step 19). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 19 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of UNPRICED is picked among them by the claim reference of the result panel (that step has no printout). UNPRICED is UNPRICED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 19 (that step has no printout, see below): the panel of the UNPRICED answer offers no Print button. The claim `CLM-352` (reference from the result panel) is row 3 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the result panel of step 19 (that step has no printout, see below): the panel of the UNPRICED answer offers no Print button. The claim `CLM-43` (reference from the result panel) is row 3 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `UNPRICED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total not assessed and known total 4800. The panel of step 19 showed status `UNPRICED`, settlement total not assessed and Bill not assessed; (with no Bill, the known total is the sum of the known amounts of the panel's payer rows, 4800) the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `UNPRICED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a UNPRICED check with no assessed total cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1889,9 +1908,9 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S34 (step 21). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 21 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S34 is picked among them by the claim reference of the result panel (that step has no printout). S34 is BLOCKED: OmniSyn refuses to finalise a check with that status until the input is fixed and checked again, so the claim stays CHECKED, the page offers no decision form (a note gives OmniSyn's reason) and nothing is posted for it. **Output:** the page of the claim, framed on the "Lifecycle" card, which says that nothing has happened to the claim since the check.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 21 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-353` (reference from the result panel) is row 6 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 21 (that step has no printout, see below): the panel of the BLOCKED answer offers no Print button. The claim `CLM-44` (reference from the result panel) is row 6 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `BLOCKED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 21 showed status `BLOCKED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `BLOCKED`.
 - No decision was recorded on the claim before this step: yes.
 - Finalise: not offered. Before this step the claim was `CHECKED` and OmniSyn disabled FINALISE with the reason "a BLOCKED check cannot be finalised: fix the input and check again". Nothing was finalised or decided; the claim page shows the state `CHECKED` and the note "the claim is CHECKED, not AWAITING_ASSESSOR".
@@ -1905,22 +1924,21 @@ Observed in the capture of 2026-12-24:
 <!-- END step:claim-s34 -->
 
 <!-- BEGIN step:claim-s35 -->
-### Step 95: S35: the insurer finds the claim by the token on the bill (OmniSyn Screen 4), referred, Approve
+### Step 95: S35: the insurer finds the claim by the token on the bill (OmniSyn Screen 4), straight through, settlement instructed by OmniSyn
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S35 (step 23). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 23 (the bill); the token narrows the list to the claims of the patient, and the claim of S35 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Approve**, with the reason "Walkthrough: the confirmed work injury claim is approved, the accident is confirmed (synthetic data)" (the block "Recorded decision" shows it). It needs no second approval, so OmniSyn instructs settlement. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S35 (step 23). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 23 (the bill); the token narrows the list to the claims of the patient, and the claim of S35 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 23 (the bill). The claim `CLM-354` (reference from the result panel) is row 5 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 23 (the bill). The claim `CLM-45` (reference from the result panel) is row 5 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 450 and known total 450. The panel of step 23 showed status `CLEARED`, settlement total 450 and Bill 450; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `REFERRED`: "Referred to an assessor: a human task is still open on the claim's accident". The stamp is `AUD-20261224-002031`.
-- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: the confirmed work injury claim is approved, the accident is confirmed (synthetic data)". OmniSyn recorded it as `AUD-20261224-002033` and the claim page shows: "APPROVED by superuser.sg at 2026-12-24T12:14:29.302Z: Walkthrough: the confirmed work injury claim is approved, the accident is confirmed (synthetic data) (AUD-20261224-002033)" The claim was then `SETTLEMENT_INSTRUCTED`; OmniSyn says a second approval is needed: no.
-- The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000104`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 450.
+- The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
-- Requests sent by this step: finalise 1, first decision 1, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
+- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
 
 ![input](screenshots/95-omnisyn-claim-s35-work-injury-confirmed-input.png)
 
@@ -1934,12 +1952,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S36 (step 24). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 24 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S36 is picked among them by the claim reference of the result panel (that step has no printout). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 24 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-311` (reference from the result panel) is row 8 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the result panel of step 24 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-2` (reference from the result panel) is row 8 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5000 and known total 5000. The panel of step 24 showed status `ADVISORY`, settlement total 5000 and Bill 5000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002035`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 3500.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000107`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 3500.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1956,12 +1974,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S37 (step 25). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 25 (the bill); the token narrows the list to the claims of the patient, and the claim of S37 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 25 (the bill). The claim `CLM-355` (reference from the result panel) is row 4 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 25 (the bill). The claim `CLM-46` (reference from the result panel) is row 4 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 3200 and known total 3200. The panel of step 25 showed status `ADVISORY`, settlement total 3200 and Bill 3200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002038`. OmniSyn instructed settlement itself: template `SI-14`, instructed amount 1530.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000110`. OmniSyn instructed settlement itself: template `SI-14`, instructed amount 1530.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -1978,14 +1996,14 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S38 (step 27). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 27 (the bill); the token narrows the list to the claims of the patient, and the claim of S38 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is REFERRED: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Decline**, with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". A decision of this kind needs a second approval by a different person, so the claim waits in AWAITING_SECOND_APPROVAL until a senior assessor opens the Second approval card (it names the first decider) and presses Confirm, with the reason "Walkthrough: the senior assessor confirms the decline of S38, the reason given by the first assessor stands (synthetic data)". **Output:** the page of the claim, in the session of the second approver, in the state REJECTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 27 (the bill). The claim `CLM-356` (reference from the result panel) is row 3 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 27 (the bill). The claim `CLM-47` (reference from the result panel) is row 3 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 27 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; a human task is still open on the claim's accident; OmniSyn proposes to reject the claim". The stamp is `AUD-20261224-002041`.
-- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261224-002043` and the claim page shows: "DECLINED by superuser.sg at 2026-12-24T12:14:51.552Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261224-002043)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
-- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of S38, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261224-002044`; the claim is then `REJECTED`.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; OmniSyn proposes to reject the claim". The stamp is `AUD-20261225-000113`.
+- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261225-000115` and the claim page shows: "DECLINED by superuser.sg at 2026-12-25T14:38:48.882Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261225-000115)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
+- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of S38, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261225-000116`; the claim is then `REJECTED`.
 - The claim page ends in the state `REJECTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SECOND_APPROVAL (senior.lee, SENIOR_ASSESSOR). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 1; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2002,14 +2020,14 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S39 (step 28). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 28 (the bill); the token narrows the list to the claims of the patient, and the claim of S39 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is REFERRED: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Decline**, with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". A decision of this kind needs a second approval by a different person, so the claim waits in AWAITING_SECOND_APPROVAL until a senior assessor opens the Second approval card (it names the first decider) and presses Confirm, with the reason "Walkthrough: the senior assessor confirms the decline of S39, the reason given by the first assessor stands (synthetic data)". **Output:** the page of the claim, in the session of the second approver, in the state REJECTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 28 (the bill). The claim `CLM-357` (reference from the result panel) is row 2 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 28 (the bill). The claim `CLM-48` (reference from the result panel) is row 2 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `REFERRED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 0 and known total 0. The panel of step 28 showed status `REFERRED`, settlement total 0 and Bill 0; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `REFERRED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; a human task is still open on the claim's accident; OmniSyn proposes to reject the claim". The stamp is `AUD-20261224-002045`.
-- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261224-002047` and the claim page shows: "DECLINED by superuser.sg at 2026-12-24T12:15:01.802Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261224-002047)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
-- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of S39, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261224-002048`; the claim is then `REJECTED`.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `REJECT` and routed it `REFERRED`: "Referred to an assessor: the check referred the claim to a person; OmniSyn proposes to reject the claim". The stamp is `AUD-20261225-000117`.
+- First decision by `superuser.sg`: **Decline** (`DECLINED`) with the reason "Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data)". OmniSyn recorded it as `AUD-20261225-000119` and the claim page shows: "DECLINED by superuser.sg at 2026-12-25T14:38:59.013Z: Walkthrough: the accident was dismissed on Screen 6, so the work-injury claim is not payable (synthetic data) (AUD-20261225-000119)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
+- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the decline of S39, the reason given by the first assessor stands (synthetic data)", recorded as `AUD-20261225-000120`; the claim is then `REJECTED`.
 - The claim page ends in the state `REJECTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SECOND_APPROVAL (senior.lee, SENIOR_ASSESSOR). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `REFERRED` before and `REFERRED` after; the accident status was `DISMISSED` before and `DISMISSED` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 1; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2020,22 +2038,21 @@ Observed in the capture of 2026-12-24:
 <!-- END step:claim-s39 -->
 
 <!-- BEGIN step:claim-s40 -->
-### Step 100: S40: the insurer finds the claim by the token on the bill (OmniSyn Screen 4), referred, Approve
+### Step 100: S40: the insurer finds the claim by the token on the bill (OmniSyn Screen 4), straight through, settlement instructed by OmniSyn
 
 **System:** OmniSyn back-office, Screen 4 (Claims Decision Engine).
 
-OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S40 (step 30). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 30 (the bill); the token narrows the list to the claims of the patient, and the claim of S40 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Approve**, with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)" (the block "Recorded decision" shows it). It needs no second approval, so OmniSyn instructs settlement. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
+OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S40 (step 30). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 30 (the bill); the token narrows the list to the claims of the patient, and the claim of S40 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 30 (the bill). The claim `CLM-358` (reference from the result panel) is row 1 of 8 on the page (8 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P06`, read from the printout of step 30 (the bill). The claim `CLM-49` (reference from the result panel) is row 1 of 8 on the page (8 claims matched).
 - The claim page shows member `SYN-P06`, type `WORK_INJURY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 180 and known total 180. The panel of step 30 showed status `ADVISORY`, settlement total 180 and Bill 180; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `REFERRED`: "Referred to an assessor: a human task is still open on the claim's accident". The stamp is `AUD-20261224-002049`.
-- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data)". OmniSyn recorded it as `AUD-20261224-002051` and the claim page shows: "APPROVED by superuser.sg at 2026-12-24T12:15:12.066Z: Walkthrough: the late presentation was approved by the adjuster, so the claim is approved (synthetic data) (AUD-20261224-002051)" The claim was then `SETTLEMENT_INSTRUCTED`; OmniSyn says a second approval is needed: no.
-- The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000121`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 180.
+- The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
-- Requests sent by this step: finalise 1, first decision 1, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
+- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
 
 ![input](screenshots/100-omnisyn-claim-s40-late-presentation-input.png)
 
@@ -2049,12 +2066,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S22 (step 32). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 32 (the bill); the token narrows the list to the claims of the patient, and the claim of S22 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 32 (the bill). The claim `CLM-359` (reference from the result panel) is row 2 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 32 (the bill). The claim `CLM-50` (reference from the result panel) is row 2 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6200 and known total 6200. The panel of step 32 showed status `CLEARED`, settlement total 6200 and Bill 6200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002053`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 6140.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000124`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 6140.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2071,12 +2088,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S26 (step 33). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 33 (the bill); the token narrows the list to the claims of the patient, and the claim of S26 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 33 (the bill). The claim `CLM-360` (reference from the result panel) is row 1 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 33 (the bill). The claim `CLM-51` (reference from the result panel) is row 1 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 8750 and known total 8750. The panel of step 33 showed status `CLEARED`, settlement total 8750 and Bill 8750; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002056`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 8562.5.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000127`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 8562.5.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2093,12 +2110,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S04 (step 41). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 41 (the bill); the token narrows the list to the claims of the patient, and the claim of S04 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 41 (the bill). The claim `CLM-318` (reference from the result panel) is row 11 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 41 (the bill). The claim `CLM-9` (reference from the result panel) is row 11 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 41 showed status `CLEARED`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002059`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 5475.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000130`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 5475.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2115,12 +2132,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S05 (step 42). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 42 (the bill); the token narrows the list to the claims of the patient, and the claim of S05 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 42 (the bill). The claim `CLM-319` (reference from the result panel) is row 10 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 42 (the bill). The claim `CLM-10` (reference from the result panel) is row 10 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6800 and known total 6800. The panel of step 42 showed status `CLEARED`, settlement total 6800 and Bill 6800; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002062`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 6710.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000133`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 6710.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2137,12 +2154,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S06 (step 43). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 43 (the bill); the token narrows the list to the claims of the patient, and the claim of S06 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 43 (the bill). The claim `CLM-320` (reference from the result panel) is row 9 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 43 (the bill). The claim `CLM-11` (reference from the result panel) is row 9 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 8900 and known total 8900. The panel of step 43 showed status `CLEARED`, settlement total 8900 and Bill 8900; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002065`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 8705.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000136`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 8705.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2159,12 +2176,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S07 (step 44). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 44 (the bill); the token narrows the list to the claims of the patient, and the claim of S07 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 44 (the bill). The claim `CLM-321` (reference from the result panel) is row 8 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 44 (the bill). The claim `CLM-12` (reference from the result panel) is row 8 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1100 and known total 1100. The panel of step 44 showed status `ADVISORY`, settlement total 1100 and Bill 1100; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002068`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 1100.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000139`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 1100.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2181,12 +2198,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S11 (step 45). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 45 (the bill); the token narrows the list to the claims of the patient, and the claim of S11 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 45 (the bill). The claim `CLM-322` (reference from the result panel) is row 6 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 45 (the bill). The claim `CLM-13` (reference from the result panel) is row 6 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 420 and known total 420. The panel of step 45 showed status `ADVISORY`, settlement total 420 and Bill 420; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002071`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000142`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2203,12 +2220,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S09 (step 46). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 46 (the bill); the token narrows the list to the claims of the patient, and the claim of S09 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 46 (the bill). The claim `CLM-323` (reference from the result panel) is row 5 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 46 (the bill). The claim `CLM-14` (reference from the result panel) is row 5 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `CDMP`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 135 and known total 135. The panel of step 46 showed status `CLEARED`, settlement total 135 and Bill 135; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002074`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000145`. OmniSyn instructed settlement itself: template `SI-03`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2225,12 +2242,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S13 (step 47). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 47 (the bill); the token narrows the list to the claims of the patient, and the claim of S13 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P02`, read from the printout of step 47 (the bill). The claim `CLM-324` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P02`, read from the printout of step 47 (the bill). The claim `CLM-15` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P02`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 85 and known total 85. The panel of step 47 showed status `ADVISORY`, settlement total 85 and Bill 85; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002077`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000148`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2247,12 +2264,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S14 (step 48). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 48 (the bill); the token narrows the list to the claims of the patient, and the claim of S14 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 48 (the bill). The claim `CLM-325` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 48 (the bill). The claim `CLM-16` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P04`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 240 and known total 240. The panel of step 48 showed status `CLEARED`, settlement total 240 and Bill 240; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002080`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000151`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2269,12 +2286,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S15 (step 49). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 49 (the bill); the token narrows the list to the claims of the patient, and the claim of S15 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 49 (the bill). The claim `CLM-326` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P04`, read from the printout of step 49 (the bill). The claim `CLM-17` (reference from the result panel) is row 2 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P04`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 49 showed status `ADVISORY`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002083`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000154`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2291,12 +2308,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S16 (step 50). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 50 (the bill); the token narrows the list to the claims of the patient, and the claim of S16 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 50 (the bill). The claim `CLM-327` (reference from the result panel) is row 2 of 2 on the page (2 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 50 (the bill). The claim `CLM-18` (reference from the result panel) is row 2 of 2 on the page (2 claims matched).
 - The claim page shows member `SYN-P07`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 210 and known total 210. The panel of step 50 showed status `ADVISORY`, settlement total 210 and Bill 210; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002086`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000157`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2313,12 +2330,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S17 (step 51). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 51 (the bill); the token narrows the list to the claims of the patient, and the claim of S17 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P08`, read from the printout of step 51 (the bill). The claim `CLM-328` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P08`, read from the printout of step 51 (the bill). The claim `CLM-19` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P08`, type `ACUTE_GP`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 65 and known total 65. The panel of step 51 showed status `ADVISORY`, settlement total 65 and Bill 65; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002089`. OmniSyn instructed settlement itself: template `SI-07`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000160`. OmniSyn instructed settlement itself: template `SI-07`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2335,12 +2352,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S19 (step 52). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 52 (the bill); the token narrows the list to the claims of the patient, and the claim of S19 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 52 (the bill). The claim `CLM-329` (reference from the result panel) is row 7 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 52 (the bill). The claim `CLM-20` (reference from the result panel) is row 7 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 480 and known total 480. The panel of step 52 showed status `CLEARED`, settlement total 480 and Bill 480; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002092`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 480.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000163`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 480.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2357,12 +2374,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S20 (step 53). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 53 (the bill); the token narrows the list to the claims of the patient, and the claim of S20 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 53 (the bill). The claim `CLM-330` (reference from the result panel) is row 6 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 53 (the bill). The claim `CLM-21` (reference from the result panel) is row 6 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 350 and known total 350. The panel of step 53 showed status `ADVISORY`, settlement total 350 and Bill 350; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002095`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 350.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000166`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 350.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2379,12 +2396,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S21 (step 54). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 54 (the bill); the token narrows the list to the claims of the patient, and the claim of S21 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 54 (the bill). The claim `CLM-331` (reference from the result panel) is row 4 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 54 (the bill). The claim `CLM-22` (reference from the result panel) is row 4 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 6500 and known total 6500. The panel of step 54 showed status `ADVISORY`, settlement total 6500 and Bill 6500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002098`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 2700.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000169`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 2700.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2401,14 +2418,14 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S23 (step 55). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 55 (the bill); the token narrows the list to the claims of the patient, and the claim of S23 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Approve**, with the reason "Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data)". A decision of this kind needs a second approval by a different person, so the claim waits in AWAITING_SECOND_APPROVAL until a senior assessor opens the Second approval card (it names the first decider) and presses Confirm, with the reason "Walkthrough: the senior assessor confirms the approval of S23, a second person agrees (synthetic data)". **Output:** the page of the claim, in the session of the second approver, in the state SETTLEMENT_INSTRUCTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P12`, read from the printout of step 55 (the bill). The claim `CLM-332` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P12`, read from the printout of step 55 (the bill). The claim `CLM-23` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P12`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 22000 and known total 22000. The panel of step 55 showed status `CLEARED`, settlement total 22000 and Bill 22000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261224-002101`.
-- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data)". OmniSyn recorded it as `AUD-20261224-002103` and the claim page shows: "APPROVED by superuser.sg at 2026-12-24T12:17:12.482Z: Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data) (AUD-20261224-002103)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
-- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the approval of S23, a second person agrees (synthetic data)", recorded as `AUD-20261224-002104`; the claim is then `SETTLEMENT_INSTRUCTED`.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261225-000172`.
+- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data)". OmniSyn recorded it as `AUD-20261225-000174` and the claim page shows: "APPROVED by superuser.sg at 2026-12-25T14:41:05.976Z: Walkthrough: the large work injury claim is approved after review of the employer bill (synthetic data) (AUD-20261225-000174)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
+- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the approval of S23, a second person agrees (synthetic data)", recorded as `AUD-20261225-000175`; the claim is then `SETTLEMENT_INSTRUCTED`.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SECOND_APPROVAL (senior.lee, SENIOR_ASSESSOR), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 1; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2425,12 +2442,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S24 (step 56). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 56 (the bill); the token narrows the list to the claims of the patient, and the claim of S24 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P11`, read from the printout of step 56 (the bill). The claim `CLM-333` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P11`, read from the printout of step 56 (the bill). The claim `CLM-24` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P11`, type `SOC_OUTPATIENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 240 and known total 240. The panel of step 56 showed status `ADVISORY`, settlement total 240 and Bill 240; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002106`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000177`. OmniSyn instructed settlement itself: template `SI-02`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2447,15 +2464,15 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S27 (step 57). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 57 (the bill); the token narrows the list to the claims of the patient, and the claim of S27 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 57 (the bill). The claim `CLM-334` (reference from the result panel) is row 1 of 2 on the page (2 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P07`, read from the printout of step 57 (the bill). The claim `CLM-25` (reference from the result panel) is row 1 of 2 on the page (2 claims matched).
 - The claim page shows member `SYN-P07`, type `DAY_SURGERY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 57 showed status `CLEARED`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002109`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 1900.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000180`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 1900.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
-- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): `clerk.tan`.
+- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
 
 ![input](screenshots/119-omnisyn-claim-s27-tenure-clears-wait-input.png)
 
@@ -2469,15 +2486,15 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S28 (step 58). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 58 (the bill); the token narrows the list to the claims of the patient, and the claim of S28 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 58 (the bill). The claim `CLM-335` (reference from the result panel) is row 3 of 6 on the page (6 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P03`, read from the printout of step 58 (the bill). The claim `CLM-26` (reference from the result panel) is row 3 of 6 on the page (6 claims matched).
 - The claim page shows member `SYN-P03`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 4200 and known total 4200. The panel of step 58 showed status `ADVISORY`, settlement total 4200 and Bill 4200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002112`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 630.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000183`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 630.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
-- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
+- Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): `clerk.tan`.
 
 ![input](screenshots/120-omnisyn-claim-s28-dual-scope-2b-1b-input.png)
 
@@ -2491,12 +2508,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S29 (step 59). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 59 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S29 is picked among them by the claim reference of the result panel (that step has no printout). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 59 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-312` (reference from the result panel) is row 5 of 5 on the page (5 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 59 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-3` (reference from the result panel) is row 5 of 5 on the page (5 claims matched).
 - The claim page shows member `SYN-P05`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1600 and known total 1600. The panel of step 59 showed status `ADVISORY`, settlement total 1600 and Bill 1600; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002115`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000186`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2513,14 +2530,14 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S30 (step 60). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 60 (the bill); the token narrows the list to the claims of the patient, and the claim of S30 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Approve**, with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)". A decision of this kind needs a second approval by a different person, so the claim waits in AWAITING_SECOND_APPROVAL until a senior assessor opens the Second approval card (it names the first decider) and presses Confirm, with the reason "Walkthrough: the senior assessor confirms the approval of S30, a second person agrees (synthetic data)". **Output:** the page of the claim, in the session of the second approver, in the state SETTLEMENT_INSTRUCTED. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P13`, read from the printout of step 60 (the bill). The claim `CLM-336` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P13`, read from the printout of step 60 (the bill). The claim `CLM-27` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P13`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 22000 and known total 22000. The panel of step 60 showed status `ADVISORY`, settlement total 22000 and Bill 22000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261224-002118`.
-- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)". OmniSyn recorded it as `AUD-20261224-002120` and the claim page shows: "APPROVED by superuser.sg at 2026-12-24T12:17:52.060Z: Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) (AUD-20261224-002120)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
-- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the approval of S30, a second person agrees (synthetic data)", recorded as `AUD-20261224-002121`; the claim is then `SETTLEMENT_INSTRUCTED`.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261225-000189`.
+- First decision by `superuser.sg`: **Approve** (`APPROVED`) with the reason "Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data)". OmniSyn recorded it as `AUD-20261225-000191` and the claim page shows: "APPROVED by superuser.sg at 2026-12-25T14:41:44.791Z: Walkthrough: band 5B day surgery, the advisory is for information only (synthetic data) (AUD-20261225-000191)" The claim was then `AWAITING_SECOND_APPROVAL`; OmniSyn says a second approval is needed: yes.
+- Second approval by `senior.lee` (the first decider was `superuser.sg`): `CONFIRMED` with the reason "Walkthrough: the senior assessor confirms the approval of S30, a second person agrees (synthetic data)", recorded as `AUD-20261225-000192`; the claim is then `SETTLEMENT_INSTRUCTED`.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER), SECOND_APPROVAL (senior.lee, SENIOR_ASSESSOR), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 1; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2537,12 +2554,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S32 (step 61). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 61 (the bill); the token narrows the list to the claims of the patient, and the claim of S32 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 61 (the bill). The claim `CLM-337` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P14`, read from the printout of step 61 (the bill). The claim `CLM-28` (reference from the result panel) is row 3 of 3 on the page (3 claims matched).
 - The claim page shows member `SYN-P14`, type `COB`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5200 and known total 5200. The panel of step 61 showed status `CLEARED`, settlement total 5200 and Bill 5200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002123`. OmniSyn instructed settlement itself: template `SI-10`, instructed amount 5040.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000194`. OmniSyn instructed settlement itself: template `SI-10`, instructed amount 5040.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2559,12 +2576,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S42 (step 62). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 62 (the bill); the token narrows the list to the claims of the patient, and the claim of S42 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P10`, read from the printout of step 62 (the bill). The claim `CLM-338` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P10`, read from the printout of step 62 (the bill). The claim `CLM-29` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P10`, type `DAY_SURGERY`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 5500 and known total 5500. The panel of step 62 showed status `ADVISORY`, settlement total 5500 and Bill 5500; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002126`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000197`. OmniSyn instructed settlement itself: template `SI-01`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2581,12 +2598,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S43 (step 63). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 63 (the bill); the token narrows the list to the claims of the patient, and the claim of S43 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P16`, read from the printout of step 63 (the bill). The claim `CLM-339` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P16`, read from the printout of step 63 (the bill). The claim `CLM-30` (reference from the result panel) is row 1 of 1 on the page (1 claims matched).
 - The claim page shows member `SYN-P16`, type `WORK_INJURY`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 380 and known total 380. The panel of step 63 showed status `CLEARED`, settlement total 380 and Bill 380; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002129`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 380.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000200`. OmniSyn instructed settlement itself: template `SI-12`, instructed amount 380.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `CONFIRMED` before and `CONFIRMED` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2603,13 +2620,13 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S45 (step 64). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 64 (the bill); the token narrows the list to the claims of the patient, and the claim of S45 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use) and OmniSyn refers it to an assessor. The assessor gives the first decision **Hold for review**, with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)". A held claim stays with the assessor (AWAITING_ASSESSOR) and can be decided later; the walkthrough leaves it there. **Output:** the page of the claim in the state AWAITING_ASSESSOR. The picture is framed on the "Lifecycle" card: the state chip and the recorded events with the user, the role, the time and the audit reference; the stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 64 (the bill). The claim `CLM-340` (reference from the result panel) is row 5 of 15 on the page (15 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P01`, read from the printout of step 64 (the bill). The claim `CLM-31` (reference from the result panel) is row 5 of 15 on the page (15 claims matched).
 - The claim page shows member `SYN-P01`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 11000 and known total 11000. The panel of step 64 showed status `ADVISORY`, settlement total 11000 and Bill 11000; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261224-002132`.
-- First decision by `superuser.sg`: **Hold for review** (`HELD`) with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261224-002134` and the claim page shows: "HELD by superuser.sg at 2026-12-24T12:18:23.229Z: Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) (AUD-20261224-002134)" The claim was then `AWAITING_ASSESSOR`; OmniSyn says a second approval is needed: no.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `REFERRED`: "Referred to an assessor: the total is above the straight-through limit for this claim type". The stamp is `AUD-20261225-000203`.
+- First decision by `superuser.sg`: **Hold for review** (`HELD`) with the reason "Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data)". OmniSyn recorded it as `AUD-20261225-000205` and the claim page shows: "HELD by superuser.sg at 2026-12-25T14:42:15.507Z: Walkthrough: the sub-limit is exhausted (ERR-37), held for review (synthetic data) (AUD-20261225-000205)" The claim was then `AWAITING_ASSESSOR`; OmniSyn says a second approval is needed: no.
 - The claim page ends in the state `AWAITING_ASSESSOR`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), FIRST_DECISION (superuser.sg, SUPER_USER). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 1, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2626,12 +2643,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S46 (step 65). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the result panel of step 65 (that step has no printout, see below); the token narrows the list to the claims of the patient, and the claim of S46 is picked among them by the claim reference of the result panel (that step has no printout). The claim is CLEARED and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 65 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-313` (reference from the result panel) is row 4 of 5 on the page (5 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the result panel of step 65 (that step has no printout, see below): the step uses a dated visit (a second save and reopen would need a second visit on that date). The claim `CLM-4` (reference from the result panel) is row 4 of 5 on the page (5 claims matched).
 - The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `CLEARED` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 1200 and known total 1200. The panel of step 65 showed status `CLEARED`, settlement total 1200 and Bill 1200; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `CLEARED`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002135`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 1200.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `PAY` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000206`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 1200.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `CLEARED` before and `CLEARED` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2648,12 +2665,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S47 (step 66). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 66 (the bill); the token narrows the list to the claims of the patient, and the claim of S47 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 66 (the bill). The claim `CLM-341` (reference from the result panel) is row 3 of 5 on the page (5 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 66 (the bill). The claim `CLM-32` (reference from the result panel) is row 3 of 5 on the page (5 claims matched).
 - The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 480 and known total 480. The panel of step 66 showed status `ADVISORY`, settlement total 480 and Bill 480; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002138`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000209`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 0.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2670,12 +2687,12 @@ Observed in the capture of 2026-12-24:
 
 OmniSyn web app, Screen 4, the claim queue and the page of one claim. The insurer takes up the claim of S48 (step 67). **Input:** the claim queue filtered by Source `OPENEMR`, with the search box holding the patient token that the capture read from the printout of step 67 (the bill); the token narrows the list to the claims of the patient, and the claim of S48 is picked among them by the estimate number printed on the bill (the claim reference of the row). The claim is ADVISORY and, by the limit of its claim type and the open tasks, expected to go straight through: the clinic finalises the claim (the finaliser's session; the claim page has no Finalise button, so the capture sends the same finalise request that the product sends after an in-page check, made on the check page of the OmniSyn web app, which this walkthrough does not use); OmniSyn proposes an outcome, routes the claim without an assessor and instructs settlement itself. No decision is given. **Output:** the page of the claim in the state SETTLEMENT_INSTRUCTED, framed on the "Lifecycle" card (events FINALISED, PROPOSED and SETTLEMENT_INSTRUCTED, the last one by the system) with the settlement instruction below it. The stored status of the claim and the accident status are the same as before.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 67 (the bill). The claim `CLM-342` (reference from the result panel) is row 2 of 5 on the page (5 claims matched).
+- The insurer searched the claim queue (Source `OPENEMR`) for the token `SYN-P05`, read from the printout of step 67 (the bill). The claim `CLM-33` (reference from the result panel) is row 2 of 5 on the page (5 claims matched).
 - The claim page shows member `SYN-P05`, type `PERSONAL_ACCIDENT`, source `OPENEMR`, status `ADVISORY` (the API status; the OmniSyn screen shows its own display label for a status), claimable total 2400 and known total 2400. The panel of step 67 showed status `ADVISORY`, settlement total 2400 and Bill 2400; the claim equals the panel in token, status, type, source and both totals: yes. The scenario expects `ADVISORY`.
 - No decision was recorded on the claim before this step: yes.
-- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261224-002141`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 0.
+- Finalise: `clerk.tan` (CLINIC_CLERK) finalised the claim; OmniSyn proposed `ADJUST` and routed it `STRAIGHT_THROUGH`: "Clean claim within the straight-through limit: no assessor needed". The stamp is `AUD-20261225-000212`. OmniSyn instructed settlement itself: template `SI-06`, instructed amount 1500.
 - The claim page ends in the state `SETTLEMENT_INSTRUCTED`; recorded events: FINALISED (clerk.tan, CLINIC_CLERK), PROPOSED (omnisyn, SYSTEM), SETTLEMENT_INSTRUCTED (omnisyn, SYSTEM). The output picture is framed on the Lifecycle card.
 - No lifecycle action changes the check: the stored status was `ADVISORY` before and `ADVISORY` after; the accident status was `none` before and `none` after.
 - Requests sent by this step: finalise 1, first decision 0, second approval 0; other writes: 0. Sessions re-established in this step after OmniSyn signed the demo user out for idle time (sign-in requests are not writes): none.
@@ -2690,12 +2707,12 @@ Observed in the capture of 2026-12-24:
 
 **System:** OmniSyn back-office, Screen 6 (Human-in-the-Loop Work Queue).
 
-OmniSyn web app, Screen 6, the work queue after the four task decisions (read only: no decision is given here). **Input:** the pending queue as it opens. **Output:** the table of pending tasks. **The pictures show only the tasks that are still pending** (the seeded demo tasks of the same accidents and any other pending task). The four tasks decided in steps 22 (one), 29 (two) and 31 (one) (the tasks the checks of S34, S38, S39 and S40 created) are not in them, so the pictures do not show the decisions; the decisions are in steps 22, 29 and 31 and in the audit rows of the last step of this section. The task references of the four decided tasks are listed below, from the record.
+OmniSyn web app, Screen 6, the work queue after the four task decisions (read only: no decision is given here). **Input:** the top of the page with the tile row (Pending decisions, Held claim value, "Decided, last N days", Referred to MOM). **Output:** the "Pending queue" card. **The queue is empty.** OmniSyn lists only the tasks that are still pending, and the four tasks the capture created (the tasks the checks of S34, S38, S39 and S40 made, decided in steps 22 (one), 29 (two) and 31 (one)) are all decided, so nothing is waiting on a person: the page says "Nothing is waiting on a person." The OmniSyn database has no other task, because it was started with no demo history. The output picture shows the card with the empty message. The pictures do not show the decisions; the decisions are in steps 22, 29 and 31 and in the audit rows of the last step of this section. The task references of the four decided tasks are listed below, from the record.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
-- The pictures list only the 4 tasks still pending; the four decided tasks are not in them and the pictures do not show the decisions. The tasks decided in steps 22, 29 and 31, not in the pictures: `HITL-20261224-0017` (S34, CONFIRM_ACCIDENT, APPROVED), `HITL-20261224-0018` (S38, MOM_RULING, DECLINED), `HITL-20261224-0019` (S39, MEDICAL_OFFICER, DECLINED), `HITL-20261224-0020` (S40, ADJUSTER_REVIEW, APPROVED). Any of them still pending: none.
-- Other tasks of the same accidents, pending when the tasks were decided and decided by no step: 4, of which still pending: 4.
+- The queue is empty: 0 tasks are pending, and the page says "Nothing is waiting on a person.". The tiles read (observed): Pending decisions `0`, Decided in the last null days `4`, Held claim value: "Nothing is held.". The pictures therefore do not show the decisions.
+- The tasks decided in steps 22, 29 and 31: `HITL-20261225-0001` (S34, CONFIRM_ACCIDENT, APPROVED), `HITL-20261225-0002` (S38, MOM_RULING, DECLINED), `HITL-20261225-0003` (S39, MEDICAL_OFFICER, DECLINED), `HITL-20261225-0004` (S40, ADJUSTER_REVIEW, APPROVED). Any of them still pending: none.
 - Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/130-omnisyn-queue-after-decisions-input.png)
@@ -2708,13 +2725,13 @@ Observed in the capture of 2026-12-24:
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the audit table filtered by the action `ADJUDICATION_DECLINED`. **Output:** the table filtered by `ADJUDICATION_APPROVED`. The rows of `CLAIM_FINALISED`, `SECOND_APPROVAL_CONFIRMED` and `ADJUDICATION_HELD` and the four rows of `HITL_APPROVED` and `HITL_DECLINED` (the task decisions of steps 22, 29 and 31) are read from the table in the same way and checked against the decisions of the steps above; they have no picture of their own. The audit trail also lists rows that the OmniSyn demo seed wrote before the run; the capture identifies the rows of the run by the audit references its claim steps recorded and reports how many other rows of each type the trail holds.
+OmniSyn web app, Screen 3, the audit trail (read only). **Input:** the audit table filtered by the action `ADJUDICATION_DECLINED`. **Output:** the table filtered by `ADJUDICATION_APPROVED`. The rows of `CLAIM_FINALISED`, `SECOND_APPROVAL_CONFIRMED` and `ADJUDICATION_HELD` and the four rows of `HITL_APPROVED` and `HITL_DECLINED` (the task decisions of steps 22, 29 and 31) are read from the table in the same way and checked against the decisions of the steps above; they have no picture of their own. The capture identifies the rows of the run by the audit references its claim steps recorded, and reports how many other rows of each type the trail holds (the number was observed, not assumed).
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
 - Chain status: Chain intact.
-- Claim lifecycle, rows of the audit trail by action. The trail also holds rows that the OmniSyn demo seed wrote before the run, so the rows of the run are told by the audit references the claim steps recorded (each one found with the right type and actor, 8 of 8 first decisions): `CLAIM_FINALISED` 45 row(s) of this run (45 recorded by the claim steps), 55 other row(s) already in the trail; `ADJUDICATION_APPROVED` 4 row(s) of this run (4 recorded by the claim steps), 2 other row(s) already in the trail; `ADJUDICATION_HELD` 1 row(s) of this run (1 recorded by the claim steps), 2 other row(s) already in the trail; `ADJUDICATION_DECLINED` 3 row(s) of this run (3 recorded by the claim steps), 5 other row(s) already in the trail; `SECOND_APPROVAL_CONFIRMED` 5 row(s) of this run (5 recorded by the claim steps), 2 other row(s) already in the trail.
-- Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): `HITL_APPROVED` 2 row(s) (2 expected; 10 in all), `HITL_DECLINED` 2 row(s) (2 expected; 6 in all).
+- Claim lifecycle, rows of the audit trail by action. The rows of the run are told from any other row by the audit references the claim steps recorded (each one found with the right type and actor, 6 of 6 first decisions): `CLAIM_FINALISED` 45 row(s) of this run (45 recorded by the claim steps), 0 other row(s) in the trail (observed); `ADJUDICATION_APPROVED` 2 row(s) of this run (2 recorded by the claim steps), 0 other row(s) in the trail (observed); `ADJUDICATION_HELD` 1 row(s) of this run (1 recorded by the claim steps), 0 other row(s) in the trail (observed); `ADJUDICATION_DECLINED` 3 row(s) of this run (3 recorded by the claim steps), 0 other row(s) in the trail (observed); `SECOND_APPROVAL_CONFIRMED` 5 row(s) of this run (5 recorded by the claim steps), 0 other row(s) in the trail (observed).
+- Task decisions, the rows written by the user that decided: `HITL_APPROVED` 2 row(s) (2 expected; 0 other row(s) in the trail, observed), `HITL_DECLINED` 2 row(s) (2 expected; 0 other row(s) in the trail, observed).
 - Decision requests sent by this step: 0; other writes: 0.
 
 ![input](screenshots/131-omnisyn-audit-after-decisions-input.png)
@@ -2733,7 +2750,7 @@ Needs the `admin` login of the throwaway stack (documented default, see "Credent
 
 Log in as `admin` and open the module's settings page (Administration, Modules, Manage Modules, the OmniSyn "Configure" button). The input screenshot is the top of the page, the output screenshot the bottom. The Base URL and Integration id fields are hidden in the pictures. The **Integration key** field is empty and write only: the text under it says "A key is set. Leave blank to keep it." The role mapping table, the TOSP code type (`CPT4`), the residency field and the "Reset demo" section are on the page.
 
-Observed in the capture of 2026-12-24: the Integration key field is empty; Base URL and Integration id hidden.
+Observed in the capture of 2026-12-25: the Integration key field is empty; Base URL and Integration id hidden.
 
 ![input](screenshots/35-settings-page-input.png)
 
@@ -2747,7 +2764,7 @@ Observed in the capture of 2026-12-24: the Integration key field is empty; Base 
 
 Press **Test connection** (it is enabled while the module is switched on). The page asks OmniSyn through the module and shows the result next to the button: a success text, or "Could not reach OmniSyn" with a reason code. The admin's own ACL group must map to a role (the demo role map maps `Administrators` to CLINIC_DOCTOR), otherwise no request is sent. The input screenshot shows the buttons with nothing next to Test connection; the output screenshot shows the result text.
 
-Observed in the capture of 2026-12-24: Test connection succeeded: "Connected to OmniSyn"
+Observed in the capture of 2026-12-25: Test connection succeeded: "Connected to OmniSyn"
 
 ![input](screenshots/36-test-connection-input.png)
 
@@ -2763,7 +2780,7 @@ Captured as `admin`, because changing the Base URL is admin-only setup; the fee 
 
 Expected: the badge "OmniSyn: not checked" with a reason, and the Save goes on (fail open); the module queues the skipped check.
 
-Observed in the capture of 2026-12-24: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
+Observed in the capture of 2026-12-25: `skipped`; the Save button was pressed and the submit was not blocked. The badge status word `skipped` stands for "not checked". The settings page showed "Events waiting to be recorded: 1" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 1, delivered 0, failed 0.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2789,7 +2806,7 @@ What the retry sends: the stored CHECK_SKIPPED event (encounter reference, reaso
 
 Recorded in this capture (the outbox counts are SQL counts hand-recorded by `record-outbox.mjs`, not produced by the page): before the restore the outbox held 1 waiting event (step 37); after the wait it held 0 waiting and 1 delivered, 0 failed (see the observed line below). The row stays in the table, marked recorded, until Reset demo deletes it. The settings page counts only unrecorded rows, so after the delivery it reads "Events waiting to be recorded: 0". This capture does not record which trigger of the background service ran the delivery (the in-app browser poller or a cron-style call); the delivery is shown only by the counts. After the restore, the circuit breaker may keep the module quiet for its cooldown (60 s by default) after repeated failures.
 
-Observed in the capture of 2026-12-24: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
+Observed in the capture of 2026-12-25: after 420 s, Test connection succeeded: "Connected to OmniSyn". The settings page showed "Events waiting to be recorded: 0" (page reloaded before the reading). Outbox rows (SQL, counts only): waiting 0, delivered 1, failed 0.
 
 ![input](screenshots/38-replay-late-delivery-2-input.png)
 
@@ -2801,9 +2818,9 @@ Observed in the capture of 2026-12-24: after 420 s, Test connection succeeded: "
 
 **System:** OmniSyn back-office, Screen 3 (Governance and Audit Trail).
 
-In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-28fe0afe...`, NETWORK_ERROR, occurred at 2026-12-24T08:42:39.023Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
+In the OmniSyn web app (back-office), open Screen 3, Governance and Audit Trail. The audit list and the list "Checks that did not run" (the encounters the clinic system reported as not checked) are shown, read only. The integration id printed in that list is hidden in the screenshots. This screen shows the original "not checked" entry of step 37 (reason NETWORK_ERROR); it does NOT show the late delivery. The delivery is evidenced by the settings-page count of step 38 and by the hand-recorded SQL counts, not by an OmniSyn screen. The list "Checks that did not run" shows 1 entry in this capture: `ENC-5e8ff0d1...`, NETWORK_ERROR, occurred at 2026-12-25T14:43:28.272Z. Group F does not reset OmniSyn, so on a stack reused from an earlier group F run this list can show older entries too.
 
-Observed in the capture of 2026-12-24:
+Observed in the capture of 2026-12-25:
 
 - Chain status: Chain intact.
 - "Checks that did not run" is listed with 1 entry (integration id hidden): the original "not checked" entry, not the late delivery.
@@ -2818,9 +2835,9 @@ Observed in the capture of 2026-12-24:
 
 **System:** OpenEMR admin (logged in as `admin`).
 
-Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 319, queued events removed 1, with 49 billing rows among them) are read from the result page and recorded in `observed.json`.
+Last step, because it deletes the demo patients with everything recorded for them (visits, billing lines) and creates them again; patient ids may change. On the settings page, scroll to "Reset demo", type the words `RESET DEMO` and press the red **Reset demo** button; confirm the browser question. The result page lists counts only. While you are logged in as a demo user the reset is refused: use `admin`. "Queued events removed N" counts every row of the module's outbox, including rows already marked recorded, so it is not a count of events still waiting. The counts in the output screenshot (in this capture: demo patients deleted 16, rows deleted 310, queued events removed 1, with 49 billing rows among them) are read from the result page and recorded in `observed.json`.
 
-Observed in the capture of 2026-12-24: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 319 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 16 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 16 billing 49 clinical_rules_log 136 pat"
+Observed in the capture of 2026-12-25: "Reset demo The demo was reset. Demo patients deleted 16 Rows deleted 310 Demo patients created 16 Demo codes added 0 Queued events removed 1 Patient sync rows removed 16 Patient token overrides removed 16 Demo users created 0 Demo users reset 3 Demo users skipped 0 Role map entries added 0 Users whose groups could not be set 0 Rows deleted per table contact 16 billing 49 clinical_rules_log 136 pat"
 
 ![input](screenshots/40-reset-demo-input.png)
 
@@ -2842,7 +2859,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S04 is "CORRECTED"; the engine fixture, and so this step, expects `CLEARED` (see "Workbook v12 versus the engine fixture").
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2874,7 +2891,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S05 is "Intercepted (Setting Alert)"; the engine fixture expects `CLEARED`. The claim type `DAY_SURGERY` with the care setting `INPATIENT` is a stand-in: the fixture has no claim type for this scenario.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2906,7 +2923,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S06 is "Settlement Gate"; the engine fixture expects `CLEARED`.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2938,7 +2955,7 @@ Expected (class R): `ADVISORY`, error codes ERR-05. Source of the expectation: e
 
 `OSD-MSP-SKIN` is a seeded demo code of the band `MSP`.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-05.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-05.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -2972,7 +2989,7 @@ Captured before S09 (step 46), S10 (step 12) and S25 (step 14), on purpose: each
 
 The panel printed ERR-11 in this capture's observed text (see the observed line). The engine fixture lists no error code for S11 and the recorded run of 2026-12-14 lists none either (it answered `CLEARED`), so the expected codes stay empty: this is a gap of the fixture, not a difference of this capture.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-11.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-11.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3005,7 +3022,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 Captured after S11 (step 45) on purpose, because of the CDMP balances of `SYN-P03` (see "Order and usage").
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3037,7 +3054,7 @@ Expected (class R): `ADVISORY`, error codes ERR-06. Source of the expectation: e
 
 `OS-XR-PLAIN` is a plain X-ray, which the scan bucket excludes (the fixture error code is ERR-06).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-06.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-06.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3069,7 +3086,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 `SYN-P04` is used again by S15 (step 49) and ERR-15 (step 10).
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3101,7 +3118,7 @@ Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: e
 
 The "Named doctor" field is the one of step 10, in another scenario: the fixture expects `ADVISORY` with ERR-36 here and `BLOCKED` with ERR-15 there.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-36.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-36.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3133,7 +3150,7 @@ Expected (class R): `ADVISORY`, error codes ERR-36. Source of the expectation: e
 
 `SYN-P07` is used again by S27 (step 57).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-36.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-36.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3165,7 +3182,7 @@ Expected (class R): `ADVISORY`, error codes ERR-04. Source of the expectation: e
 
 An acute GP visit (claim type `ACUTE_GP`) with the chronic scheme `CDMP` set in "More OmniSyn fields".
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-04.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-04.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3197,7 +3214,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The shared accident policy of `SYN-P01` (S19, S20 and S44 to S48 in "Order and usage") can make an answer depend on the order. S44 (step 16) is captured earlier than S19, in group H, because its visit is dated.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3229,7 +3246,7 @@ Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: e
 
 Shares the accident policy of `SYN-P01` with S19 (step 52), S44 (step 16) and S45 (step 64).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-34.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-34.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3261,7 +3278,7 @@ Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: e
 
 Captured after S11 and S09 (steps 45 and 46) on the same patient, `SYN-P03`.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-17.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-17.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3294,7 +3311,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 This walkthrough gives no OmniSyn back-office answer for `SYN-P12`: the accident status is the one the fee sheet sends.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3326,7 +3343,7 @@ Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenar
 
 `SYN-P11` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-24: `ADVISORY`.
+Observed in the capture of 2026-12-25: `ADVISORY`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3358,7 +3375,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The workbook text of S27 is "Claim Covered, e-LOG Declined (Pre-Check #7)"; the engine fixture expects `CLEARED`. The e-LOG side is Not performed (module has no such call). `SYN-P07` was used by S16 (step 50) before.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3390,7 +3407,7 @@ Expected (class R): `ADVISORY`, error codes ERR-17. Source of the expectation: e
 
 Captured after S21 (step 54) on the same patient, `SYN-P03`.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-17.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-17.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3423,7 +3440,7 @@ Expected (class R): `ADVISORY`, error codes ERR-35. Source of the expectation: e
 
 The visit is dated 2026-11-27 (the as-of date of the seeded usage; the scenario carries this date in the module's `data/demo_scenarios.json`): the capture sets the Date of Service field of the New Encounter form to that date before it presses Save, the same way as for S44 (step 16). It runs in group J, right after the dated group H and before group A, on a patient with no visit yet. S46 (step 65) uses the same patient and the same date after it.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-35; visit dated 2026-11-27.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-35; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3453,7 +3470,7 @@ Expected (class R): `ADVISORY`. Source of the expectation: engine fixture scenar
 
 `SYN-P13` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-24: `ADVISORY`.
+Observed in the capture of 2026-12-25: `ADVISORY`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3485,7 +3502,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The same service line `OS-SPEC-CI` and gross as ERR-25 (step 18) on the same patient `SYN-P14`; here no "Other payer paid SGD" is entered.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3517,7 +3534,7 @@ Expected (class R): `ADVISORY`, error codes ERR-07. Source of the expectation: e
 
 `SYN-P10` has no other step in this walkthrough.
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-07.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-07.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3549,7 +3566,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 The accident reference `WICA-P16-SCALD` comes from the scenario; this walkthrough gives no OmniSyn back-office answer for `SYN-P16`.
 
-Observed in the capture of 2026-12-24: `CLEARED`.
+Observed in the capture of 2026-12-25: `CLEARED`.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3581,7 +3598,7 @@ Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: e
 
 The gross 11000 is the fixture's gross, not the fee of the single code line (see "Fill a scenario from the fee sheet"). Shares the accident policy of `SYN-P01` with S19, S20 (steps 52 and 53) and S44 (step 16).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-37.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-37.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3613,7 +3630,7 @@ Expected (class R): `CLEARED`. Source of the expectation: engine fixture scenari
 
 Dated 2026-11-27 like S29 (step 59), which ran before it on the same patient `SYN-P05`, in group J. The module's scenario data says that undated this scenario answers `ADVISORY`; this capture does not run it undated.
 
-Observed in the capture of 2026-12-24: `CLEARED`; visit dated 2026-11-27.
+Observed in the capture of 2026-12-25: `CLEARED`; visit dated 2026-11-27.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3643,7 +3660,7 @@ Expected (class R): `ADVISORY`, error codes ERR-34. Source of the expectation: e
 
 Shares the accident policy of `SYN-P05` with S46 (step 65) and S48 (step 67).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-34.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-34.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3675,7 +3692,7 @@ Expected (class R): `ADVISORY`, error codes ERR-37. Source of the expectation: e
 
 Shares the accident policy of `SYN-P05` with S46 (step 65) and S47 (step 66).
 
-Observed in the capture of 2026-12-24: `ADVISORY`, error codes ERR-37.
+Observed in the capture of 2026-12-25: `ADVISORY`, error codes ERR-37.
 
 Code lines as the fee sheet showed them (description and fee come from the seeded code lists):
 
@@ -3825,9 +3842,9 @@ All dates below are the capture dates recorded in `capture/observed.json`.
 | 66 | S47 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-34 |
 | 67 | S48 | R | ADVISORY | same as expected | `ADVISORY`, error codes ERR-37 |
 
-The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (`docs/evidence/clerk-parity-live-2026-12-14.json`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. The recorded run differs from the fixture for S11, S14, S17, S19, S23, S29, S43, S46. These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (2026-12-24) observed S11 `ADVISORY`, S14 `CLEARED`, S17 `ADVISORY`, S19 `CLEARED`, S23 `CLEARED`, S29 `ADVISORY`, S43 `CLEARED`, S46 `CLEARED`.
+The "Recorded live (2026-12-14)" column compares the status of the module's recorded live run (`docs/evidence/clerk-parity-live-2026-12-14.json`, the status it records, codes in brackets) with the engine fixture status that this walkthrough expects, for steps 41 and later (the first 40 rows keep the meaning they had: "same as expected" unless a divergence is recorded in scenarios.json): "same as expected" when they are equal, "not recorded" when that file has no entry for the id. The recorded run differs from the fixture for S11, S14, S17, S19, S23, S29, S43, S46. These are differences between the 2026-12-14 recorded run and the engine fixture, not between this capture and the fixture: this capture (2026-12-25) observed S11 `ADVISORY`, S14 `CLEARED`, S17 `ADVISORY`, S19 `CLEARED`, S23 `CLEARED`, S29 `ADVISORY`, S43 `CLEARED`, S46 `CLEARED`.
 
-- **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and, as recorded by the person running the capture (not preserved in observed.json or the screenshots), a capture earlier on 2026-12-15 on a stack built from OmniSyn main at efa07c5 answered `ADVISORY` ERR-21; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. S33 was first observed CLEARED on OmniSyn main at 27c1043a20 (the commit that carried PR #27) and was observed again on the 2026-12-24 capture, whose commit is the one named in the group L provenance line (e078e7f, a descendant of 27c1043a20; typed in by hand, not recorded by the script). It matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
+- **S33** (step 17, history): fixture `CLEARED`. History, not an open divergence. Before OmniSyn PR #27 (2026-12-15) the engine compared `primary_diagnosis` by exact string (`prepost.ts`, "(c) diagnosis match") against the seeded admission `K80.2 gallstones`, while the module sends the bare code by design, so the live API answered `ADVISORY` ERR-21 for `K80.2` and `K80.20` (live on 2026-12-14, and, as recorded by the person running the capture (not preserved in observed.json or the screenshots), a capture earlier on 2026-12-15 on a stack built from OmniSyn main at efa07c5 answered `ADVISORY` ERR-21; `K80.2 gallstones` and no diagnosis gave `CLEARED`). These earlier probe results were read through the OmniSyn debug simulator in the probes of 2026-12-15 (`POST /sim/plugin/check`). Upstream issue OmnisynSG/omnisyn-poc#26 (https://github.com/OmnisynSG/omnisyn-poc/issues/26) was fixed by PR #27 (https://github.com/OmnisynSG/omnisyn-poc/pull/27): the ERR-21 diagnosis check now compares the ICD-10 code part, matching on the 3-character category plus prefix extension, so a bare `K80.20` matches the admission `K80.2 gallstones`. S33 was first observed CLEARED on OmniSyn main at 27c1043a20 (the commit that carried PR #27) and was observed again on the capture whose commit is named in the group L provenance line (a descendant of 27c1043a20; typed in by hand, not recorded by the script). It matches the fixture. The earlier `ADVISORY` is history only; the module was not changed. **Observed here: `CLEARED`.**
 - **S41 and ERR-28** are not run: see step 20.
 <!-- END divergence -->
 

@@ -6,8 +6,8 @@
  *
  * Usage: node render-readme.mjs            fill the blocks
  *        node render-readme.mjs --check    verify the README (links, images, steps, coverage); exit 0 or 1
- *        node render-readme.mjs --prune-stale   delete PNG files no step (screenshots/) or dropdown shot
- *                                          (screenshots-dropdown/) refers to, then fill the blocks
+ *        node render-readme.mjs --prune-stale   delete PNG files no step (screenshots/), dropdown shot
+ *                                          (screenshots-dropdown/) or start state shot (screenshots-start/) refers to, then fill the blocks
  *
  * @package   OpenEMR
  * @link      https://www.open-emr.org
@@ -27,6 +27,7 @@ const WALKTHROUGH = join(HERE, '..');
 const README = join(WALKTHROUGH, 'README.md');
 const SHOTS = join(WALKTHROUGH, 'screenshots');
 const SHOTS_DROPDOWN = join(WALKTHROUGH, 'screenshots-dropdown');
+const SHOTS_START = join(WALKTHROUGH, 'screenshots-start');
 const DEMO_DATA = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'data', 'demo_scenarios.json');
 const PARITY = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'CLERK_PARITY.md');
 const EVIDENCE = join(WALKTHROUGH, '..', '..', '..', 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn', 'docs', 'evidence', 'clerk-parity-live-2026-12-14.json');
@@ -79,6 +80,7 @@ const records = new Map(readObserved(scenarios.version).map((r) => [r.id, r]));
 const catalogue = loadCatalogue();
 const demoIds = JSON.parse(readFileSync(DEMO_DATA, 'utf8')).scenarios.map((scenario) => scenario.id);
 const demo = scenarios.dropdownDemo;
+const startSpec = scenarios.startState;
 /** The module's recorded live run of 2026-12-14, by scenario id: status and error codes as that file records them. */
 const evidence = new Map(JSON.parse(readFileSync(EVIDENCE, 'utf8')).scenarios.map((row) => [row.id, { status: row.claim_status ?? null, errors: row.err_codes ?? [] }]));
 
@@ -93,6 +95,7 @@ function readExtras() {
 }
 const extras = readExtras();
 const dropdownRecord = extras.dropdownDemo ?? null;
+const startRecord = extras.startState ?? null;
 const styling = extras.styling ?? null;
 
 const tick = (value) => `\`${value}\``;
@@ -243,10 +246,11 @@ function backofficeObserved(step, record) {
     if (step.screen === 6 && record.decisionsPosted !== undefined) {
         // A record of the current capture: the tasks are the ones the Checks created, found through their claims.
         for (const task of record.tasks ?? []) {
-            needFields(task, ['scenario', 'accidentRef', 'claimRef', 'taskRef', 'taskRefFrom', 'taskType', 'answer', 'reason', 'decision', 'accidentStatusBefore', 'accidentStatusAfter', 'claimPageTaskState', 'seededSiblingsPending', 'seededSiblingsPendingAfter'], `the task record of ${step.id}`);
-            const siblings = task.seededSiblingsPending.length === 0
+            needFields(task, ['scenario', 'accidentRef', 'claimRef', 'taskRef', 'taskRefFrom', 'taskType', 'answer', 'reason', 'decision', 'accidentStatusBefore', 'accidentStatusAfter', 'claimPageTaskState', 'otherPendingTasksOfAccident', 'otherPendingTasksOfAccidentAfter'], `the task record of ${step.id}`);
+            const others = task.otherPendingTasksOfAccident;
+            const siblings = others.length === 0
                 ? 'no other task of the accident was pending'
-                : `${plural(task.seededSiblingsPending.length, 'other task', 'other tasks')} of the accident (${task.seededSiblingsPending.map((sibling) => `${tick(sibling.taskRef)} ${sibling.taskType}`).join(', ')}) ${task.seededSiblingsPending.length === 1 ? 'was' : 'were'} pending and ${task.seededSiblingsPending.length === 1 ? 'is' : 'are'} left undecided (${task.seededSiblingsPendingAfter} still pending afterwards)`;
+                : `${plural(others.length, 'other task', 'other tasks')} of the accident (${others.map((sibling) => `${tick(sibling.taskRef)} ${sibling.taskType}`).join(', ')}) ${others.length === 1 ? 'was' : 'were'} pending and ${others.length === 1 ? 'is' : 'are'} left undecided (${task.otherPendingTasksOfAccidentAfter} still pending afterwards)`;
             lines.push(`- ${task.scenario}, accident ${tick(task.accidentRef)}: the task of the Check of ${task.scenario}, ${tick(task.taskRef)} (type ${tick(task.taskType)}), found through its claim ${tick(task.claimRef)} (${task.taskRefFrom}); answered "${task.answer}" with the reason "${task.reason}"; recorded ${tick(task.decision)}. The claim page shows the task as ${tick(task.claimPageTaskState)}; the accident was ${tick(task.accidentStatusBefore)} and is now ${tick(task.accidentStatusAfter)}${task.accidentStatusBefore === task.accidentStatusAfter ? ' (unchanged: this task never changes the accident)' : ''}; ${siblings}.`);
         }
         lines.push(`- Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`);
@@ -457,10 +461,11 @@ function insurerObserved(step, record) {
         return line(items);
     }
     if (step.id === 'queue-after-decisions') {
-        needFields(record, ['decidedTasks', 'decidedStillPending', 'seededSiblingsPending', 'seededSiblingsStillPending', 'pendingTasks', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+        needFields(record, ['decidedTasks', 'decidedStillPending', 'pendingTasks', 'pendingTaskRefs', 'kpis', 'emptyMessage', 'decisionsPosted', 'otherWrites'], `the record of ${step.id}`);
+        needFields(record.kpis, ['pendingDecisions', 'decidedInWindow', 'windowDays', 'decidedLabel', 'heldBreakdown'], `the tile record of ${step.id}`);
         return line([
-            `The pictures list only the ${record.pendingTasks} tasks still pending; the four decided tasks are not in them and the pictures do not show the decisions. The tasks decided in steps ${taskStepNumbers()}, not in the pictures: ${record.decidedTasks.map((task) => `${tick(task.taskRef)} (${task.scenario}, ${task.taskType}, ${task.decision})`).join(', ')}. Any of them still pending: ${record.decidedStillPending.length === 0 ? 'none' : record.decidedStillPending.map(tick).join(', ')}.`,
-            `Other tasks of the same accidents, pending when the tasks were decided and decided by no step: ${record.seededSiblingsPending.length}, of which still pending: ${record.seededSiblingsStillPending}.`,
+            `The queue is ${record.pendingTasks === 0 ? 'empty' : `not empty (${record.pendingTasks} pending)`}: ${record.pendingTasks} tasks are pending${record.pendingTaskRefs.length === 0 ? '' : ` (${record.pendingTaskRefs.map(tick).join(', ')})`}, and the page says "${record.emptyMessage}". The tiles read (observed): Pending decisions ${tick(record.kpis.pendingDecisions)}, "${record.kpis.decidedLabel}" ${tick(record.kpis.decidedInWindow)} (window ${record.kpis.windowDays} days), Held claim value: "${record.kpis.heldBreakdown}". The pictures therefore do not show the decisions.`,
+            `The tasks decided in steps ${taskStepNumbers()}: ${record.decidedTasks.map((task) => `${tick(task.taskRef)} (${task.scenario}, ${task.taskType}, ${task.decision})`).join(', ')}. Any of them still pending: ${record.decidedStillPending.length === 0 ? 'none' : record.decidedStillPending.map(tick).join(', ')}.`,
             `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
         ]);
     }
@@ -468,8 +473,8 @@ function insurerObserved(step, record) {
     const counts = record.counts;
     return line([
         `Chain status: ${record.chain || 'not shown'}.`,
-        `Claim lifecycle, rows of the audit trail by action. The trail also holds rows that the OmniSyn demo seed wrote before the run, so the rows of the run are told by the audit references the claim steps recorded (each one found with the right type and actor, ${record.adjudications.filter((row) => row.found).length} of ${record.adjudications.length} first decisions): ${['CLAIM_FINALISED', 'ADJUDICATION_APPROVED', 'ADJUDICATION_HELD', 'ADJUDICATION_DECLINED', 'SECOND_APPROVAL_CONFIRMED'].map((action) => `\`${action}\` ${record.lifecycle[action].runRows} row(s) of this run (${record.lifecycle[action].wanted} recorded by the claim steps), ${record.lifecycle[action].seedRowsBefore} other row(s) already in the trail`).join('; ')}.`,
-        `Task decisions, the rows written by the user that decided (the demo seed adds rows of its own): \`HITL_APPROVED\` ${counts.HITL_APPROVED} row(s) (${record.hitl.HITL_APPROVED.wanted} expected; ${record.hitl.HITL_APPROVED.totalRows} in all), \`HITL_DECLINED\` ${counts.HITL_DECLINED} row(s) (${record.hitl.HITL_DECLINED.wanted} expected; ${record.hitl.HITL_DECLINED.totalRows} in all).`,
+        `Claim lifecycle, rows of the audit trail by action. The rows of the run are told from any other row by the audit references the claim steps recorded (each one found with the right type and actor, ${record.adjudications.filter((row) => row.found).length} of ${record.adjudications.length} first decisions): ${['CLAIM_FINALISED', 'ADJUDICATION_APPROVED', 'ADJUDICATION_HELD', 'ADJUDICATION_DECLINED', 'SECOND_APPROVAL_CONFIRMED'].map((action) => `\`${action}\` ${record.lifecycle[action].runRows} row(s) of this run (${record.lifecycle[action].wanted} recorded by the claim steps), ${needValue(record.lifecycle[action], 'rowsNotFromThisRun')} other row(s) in the trail (observed)`).join('; ')}.`,
+        `Task decisions, the rows written by the user that decided: \`HITL_APPROVED\` ${counts.HITL_APPROVED} row(s) (${record.hitl.HITL_APPROVED.wanted} expected; ${needValue(record.hitl.HITL_APPROVED, 'rowsNotFromThisRun')} other row(s) in the trail, observed), \`HITL_DECLINED\` ${counts.HITL_DECLINED} row(s) (${record.hitl.HITL_DECLINED.wanted} expected; ${needValue(record.hitl.HITL_DECLINED, 'rowsNotFromThisRun')} other row(s) in the trail, observed).`,
         `Decision requests sent by this step: ${record.decisionsPosted}; other writes: ${record.otherWrites}.`,
     ]);
 }
@@ -623,13 +628,13 @@ function trailObserved(step, record) {
         (record.claims ?? []).forEach((claim) => needFields(claim, ['claimRef', 'member', 'claimType', 'status', 'claimableTotal', 'knownTotal', 'source', 'matchesPanel'], `the claim row of ${claim?.claimRef}`));
         const rows = (record.claims ?? []).map((claim) => `| ${fromSteps(claim)} | ${tick(claim.claimRef)} | ${cell(claim.member)} | ${cell(claim.claimType)} | ${cell(claim.status)} | ${amount(claim.claimableTotal)} | ${amount(claim.knownTotal)} | ${cell(claim.source)} | ${yes(claim.matchesPanel)} |`);
         const labelNote = 'The Status column of this table gives the status the OmniSyn API answers; the OmniSyn screen shows its own display label for a status (in the screenshot a BLOCKED claim reads "FIX BEFORE SENDING"), so the words on the screen can differ from this column.';
-        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${labelNote}`;
+        return `${head}\n\n| From steps | Claim | Member | Type | Status | Claimable total | Known total | Source | Equals the panel |\n|---|---|---|---|---|---|---|---|---|\n${rows.join('\n')}\n\n${labelNote}\n\nRows on the page filtered by Source \`OPENEMR\`: ${needValue(record, 'rowsOnPage')} (observed); distinct claims of the trail: ${(record.claims ?? []).length}.`;
     }
     case 'omnisyn-claim-detail-held':
         return line([
             `Claim ${tick(record.claimRef)}, source ${tick(record.source)}, status ${tick(record.claimStatus)} (the API status; the OmniSyn screen shows its own display label for a status, for example "FIX BEFORE SENDING" for BLOCKED); accident ${tick(record.accidentRef)}, status now ${tick(record.accidentStatus)}; a decision recorded on the claim: ${yes(record.decisionRecorded)}.`,
             ...(record.tasks ?? []).map((task) => `Task ${tick(task.taskRef)}, type ${tick(task.taskType)}, state ${tick(task.state)}.`),
-            `The task created by the check of step ${stepNo('trail-held-s34')} is the newest pending ${tick(needValue(record, 'createdTask').taskType)} task: ${tick(needValue(record, 'createdTask').taskRef)}${needValue(record, 'olderPendingTasks').length === 0 ? '' : `; older pending tasks for the same accident (seeded demo data, not created by this check): ${needValue(record, 'olderPendingTasks').map((task) => tick(task.taskRef)).join(', ')}`}.`,
+            `Pending ${tick(needValue(record, 'createdTask').taskType)} tasks on the held claim (observed): ${needList(record, 'tasks').filter((task) => task.taskType === needValue(record, 'createdTask').taskType && task.state === 'PENDING').length}. ${needValue(record, 'olderPendingTasks').length === 0 ? `Exactly one pending ${tick(needValue(record, 'createdTask').taskType)} task is on the claim: the task the Check of step ${stepNo('trail-held-s34')} created, ${tick(needValue(record, 'createdTask').taskRef)}.` : `The task the Check of step ${stepNo('trail-held-s34')} created is ${tick(needValue(record, 'createdTask').taskRef)}; the claim page lists ${needValue(record, 'olderPendingTasks').length} more pending task(s) of that type (${needValue(record, 'olderPendingTasks').map((task) => tick(task.taskRef)).join(', ')}), which the capture reports as a PROBLEM.`}`,
             `The task is listed under "What a human still owns" on the page: ${yes(record.taskListedOnPage)}.`,
         ]);
     case 'omnisyn-queue-held':
@@ -840,6 +845,10 @@ function dropdownPngFiles() {
     return existsSync(SHOTS_DROPDOWN) ? readdirSync(SHOTS_DROPDOWN).filter((f) => f.endsWith('.png')).sort() : [];
 }
 
+function startPngFiles() {
+    return existsSync(SHOTS_START) ? readdirSync(SHOTS_START).filter((f) => f.endsWith('.png')).sort() : [];
+}
+
 const lastCaptureDate = () => [...records.values()].map((r) => r.capturedOn).filter(Boolean).sort().at(-1) ?? 'not captured yet';
 
 /** The record of a dropdown shot of the last capture, or null. */
@@ -858,7 +867,7 @@ function shotsSummary() {
     const last = dates.at(-1);
     const when = !first ? 'No capture of this redo has been recorded yet' : first === last ? `Screenshots were captured on ${first}` : `Screenshots were captured between ${first} and ${last}`;
     const kb = (bytes) => Math.round(bytes / 1024);
-    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each, and ${files.length - steps.length * 2} printout pictures taken after a Save); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above.`;
+    return `${when} with the script in [\`capture/\`](capture/) (see "Regenerate the screenshots"). There are ${files.length} PNG files (${steps.length} steps, an input and an output each, and ${files.length - steps.length * 2} printout pictures taken after a Save); the largest is ${kb(Math.max(0, ...sizes))} KiB and together they are ${kb(sizes.reduce((a, b) => a + b, 0))} KiB (1 KiB = 1024 bytes). The dropdown pictures of "Fill a scenario from the fee sheet" are ${dropdownPngFiles().length} more PNG files in [\`screenshots-dropdown/\`](screenshots-dropdown/), not counted above. The ${startPngFiles().length} start state pictures of "Start state of the OmniSyn database" are in [\`screenshots-start/\`](screenshots-start/), not counted above either.`;
 }
 
 /** The facts of the PDF file itself (readme-text.json, "pdf"): they belong to that file, not to the folder as it is now. */
@@ -869,7 +878,7 @@ function pdfNote() {
     const lastBefore = steps.filter((s) => s.group !== 'K' && s.group !== 'L').at(-1);
     const dates = [...records.values()].map((r) => r.capturedOn).filter(Boolean).sort();
     const early = dates.length === 0 ? '' : ` Every step from ${firstFee.n} to ${lastBefore.n} shows the current panel: the OMNISYN SG header, the "Print patient cost estimate" button, the payer table, the "Demo scenario" dropdown and the locked toolbar of a saved sheet (captured ${dates[0] === dates.at(-1) ? `on ${dates[0]}` : `between ${dates[0]} and ${dates.at(-1)}`}).`;
-    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pngFiles().length} step screenshots and the ${dropdownPngFiles().length} dropdown screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. The step screenshots are ${steps.length * 2} input and output pictures and ${pngFiles().length - steps.length * 2} printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.`;
+    return `Note: omnisyn-walkthrough.pdf is this README printed to PDF by [\`capture/make-pdf.mjs\`](capture/make-pdf.mjs) with headless Chromium (A4; steps ${steps[0].n} to ${steps.at(-1).n}; all ${pngFiles().length} step screenshots, the ${dropdownPngFiles().length} dropdown screenshots and the ${startPngFiles().length} start state screenshots embedded; ${pdfFacts.pages} pages), printed on ${pdfFacts.printedOn} from the README of that day. The step screenshots are ${steps.length * 2} input and output pictures and ${pngFiles().length - steps.length * 2} printouts taken after a Save. These figures are facts of that file: print it again (see "Regenerate the PDF") after the README or the screenshots change.${early} The links in the PDF are not clickable between files.\n\nNote: the fee column in the screenshots and \`observed.json\` shows the fee the dropdown fills from the scenario's own data (see the module README, "Demo scenario dropdown"); where a scenario declares none, it shows the catalogue price.`;
 }
 
 function pdfRegenerate() {
@@ -944,6 +953,34 @@ function stylingSentence() {
         parts.push(`the status badge of ${styling.badge.step} ${tick(styling.badge.classes)} (${styling.badge.text})`);
     }
     return parts.length > 0 ? `Styling, read from the page by the capture (\`styling\` in \`capture/observed.json\`): ${parts.join('; ')}. These are the Bootstrap classes of the OpenEMR theme.` : '';
+}
+
+/**
+ * The section "Start state of the OmniSyn database": what group S read on Screens 4, 6 and 7 before any other group ran, with the three
+ * pictures. Every figure and message is the one recorded in observed.json (startState), nothing is typed here.
+ */
+function startStateBlock() {
+    const intro = 'These pictures and figures come from group S of the capture. It runs first, opens no OpenEMR visit and only reads: before the first check of the walkthrough the OmniSyn web app must show Screens 4, 6 and 7 empty. The capture stops with a PROBLEM line when they are not, because then the database is not a fresh pair started with `SEED_DEMO_HISTORY=off`. They are not among the numbered steps; the files are in [`screenshots-start/`](screenshots-start/). The reference data of OmniSyn (patients, accident records and their usage, demo users) is not empty and the walkthrough relies on it.';
+    if (!startRecord) {
+        return `${intro}\n\nNot captured yet.`;
+    }
+    for (const [key, keys] of [['claims', ['rows', 'emptyMessage']], ['queue', ['pendingTasks', 'pendingDecisionsTile', 'decidedTile', 'emptyMessage']], ['elog', ['pendingRequests', 'episodeRows', 'emptyMessages']], ['audit', ['rows', 'chain']]]) {
+        needFields(startRecord[key] ?? {}, keys, `the startState.${key} record of observed.json`);
+    }
+    const { claims, queue, elog, audit } = startRecord;
+    const lines = [intro, ''];
+    for (const spec of startSpec.shots) {
+        lines.push(`**Screen ${spec.screen}.** ${spec.caption}`, '', `![${spec.id}: Screen ${spec.screen}](screenshots-start/${spec.file})`, '');
+    }
+    lines.push(
+        'Read by the capture (`startState` in `capture/observed.json`):',
+        '',
+        `- Screen 4, Claims: ${claims.rows} claim row(s); the page says "${claims.emptyMessage}"`,
+        `- Screen 6, Work Queue: ${queue.pendingTasks} pending task(s); the tile "Pending decisions" reads ${tick(queue.pendingDecisionsTile)} and the tile "Decided" reads ${tick(queue.decidedTile)}; the page says "${queue.emptyMessage}"`,
+        `- Screen 7, e-LOG Payer Desk: pending requests ${tick(elog.pendingRequests)}, ${elog.episodeRows} episode row(s); the page says ${elog.emptyMessages.map((message) => `"${message}"`).join(' and ')}`,
+        `- Screen 3, Audit (recorded, not asserted): ${audit.rows} row(s) on the first page of 100${Array.isArray(audit.actions) && audit.actions.length > 0 ? `, of the action(s) ${audit.actions.map(tick).join(', ')}` : ''}; chain status "${audit.chain || 'not shown'}". The row count and the actions were observed. The audit trail of a database with no demo history is not necessarily empty: OmniSyn's \`integration:create\` command appends an \`INTEGRATION_CREATED\` row to it in the same transaction as the integration (OmniSyn \`packages/db/sql/migrations/028_integration_admin.sql\`, lines 150-151), and the walkthrough creates an integration before group S runs. Whether the recorded row is that one is read from the recorded action(s) above; where they are not listed, the origin of the rows was not investigated beyond that source.`,
+    );
+    return lines.join('\n');
 }
 
 function dropdownBlock() {
@@ -1168,6 +1205,7 @@ function render() {
     text = replaceBlock(text, 'dropdown-with-steps', dropdownCounts().withSteps);
     text = replaceBlock(text, 'dropdown-total', dropdownCounts().total);
     text = replaceBlock(text, 'dropdown-demo', dropdownBlock());
+    text = replaceBlock(text, 'start-state', startStateBlock());
     text = replaceBlock(text, 'more-steps', moreStepsSentence());
     text = replaceBlock(text, 'live-differences', liveDifferences().map(({ s, live }) => `${s.id} (${live.status ?? 'no status'})`).join(', '));
     text = replaceBlock(text, 'seed-counts', seedCounts());
@@ -1222,6 +1260,33 @@ function checkDropdownImages(text) {
     return found;
 }
 
+function checkStartImages(text) {
+    const found = [];
+    const files = startPngFiles();
+    const referenced = [...text.matchAll(/!\[[^\]]*\]\(screenshots-start\/([^)]+)\)/g)].map((m) => m[1]);
+    for (const spec of startSpec.shots) {
+        const count = referenced.filter((r) => r === spec.file).length;
+        if (count !== 1) {
+            found.push(`${spec.file} is referenced ${count} times in the README`);
+        }
+        if (!files.includes(spec.file)) {
+            found.push(`${spec.file} does not exist in screenshots-start/`);
+            continue;
+        }
+        const bytes = readFileSync(join(SHOTS_START, spec.file));
+        if (bytes.length === 0 || bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') {
+            found.push(`${spec.file} is not a valid PNG`);
+        }
+        if (bytes.length > MAX_PNG_BYTES) {
+            found.push(`${spec.file} is larger than 400 KiB`);
+        }
+    }
+    for (const name of files.filter((f) => !startSpec.shots.some((spec) => spec.file === f))) {
+        found.push(`${name} is in screenshots-start/ but no startState shot refers to it`);
+    }
+    return found;
+}
+
 function check(text) {
     const problems = [];
     const expected = expectedImages();
@@ -1248,6 +1313,7 @@ function check(text) {
         problems.push(`${name} is in screenshots/ but no step refers to it`);
     }
     problems.push(...checkDropdownImages(text));
+    problems.push(...checkStartImages(text));
     for (const step of steps) {
         if (!text.includes(`### Step ${step.n}: `)) {
             problems.push(`heading of step ${step.n} is missing`);
@@ -1298,6 +1364,11 @@ if (argv.includes('--prune-stale')) {
     for (const file of pngFiles().filter((f) => !expected.has(f))) {
         unlinkSync(join(SHOTS, file));
         process.stdout.write(`removed stale ${file}\n`);
+    }
+    const expectedStart = new Set(startSpec.shots.map((spec) => spec.file));
+    for (const file of startPngFiles().filter((f) => !expectedStart.has(f))) {
+        unlinkSync(join(SHOTS_START, file));
+        process.stdout.write(`removed stale screenshots-start/${file}\n`);
     }
     const expectedDropdown = new Set(demo.shots.map((spec) => spec.file));
     for (const file of dropdownPngFiles().filter((f) => !expectedDropdown.has(f))) {

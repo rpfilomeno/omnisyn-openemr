@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-    REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
+    REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, START_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
     scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, PLAN_COMMIT, pngInfo, printoutPlan,
 } from './lib.mjs';
 
@@ -318,13 +318,14 @@ function diffAgainstPlan() {
     if (sh(['cat-file', '-e', `${PLAN_COMMIT}^{commit}`]) === null) {
         return null;
     }
-    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`, `${WALK_REL}/omnisyn-walkthrough.pdf`]) ?? '';
+    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`, `${WALK_REL}/screenshots-start`, `${WALK_REL}/omnisyn-walkthrough.pdf`]) ?? '';
 }
 
 export function k14_existing_untouched(paths = {}) {
     const r = res();
     const shotsDir = paths.shots ?? SHOTS;
     const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
+    const startDir = paths.startShots ?? START_SHOTS;
     const diff = paths.diff !== undefined ? paths.diff : diffAgainstPlan();
     if (diff === null) {
         r.notes.push(`git cannot read ${PLAN_COMMIT}: deleted or renamed PNGs NOT verified`);
@@ -411,9 +412,12 @@ export function k14_existing_untouched(paths = {}) {
         }
     }
     // every PNG (steps and dropdown) is a valid PNG of 400 KiB at most
-    for (const [dir, label] of [[shotsDir, 'screenshots'], [ddDir, 'screenshots-dropdown']]) {
+    for (const [dir, label] of [[shotsDir, 'screenshots'], [ddDir, 'screenshots-dropdown'], [startDir, 'screenshots-start']]) {
         if (!existsSync(dir)) {
-            r.fails.push(`${label}/ does not exist`);
+            // screenshots-start/ is written by the live run of group S: absent before it (criterion 12 of the clean-database plan fails then)
+            if (label !== 'screenshots-start') {
+                r.fails.push(`${label}/ does not exist`);
+            }
             continue;
         }
         for (const f of readdirSync(dir).filter((x) => x.endsWith('.png'))) {
@@ -580,9 +584,13 @@ export function k_recapture_figures(paths = {}) {
     // the PDF note figures against pdfinfo and the folders (the full PDF checks are in k_pdf_regenerated)
     const note = /<!-- BEGIN pdf-note -->([\s\S]*?)<!-- END pdf-note -->/.exec(src)?.[1] ?? '';
     const pdf = paths.pdf ?? join(WALK, 'omnisyn-walkthrough.pdf');
-    const nm = /all (\d+) step screenshots and the (\d+) dropdown screenshots embedded; (\d+) pages/.exec(note);
+    // The note also names the start-state pictures (plan section 3), so the three figures are read independently of the wording between them.
+    const nmStep = /all (\d+) step screenshots/.exec(note);
+    const nmDrop = /(\d+) dropdown screenshots/.exec(note);
+    const nmPages = /embedded; (\d+) pages/.exec(note);
+    const nm = nmStep && nmDrop && nmPages ? [null, nmStep[1], nmDrop[1], nmPages[1]] : null;
     if (!nm) {
-        r.fails.push('pdf-note has no "all N step screenshots and the M dropdown screenshots embedded; P pages" sentence');
+        r.fails.push('pdf-note has no "all N step screenshots", "M dropdown screenshots" and "embedded; P pages" figures');
     } else {
         if (Number(nm[1]) !== nSteps || Number(nm[2]) !== nDrop) {
             r.fails.push(`pdf-note says ${nm[1]} step and ${nm[2]} dropdown screenshots, folders hold ${nSteps} and ${nDrop}`);
@@ -1756,7 +1764,7 @@ export function k_held_task_is_the_created_one() {
         r.fails.push(`step 76 createdTask ${id76} is not among the tasks listed on the page (${refsOf(tasks).join(', ')})`);
     }
     if (Array.isArray(o76.olderPendingTasks) && id76 !== undefined && refsOf(o76.olderPendingTasks).includes(id76)) {
-        r.fails.push(`step 76 createdTask ${id76} is listed in olderPendingTasks (a seeded task)`);
+        r.fails.push(`step 76 createdTask ${id76} is listed in olderPendingTasks (the older task, not the one the check created)`);
     }
     const provenance = id !== undefined && createdByCheck(id, [o74, o76, o77]);
     if (id !== undefined && !provenance) {
@@ -1953,8 +1961,24 @@ export function k_pdf_regenerated(paths = {}) {
         } else if (!flat.includes(alnum(kHead))) {
             r.fails.push(`PDF text lacks the group K heading "${kHead}"`);
         }
-        if (!flat.includes(alnum('CLM-310'))) {
-            r.fails.push('PDF text lacks CLM-310');
+        // The claim references the group K records show (steps 75 and 76) come from the committed observed.json, never from a typed number.
+        const kClaimRefs = new Set();
+        for (const rec of json(join(CAPTURE, 'observed.json')).observed.filter((o) => o.step === '75' || o.step === '76')) {
+            for (const c of rec.claims ?? []) {
+                kClaimRefs.add(c.claimRef);
+            }
+            if (rec.claimRef !== undefined) {
+                kClaimRefs.add(rec.claimRef);
+            }
+        }
+        const claimRefs = [...kClaimRefs].filter((x) => /^CLM-\d+$/.test(String(x)));
+        if (claimRefs.length === 0) {
+            r.fails.push('observed.json records no claim reference in steps 75 and 76, the PDF text cannot be compared');
+        }
+        for (const ref of claimRefs) {
+            if (!flat.includes(alnum(ref))) {
+                r.fails.push(`PDF text lacks ${ref} (a claim reference recorded in observed.json steps 75 and 76)`);
+            }
         }
         const readmeSteps = [...src.matchAll(/^### Step (\d{2,3}): (.*)$/gm)];
         const lastNo = String(totalSteps).padStart(2, '0');
@@ -1998,7 +2022,7 @@ export function k_pdf_regenerated(paths = {}) {
             }
         }
         // size against the referenced PNGs
-        const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
+        const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown|-start)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown|-start)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
         let total = 0;
         for (const f of refs) {
             const abs = join(dirname(readmePath), f);

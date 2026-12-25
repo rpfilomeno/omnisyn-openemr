@@ -15,7 +15,7 @@ import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, MODULE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,
-    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, printoutPlan,
+    scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, START_SHOTS, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, printoutPlan,
 } from './lib.mjs';
 import { K_CHECKS } from './checks-k.mjs';
 
@@ -168,9 +168,22 @@ export function c1_links() {
     }
     const stepRefs = imgRefs.filter((t) => t.startsWith('screenshots/'));
     const ddRefs = imgRefs.filter((t) => t.startsWith('screenshots-dropdown/'));
-    const otherRefs = imgRefs.filter((t) => !t.startsWith('screenshots/') && !t.startsWith('screenshots-dropdown/'));
+    const startRefs = imgRefs.filter((t) => t.startsWith('screenshots-start/'));
+    const otherRefs = imgRefs.filter((t) => !t.startsWith('screenshots/') && !t.startsWith('screenshots-dropdown/') && !t.startsWith('screenshots-start/'));
     if (otherRefs.length) {
-        r.fails.push(`images referenced outside screenshots/ and screenshots-dropdown/: ${otherRefs.join(', ')}`);
+        r.fails.push(`images referenced outside screenshots/, screenshots-dropdown/ and screenshots-start/: ${otherRefs.join(', ')}`);
+    }
+    // The start-state pictures (group S) are the sole files of screenshots-start/ and each is referenced once (checked above for duplicates).
+    const startFiles = existsSync(START_SHOTS) ? readdirSync(START_SHOTS) : [];
+    for (const f of startFiles) {
+        if (!seen.has(`screenshots-start/${f}`)) {
+            r.fails.push(`file in screenshots-start/ not referenced by the README: ${f}`);
+        }
+    }
+    for (const t of startRefs) {
+        if (!startFiles.includes(t.slice('screenshots-start/'.length))) {
+            r.fails.push(`README references a missing start-state image: ${t}`);
+        }
     }
     const wantImages = scenarioSteps().length * 2 + printoutPlan().need.length;
     if (scenarioSteps().length < BASE_STEPS || stepRefs.length < BASE_STEPS * 2) {
@@ -1282,11 +1295,13 @@ export function c12_license_spelling_scope() {
         'docs/work/omnisyn-walkthrough-refresh/',
         'docs/work/omnisyn-walkthrough-claims-decisions/',
         'docs/work/omnisyn-walkthrough-claim-lifecycle/',
+        'docs/work/omnisyn-walkthrough-clean-db/',
         '.claude/skills/omnisyn-walkthrough/SKILL.md',
         'interface/modules/custom_modules/oe-module-omnisyn/README.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/CLERK_PARITY.md',
         'interface/modules/custom_modules/oe-module-omnisyn/docs/MAPPING.md',
         'tests/Tests/Isolated/Modules/OmniSyn/acceptance/walkthrough/',
+        'tests/Tests/Isolated/Modules/OmniSyn/ComposeImagePinTest.php',
     ];
     const lines = out.split('\n').filter(Boolean);
     for (const l of lines) {
