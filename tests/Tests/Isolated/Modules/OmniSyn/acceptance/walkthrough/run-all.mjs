@@ -7,13 +7,15 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
+import process from 'node:process';
 import { CHECKS } from './checks.mjs';
 import { L_CHECKS } from './checks-l.mjs';
 import { REQ_CHECKS } from './checks-req.mjs';
+import { CLEAN_CHECKS } from './checks-clean.mjs';
 
 let failed = 0;
 const rows = [];
-for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS, ...REQ_CHECKS]) {
+for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS, ...REQ_CHECKS, ...CLEAN_CHECKS]) {
     let result;
     try {
         result = fn();

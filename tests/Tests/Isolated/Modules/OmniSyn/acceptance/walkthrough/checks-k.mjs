@@ -13,9 +13,11 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
+import { Buffer } from 'node:buffer';
+import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import {
-    REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
+    REPO, WALK, README, SHOTS, DROPDOWN_SHOTS, START_SHOTS, CAPTURE, MODULE, text, json, walk, section, steps, tableByHeader,
     scenarioSteps, observedRecords, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, PLAN_COMMIT, pngInfo, printoutPlan,
 } from './lib.mjs';
 
@@ -318,13 +320,14 @@ function diffAgainstPlan() {
     if (sh(['cat-file', '-e', `${PLAN_COMMIT}^{commit}`]) === null) {
         return null;
     }
-    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`, `${WALK_REL}/omnisyn-walkthrough.pdf`]) ?? '';
+    return sh(['diff', '--name-status', '--no-renames', PLAN_COMMIT, '--', `${WALK_REL}/screenshots`, `${WALK_REL}/screenshots-dropdown`, `${WALK_REL}/screenshots-start`, `${WALK_REL}/omnisyn-walkthrough.pdf`]) ?? '';
 }
 
 export function k14_existing_untouched(paths = {}) {
     const r = res();
     const shotsDir = paths.shots ?? SHOTS;
     const ddDir = paths.dropdownShots ?? DROPDOWN_SHOTS;
+    const startDir = paths.startShots ?? START_SHOTS;
     const diff = paths.diff !== undefined ? paths.diff : diffAgainstPlan();
     if (diff === null) {
         r.notes.push(`git cannot read ${PLAN_COMMIT}: deleted or renamed PNGs NOT verified`);
@@ -411,9 +414,12 @@ export function k14_existing_untouched(paths = {}) {
         }
     }
     // every PNG (steps and dropdown) is a valid PNG of 400 KiB at most
-    for (const [dir, label] of [[shotsDir, 'screenshots'], [ddDir, 'screenshots-dropdown']]) {
+    for (const [dir, label] of [[shotsDir, 'screenshots'], [ddDir, 'screenshots-dropdown'], [startDir, 'screenshots-start']]) {
         if (!existsSync(dir)) {
-            r.fails.push(`${label}/ does not exist`);
+            // screenshots-start/ is written by the live run of group S: absent before it (criterion 12 of the clean-database plan fails then)
+            if (label !== 'screenshots-start') {
+                r.fails.push(`${label}/ does not exist`);
+            }
             continue;
         }
         for (const f of readdirSync(dir).filter((x) => x.endsWith('.png'))) {
@@ -580,9 +586,13 @@ export function k_recapture_figures(paths = {}) {
     // the PDF note figures against pdfinfo and the folders (the full PDF checks are in k_pdf_regenerated)
     const note = /<!-- BEGIN pdf-note -->([\s\S]*?)<!-- END pdf-note -->/.exec(src)?.[1] ?? '';
     const pdf = paths.pdf ?? join(WALK, 'omnisyn-walkthrough.pdf');
-    const nm = /all (\d+) step screenshots and the (\d+) dropdown screenshots embedded; (\d+) pages/.exec(note);
+    // The note also names the start-state pictures (plan section 3), so the three figures are read independently of the wording between them.
+    const nmStep = /all (\d+) step screenshots/.exec(note);
+    const nmDrop = /(\d+) dropdown screenshots/.exec(note);
+    const nmPages = /embedded; (\d+) pages/.exec(note);
+    const nm = nmStep && nmDrop && nmPages ? [null, nmStep[1], nmDrop[1], nmPages[1]] : null;
     if (!nm) {
-        r.fails.push('pdf-note has no "all N step screenshots and the M dropdown screenshots embedded; P pages" sentence');
+        r.fails.push('pdf-note has no "all N step screenshots", "M dropdown screenshots" and "embedded; P pages" figures');
     } else {
         if (Number(nm[1]) !== nSteps || Number(nm[2]) !== nDrop) {
             r.fails.push(`pdf-note says ${nm[1]} step and ${nm[2]} dropdown screenshots, folders hold ${nSteps} and ${nDrop}`);
@@ -691,7 +701,6 @@ export function k5_readme_structure() {
     if (lines.filter((l) => /^## K\. /.test(l)).length > 1) {
         r.fails.push('more than one "## K." heading');
     }
-    const kText = iK < 0 ? '' : section(/^## K\. /);
     const stepsAll = steps();
     for (const s of k) {
         const rs = stepsAll.find((x) => x.n === s.n);
@@ -972,7 +981,6 @@ export function k9_prints() {
     }
     const panel = c ? panelOf(c, r, `step ${ro.check.n}`) : null;
     if (p1) {
-        const out = pick(p1, KEY_ALIASES.printout);
         const confirmKey = Object.keys(p1).find((k) => /(attr|button).*confirm|confirm.*(attr|button)/i.test(k));
         const attr = confirmKey ? p1[confirmKey] : pick(p1, KEY_ALIASES.buttonConfirm);
         const attrOk = typeof attr === 'boolean' ? attr : attr === p1.confirmText;
@@ -1010,7 +1018,6 @@ export function k9_prints() {
         }
     }
     if (p2) {
-        const out = pick(p2, KEY_ALIASES.printout);
         const own = panelOf(p2, r, `step ${ro.checkPrintSaved.n}`);
         if (p2.confirmShown !== false) {
             r.fails.push(`step ${ro.checkPrintSaved.n}: confirmShown is ${JSON.stringify(p2.confirmShown)}, expected false (saved lines add up)`);
@@ -1289,6 +1296,63 @@ export function k11_omnisyn_records() {
     return r;
 }
 
+/**
+ * Checks the README sentence about the Settlement Desk tab. The one sentence that names "Settlement Desk" must say that the
+ * tab is in OmniSyn's navigation and is not one of the numbered screens 1 to 8, and must not claim that no such screen or
+ * tab exists. The sentence right after it (which refers to the tab as "it") must say the walkthrough never opens it.
+ * Returns a list of problems (empty when the text is right).
+ */
+export function settlementProblems(src) {
+    const out = [];
+    const sentences = src.split(/\n\s*\n/).flatMap((para) => para.replace(/\n/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z`])/));
+    const at = sentences.flatMap((x, i) => (/Settlement Desk/.test(x) ? [i] : []));
+    if (at.length !== 1) {
+        out.push(`README must have exactly one sentence that names "Settlement Desk", found ${at.length}`);
+        return out;
+    }
+    const sent = sentences[at[0]];
+    if (/\bthere is no\b|\bno (OmniSyn )?(screen|tab)\b|\bdoes not (exist|have)\b|\bno such\b|\bnot (a|an) (OmniSyn )?(screen|tab)\b|\bdoes ?n[o']t\b[^.]{0,20}\bexist/i.test(sent)) {
+        out.push(`README claims that no "Settlement Desk" screen or tab exists: ${sent.slice(0, 140)}`);
+    }
+    if (!/\bnavigation\b/i.test(sent) || !/\btab\b/i.test(sent)) {
+        out.push('the "Settlement Desk" sentence does not say that it is a tab in the OmniSyn navigation');
+    }
+    if (!/\bnot one of the (numbered )?screens 1 to 8\b/i.test(sent)) {
+        out.push('the "Settlement Desk" sentence does not say that it is not one of screens 1 to 8');
+    }
+    const next = sentences[at[0] + 1] ?? '';
+    if (!/\b(never|do not|does not)\b[^.]{0,40}\bopen/i.test(next) || !/\bit\b/i.test(next)) {
+        out.push('the sentence after the "Settlement Desk" sentence does not say that the walkthrough never opens it');
+    }
+    return out;
+}
+
+/** Negative self-test of settlementProblems: the real README text passes, bad sentences fail. */
+export function k_settlement_selftest() {
+    const r = res();
+    const good = 'OmniSyn\'s navigation also has a tab "Settlement Desk" (a finance screen that is not one of the numbered screens 1 to 8). The module and this walkthrough never open it.';
+    if (settlementProblems(good).length !== 0) {
+        r.fails.push(`self-test: a correct sentence was rejected: ${settlementProblems(good).join('; ')}`);
+    }
+    const bad = {
+        'no such tab': 'There is no "Settlement Desk" screen or tab in OmniSyn. The module and this walkthrough never open it.',
+        'does not exist': 'OmniSyn\'s navigation tab "Settlement Desk" does not exist and is not one of the numbered screens 1 to 8. The walkthrough never opens it.',
+        'missing never-open': 'OmniSyn\'s navigation also has a tab "Settlement Desk" that is not one of the numbered screens 1 to 8. The walkthrough shows it.',
+        'numbered screen': 'OmniSyn\'s navigation also has a tab "Settlement Desk", screen 9. The walkthrough never opens it.',
+        'not in navigation': 'The "Settlement Desk" is a page of OmniSyn that is not one of the numbered screens 1 to 8. The walkthrough never opens it.',
+        'absent': 'OmniSyn has other screens. The walkthrough never opens it.',
+    };
+    for (const [label, sentence] of Object.entries(bad)) {
+        if (settlementProblems(sentence).length === 0) {
+            r.fails.push(`self-test: the bad text "${label}" was accepted`);
+        }
+    }
+    if (settlementProblems(text(README)).length !== 0) {
+        r.notes.push('the real README is judged by k12_readme_text');
+    }
+    return r;
+}
+
 // ---------------------------------------------------------------- criterion 12: README text of group K
 export function k12_readme_text() {
     const r = res();
@@ -1363,20 +1427,28 @@ export function k12_readme_text() {
         r.fails.push('K section does not say that re-checking the same fee sheet content returns the same claim (one claim and one audit row from the three checks)');
     }
     // the introduction explains why a printout before Save is the total-only case
-    const intro = kText.split(/\n\s*\n/).find((para) => /before/i.test(para) && /sav/i.test(para) && /total/i.test(para) && /(until|before) (the clerk presses |you press )?\*{0,2}Save|not (yet )?(stored|saved)|until Save/i.test(para) && /only/i.test(para));
+    const intro = kText.split(/\n\s*\n/).find((para) => /before/i.test(para) && /save|saving|saved/i.test(para) && /total/i.test(para) && /(until|before) (the clerk presses |you press )?\*{0,2}Save|not (yet )?(stored|saved)|until Save/i.test(para) && /only/i.test(para));
     if (!intro) {
         r.fails.push('K section does not say that a printout before saving is the total-only case, because the dropdown lines are not stored until Save');
     }
-    // Settlement Desk: only in the statement that no such screen exists
-    const ls = src.split('\n');
-    const hits = ls.map((l, i) => [l, i]).filter(([l]) => /Settlement Desk/.test(l));
-    if (hits.length === 0) {
-        r.fails.push('README does not say that there is no screen called "Settlement Desk"');
+    // Settlement Desk is a tab in OmniSyn's navigation, not one of the numbered screens 1 to 8, and the walkthrough never opens it.
+    for (const p of settlementProblems(src)) {
+        r.fails.push(p);
     }
-    for (const [l, i] of hits) {
-        const near = ls.slice(Math.max(0, i - 1), i + 2).join(' ');
-        if (!/no screen|not a screen|there is no|does not have|has no/i.test(near)) {
-            r.fails.push(`README.md:${i + 1}: "Settlement Desk" outside the statement that no such screen exists: ${l.slice(0, 100)}`);
+    // (c) it is not the name of a numbered screen 1 to 8 or of a step
+    for (const st of scenarioSteps()) {
+        for (const f of [st.title, st.id, st.slug]) {
+            if (/Settlement[ -]Desk/i.test(String(f))) {
+                r.fails.push(`step ${st.n} (${st.id}) uses "Settlement Desk" as a name: ${f}`);
+            }
+        }
+    }
+    ls_loop: for (const [i, l] of src.split('\n').entries()) {
+        if (!/Settlement Desk/.test(l)) {
+            continue ls_loop;
+        }
+        if (/^#{1,6} /.test(l) || /Screen [1-8]\b[^.\n]{0,30}(is|called|named|=|:)\s*["`*]*Settlement Desk/.test(l) || /^\|[^\n]*\bScreen [1-8]\b[^\n]*Settlement Desk/.test(l)) {
+            r.fails.push(`README.md:${i + 1}: "Settlement Desk" used as the name of a screen or a heading: ${l.slice(0, 100)}`);
         }
     }
     for (const w of ['Claimable total', 'Split', 'printout']) {
@@ -1756,7 +1828,7 @@ export function k_held_task_is_the_created_one() {
         r.fails.push(`step 76 createdTask ${id76} is not among the tasks listed on the page (${refsOf(tasks).join(', ')})`);
     }
     if (Array.isArray(o76.olderPendingTasks) && id76 !== undefined && refsOf(o76.olderPendingTasks).includes(id76)) {
-        r.fails.push(`step 76 createdTask ${id76} is listed in olderPendingTasks (a seeded task)`);
+        r.fails.push(`step 76 createdTask ${id76} is listed in olderPendingTasks (the older task, not the one the check created)`);
     }
     const provenance = id !== undefined && createdByCheck(id, [o74, o76, o77]);
     if (id !== undefined && !provenance) {
@@ -1953,8 +2025,24 @@ export function k_pdf_regenerated(paths = {}) {
         } else if (!flat.includes(alnum(kHead))) {
             r.fails.push(`PDF text lacks the group K heading "${kHead}"`);
         }
-        if (!flat.includes(alnum('CLM-310'))) {
-            r.fails.push('PDF text lacks CLM-310');
+        // The claim references the group K records show (steps 75 and 76) come from the committed observed.json, never from a typed number.
+        const kClaimRefs = new Set();
+        for (const rec of json(join(CAPTURE, 'observed.json')).observed.filter((o) => o.step === '75' || o.step === '76')) {
+            for (const c of rec.claims ?? []) {
+                kClaimRefs.add(c.claimRef);
+            }
+            if (rec.claimRef !== undefined) {
+                kClaimRefs.add(rec.claimRef);
+            }
+        }
+        const claimRefs = [...kClaimRefs].filter((x) => /^CLM-\d+$/.test(String(x)));
+        if (claimRefs.length === 0) {
+            r.fails.push('observed.json records no claim reference in steps 75 and 76, the PDF text cannot be compared');
+        }
+        for (const ref of claimRefs) {
+            if (!flat.includes(alnum(ref))) {
+                r.fails.push(`PDF text lacks ${ref} (a claim reference recorded in observed.json steps 75 and 76)`);
+            }
         }
         const readmeSteps = [...src.matchAll(/^### Step (\d{2,3}): (.*)$/gm)];
         const lastNo = String(totalSteps).padStart(2, '0');
@@ -1998,7 +2086,7 @@ export function k_pdf_regenerated(paths = {}) {
             }
         }
         // size against the referenced PNGs
-        const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
+        const refs = new Set([...src.matchAll(/\]\(((?:\.\/)?screenshots(?:-dropdown|-start)?\/[^)\s]+\.png)\)/g), ...src.matchAll(/src="((?:\.\/)?screenshots(?:-dropdown|-start)?\/[^"]+\.png)"/g)].map((m) => m[1].replace(/^\.\//, '')));
         let total = 0;
         for (const f of refs) {
             const abs = join(dirname(readmePath), f);
@@ -2087,6 +2175,7 @@ export const K_CHECKS = [
     ['K R2-2', 'checks-k.mjs:k_held_task_is_the_created_one', k_held_task_is_the_created_one],
     ['K R2-3', 'checks-k.mjs:k_dropdown_labels_and_check_values', k_dropdown_labels_and_check_values],
     ['K R2-4', 'checks-k.mjs:k_no_hidden_actor_label', k_no_hidden_actor_label],
+    ['K R4-1', 'checks-k.mjs:k_settlement_selftest', k_settlement_selftest],
 ];
 
 void walk;

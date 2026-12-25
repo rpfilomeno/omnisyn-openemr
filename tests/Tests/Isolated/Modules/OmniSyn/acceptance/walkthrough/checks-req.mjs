@@ -11,6 +11,7 @@
  */
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import process from 'node:process';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CAPTURE, REPO, README, text, scenarioSteps } from './lib.mjs';
@@ -290,10 +291,8 @@ export async function f_secret_fail_closed_async() {
         }
     }
     // 2. One evaluation error (the assert pass only), then a clean frame: retried, then passes.
-    let calls = 0;
     let assertCalls = 0;
     const flaky = async (_fn, arg) => {
-        calls++;
         if (arg.mask !== undefined) {
             return undefined;
         }

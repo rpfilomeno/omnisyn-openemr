@@ -9,6 +9,7 @@
  */
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { Buffer } from 'node:buffer';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -17,6 +18,8 @@ export const WALK = join(REPO, 'docs', 'omnisyn', 'walkthrough');
 export const README = join(WALK, 'README.md');
 export const SHOTS = join(WALK, 'screenshots');
 export const DROPDOWN_SHOTS = join(WALK, 'screenshots-dropdown');
+/** Pictures of the start state of the OmniSyn database (group S), outside the numbered steps (plan section 3). */
+export const START_SHOTS = join(WALK, 'screenshots-start');
 export const MODULE = join(REPO, 'interface', 'modules', 'custom_modules', 'oe-module-omnisyn');
 export const PARITY = join(MODULE, 'docs', 'CLERK_PARITY.md');
 export const EVIDENCE = join(MODULE, 'docs', 'evidence', 'clerk-parity-live-2026-12-14.json');

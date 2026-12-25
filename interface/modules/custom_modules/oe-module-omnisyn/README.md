@@ -151,7 +151,7 @@ With `OMNISYN_DEMO_LOGIN_PICKER` set, the OpenEMR login page shows a "Demo accou
 
 ## Deploying with Docker
 
-**Primary way: one self-contained file.** `docker/docker-compose.yml` brings up a complete demo stack with no second file: MariaDB, the stock OpenEMR image (the one `docker/production/docker-compose.yml` pins) with this module directory bind-mounted read-only into it, and the one-shot `omnisyn-provision` service. It is a proof-of-concept stack with the production example's default passwords (change `MYSQL_ROOT_PASS`, `MYSQL_PASS` and `OE_PASS` before real use; synthetic data only). Ports default to 8080 and 8443 (`HTTP_PORT`, `HTTPS_PORT`). The pinned image was checked against the core APIs this module calls and has all of them; it lacks only `QueryUtils::inOuterTransaction`, which the module does not use.
+**Primary way: one self-contained file.** `docker/docker-compose.yml` brings up a complete demo stack with no second file: MariaDB, the stock OpenEMR image with this module directory bind-mounted read-only into it, and the one-shot `omnisyn-provision` service. It is a proof-of-concept stack with the production example's default passwords (change `MYSQL_ROOT_PASS`, `MYSQL_PASS` and `OE_PASS` before real use; synthetic data only). Ports default to 8080 and 8443 (`HTTP_PORT`, `HTTPS_PORT`). The stack uses the OpenEMR 8.6.0 image pinned by digest in `docker/docker-compose.yml`. It differs from the image named in `docker/production/docker-compose.yml`. The walkthrough capture (provisioning, the fee sheet panel and every group) ran end to end against it on 2026-12-25.
 
 ```bash
 export OMNISYN_BASE_URL OMNISYN_INTEGRATION_ID OMNISYN_INTEGRATION_KEY   # set these in your shell: <set in your shell>
