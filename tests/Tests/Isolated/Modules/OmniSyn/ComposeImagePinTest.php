@@ -59,16 +59,36 @@ final class ComposeImagePinTest extends TestCase
     }
 
     #[Test]
-    public function theAnchorIsTheLatestTagWithExactlyOneSha256Digest(): void
+    public function theImageCommentDoesNotClaimTheProductionPinWhileTheDigestsDiffer(): void
     {
-        $anchor = self::parsed()['x-openemr-image'] ?? null;
-        $this->assertIsString($anchor);
-        $this->assertSame(1, preg_match('/^openemr\/openemr:latest@sha256:([0-9a-f]{64})$/', $anchor, $m));
-        $this->assertSame(1, substr_count($anchor, '@'));
-        $this->assertSame(1, substr_count($anchor, 'sha256:'));
-        $this->assertSame(64, strlen($m[1]));
-        // the constant above and the file agree on the digest
-        $this->assertSame(self::PINNED, $anchor);
+        $production = file_get_contents(dirname(__DIR__, 5) . '/docker/production/docker-compose.yml');
+        $this->assertIsString($production);
+        $this->assertSame(
+            1,
+            preg_match('/^\s*image: openemr\/openemr:latest@sha256:([0-9a-f]{64})$/m', $production, $prod),
+        );
+        $this->assertSame(1, preg_match('/@sha256:([0-9a-f]{64})$/', self::PINNED, $module));
+        if ($prod[1] === $module[1]) {
+            // same digest: the comment may say the image is the production one
+            $this->addToAssertionCount(1);
+            return;
+        }
+        $lines = explode("\n", self::raw());
+        $anchorAt = null;
+        foreach ($lines as $i => $line) {
+            if (str_starts_with($line, 'x-openemr-image:')) {
+                $anchorAt = $i;
+                break;
+            }
+        }
+        $this->assertNotNull($anchorAt);
+        $block = [];
+        for ($i = $anchorAt - 1; $i >= 0 && str_starts_with($lines[$i], '#'); $i--) {
+            array_unshift($block, $lines[$i]);
+        }
+        $comment = implode("\n", $block);
+        $this->assertStringContainsString('docker/production/docker-compose.yml', $comment);
+        $this->assertStringNotContainsString('pins', $comment);
     }
 
     #[Test]

@@ -54,8 +54,8 @@
 # OMNISYN_* values are passed by bare name only: compose copies them from your shell or env file. Never write a
 # value into this file. A value passed this way is visible through "docker inspect" and /proc in the service.
 #
-# The image below is the one docker/production/docker-compose.yml pins. It lacks QueryUtils::inOuterTransaction, which
-# this module does not use, and ships every other core API the module calls (checked against the image).
+# The image below is the OpenEMR 8.6.0 image; it differs from the image named in docker/production/docker-compose.yml.
+# The walkthrough capture (provisioning, the fee sheet panel and every group) ran end to end against it on 2026-12-25.
 x-openemr-image: &openemr-image openemr/openemr:latest@sha256:fa1d6442fed487c39fcb381246c487df7a49f1a3153f9cb5b1de9db392315615
 
 services:
