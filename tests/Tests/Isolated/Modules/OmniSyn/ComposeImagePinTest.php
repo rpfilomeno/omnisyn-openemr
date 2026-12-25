@@ -70,7 +70,7 @@ final class ComposeImagePinTest extends TestCase
         $this->assertSame(1, preg_match('/@sha256:([0-9a-f]{64})$/', self::PINNED, $module));
         if ($prod[1] === $module[1]) {
             // same digest: the comment may say the image is the production one
-            $this->addToAssertionCount(1);
+            $this->assertSame($prod[1], $module[1]);
             return;
         }
         $lines = explode("\n", self::raw());
@@ -89,6 +89,30 @@ final class ComposeImagePinTest extends TestCase
         $comment = implode("\n", $block);
         $this->assertStringContainsString('docker/production/docker-compose.yml', $comment);
         $this->assertStringNotContainsString('pins', $comment);
+        if (str_contains(self::PINNED, 'sha256:fa1d6442')) {
+            $this->assertStringContainsString('8.6.0', $comment);
+        }
+    }
+
+    #[Test]
+    public function theReadmeDeployingSectionDoesNotClaimTheProductionPinWhileTheDigestsDiffer(): void
+    {
+        $production = file_get_contents(dirname(__DIR__, 5) . '/docker/production/docker-compose.yml');
+        $this->assertIsString($production);
+        $this->assertSame(
+            1,
+            preg_match('/^\s*image: openemr\/openemr:latest@sha256:([0-9a-f]{64})$/m', $production, $prod),
+        );
+        $this->assertSame(1, preg_match('/@sha256:([0-9a-f]{64})$/', self::PINNED, $module));
+        if ($prod[1] === $module[1]) {
+            $this->assertSame($prod[1], $module[1]);
+            return;
+        }
+        $readme = file_get_contents(dirname(self::path(), 2) . '/README.md');
+        $this->assertIsString($readme);
+        $this->assertSame(1, preg_match('/^## Deploying with Docker$(.*?)(?=^## |\z)/ms', $readme, $section));
+        $this->assertStringNotContainsString('lacks only', $section[1]);
+        $this->assertSame(0, preg_match('/\bpins\b/i', $section[1]), 'README says the production compose file "pins" the image');
     }
 
     #[Test]
