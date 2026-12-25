@@ -4516,7 +4516,9 @@ async function runStartState(browser) {
     await site.page.evaluate(() => window.scrollTo(0, 0));
     await site.shot(fileOf(4), 'start-state');
     expectEq('Screen 4 claim rows', claimsRows, 0);
-    if (claimsTotal !== null) {
+    if (claimsTotal === null) {
+        problems.push('start-state: Screen 4 claim total could not be read');
+    } else {
         expectEq('Screen 4 claim total', claimsTotal, 0);
     }
     expectEq('Screen 4 empty message', claimsMessage, START_MESSAGES.claims);

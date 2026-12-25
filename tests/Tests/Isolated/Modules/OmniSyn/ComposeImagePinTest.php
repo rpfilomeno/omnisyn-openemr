@@ -59,6 +59,19 @@ final class ComposeImagePinTest extends TestCase
     }
 
     #[Test]
+    public function theAnchorIsTheLatestTagWithExactlyOneSha256Digest(): void
+    {
+        $anchor = self::parsed()['x-openemr-image'] ?? null;
+        $this->assertIsString($anchor);
+        $this->assertSame(1, preg_match('/^openemr\/openemr:latest@sha256:([0-9a-f]{64})$/', $anchor, $m));
+        $this->assertSame(1, substr_count($anchor, '@'));
+        $this->assertSame(1, substr_count($anchor, 'sha256:'));
+        $this->assertSame(64, strlen($m[1]));
+        // the constant above and the file agree on the digest
+        $this->assertSame(self::PINNED, $anchor);
+    }
+
+    #[Test]
     public function everyOpenEmrServiceUsesTheAnchor(): void
     {
         $services = self::parsed()['services'] ?? null;
