@@ -8,6 +8,7 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
+import process from 'node:process';
 
 export const SECRET_ENV_NAMES = [
     'OMNISYN_BASE_URL',

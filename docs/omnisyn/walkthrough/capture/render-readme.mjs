@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCatalogue } from './catalogue.mjs';
 import { OBSERVED_FILE, readObserved } from './observed.mjs';
 import { MASK_TEXT } from './secrets.mjs';
+import process from 'node:process';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WALKTHROUGH = join(HERE, '..');
@@ -101,7 +102,6 @@ const styling = extras.styling ?? null;
 const tick = (value) => `\`${value}\``;
 const yesNo = (value) => (value === 'true' ? 'Yes' : value === 'false' ? 'No' : value);
 const imageName = (step, kind) => `${step.n}-${step.slug}-${kind}.png`;
-const sentence = (parts) => parts.filter((p) => p !== '').join(' ');
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
 function systemLine(step) {
@@ -1067,7 +1067,6 @@ function statusBlock() {
     }
     const reported = rows.filter(({ s }) => s.reportOnly === true);
     const plain = rows.filter(({ s }) => !s.divergent && s.reportOnly !== true);
-    const matched = plain.filter(({ r }) => r.matchesExpectation);
     const differ = plain.filter(({ r }) => !r.matchesExpectation).map(({ s }) => s.id);
     const noAnswer = rows.filter(({ r }) => r.observedStatus === null).map(({ s }) => s.id);
     const divergent = rows.filter(({ s }) => s.divergent && s.reportOnly !== true);

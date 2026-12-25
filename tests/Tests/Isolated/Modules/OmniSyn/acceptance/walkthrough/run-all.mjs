@@ -7,6 +7,7 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
+import process from 'node:process';
 import { CHECKS } from './checks.mjs';
 import { L_CHECKS } from './checks-l.mjs';
 import { REQ_CHECKS } from './checks-req.mjs';

@@ -17,13 +17,13 @@
  * @copyright Copyright (c) 2026 OmniSyn module contributors
  * @license   https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3
  */
-/* global process */
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import process from 'node:process';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WALKTHROUGH = resolve(HERE, '..');

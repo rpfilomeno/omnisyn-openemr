@@ -23,6 +23,8 @@ import { checkScenarioCodes, judgeLines, loadCatalogue } from './catalogue.mjs';
 import { mergeRecords, OBSERVED_FILE, readObserved } from './observed.mjs';
 import { MAX_PNG_BYTES, OmniSynWeb, shrinkPngIfLarge } from './omnisyn-web.mjs';
 import { assertNoSecrets, maskAndAssertNoSecrets, scrub, secretValues, MASK_TEXT } from './secrets.mjs';
+import process from 'node:process';
+import { Buffer } from 'node:buffer';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SHOTS = join(HERE, '..', 'screenshots');

@@ -12,6 +12,8 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
+import process from 'node:process';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import {
     REPO, WALK, README, SHOTS, CAPTURE, EVIDENCE, MODULE, OWN_DIR, text, walk, parityRows, steps, section, pngInfo, tableByHeader,

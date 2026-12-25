@@ -18,6 +18,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { constants as zlibConstants, deflateSync, inflateSync } from 'node:zlib';
 import { maskAndAssertNoSecrets, maskSecretsInPage, secretValues } from './secrets.mjs';
+import process from 'node:process';
+import { Buffer } from 'node:buffer';
 
 /** The size limit of a picture of the walkthrough (the same 400 KiB that render-readme.mjs enforces; it is never raised). */
 export const MAX_PNG_BYTES = 400 * 1024;
