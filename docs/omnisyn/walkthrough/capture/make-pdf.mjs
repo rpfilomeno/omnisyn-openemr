@@ -93,6 +93,13 @@ export function markdownToHtml(markdown, base = WALKTHROUGH) {
             html.push(`<pre><code>${escapeHtml(body.join('\n'))}</code></pre>`);
             continue;
         }
+        // A line that is only an anchor (the step anchors of the README) stays a real anchor, so the in-page links work.
+        const anchor = line.trim().match(/^<a id="([A-Za-z0-9_-]+)"><\/a>$/);
+        if (anchor) {
+            html.push(`<a id="${anchor[1]}"></a>`);
+            i++;
+            continue;
+        }
         const heading = line.match(/^(#{1,6})\s+(.*)$/);
         if (heading) {
             html.push(`<h${heading[1].length}>${inline(heading[2], base)}</h${heading[1].length}>`);

@@ -1,0 +1,74 @@
+{
+  "_comment": "Reading order of the README: every OpenEMR step is followed by the OmniSyn step(s) that show its result. Ids are step ids of scenarios.json. A fee step with a claimview step (scenarios.json: kind claimview, scenario = the fee id) that is in no cluster below is a simple pair and is derived by render-readme.mjs. A cluster lists its OpenEMR steps, then its OmniSyn steps, and edges (OpenEMR step id to the OmniSyn step ids that show its result). A cluster with beforeStep is placed directly before the block of that step; the others stand where their first OpenEMR step stands in the capture order. The summaries come last. render-readme.mjs --check verifies README.md against this file.",
+  "clusters": [
+    {
+      "openemr": ["S34"],
+      "omnisyn": ["S34-answer", "claim-s34"],
+      "edges": { "S34": ["S34-answer", "claim-s34"] }
+    },
+    {
+      "openemr": ["S36", "S37"],
+      "omnisyn": ["S36-registry", "claim-s36", "claim-s37"],
+      "edges": { "S36": ["S36-registry", "claim-s36"], "S37": ["S36-registry", "claim-s37"] }
+    },
+    {
+      "openemr": ["S38", "S39"],
+      "omnisyn": ["S38-rulings", "claim-s38", "claim-s39"],
+      "edges": { "S38": ["S38-rulings", "claim-s38"], "S39": ["S38-rulings", "claim-s39"] }
+    },
+    {
+      "openemr": ["S40"],
+      "omnisyn": ["S40-review", "claim-s40"],
+      "edges": { "S40": ["S40-review", "claim-s40"] }
+    },
+    {
+      "openemr": ["S22", "S26"],
+      "omnisyn": ["S22-elog", "claim-s22", "claim-s26"],
+      "edges": { "S22": ["S22-elog", "claim-s22"], "S26": ["S22-elog", "claim-s26"] }
+    },
+    {
+      "beforeStep": "settings",
+      "openemr": ["trail-dropdown", "trail-check", "trail-print-before-save", "trail-save-reopen", "trail-check-print-saved", "trail-print-audit-log", "trail-held-s34"],
+      "omnisyn": ["omnisyn-claims-list", "omnisyn-claim-detail-held", "omnisyn-queue-held", "omnisyn-audit-validations"],
+      "edges": {
+        "trail-check": ["omnisyn-claims-list", "omnisyn-audit-validations"],
+        "trail-save-reopen": ["omnisyn-claims-list", "omnisyn-audit-validations"],
+        "trail-check-print-saved": ["omnisyn-claims-list", "omnisyn-audit-validations"],
+        "trail-held-s34": ["omnisyn-claims-list", "omnisyn-claim-detail-held", "omnisyn-queue-held", "omnisyn-audit-validations"]
+      }
+    },
+    {
+      "openemr": ["replay-late-1", "replay-late-2"],
+      "omnisyn": ["replay-audit"],
+      "edges": { "replay-late-1": ["replay-audit"], "replay-late-2": ["replay-audit"] }
+    }
+  ],
+  "openemrOnly": [
+    {
+      "steps": ["login-picker", "patient-search", "new-encounter", "fee-sheet-toolbar"],
+      "reason": "These steps set up the OpenEMR session and the fee sheet; the module sends nothing to OmniSyn in them"
+    },
+    {
+      "steps": ["S41"],
+      "reason": "The fee sheet has no identity field for this scenario, so no claim exists in OmniSyn to show"
+    },
+    {
+      "steps": ["settings", "test-connection"],
+      "reason": "These are pages of the OpenEMR admin; no OmniSyn screen of this walkthrough shows their result"
+    },
+    {
+      "steps": ["reset-demo"],
+      "reason": "This is an action of the OpenEMR admin; no OmniSyn screen of this walkthrough shows its result"
+    }
+  ],
+  "summaries": [
+    {
+      "id": "queue-after-decisions",
+      "summarises": ["S34-answer", "S38-rulings", "S40-review"]
+    },
+    {
+      "id": "audit-after-decisions",
+      "summarises": ["S34-answer", "S38-rulings", "S40-review", "claim-err-25", "claim-s38", "claim-s39", "claim-s23", "claim-s30", "claim-s45"]
+    }
+  ]
+}

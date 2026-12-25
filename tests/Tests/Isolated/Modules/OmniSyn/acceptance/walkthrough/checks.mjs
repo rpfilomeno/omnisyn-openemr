@@ -20,6 +20,7 @@ import {
     scenarioSteps, observedRecords, catalogue, norm30, json, DROPDOWN_SHOTS, START_SHOTS, BASE_STEPS, K_GROUP, K_END, L_GROUP, kRows, lRows, printoutPlan,
 } from './lib.mjs';
 import { K_CHECKS } from './checks-k.mjs';
+import { pairOrder, pairBlocks } from './pair-model.mjs';
 
 const STANDARD_LICENSE = 'https://github.com/openemr/openemr/blob/master/LICENSE GNU General Public License 3';
 const VERSION = '2026-12-redo';
@@ -241,10 +242,8 @@ export function c2_steps_and_screenshots() {
     if (st.length !== scen.length) {
         r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${scen.length} steps`);
     }
-    // README order: steps in number order, except that the group K block (steps 68 to K_END), then the group L block (steps after K_END), sit before the first group F step.
-    const readmeOrder = scen.filter((x) => x.group !== K_GROUP && x.group !== L_GROUP);
-    const firstF = readmeOrder.findIndex((x) => x.group === 'F');
-    readmeOrder.splice(firstF < 0 ? readmeOrder.length : firstF, 0, ...scen.filter((x) => x.group === K_GROUP), ...scen.filter((x) => x.group === L_GROUP));
+    // README order is the pair order of plan section 3 (each fee step directly followed by its claim view; the clusters, the K trail and the closing steps as listed in pair-model.mjs).
+    const readmeOrder = pairOrder().map((n) => ({ n: String(n).padStart(2, '0') }));
     st.forEach((s, i) => {
         if (s.n !== readmeOrder[i]?.n) {
             r.fails.push(`README step order: position ${i + 1} is step ${s.n}, expected step ${readmeOrder[i]?.n}`);
@@ -258,10 +257,10 @@ export function c2_steps_and_screenshots() {
     }
     const hasL = lRows(scen).length > 0 || headings.includes(L_GROUP);
     if (hasL) {
-        // K, then L, then F: exactly one K directly before L, exactly one L directly before F
-        if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('L') - 1
-            || headings.filter((h) => h === 'L').length !== 1 || headings.indexOf('L') !== headings.indexOf('F') - 1) {
-            r.fails.push(`group headings are [${headings}]: exactly one K directly before exactly one L, and L directly before F, is expected`);
+        // the L overview comes first: exactly one L directly before A; exactly one K, directly before F (plan section 2, section layout)
+        if (headings.filter((h) => h === 'L').length !== 1 || headings.indexOf('L') !== headings.indexOf('A') - 1
+            || headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('F') - 1) {
+            r.fails.push(`group headings are [${headings}]: exactly one L directly before A, and exactly one K directly before F, is expected`);
         }
     } else if (headings.filter((h) => h === 'K').length !== 1 || headings.indexOf('K') !== headings.indexOf('F') - 1) {
         r.fails.push(`group headings are [${headings}]: exactly one K, directly before F, is expected`);
@@ -295,11 +294,23 @@ export function c2_steps_and_screenshots() {
     }
     for (const s of scen) {
         // Group H (S44, S36) is captured first but stays under its narrative section C or G, so step numbers do not move.
+        // Claim views stand under the heading of their OpenEMR partner step; steps 130 and 131 under the closing section (no group letter).
+        const partnerStep = pairBlocks().find((b) => b.s.includes(Number(s.n)) && b.kind !== 'whole')?.o[0];
+        const wholeRun = pairBlocks().some((b) => b.kind === 'whole' && b.s.includes(Number(s.n)));
         const placed = groupOfStep.get(s.n);
+        const partnerPlace = partnerStep === undefined ? undefined : groupOfStep.get(String(partnerStep).padStart(2, '0'));
+        const wholeOk = wholeRun && placed === null;
+        const claimOk = s.group === L_GROUP && !wholeRun && partnerPlace !== undefined && placed === partnerPlace && placed !== L_GROUP && placed !== null;
+        if (wholeRun && !wholeOk) {
+            r.fails.push(`step ${s.n}: README under group ${placed}, expected the closing section without a group letter`);
+        }
+        if (s.group === L_GROUP && !wholeRun && !claimOk) {
+            r.fails.push(`step ${s.n}: README under group ${placed}, its OpenEMR partner step ${String(partnerStep).padStart(2, '0')} is under ${partnerPlace}`);
+        }
         const hOk = s.group === 'H' && ['S44', 'S36'].includes(s.id) && (placed === 'C' || placed === 'G');
         // New steps (group I or J, after step 40) sit under the README heading the generator gives them, but under some group.
         const newOk = ['I', 'J'].includes(s.group) && Number(s.n) > ORIGINAL_STEPS && placed === 'I and J';
-        if (placed !== s.group && !hOk && !newOk) {
+        if (placed !== s.group && !hOk && !newOk && !wholeOk && !claimOk && s.group !== L_GROUP) {
             r.fails.push(`step ${s.n}: README under group ${groupOfStep.get(s.n)}, scenarios.json says ${s.group}`);
         }
         if (s.group === 'H' && !/Group H \(S44, S36\)[\s\S]*must be captured first/.test(text(README))) {

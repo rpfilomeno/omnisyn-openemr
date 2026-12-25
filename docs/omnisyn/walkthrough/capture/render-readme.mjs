@@ -71,6 +71,7 @@ const LINE_KINDS = { CPT4: 'a TOSP procedure', HCPCS: 'an OmniSyn service line',
 const scenarios = JSON.parse(readFileSync(join(HERE, 'scenarios.json'), 'utf8'));
 const texts = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).steps;
 const labels = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).labels;
+const pairsSpec = JSON.parse(readFileSync(join(HERE, 'pairs.json'), 'utf8'));
 const insurerText = JSON.parse(readFileSync(join(HERE, 'readme-text.json'), 'utf8')).insurer;
 const coverage = JSON.parse(readFileSync(join(HERE, 'coverage.json'), 'utf8')).coverage;
 const steps = scenarios.steps;
@@ -479,6 +480,156 @@ function insurerObserved(step, record) {
     ]);
 }
 
+// ---- Pairs: every OpenEMR step is followed by the OmniSyn step(s) that show its result (capture/pairs.json). ----
+
+const isOmnisyn = (step) => step.system === 'omnisyn-backoffice';
+
+/**
+ * The README reading order as blocks, derived from pairs.json, the scenarios and the capture order, plus the problems of
+ * pairs.json itself. A block has its OpenEMR steps, its OmniSyn steps and edges (step id to the step ids of the other side).
+ */
+function buildPairs() {
+    const problems = [];
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    const get = (id) => {
+        const step = byId.get(id);
+        if (step === undefined) {
+            problems.push(`pairs.json names the step ${id}, which scenarios.json does not have`);
+        }
+        return step;
+    };
+    const placed = new Set();
+    const mark = (list) => list.forEach((step) => {
+        if (placed.has(step.id)) {
+            problems.push(`the reading order places step ${step.n} (${step.id}) twice`);
+        }
+        placed.add(step.id);
+    });
+    const clusters = pairsSpec.clusters.map((cluster) => ({
+        before: cluster.beforeStep ?? null,
+        block: { kind: 'pair', openemr: cluster.openemr.map(get).filter(Boolean), omnisyn: cluster.omnisyn.map(get).filter(Boolean), edges: cluster.edges },
+    }));
+    const only = pairsSpec.openemrOnly.map((entry) => ({ kind: 'only', openemr: entry.steps.map(get).filter(Boolean), omnisyn: [], edges: {}, reason: entry.reason }));
+    const summaries = pairsSpec.summaries.map((entry) => ({ kind: 'summary', openemr: [], omnisyn: [get(entry.id)].filter(Boolean), edges: {}, summarises: entry.summarises.map(get).filter(Boolean) }));
+    const listed = [...clusters.map((c) => c.block), ...only];
+    [...listed, ...summaries].forEach((block) => mark([...block.openemr, ...block.omnisyn]));
+    const blocks = [];
+    for (const step of steps) {
+        const own = listed.find((block) => block.openemr.includes(step));
+        if (own === undefined && placed.has(step.id)) {
+            continue;
+        }
+        if (own === undefined && step.kind === 'claimview') {
+            continue;
+        }
+        if (own !== undefined) {
+            const cluster = clusters.find((c) => c.block === own);
+            if (blocks.includes(own) || (cluster !== undefined && cluster.before !== null)) {
+                continue;
+            }
+            blocks.push(own);
+            continue;
+        }
+        const view = step.kind === 'fee' ? viewOfFee(step) : undefined;
+        if (view === undefined) {
+            problems.push(`step ${step.n} (${step.id}) has no OmniSyn partner and is not listed as OpenEMR only in pairs.json`);
+            continue;
+        }
+        mark([view, step]);
+        blocks.push({ kind: 'pair', openemr: [step], omnisyn: [view], edges: { [step.id]: [view.id] } });
+    }
+    // A cluster placed before a step (the K trail before the admin steps) goes in right ahead of that step's block.
+    for (const cluster of clusters.filter((c) => c.before !== null)) {
+        const target = byId.get(cluster.before);
+        const at = blocks.findIndex((block) => block.openemr[0] === target);
+        if (at < 0) {
+            problems.push(`pairs.json: beforeStep ${cluster.before} is not the first step of a block`);
+            continue;
+        }
+        blocks.splice(at, 0, cluster.block);
+    }
+    blocks.push(...summaries);
+    for (const step of steps) {
+        const count = blocks.filter((block) => [...block.openemr, ...block.omnisyn].includes(step)).length;
+        if (count !== 1) {
+            problems.push(`step ${step.n} (${step.id}) is in ${count} blocks of the reading order`);
+        }
+    }
+    for (const block of blocks) {
+        const all = [...block.openemr, ...block.omnisyn];
+        block.first = all[0]?.n ?? '??';
+        if (block.openemr.some(isOmnisyn) || block.omnisyn.some((s) => !isOmnisyn(s))) {
+            problems.push(`the block of step ${block.first} has an OmniSyn step among its OpenEMR steps or the other way round`);
+        }
+        for (const [from, targets] of Object.entries(block.edges)) {
+            if (!block.openemr.some((s) => s.id === from) || targets.some((id) => !block.omnisyn.some((s) => s.id === id))) {
+                problems.push(`an edge of the block of step ${block.first} names a step outside the block (${from})`);
+            }
+        }
+    }
+    return { blocks, problems };
+}
+
+const pairs = buildPairs();
+const pairOrder = pairs.blocks.flatMap((block) => [...block.openemr, ...block.omnisyn]).map((s) => s.n);
+const stepLink = (step) => `[step ${step.n}](#step-${step.n})`;
+const joinAnd = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+/** The pair line of a step: its block number and its partners, all computed from pairs.json. */
+function pairLine(step) {
+    const block = pairs.blocks.find((b) => [...b.openemr, ...b.omnisyn].includes(step));
+    if (block === undefined) {
+        throw new Error(`step ${step.n} is in no block of pairs.json`);
+    }
+    if (block.kind === 'summary') {
+        return labels.pairWholeRun.replace('{links}', joinAnd(block.summarises.map(stepLink)));
+    }
+    if (block.kind === 'only') {
+        return labels.pairOpenemrOnly.replace('{pair}', block.first).replace('{reason}', block.reason);
+    }
+    if (isOmnisyn(step)) {
+        const sources = block.openemr.filter((s) => (block.edges[s.id] ?? []).includes(step.id));
+        return labels.pairOmnisynSide.replace('{pair}', block.first).replace('{links}', joinAnd(sources.map(stepLink)));
+    }
+    const targets = (block.edges[step.id] ?? []).map((id) => block.omnisyn.find((s) => s.id === id));
+    if (targets.length === 0) {
+        return labels.pairOpenemrSideNone.replace('{pair}', block.first).replace('{links}', joinAnd(block.omnisyn.map(stepLink)));
+    }
+    return labels.pairOpenemrSide.replace('{pair}', block.first).replace('{links}', joinAnd(targets.map((t) => `${stepLink(t)} (Screen ${t.screen})`)));
+}
+
+/** Problems of README.md against pairs.json: step order, anchors, in-page links, claim view after its fee step. */
+function checkPairs(text) {
+    const found = [...pairs.problems];
+    const headings = [...text.matchAll(/^### Step (\d{2,3}): /gm)].map((m) => m[1]);
+    if (headings.join() !== pairOrder.join()) {
+        found.push(`the step headings of README.md are not in the order of pairs.json (README: ${headings.join(' ')}; pairs.json: ${pairOrder.join(' ')})`);
+    }
+    const lines = text.split('\n');
+    for (const step of steps) {
+        const anchor = `<a id="step-${step.n}"></a>`;
+        const at = lines.flatMap((line, index) => (line === anchor ? [index] : []));
+        if (at.length !== 1) {
+            found.push(`step ${step.n} has ${at.length} anchors, expected 1`);
+        } else if (!lines[at[0] + 1].startsWith(`### Step ${step.n}: `)) {
+            found.push(`the anchor of step ${step.n} is not directly above its heading`);
+        }
+    }
+    const anchorIds = new Set([...text.matchAll(/^<a id="(step-\d+)"><\/a>$/gm)].map((m) => m[1]));
+    for (const link of new Set([...text.matchAll(/\]\(#(step-\d+)\)/g)].map((m) => m[1]))) {
+        if (!anchorIds.has(link)) {
+            found.push(`the link #${link} has no anchor`);
+        }
+    }
+    for (const block of pairs.blocks.filter((b) => b.kind === 'pair' && b.openemr.length === 1 && b.omnisyn.length === 1)) {
+        const view = viewOfFee(block.openemr[0]);
+        if (view !== undefined && pairOrder[pairOrder.indexOf(block.openemr[0].n) + 1] !== view.n) {
+            found.push(`the claim view ${view.n} does not follow its fee step ${block.openemr[0].n} directly`);
+        }
+    }
+    return found;
+}
+
 /** The lines after the observation of a fee step: the token on its bill and the link to its insurer view. */
 function insurerLinks(step, record) {
     if (step.kind !== 'fee' || viewOfFee(step) === undefined) {
@@ -774,7 +925,7 @@ function fillTokens(paragraph) {
 function stepBlock(step) {
     const record = records.get(step.id);
     const text = texts[step.slug] ?? {};
-    const parts = [`### Step ${step.n}: ${step.title}`, '', `**System:** ${systemLine(step)}.`, ''];
+    const parts = [`<a id="step-${step.n}"></a>`, `### Step ${step.n}: ${step.title}`, '', `**System:** ${systemLine(step)}.`, '', pairLine(step), ''];
     // {capturedOn} in a text is the date of this step's record, so a hand-written sentence never carries a stale date.
     const dated = (paragraph) => fillTokens(paragraph.replaceAll('{capturedOn}', record && record.capturedOn ? record.capturedOn : 'the latest capture'));
     for (const paragraph of text.preface ?? []) {
@@ -1318,6 +1469,7 @@ function check(text) {
             problems.push(`heading of step ${step.n} is missing`);
         }
     }
+    problems.push(...checkPairs(text));
     const ids = parityRows().map((r) => r.id);
     const normal = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
     for (const s of steps.filter((x) => x.recordedLive && !x.divergent)) {
