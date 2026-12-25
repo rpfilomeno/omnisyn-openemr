@@ -388,7 +388,7 @@ when the command ends. Install the dev dependencies once (`vendor/` and `node_mo
 are gitignored), then run any gate:
 
 ```bash
-IMG=openemr/openemr:latest@sha256:31384b818bb4afec3abd6a2cbcf8531104e7f11f190f9ffcb3832f1f43246001
+IMG=openemr/openemr:latest@sha256:fa1d6442fed487c39fcb381246c487df7a49f1a3153f9cb5b1de9db392315615
 run() { sudo -n docker run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/c -v "$PWD":/w -w /w --entrypoint sh "$IMG" -c "$1"; }
 run 'composer install --no-interaction --no-progress --ignore-platform-req=ext-*'
 run 'vendor/bin/phpcs <files>'
@@ -412,7 +412,9 @@ OmniSyn stack", "First start"); the short form:
 
 1. Clone `https://github.com/OmnisynSG/omnisyn-poc.git`, then start it with its own
    compose project and ports, unsetting any `OMNISYN_INTEGRATION_*` variables first:
-   `API_PORT=8190 WEB_PORT=3101 sudo -n -E docker compose -p omnisyn-local up --build --detach`.
+   `SEED_DEMO_HISTORY=off API_PORT=8190 WEB_PORT=3101 sudo -n -E docker compose -p omnisyn-local up --build --detach`.
+   `SEED_DEMO_HISTORY=off` keeps the demo claims, tasks and audit rows out, so the walkthrough starts
+   from empty transaction tables (see `docs/omnisyn/walkthrough/README.md`).
 2. Create an integration with the repository's CLI (`integration:create <id> "SYN-<name>"`;
    the name must start with `SYN-`). The key is printed once: write it to an env file
    outside the repository with mode 600 and never print or commit it.
