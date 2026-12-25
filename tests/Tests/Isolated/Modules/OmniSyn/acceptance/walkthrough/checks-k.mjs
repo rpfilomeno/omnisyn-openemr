@@ -1375,16 +1375,42 @@ export function k12_readme_text() {
     if (!intro) {
         r.fails.push('K section does not say that a printout before saving is the total-only case, because the dropdown lines are not stored until Save');
     }
-    // Settlement Desk: only in the statement that no such screen exists
-    const ls = src.split('\n');
-    const hits = ls.map((l, i) => [l, i]).filter(([l]) => /Settlement Desk/.test(l));
-    if (hits.length === 0) {
-        r.fails.push('README does not say that there is no screen called "Settlement Desk"');
+    // Settlement Desk is a tab in OmniSyn's navigation, not one of the numbered screens 1 to 8, and the walkthrough never opens it.
+    const paras = src.split(/\n\s*\n/).filter((para) => /Settlement Desk/.test(para));
+    const sentences = paras.flatMap((para) => para.replace(/\n/g, ' ').split(/(?<=[.!?])\s+(?=[A-Z`])/));
+    if (paras.length === 0) {
+        r.fails.push('README does not mention the "Settlement Desk" tab of the OmniSyn navigation');
     }
-    for (const [l, i] of hits) {
-        const near = ls.slice(Math.max(0, i - 1), i + 2).join(' ');
-        if (!/no screen|not a screen|there is no|does not have|has no/i.test(near)) {
-            r.fails.push(`README.md:${i + 1}: "Settlement Desk" outside the statement that no such screen exists: ${l.slice(0, 100)}`);
+    // (a) the old claim that no such screen or tab exists must be gone
+    for (const sent of sentences.filter((x) => /Settlement Desk/.test(x))) {
+        if (/\bthere is no\b|\bno (OmniSyn )?(screen|tab)\b|\bdoes not (exist|have)\b|\bno such\b|\bnot (a|an) (OmniSyn )?(screen|tab)\b/i.test(sent) && !/navigation/i.test(sent)) {
+            r.fails.push(`README still claims that no "Settlement Desk" screen or tab exists: ${sent.slice(0, 140)}`);
+        }
+    }
+    // (b) it says the tab exists in OmniSyn's navigation, and that the walkthrough (and the module) never opens it
+    if (paras.length > 0) {
+        const says = (re) => sentences.some((x) => /Settlement Desk/.test(x) ? re.test(x) : false) || paras.some((para) => re.test(para));
+        if (!says(/\b(navigation|nav bar|menu bar|navigation bar)\b/i) || !says(/\b(tab|link|entry|item)\b/i)) {
+            r.fails.push('README does not state that "Settlement Desk" is a tab in the OmniSyn navigation');
+        }
+        if (!says(/\b(never|neither|does not|do not|not)\b[^.]{0,80}\b(open|opens|opened|visit|visits|use|uses|photograph|shown|show)/i)) {
+            r.fails.push('README does not state that the walkthrough never opens the "Settlement Desk" tab');
+        }
+    }
+    // (c) it is not the name of a numbered screen 1 to 8 or of a step
+    for (const st of scenarioSteps()) {
+        for (const f of [st.title, st.id, st.slug]) {
+            if (/Settlement[ -]Desk/i.test(String(f))) {
+                r.fails.push(`step ${st.n} (${st.id}) uses "Settlement Desk" as a name: ${f}`);
+            }
+        }
+    }
+    ls_loop: for (const [i, l] of src.split('\n').entries()) {
+        if (!/Settlement Desk/.test(l)) {
+            continue ls_loop;
+        }
+        if (/^#{1,6} /.test(l) || /Screen [1-8]\b[^.\n]{0,30}(is|called|named|=|:)\s*["`*]*Settlement Desk/.test(l) || /^\|[^\n]*\bScreen [1-8]\b[^\n]*Settlement Desk/.test(l)) {
+            r.fails.push(`README.md:${i + 1}: "Settlement Desk" used as the name of a screen or a heading: ${l.slice(0, 100)}`);
         }
     }
     for (const w of ['Claimable total', 'Split', 'printout']) {

@@ -4,7 +4,7 @@
   "demoProvider": "Doctor, Demo",
   "lifecycleProvenance": { "capturedOn": "2026-12-25", "omnisynCommit": "7f5de8eb71f3f8770f66480a77d165c64b015fc0" },
   "omnisynAsOfDate": "2026-11-27",
-  "omnisynAsOfDateSource": "the as-of date of the OmniSyn demo data, probed on 2026-12-15 through the debug simulator; OmniSyn records the seeded usage draws of S36 and S44 under this date, and keys a draw by patient, accident reference, service date and gross",
+  "omnisynAsOfDateSource": "the rule as-of date of OmniSyn (RULE_YEAR_AS_OF, default in its compose file), probed on 2026-12-15 through the debug simulator; OmniSyn keeps the usage draws (reference data) of S36 and S44 under this date, and keys a draw by patient, accident reference, service date and gross",
   "siteLocalCode": { "type": "CPT4", "code": "SITE-LOCAL-1", "text": "Site-local procedure (not in the MOH TOSP list)", "fee": "4800" },
   "dropdownDemo": {
     "_comment": "The shots of the Demo scenario dropdown itself, taken once in group A on the visit of patient (after the toolbar step, nothing is checked, so no OmniSyn usage is drawn). They are outside the 80 step screenshots: files go to screenshots-dropdown/. action: placeholder (closed, empty toolbar), open-list (the select is expanded in place by its size attribute, because a headless browser cannot photograph the native pop-up), choose (scenario is picked and confirmed; replaces names the scenario chosen before, whose unsaved line must be gone), busy (the form post is slowed down to photograph the locked state; optional, it is left out and the reason recorded when it cannot be captured). The confirm text is recorded in observed.json, a native dialog cannot be photographed.",

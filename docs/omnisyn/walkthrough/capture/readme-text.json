@@ -48,8 +48,8 @@
     },
     "s44-accident-reference": {
       "notes": [
-        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S44 would answer ADVISORY with ERR-37 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\".",
-        "Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture)."
+        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's rule as-of date is 2026-11-27 (`RULE_YEAR_AS_OF`, whose default is set in the OmniSyn compose file), and OmniSyn keeps the scenario's usage draw under that date, keyed by patient, accident reference, service date and gross amount (reference data of the accident, which is there with no demo transaction history too). On a visit dated another day the same draw counts as earlier usage: S44 would answer ADVISORY with ERR-37 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\".",
+        "Dates: here the visit date and OmniSyn's rule as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S44 shows no difference (an inference consistent with the probe values, not shown by this capture)."
       ]
     },
     "s33-diagnosis-code-match": {
@@ -100,8 +100,8 @@
     "s36-cap-spill": {
       "notes": [
         "The `OS-WI-PROC` line only shows the description; the gross comes from the panel.",
-        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's demo as-of date is 2026-11-27, and OmniSyn records the scenario's seeded usage draw under that date, keyed by patient, accident reference, service date and gross amount. On a visit dated another day the same seeded draw counts as earlier usage: S36 would give corporate 0, insurance 3150 and cash 1850 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\".",
-        "Dates: here the visit date and OmniSyn's as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S36 shows no difference (an inference consistent with the probe values, not shown by this capture)."
+        "The visit is dated 2026-11-27: set the Date of Service field on the New Encounter form to that date before you press Save (the capture does this). Why: the module sends the date of the encounter as `service_date`, OmniSyn's rule as-of date is 2026-11-27 (`RULE_YEAR_AS_OF`, whose default is set in the OmniSyn compose file), and OmniSyn keeps the scenario's usage draw under that date, keyed by patient, accident reference, service date and gross amount (reference data of the accident, which is there with no demo transaction history too). On a visit dated another day the same draw counts as earlier usage: S36 would give corporate 0, insurance 3150 and cash 1850 (values verified on 2026-12-15 through the debug simulator). This is not a fault of the module or of OmniSyn; the date decides which draws are \"earlier\".",
+        "Dates: here the visit date and OmniSyn's rule as-of date (claim date 2026-11-27, `RULE_AS_OF=2026-11-27` in the observed text) are the same day because the visit is dated 2026-11-27; per the 2026-12-15 simulator probe, this is the reason S36 shows no difference (an inference consistent with the probe values, not shown by this capture)."
       ]
     },
     "accident-records-registry": {
@@ -249,7 +249,7 @@
     },
     "s29-repeat-screening": {
       "notes": [
-        "The visit is dated 2026-11-27 (the as-of date of the seeded usage; the scenario carries this date in the module's `data/demo_scenarios.json`): the capture sets the Date of Service field of the New Encounter form to that date before it presses Save, the same way as for S44 (step {step:S44}). It runs in group J, right after the dated group H and before group A, on a patient with no visit yet. S46 (step {step:S46}) uses the same patient and the same date after it."
+        "The visit is dated 2026-11-27 (the rule as-of date of OmniSyn, `RULE_YEAR_AS_OF`, under which the usage draw of the accident is kept; the scenario carries this date in the module's `data/demo_scenarios.json`): the capture sets the Date of Service field of the New Encounter form to that date before it presses Save, the same way as for S44 (step {step:S44}). It runs in group J, right after the dated group H and before group A, on a patient with no visit yet. S46 (step {step:S46}) uses the same patient and the same date after it."
       ]
     },
     "s32-cob-exactly-100": {
