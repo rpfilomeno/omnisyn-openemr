@@ -12,10 +12,11 @@ import { CHECKS } from './checks.mjs';
 import { L_CHECKS } from './checks-l.mjs';
 import { REQ_CHECKS } from './checks-req.mjs';
 import { CLEAN_CHECKS } from './checks-clean.mjs';
+import { PAIR_CHECKS } from './checks-pair.mjs';
 
 let failed = 0;
 const rows = [];
-for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS, ...REQ_CHECKS, ...CLEAN_CHECKS]) {
+for (const [criterion, name, fn] of [...CHECKS, ...L_CHECKS, ...REQ_CHECKS, ...CLEAN_CHECKS, ...PAIR_CHECKS]) {
     let result;
     try {
         result = fn();

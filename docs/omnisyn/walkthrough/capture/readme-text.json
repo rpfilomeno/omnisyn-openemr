@@ -3,6 +3,11 @@
   "labels": {
     "actorHiddenIntegration": "clinic user {user}, acting through the OpenEMR integration (the integration id is hidden)",
     "actorUnknown": "not shown",
+    "pairOpenemrSide": "**Pair {pair}, OpenEMR side.** Result in OmniSyn: {links}.",
+    "pairOpenemrSideNone": "**Pair {pair}, OpenEMR side.** No OmniSyn screen shows this step alone; the pair goes on with {links}.",
+    "pairOmnisynSide": "**Pair {pair}, OmniSyn side.** Shows the result of {links} (OpenEMR).",
+    "pairOpenemrOnly": "**Pair {pair}, OpenEMR only.** {reason}.",
+    "pairWholeRun": "**Whole-run view.** Summarises {links}.",
     "insurerViewLink": "**Insurer view.** The insurer finds the claim of this check by the patient token on the bill in step {viewStep}.",
     "tokenOnBill": "The bill (the printout) shows the patient token {token} in the box \"Patient token\"; the insurer finds the claim by it (step {viewStep}).",
     "tokenFromPanel": "This step has no printout, so the insurer view (step {viewStep}) uses the patient token {token} of the result panel."
@@ -334,7 +339,7 @@
   "pdf": {
     "stepScreenshots": 303,
     "dropdownScreenshots": 5,
-    "pages": 292,
+    "pages": 294,
     "printedOn": "2026-12-25",
     "startScreenshots": 3
   },

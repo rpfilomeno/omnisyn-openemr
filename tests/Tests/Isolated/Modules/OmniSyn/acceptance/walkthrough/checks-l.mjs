@@ -16,8 +16,9 @@ import { join } from 'node:path';
 import process from 'node:process';
 import {
     README, SHOTS, DROPDOWN_SHOTS, CAPTURE, text, steps, cells,
-    scenarioSteps, observedRecords, K_END, L_GROUP, K_GROUP, lRows, pngInfo, printoutPlan, skipReasonOf, REPO, OWN_DIR,
+    scenarioSteps, observedRecords, K_END, L_GROUP, lRows, pngInfo, printoutPlan, skipReasonOf, REPO, OWN_DIR,
 } from './lib.mjs';
+import { pairOrder, pairBlocks } from './pair-model.mjs';
 
 const REPO_ROOT = REPO;
 const MAX_PNG_BYTES = 400 * 1024;
@@ -1208,33 +1209,51 @@ export function l13_readme() {
     if (st.length !== all.length) {
         r.fails.push(`README has ${st.length} "### Step NN" headings, scenarios.json has ${all.length} steps`);
     }
-    // one heading per step, the group K block then the group L block before the first group F step
-    const order = all.filter((x) => x.group !== K_GROUP && x.group !== L_GROUP);
-    const firstF = order.findIndex((x) => x.group === 'F');
-    order.splice(firstF < 0 ? order.length : firstF, 0, ...all.filter((x) => x.group === K_GROUP), ...all.filter((x) => x.group === L_GROUP));
+    // one heading per step, in the pair order of plan section 3 (each claim view stands next to its fee step)
+    const order = pairOrder().map((n) => ({ n: String(n).padStart(2, '0') }));
     st.forEach((s, i) => {
         if (s.n !== order[i]?.n) {
             r.fails.push(`README step order: position ${i + 1} is step ${s.n}, expected step ${order[i]?.n}`);
         }
     });
-    // heading of group L between K and F
+    // heading of group L: the overview, directly before A (the reader's note stands before it); no step heading stands under it
     const lines = src.split('\n');
     const at = (re) => lines.findIndex((l) => re.test(l));
-    const iK = at(/^## K\. /);
     const iL = at(/^## L\. /);
-    const iF = at(/^## F\. /);
+    const iA = at(/^## A\. /);
+    const iEnd = lines.findIndex((l, i) => i > iL && /^## /.test(l));
     if (iL < 0) {
         r.fails.push('README has no "## L." heading (group L, the insurer in OmniSyn)');
-    } else if (!(iK >= 0 && iK < iL && iL < iF)) {
-        r.fails.push(`## L. is at line ${iL + 1}, it must sit after ## K. (${iK + 1}) and before ## F. (${iF + 1})`);
+    } else if (!(iA > iL && iEnd === iA)) {
+        r.fails.push(`## L. is at line ${iL + 1}, the next H2 is at line ${iEnd + 1}; it must be the overview directly before ## A. (${iA + 1})`);
     }
     if (lines.filter((l) => /^## L\. /.test(l)).length > 1) {
         r.fails.push('more than one "## L." heading');
     }
+    const h2Line = (lineNo) => {
+        for (let i = lineNo; i >= 0; i--) {
+            if (/^## /.test(lines[i])) {
+                return lines[i];
+            }
+        }
+        return '';
+    };
+    const whole = pairBlocks().filter((b) => b.kind === 'whole').flatMap((b) => b.s);
     for (const row of lay.l) {
         const h = lines.findIndex((l) => l.startsWith(`### Step ${row.n}: `));
-        if (iL >= 0 && !(h > iL && h < iF)) {
-            r.fails.push(`step ${row.n} (${row.id}) heading (line ${h + 1}) is not under ## L.`);
+        const partner = pairBlocks().find((b) => b.kind !== 'whole' && b.s.includes(Number(row.n)))?.o[0];
+        const placedUnder = h2Line(h);
+        if (iL >= 0 && h > iL && h < iEnd) {
+            r.fails.push(`step ${row.n} (${row.id}) heading (line ${h + 1}) is under ## L., the overview that holds no steps`);
+        } else if (whole.includes(Number(row.n))) {
+            if (placedUnder !== '## OmniSyn after the whole run') {
+                r.fails.push(`step ${row.n} (${row.id}) heading (line ${h + 1}) is under ${JSON.stringify(placedUnder)}, expected "## OmniSyn after the whole run"`);
+            }
+        } else {
+            const pLine = lines.findIndex((l) => l.startsWith(`### Step ${String(partner).padStart(2, '0')}: `));
+            if (partner === undefined || h2Line(pLine) !== placedUnder) {
+                r.fails.push(`step ${row.n} (${row.id}) heading (line ${h + 1}) is under ${JSON.stringify(placedUnder)}, its OpenEMR partner step ${partner} is under ${JSON.stringify(h2Line(pLine))}`);
+            }
         }
         for (const k of ['input', 'output']) {
             if (!sectionOfStep(row.n).includes(`](screenshots/${row.n}-${row.slug}-${k}.png)`)) {
