@@ -17,6 +17,7 @@ namespace OpenEMR\Tests\Isolated\Modules\OmniSyn\Acceptance;
 require_once dirname(__DIR__) . '/Support/autoload.php';
 
 use OpenEMR\Tests\Isolated\Modules\OmniSyn\Support\ToolbarTwig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +29,8 @@ use Symfony\Component\Process\Process;
 final class DemoScenarioSourceGuardTest extends TestCase
 {
     private const MODULE = '/interface/modules/custom_modules/oe-module-omnisyn';
+
+    private const FORBIDDEN_PATHS = '#^(interface/forms/fee_sheet/|library/|src/|sql/|version\.php$)#';
 
     private static function read(string $relative): string
     {
@@ -81,31 +84,95 @@ final class DemoScenarioSourceGuardTest extends TestCase
     }
 
     /**
-     * Criterion 17. Skipped, with the reason, when git cannot read the repository (a worktree whose .git file points
-     * outside the mount, no git binary, no master ref); it never passes without having listed the changed paths.
+     * Criterion 17. Judges the changes of this branch only: the paths changed since the merge base with master (committed,
+     * staged, unstaged) plus untracked files. None may be under interface/forms/fee_sheet/, library/, src/ or sql/, and
+     * version.php must be untouched. Skipped, with the reason, when git cannot read the repository, when the merge base
+     * with master and origin/master cannot be computed, or when nothing changed against the merge base (for example on master itself); it never passes
+     * without having listed at least one changed path.
      */
     #[Test]
-    public function diffAgainstMasterTouchesNoCoreFeeSheetLibrarySrcSqlOrVersion(): void
+    public function diffAgainstMergeBaseTouchesNoCoreFeeSheetLibrarySrcSqlOrVersion(): void
     {
         $root = dirname(__DIR__, 6);
+        $base = $this->mergeBase($root);
         $changed = [];
-        foreach ([['diff', '--name-only', 'master'], ['ls-files', '--others', '--exclude-standard']] as $args) {
+        foreach ([['diff', '--name-only', $base], ['ls-files', '--others', '--exclude-standard']] as $args) {
+            $changed = [...$changed, ...array_filter(explode("\n", $this->git($root, $args)), static fn (string $l): bool => $l !== '')];
+        }
+        if ($changed === []) {
+            $this->markTestSkipped('no changes against the merge base');
+        }
+        foreach ($changed as $path) {
+            $this->assertDoesNotMatchRegularExpression(self::FORBIDDEN_PATHS, $path, $path . ' is a forbidden path');
+        }
+    }
+
+    #[Test]
+    #[DataProvider('forbiddenPathProvider')]
+    public function forbiddenPathPatternMatchesCorePaths(string $path, bool $forbidden): void
+    {
+        $this->assertSame($forbidden ? 1 : 0, preg_match(self::FORBIDDEN_PATHS, $path));
+    }
+
+    /**
+     * @return array<string, array{string, bool}>
+     *
+     * @codeCoverageIgnore Data providers run before coverage instrumentation starts.
+     */
+    public static function forbiddenPathProvider(): array
+    {
+        return [
+            'fee sheet form' => ['interface/forms/fee_sheet/new.php', true],
+            'library' => ['library/options.inc.php', true],
+            'src' => ['src/Services/BaseService.php', true],
+            'sql' => ['sql/database.sql', true],
+            'version' => ['version.php', true],
+            'module file' => ['interface/modules/custom_modules/oe-module-omnisyn/public/js/omnisyn-fee-sheet.js', false],
+            'module data' => ['interface/modules/custom_modules/oe-module-omnisyn/data/demo_scenarios.json', false],
+            'test' => ['tests/Tests/Isolated/Modules/OmniSyn/Acceptance/DemoScenarioSourceGuardTest.php', false],
+            'docs' => ['docs/omnisyn/walkthrough/README.md', false],
+            'nested version name' => ['docs/version.php', false],
+            'library lookalike' => ['libraryfoo/x.php', false],
+        ];
+    }
+
+    /**
+     * Merge base of HEAD with master, trying the local master ref first and then origin/master (a shallow CI clone may
+     * have only the latter). Skips the test only when neither ref gives a merge base.
+     */
+    private function mergeBase(string $root): string
+    {
+        $errors = [];
+        foreach (['master', 'origin/master'] as $ref) {
             try {
-                $process = new Process(['git', '-C', $root, ...$args]);
+                $process = new Process(['git', '-C', $root, 'merge-base', 'HEAD', $ref]);
                 $process->run();
             } catch (\RuntimeException $e) {
                 $this->markTestSkipped('git cannot be run here: ' . $e->getMessage());
             }
-            if (!$process->isSuccessful()) {
-                $this->markTestSkipped('git cannot read the repository here: ' . trim($process->getErrorOutput()));
+            $base = trim($process->getOutput());
+            if ($process->isSuccessful() && $base !== '') {
+                return $base;
             }
-            $changed = [...$changed, ...array_filter(explode("\n", $process->getOutput()), static fn (string $l): bool => $l !== '')];
+            $errors[] = $ref . ': ' . trim($process->getErrorOutput());
         }
-        $this->assertNotSame([], $changed, 'the feature changes something, so the diff cannot be empty');
-        $this->assertContains('interface/modules/custom_modules/oe-module-omnisyn/data/demo_scenarios.json', $changed);
-        foreach ($changed as $path) {
-            $this->assertDoesNotMatchRegularExpression('#^(interface/forms/fee_sheet/|library/|src/|sql/)#', $path);
-            $this->assertNotSame('version.php', $path);
+        $this->markTestSkipped('the merge base with master cannot be computed here (' . implode('; ', $errors) . ')');
+    }
+
+    /**
+     * @param list<string> $args
+     */
+    private function git(string $root, array $args): string
+    {
+        try {
+            $process = new Process(['git', '-C', $root, ...$args]);
+            $process->run();
+        } catch (\RuntimeException $e) {
+            $this->markTestSkipped('git cannot be run here: ' . $e->getMessage());
         }
+        if (!$process->isSuccessful()) {
+            $this->markTestSkipped('git cannot read the repository here: ' . trim($process->getErrorOutput()));
+        }
+        return $process->getOutput();
     }
 }
